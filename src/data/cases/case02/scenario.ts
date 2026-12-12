@@ -448,7 +448,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！コスト削減の裏に現場の離職問題があることは見えてきました。さらに確定させるには『数字・頻度を聞く』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！コスト削減の裏に現場の離職問題があることは見えてきました。まだ背景だけなので、現場の手順や負荷（どこに時間がかかっているか）を掘り下げる『数字・頻度を聞く』カードへ繋ごう！',
             },
             default_miss: {
               playerQuestion: '問い合わせ対応の改革について確認させてください。',
@@ -742,7 +742,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！自動化の狙いと、法務確認が未了であることは見えてきました。さらに確定させるには『金融ガイドライン・権限監査』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！自動化の狙いと、法務確認が未了であることは見えてきました。未確認のまま進めず、法務・セキュリティの具体的なNG条件（権限や監査要件）を『金融ガイドライン・権限監査』で直接確認しよう！',
             },
             default_miss: {
               playerQuestion: '契約変更の自動実行について確認させてください。',
@@ -857,7 +857,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！話を通した相手と、合意の温度感は見えてきました。さらに確定させるには『情シス・現場・CFO決裁者マップ確認』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！話を通した相手と、合意の温度感は見えてきました。ただ信頼はまだ十分ではないので、先に信頼関係を築いた上で、『情シス・現場・CFO決裁者マップ確認』で部門間の利害・本音に踏み込もう！',
             },
             default_miss: {
               playerQuestion: '関係部署との調整状況について確認させてください。',
@@ -1562,7 +1562,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       mustIncludePanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
       successCutIn: '鉄壁のアーキテクチャで論破！',
       successDialogue:
-        'むうっ…夜間CSVバッチの参照専用サンドボックスで基幹に手を触れず、書き込み権限も一切渡さないだと…？ 審査の段取りは別途詰めるとして、技術と法務の両面を押さえた設計なら、認めてやる！',
+        'むうっ…確かにAPI非公開と法務・監査の制約は押さえているな。その制約を踏まえた設計を必ず最終提案に反映させて進めてくれ。審査の段取りは別途詰めよう！',
       partialSuccessDialogue:
         'ふむ、片方の制約は押さえているようだな。だが技術と法務・審査の両輪が揃わないと情シスとしてはまだGOは出せんぞ。',
       failDialogue:
@@ -1616,7 +1616,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       mustIncludePanelIds: ['c2_p_past_fail', 'c2_p_kpi_mine'],
       successCutIn: 'CFO決裁・完全突破！！',
       successDialogue:
-        '素晴らしい。前回頓挫の要因だった本番オーナー不在を初日から潰し、掛け声の「コスト半減」を、AHT短縮や利用率などの測れる指標に分解してGo/No-Go基準に落とし込むのか。数値は現状測定で確定させる前提で、パイロット予算を承認しよう！',
+        '素晴らしい。過去の失敗要因とKPI未定義の課題は的確に把握しているな。測定指標と合意手順を確実に提案へ織り込んで進めよう！',
       partialSuccessDialogue:
         '着眼点は悪くない。だが「過去失敗の再発防止」と「投資判断の定量KPI」の両方が揃って初めて取締役会を通せるのだよ。',
       failDialogue:
