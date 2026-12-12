@@ -3,6 +3,7 @@ import { buildCommonInterrupts } from '@/data/commonInterrupts';
 import { planInterrupt } from '../cardHearingEngine';
 import {
   applyHearingOutcome,
+  buildDebriefReport,
   cardHearingEngine,
   createInitialHearingState,
   evaluateFinalResult,
@@ -1801,5 +1802,52 @@ describe('objection mustIncludePanelIds / burnout onlyIfOptionIds', () => {
     expect(
       finalWith('opt_app_risky').triggeredBurnouts.some((b) => b.id === 'burn_ai_in_proposal')
     ).toBe(true);
+  });
+
+  it('buildDebriefReport は段階開示（A以下はmodelRoute=null＋別アプローチ提示、SはmodelRoute開示）で動作する', () => {
+    const hearing = createInitialHearingState(MOCK_SCENARIO, [
+      'probe_detail',
+      'where_data',
+      'card_summarize',
+      'need_ai',
+    ]);
+    const baseResult = {
+      scenarioId: MOCK_SCENARIO.id,
+      rank: 'B' as const,
+      totalScore: 72,
+      cleared: true,
+      axes: { discovery: 40, landmineAvoidance: 50, proposalQuality: 80, persuasion: 60 },
+      unlockedPanelIds: ['p_root'],
+      missedLandmineIds: ['p_data_mine', 'p_ai_mine'],
+      triggeredBurnouts: [],
+      proposalEvaluation: evaluateProposal(MOCK_SCENARIO, {}, hearing.panelStates),
+      objectionResults: [],
+      expGained: 80,
+      previousLevel: 1,
+      newLevel: 1,
+      newlyUnlockedCardIds: [],
+      previousDeckCapacity: 6,
+      newDeckCapacity: 6,
+    };
+
+    const mockCardsById = Object.fromEntries(MOCK_CARDS.map((c) => [c.id, c]));
+    const reportB = buildDebriefReport(
+      MOCK_SCENARIO,
+      hearing,
+      baseResult,
+      mockCardsById
+    );
+    expect(reportB.modelRoute).toBeNull();
+    expect(reportB.alternativeApproaches.length).toBeGreaterThan(0);
+    expect(reportB.openingStrategyHint.length).toBeGreaterThan(10);
+
+    const reportS = buildDebriefReport(
+      MOCK_SCENARIO,
+      hearing,
+      { ...baseResult, rank: 'S', totalScore: 100, unlockedPanelIds: MOCK_SCENARIO.panels.map((p) => p.id) },
+      mockCardsById
+    );
+    expect(reportS.modelRoute).not.toBeNull();
+    expect(reportS.modelRoute!.length).toBeGreaterThan(0);
   });
 });

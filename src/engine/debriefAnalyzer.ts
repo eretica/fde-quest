@@ -1,0 +1,313 @@
+import type {
+  CaseScenario,
+  EvaluationResult,
+  FeedbackTag,
+  HearingSessionState,
+  RequirementPanel,
+  SkillCard,
+} from '@/types';
+
+export interface TimelineTurnSummary {
+  turn: number;
+  actionLabel: string;
+  targetPhrase?: string;
+  trustDelta: number;
+  feedbackTag: FeedbackTag;
+  revealedPanelCodes: string[];
+  comboLabel?: string;
+  questionChoiceGrade?: 'best' | 'ok' | 'bad';
+  inspiredCardNames: string[];
+  coachingFeedback: string;
+}
+
+export interface StumblePoint {
+  kind: 'miss_turn' | 'choice_suboptimal' | 'left_hinted';
+  turn?: number;
+  headline: string;
+  whatHappened: string;
+  betterMove: string;
+}
+
+export interface AlternativeApproachHint {
+  panelCode: string;
+  panelFogTitle: string;
+  severity: RequirementPanel['severity'];
+  currentState: 'locked' | 'hinted';
+  entryTopicLabel: string;
+  entryPhrase: string;
+  suggestedCardNames: string[];
+  inspireTip?: string;
+}
+
+export interface ModelRouteStep {
+  step: number;
+  phaseLabel: string;
+  topicLabel: string;
+  targetPhrase?: string;
+  cardName: string;
+  panelCode: string;
+  panelTitle: string;
+  hasChoice: boolean;
+}
+
+export interface DebriefReport {
+  timeline: TimelineTurnSummary[];
+  stumblePoints: StumblePoint[];
+  alternativeApproaches: AlternativeApproachHint[];
+  openingStrategyHint: string;
+  /** 段階開示: Sランク到達時のみ完全モデルルートを開示（A以下は null） */
+  modelRoute: ModelRouteStep[] | null;
+  /** A以下向け: あと何枚発掘・何を改善すればモデルルート級の動きになるか */
+  summaryHeadline: string;
+}
+
+function getCardName(
+  cardId: string,
+  cardsById: Record<string, SkillCard>
+): string {
+  return cardsById[cardId]?.shortName ?? cardsById[cardId]?.name ?? cardId;
+}
+
+export function buildDebriefReport(
+  scenario: CaseScenario,
+  hearing: HearingSessionState | null,
+  result: EvaluationResult,
+  cardsById: Record<string, SkillCard>
+): DebriefReport {
+  const panelsById = Object.fromEntries(scenario.panels.map((p) => [p.id, p]));
+  const unlockedSet = new Set(result.unlockedPanelIds);
+  const panelStates = hearing?.panelStates ?? {};
+
+  // 1. 今回のあなたの商談フロー（タイムライン）
+  const timeline: TimelineTurnSummary[] = (hearing?.logs ?? []).map((log) => ({
+    turn: log.turn,
+    actionLabel: log.actionLabel,
+    targetPhrase: log.targetPhrase,
+    trustDelta: log.trustDelta,
+    feedbackTag: log.feedbackTag,
+    revealedPanelCodes: log.revealedPanelIds
+      .map((pid) => panelsById[pid]?.code)
+      .filter((c): c is string => Boolean(c)),
+    comboLabel: log.comboLabel,
+    questionChoiceGrade: log.questionChoiceGrade,
+    inspiredCardNames: (log.inspiredCardIds ?? []).map((cid) =>
+      getCardName(cid, cardsById)
+    ),
+    coachingFeedback: log.coachingFeedback,
+  }));
+
+  // 2. つまずき・もったいなかったポイント（最大4件）
+  const stumblePoints: StumblePoint[] = [];
+
+  for (const log of hearing?.logs ?? []) {
+    if (stumblePoints.length >= 4) break;
+    if (log.feedbackTag === 'miss' || log.trustDelta < 0) {
+      // 対象フレーズから本来有効だったカードを特定
+      let betterMove = log.coachingFeedback;
+      if (log.targetPhrase) {
+        for (const st of scenario.statements) {
+          const t = st.targets.find((item) => item.phrase === log.targetPhrase);
+          if (t && t.effectiveCardIds.length > 0) {
+            const effNames = t.effectiveCardIds
+              .slice(0, 2)
+              .map((cid) => `「${getCardName(cid, cardsById)}」`)
+              .join(' や ');
+            betterMove = `『${t.phrase}』には ${effNames} で切り込むと確かな手がかり・確定に繋がります。`;
+            break;
+          }
+        }
+      }
+      stumblePoints.push({
+        kind: 'miss_turn',
+        turn: log.turn,
+        headline: `T${log.turn}：${log.actionLabel}${log.targetPhrase ? ` → 『${log.targetPhrase}』` : ''}（信頼 ${log.trustDelta}）`,
+        whatHappened: log.coachingFeedback,
+        betterMove,
+      });
+    } else if (
+      log.questionChoiceGrade === 'ok' ||
+      log.questionChoiceGrade === 'bad'
+    ) {
+      stumblePoints.push({
+        kind: 'choice_suboptimal',
+        turn: log.turn,
+        headline: `T${log.turn}：勝負どころの切り出し／合意選択（${log.questionChoiceGrade === 'ok' ? 'まずまず' : '噛み合わず'}）`,
+        whatHappened: `『${log.targetPhrase ?? log.actionLabel}』の3択でベストな言い回しを逃しました。`,
+        betterMove:
+          '相手を責めず・リスクを曖昧にせず「現場の事実＋現実的な確認・合意」を選ぶと、一撃確定＆信頼ボーナスが取れます。',
+      });
+    }
+  }
+
+  // hinted のまま未確定だったパネル
+  for (const panel of scenario.panels) {
+    if (stumblePoints.length >= 4) break;
+    if (panelStates[panel.id] === 'hinted' && !unlockedSet.has(panel.id)) {
+      const targetEntry = scenario.statements
+        .flatMap((st) => st.targets.map((t) => ({ st, t })))
+        .find(({ t }) => t.panelId === panel.id);
+      const finishCards = targetEntry
+        ? [
+            ...Object.keys(targetEntry.t.chainReactions ?? {}),
+            ...targetEntry.t.effectiveCardIds,
+          ]
+            .filter((v, i, arr) => arr.indexOf(v) === i)
+            .slice(0, 2)
+            .map((cid) => `「${getCardName(cid, cardsById)}」`)
+            .join(' や ')
+        : '案件特化カードや「整理・合意」';
+      stumblePoints.push({
+        kind: 'left_hinted',
+        headline: `[${panel.code}] が「輪郭（hinted）」のまま未確定`,
+        whatHappened: `手がかりまでは掴めていましたが、最後の裏取り・確定まで届きませんでした。`,
+        betterMove: `輪郭が出た後に ${finishCards} を重ねるとチェイン確定でき、決裁者戦の武器になります！`,
+      });
+    }
+  }
+
+  // 3. 次回試せる別アプローチ（未確定パネル向け・地雷優先・最大4件）
+  const missingPanels = scenario.panels
+    .filter((p) => !unlockedSet.has(p.id))
+    .sort((a, b) => {
+      const order = { critical_landmine: 0, core: 1, bonus: 2 };
+      return order[a.severity] - order[b.severity];
+    });
+
+  const alternativeApproaches: AlternativeApproachHint[] = [];
+  for (const panel of missingPanels.slice(0, 4)) {
+    const match = scenario.statements
+      .flatMap((st) => st.targets.map((t) => ({ st, t })))
+      .find(({ t }) => t.panelId === panel.id);
+
+    if (match) {
+      const cardIds = match.t.effectiveCardIds.slice(0, 2);
+      const suggestedCardNames = cardIds.map((cid) =>
+        getCardName(cid, cardsById)
+      );
+      const inspiredCard = cardIds
+        .map((cid) => cardsById[cid])
+        .find((c) => Boolean(c?.inspireWhen));
+
+      alternativeApproaches.push({
+        panelCode: panel.code,
+        panelFogTitle: panel.fogTitle,
+        severity: panel.severity,
+        currentState: panelStates[panel.id] === 'hinted' ? 'hinted' : 'locked',
+        entryTopicLabel: match.st.initiallyVisible
+          ? match.st.topicLabel
+          : `${match.st.topicLabel}（他発言の深掘りで出現）`,
+        entryPhrase: match.t.phrase,
+        suggestedCardNames,
+        inspireTip: inspiredCard?.inspireWhen
+          ? `💡「${inspiredCard.shortName}」は商談中のひらめき（${inspiredCard.inspireWhen.hintLabel}）で手札に加わります`
+          : undefined,
+      });
+    } else if (scenario.globalCardActions) {
+      const gAction = scenario.globalCardActions.find((g) =>
+        g.reaction.additionalPanelUpdates?.some((u) => u.panelId === panel.id)
+      );
+      if (gAction) {
+        const gCard = cardsById[gAction.cardId];
+        alternativeApproaches.push({
+          panelCode: panel.code,
+          panelFogTitle: panel.fogTitle,
+          severity: panel.severity,
+          currentState: panelStates[panel.id] === 'hinted' ? 'hinted' : 'locked',
+          entryTopicLabel: '盤面全体への切り出し',
+          entryPhrase: '（ターゲット指定なしで使用）',
+          suggestedCardNames: [getCardName(gAction.cardId, cardsById)],
+          inspireTip: gCard?.inspireWhen
+            ? `💡「${gCard.shortName}」は「${gCard.inspireWhen.hintLabel}」でひらめきます`
+            : undefined,
+        });
+      }
+    }
+  }
+
+  // 4. 序盤の組み立てヒント（初期証言のコア／地雷起点から動的生成）
+  const initialTargets = scenario.statements
+    .filter((st) => st.initiallyVisible)
+    .flatMap((st) => st.targets.map((t) => ({ st, t })));
+  const openerPicks = initialTargets.slice(0, 2);
+  const openingStrategyHint =
+    openerPicks.length >= 2
+      ? `まずは初期証言の『${openerPicks[0]!.t.phrase}』や『${openerPicks[1]!.t.phrase}』から着手し、数字・実態の輪郭を掴むのがおすすめ。輪郭が出ると追加証言や💡ひらめきカードが連鎖して、後半の重要な地雷・突破口まで一気に道が開けます！`
+      : 'まずは初期証言の黄色マーカーから定量事実と実態の輪郭を掴み、追加証言や💡ひらめきカードを引き出してから整理・合意へ繋ぐのが王道フローです！';
+
+  // 5. 段階開示：Sランク到達時のみ「完全モデルルート」を開示
+  let modelRoute: ModelRouteStep[] | null = null;
+  if (result.rank === 'S') {
+    const steps: ModelRouteStep[] = [];
+    const coveredPanelIds = new Set<string>();
+    const orderedPanels = [...scenario.panels].sort((a, b) => {
+      const catOrder: Record<string, number> = {
+        root_cause: 0,
+        metric: 1,
+        landmine: 2,
+        constraint: 3,
+        stakeholder: 4,
+        past_failure: 5,
+        breakthrough: 6,
+      };
+      return (catOrder[a.category] ?? 9) - (catOrder[b.category] ?? 9);
+    });
+
+    for (const panel of orderedPanels) {
+      if (coveredPanelIds.has(panel.id)) continue;
+      const targetMatch = scenario.statements
+        .flatMap((st) => st.targets.map((t) => ({ st, t })))
+        .find(({ t }) => t.panelId === panel.id && t.effectiveCardIds.length > 0);
+
+      if (targetMatch) {
+        const bestCardId = targetMatch.t.effectiveCardIds[0]!;
+        coveredPanelIds.add(panel.id);
+        steps.push({
+          step: steps.length + 1,
+          phaseLabel:
+            panel.severity === 'critical_landmine'
+              ? '地雷看破'
+              : panel.category === 'breakthrough'
+                ? '突破口'
+                : '要件確定',
+          topicLabel: targetMatch.st.topicLabel,
+          targetPhrase: targetMatch.t.phrase,
+          cardName: getCardName(bestCardId, cardsById),
+          panelCode: panel.code,
+          panelTitle: panel.title,
+          hasChoice: Boolean(targetMatch.t.questionChoices?.[bestCardId]?.length),
+        });
+      } else {
+        const gAction = scenario.globalCardActions?.find((g) =>
+          g.reaction.additionalPanelUpdates?.some((u) => u.panelId === panel.id)
+        );
+        if (gAction) {
+          coveredPanelIds.add(panel.id);
+          steps.push({
+            step: steps.length + 1,
+            phaseLabel: '全体突破口',
+            topicLabel: '盤面全体（ターゲット指定なし）',
+            cardName: getCardName(gAction.cardId, cardsById),
+            panelCode: panel.code,
+            panelTitle: panel.title,
+            hasChoice: false,
+          });
+        }
+      }
+    }
+    modelRoute = steps;
+  }
+
+  const summaryHeadline =
+    result.rank === 'S'
+      ? 'すべての重要論点と地雷を押さえた理想的な商談展開でした！完全モデルルートを開放しました。'
+      : `今回確定できた証拠は ${result.unlockedPanelIds.length}/${scenario.panels.length} 枚。下の「つまずき点」と「別アプローチ」を試して再挑戦すると、一気に展開が変わります！`;
+
+  return {
+    timeline,
+    stumblePoints,
+    alternativeApproaches,
+    openingStrategyHint,
+    modelRoute,
+    summaryHeadline,
+  };
+}

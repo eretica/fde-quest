@@ -22,3 +22,11 @@ export {
 } from './progression';
 export { shuffleOptionsDeterministic } from './proposalOrder';
 export { normalizeDialogueBody, wrapDialogueQuote } from './dialogueQuote';
+export {
+  buildDebriefReport,
+  type DebriefReport,
+  type TimelineTurnSummary,
+  type StumblePoint,
+  type AlternativeApproachHint,
+  type ModelRouteStep,
+} from './debriefAnalyzer';

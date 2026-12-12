@@ -26,7 +26,7 @@ import {
   SCENARIOS_BY_ID,
   SKILL_CARDS_BY_ID,
 } from '@/data';
-import { getLevelInfo, getSRankBlockers } from '@/engine';
+import { buildDebriefReport, getLevelInfo, getSRankBlockers } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { GlossaryText, LevelUpModal, SkillCardView } from '@/components/common';
@@ -86,12 +86,14 @@ const PROPOSAL_GRADE_BADGE: Record<
 
 export function ResultScreen() {
   const result = useGameStore((s) => s.result);
+  const hearing = useGameStore((s) => s.hearing);
   const retryCurrentScenario = useGameStore((s) => s.retryCurrentScenario);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
 
   const exp = useProgressStore((s) => s.exp);
 
   const [copied, setCopied] = useState(false);
+  const [debriefTab, setDebriefTab] = useState<'strategy' | 'timeline' | 'model'>('strategy');
   // 着工後シミュレーション演出（通常完了時のみ。信頼0打ち切り時は即リザルト表示）
   const [epilogueStage, setEpilogueStage] = useState<'intro' | 'outcome' | 'done'>(
     () => (result && result.abortedReason !== 'trust_depleted' ? 'intro' : 'done')
@@ -105,6 +107,11 @@ export function ResultScreen() {
     [scenario]
   );
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
+
+  const debrief = useMemo(() => {
+    if (!result || !scenario) return null;
+    return buildDebriefReport(scenario, hearing, result, scenarioCardsById);
+  }, [result, scenario, hearing, scenarioCardsById]);
 
   const newlyUnlockedCards = useMemo(() => {
     if (!result) return [];
@@ -801,6 +808,298 @@ export function ResultScreen() {
           </div>
         )}
       </section>
+
+      {/* 📊 商談戦略まとめ＆別アプローチ振り返り（段階開示） */}
+      {debrief && (
+        <section className="card-pop bg-board-surface p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-black uppercase tracking-wider text-accent-primary flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4" />
+                <span>DEBRIEF &amp; ALTERNATIVE STRATEGY</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-ink">
+                商談戦略まとめ ＆ 再挑戦で試せる別アプローチ
+              </h2>
+              <p className="text-xs sm:text-sm font-bold text-ink-muted">
+                {debrief.summaryHeadline}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={debriefTab === 'strategy'}
+                onClick={() => {
+                  sfx.playClick();
+                  setDebriefTab('strategy');
+                }}
+                className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-black ${
+                  debriefTab === 'strategy'
+                    ? 'bg-sticky-yellow shadow-pop-sm text-ink'
+                    : 'bg-board-subtle text-ink-muted'
+                }`}
+              >
+                ① つまずき＆別アプローチ
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={debriefTab === 'timeline'}
+                onClick={() => {
+                  sfx.playClick();
+                  setDebriefTab('timeline');
+                }}
+                className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-black ${
+                  debriefTab === 'timeline'
+                    ? 'bg-sticky-sky shadow-pop-sm text-ink'
+                    : 'bg-board-subtle text-ink-muted'
+                }`}
+              >
+                ② 今回の商談フロー（{debrief.timeline.length}手）
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={debriefTab === 'model'}
+                onClick={() => {
+                  sfx.playClick();
+                  setDebriefTab('model');
+                }}
+                className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-black ${
+                  debriefTab === 'model'
+                    ? 'bg-sticky-mint shadow-pop-sm text-ink'
+                    : 'bg-board-subtle text-ink-muted'
+                }`}
+              >
+                {debrief.modelRoute ? '③ 🏆 完全モデルルート' : '③ 🔒 完全モデルルート（Sで解放）'}
+              </button>
+            </div>
+          </div>
+
+          {debriefTab === 'strategy' && (
+            <div className="space-y-4">
+              {/* 序盤の組み立てヒント */}
+              <div className="rounded-xl border-2 border-ink bg-sticky-yellow/35 p-3.5 space-y-1">
+                <div className="text-xs sm:text-sm font-black text-ink flex items-center gap-1.5">
+                  <Lightbulb className="w-4 h-4 text-accent-primary shrink-0" />
+                  <span>序盤の組み立て戦略ヒント</span>
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-ink leading-relaxed">
+                  {debrief.openingStrategyHint}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* 今回のつまずき・もったいなかった点 */}
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-black text-ink">
+                    ⚡ 今回のつまずき・改善できるポイント
+                  </h3>
+                  {debrief.stumblePoints.length === 0 ? (
+                    <div className="rounded-xl border-2 border-ink bg-sticky-mint/35 p-3.5 text-xs sm:text-sm font-extrabold text-ink">
+                      大きなミスや取りこぼしなし！非常に精度の高いヒアリング展開でした。
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {debrief.stumblePoints.map((pt, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1"
+                        >
+                          <div className="text-xs sm:text-sm font-black text-ink">
+                            {pt.headline}
+                          </div>
+                          <p className="text-xs font-bold text-ink-muted leading-relaxed">
+                            {pt.whatHappened}
+                          </p>
+                          <div className="text-xs font-extrabold text-accent-primary pt-0.5">
+                            👉 次の一手：{pt.betterMove}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 次回試せる別アプローチ（未確定パネルへの導線） */}
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-black text-ink">
+                    🧭 次回試せる別アプローチ（未確定だった論点）
+                  </h3>
+                  {debrief.alternativeApproaches.length === 0 ? (
+                    <div className="rounded-xl border-2 border-ink bg-sticky-mint/35 p-3.5 text-xs sm:text-sm font-extrabold text-ink">
+                      全パネル確定済み！すべての重要事実を網羅できています。
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {debrief.alternativeApproaches.map((alt) => (
+                        <div
+                          key={alt.panelCode}
+                          className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`font-mono text-[11px] font-black px-1.5 py-0.5 rounded border border-ink ${
+                                alt.severity === 'critical_landmine'
+                                  ? 'bg-sticky-rose text-ink'
+                                  : 'bg-sticky-sky text-ink'
+                              }`}
+                            >
+                              {alt.panelCode}
+                            </span>
+                            <span className="text-xs sm:text-sm font-black text-ink">
+                              {alt.panelFogTitle}
+                            </span>
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-board-subtle border border-ink/30 text-ink-muted">
+                              {alt.currentState === 'hinted' ? '輪郭まで到達' : '未着手'}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-ink-muted">
+                            入口：{alt.entryTopicLabel} の 『{alt.entryPhrase}』
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-ink">
+                            <span>試したい切り口：</span>
+                            {alt.suggestedCardNames.map((name) => (
+                              <span
+                                key={name}
+                                className="px-2 py-0.5 rounded-md bg-sticky-yellow border border-ink text-[11px]"
+                              >
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                          {alt.inspireTip && (
+                            <div className="text-[11px] font-extrabold text-amber-800 bg-sticky-yellow/40 rounded-lg px-2 py-1">
+                              {alt.inspireTip}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {debriefTab === 'timeline' && (
+            <div className="space-y-2">
+              {debrief.timeline.length === 0 ? (
+                <p className="text-xs sm:text-sm font-bold text-ink-muted">
+                  ヒアリング履歴はありません。
+                </p>
+              ) : (
+                debrief.timeline.map((step) => (
+                  <div
+                    key={step.turn}
+                    className="rounded-xl border-2 border-ink bg-board-bg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-black text-ink">
+                        <span className="font-mono px-1.5 py-0.5 rounded bg-ink text-white text-[11px]">
+                          T{step.turn}
+                        </span>
+                        <span>{step.actionLabel}</span>
+                        {step.targetPhrase && (
+                          <span className="text-ink-muted font-bold">
+                            → 『{step.targetPhrase}』
+                          </span>
+                        )}
+                        {step.comboLabel && (
+                          <span className="px-1.5 py-0.5 rounded bg-sticky-yellow border border-ink text-[10px]">
+                            ⚡ {step.comboLabel}
+                          </span>
+                        )}
+                        {step.inspiredCardNames.length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-sticky-mint border border-ink text-[10px]">
+                            💡 ひらめき：{step.inspiredCardNames.join('・')}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-ink-muted leading-snug">
+                        {step.coachingFeedback}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {step.revealedPanelCodes.map((code) => (
+                        <span
+                          key={code}
+                          className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-sticky-mint border border-ink"
+                        >
+                          {code}
+                        </span>
+                      ))}
+                      <span
+                        className={`font-mono text-xs font-black px-2 py-0.5 rounded border border-ink ${
+                          step.trustDelta >= 0 ? 'bg-sticky-mint/60' : 'bg-sticky-rose/70'
+                        }`}
+                      >
+                        信頼 {step.trustDelta >= 0 ? '+' : ''}
+                        {step.trustDelta}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {debriefTab === 'model' && (
+            <div>
+              {debrief.modelRoute ? (
+                <div className="space-y-2">
+                  <p className="text-xs sm:text-sm font-extrabold text-accent-success">
+                    🏆 Sランク到達特典！この案件の理想的な発掘フロー（プロFDEモデルルート）です。
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {debrief.modelRoute.map((s) => (
+                      <div
+                        key={s.step}
+                        className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black">
+                          <span className="px-1.5 py-0.5 rounded bg-ink text-sticky-yellow font-mono">
+                            STEP {s.step}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-sticky-sky border border-ink">
+                            {s.phaseLabel}
+                          </span>
+                          <span className="font-mono px-1.5 py-0.5 rounded bg-sticky-mint border border-ink">
+                            {s.panelCode}
+                          </span>
+                          {s.hasChoice && (
+                            <span className="px-1.5 py-0.5 rounded bg-sticky-yellow border border-ink text-[10px]">
+                              🎯 3択あり
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs sm:text-sm font-black text-ink">
+                          「{s.cardName}」
+                          {s.targetPhrase ? ` → 『${s.targetPhrase}』` : '（盤面全体）'}
+                        </div>
+                        <div className="text-xs font-bold text-ink-muted">
+                          獲得：{s.panelTitle}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border-2 border-dashed border-ink/45 bg-board-subtle/70 p-6 text-center space-y-2">
+                  <div className="text-base font-black text-ink">
+                    🔒 完全モデルルートは Sランク達成で解放されます
+                  </div>
+                  <p className="text-xs sm:text-sm font-bold text-ink-muted max-w-lg mx-auto">
+                    まずは「① つまずき＆別アプローチ」のヒントをもとに、未発掘パネルや💡ひらめきカードを試して再挑戦してみよう！
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* フッターアクション */}
       <section className="flex flex-wrap items-center justify-between gap-3 pt-2">
