@@ -1,0 +1,14 @@
+# ADR インデックス（軽量ADR）
+
+> **全ADRを一括で読まないこと。自分が変更するファイルパスに一致するADRだけ読むこと。**
+> 新規ADRは判断が割れた重要な設計変更のみ。各30〜45行、`背景 / 決定 / 採用しなかった案とその理由 / 影響範囲` の形式。
+
+| ID | タイトル | ステータス | 適用対象パス (glob) | 1行サマリー |
+|---|---|---|---|---|
+| [0001](0001-local-cli-delegation.md) | ローカルCLI委譲（AGY内Claudeを使わない） | Accepted | `scripts/**`, `docs/AI_DEV_WORKFLOW.md` | 実装・監査はローカル契約のClaude Code/Codexへ委譲し、Geminiは采配に集中する |
+| [0002](0002-case-scoped-cards.md) | 案件スコープのカード設計 | Accepted | `src/data/cases/**`, `src/data/commonCards.ts`, `src/store/useProgressStore.ts` | 共通14枚を廃止し「共通4枚＋案件特化カード＋案件別デッキ」にする |
+| [0003](0003-proposal-no-spoiler-answer.md) | 提案書ビルダーの答えバレ撤廃 | Accepted | `src/components/proposal/**`, `src/engine/proposalEvaluator.ts`, `src/data/cases/*/scenario.ts` | 星・正解ラベル・ロック・事前シナジー表示をやめ、事実照合＆トレードオフ推理にする |
+| [0004](0004-anti-cheese-hearing-rules.md) | ヒアリングのぬるゲー防止ルール | Accepted | `src/engine/cardHearingEngine.ts`, `src/data/commonCards.ts` | 認識合わせの開幕ぶっぱ/連打と「具体的には？」連続使用にペナルティを課す |
+| [0005](0005-hand-draw-and-hearing-twists.md) | 手札ドロー制とヒアリングの変化球 | Accepted | `src/engine/cardHearingEngine.ts`, `src/types/**`, `src/store/**`, `src/data/eval.ts` | 手札4〜5枚・初手保証・リロール・今が聞きどき・スタンス・突発イベントを導入（ドロー・リロール・スタンスは0007で撤去） |
+| [0006](0006-conversation-coherence-guards.md) | 会話整合性ガード | Accepted | `src/engine/**`, `src/types/scenario.ts`, `src/data/validate.ts`, `src/data/cases/*/scenario.ts` | 認識合わせの未聴取確定を廃止し、反応優先順・炎上/反論の条件限定で会話と結果を整合させる |
+| [0007](0007-inspire-and-question-choices.md) | 💡ひらめき派生 × 聞き方3択 | Accepted | `src/engine/cardHearingEngine.ts`, `src/types/**`, `src/data/cases/*/{cards,scenario}.ts`, `src/data/{validate,eval,levels}.ts` | ランダムドロー/スタンス/リロールを廃止し、手札常時オープン＋条件達成で特化カードがひらめく。勝負どころは best/ok/bad の聞き方3択 |

@@ -1,0 +1,98 @@
+import type { SkillCard } from './card';
+import type { HearingSessionState } from './game';
+import type {
+  CaseScenario,
+  ComboTrigger,
+  Expression,
+  FeedbackTag,
+  PanelRevealState,
+} from './scenario';
+
+/**
+ * Phase 1（カード選択）と Phase 2（AI自由質問・音声入力）を
+ * 同一インターフェースで扱うための入力ユニオン。
+ */
+export type HearingInput =
+  | {
+      mode: 'card';
+      cardId: string;
+      /** ターゲット不要（盤面全体）カード使用時は省略可 */
+      statementId?: string;
+      targetId?: string;
+      /** 勝負どころの具体的な聞き方3択で選んだ QuestionChoice.id */
+      questionChoiceId?: string;
+    }
+  | {
+      mode: 'free_text';
+      text: string;
+      /** Phase 2: カード補助付き発話時の参照カード */
+      assistCardId?: string;
+    }
+  | {
+      mode: 'voice';
+      transcript: string;
+      assistCardId?: string;
+      audioDurationMs?: number;
+    };
+
+export interface PanelStateUpdate {
+  panelId: string;
+  previousState: PanelRevealState;
+  nextState: PanelRevealState;
+  /** Phase 2: AI構造化出力で抽出した根拠発話 */
+  evidenceQuote?: string;
+  /** Phase 2: AI判定確信度（0〜1） */
+  confidence?: number;
+}
+
+export interface HearingTurnOutcome {
+  /** プレイヤー（FDE）がクライアントへ投げかけた具体的な質問セリフ */
+  playerQuestion: string;
+  clientReply: {
+    speakerId: string;
+    dialogue: string;
+    expression: Expression;
+  };
+  panelUpdates: PanelStateUpdate[];
+  newStatementIds: string[];
+  apCost: number;
+  apRefund: number;
+  trustDelta: number;
+  comboTriggered?: ComboTrigger;
+  /** 「🔥 今が聞きどき！」成功ボーナス */
+  hotWindowBonus?: { bonusTrust: number; apRefund: number; label: string };
+  /** 具体的な聞き方3択を選んだ場合の評価 */
+  questionChoiceGrade?: 'best' | 'ok' | 'bad';
+  /** このターンの結果で💡ひらめき、待機から手札へ飛び込んだカードID */
+  inspiredCardIds: string[];
+  feedbackTag: FeedbackTag;
+  cutInText?: string;
+  /** 毎ターンのFDEコーチングフィードバック（良かった理由・ダメだった理由＆改善ヒント） */
+  coachingFeedback: string;
+  isTrustDepleted: boolean;
+  shouldAdvanceToProposal: boolean;
+}
+
+export interface CardPlayability {
+  playable: boolean;
+  reason?: string;
+}
+
+/**
+ * Phase 1 の CardHearingEngine と、将来の Phase 2 AiVoiceHearingEngine が
+ * 共通実装するアダプタ境界。UI・ストア層はこのインターフェース越しに進行する。
+ */
+export interface HearingEngineAdapter {
+  readonly mode: 'card' | 'ai_voice';
+  canPlayCard?(
+    state: HearingSessionState,
+    card: SkillCard,
+    scenario: CaseScenario
+  ): CardPlayability;
+  resolveTurn(
+    state: HearingSessionState,
+    input: HearingInput,
+    scenario: CaseScenario,
+    cardsById: Record<string, SkillCard>
+  ): Promise<HearingTurnOutcome>;
+}

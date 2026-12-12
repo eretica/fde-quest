@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COMMON_CARDS,
+  COMMON_CARDS_BY_ID,
+  GLOSSARY_ENTRIES,
+  INITIAL_UNLOCKED_CARD_IDS,
+  LEVEL_RULES,
+  SCENARIOS,
+  SCENARIOS_BY_ID,
+  SKILL_CARDS,
+  SKILL_CARDS_BY_ID,
+  getScenarioCards,
+  getUnlockedScenarioCards,
+  validateAllData,
+} from '@/data';
+import { shuffleOptionsDeterministic } from '@/engine';
+
+describe('FDEクエスト データ層 整合性＆案件特化カード検証', () => {
+  it('validateAllData() がエラー0件で通過する', () => {
+    const result = validateAllData();
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('共通基礎カード4枚と各案件の特化カードが正しく登録され、全カードに actionPreview がある', () => {
+    expect(COMMON_CARDS).toHaveLength(4);
+    expect(Object.keys(COMMON_CARDS_BY_ID)).toHaveLength(4);
+    expect(INITIAL_UNLOCKED_CARD_IDS.length).toBeGreaterThanOrEqual(4);
+    expect(SKILL_CARDS.length).toBe(Object.keys(SKILL_CARDS_BY_ID).length);
+
+    for (const card of SKILL_CARDS) {
+      expect(card.actionPreview.trim().length).toBeGreaterThanOrEqual(10);
+      expect(card.exampleUtterance.startsWith('「')).toBe(false);
+      expect(card.exampleUtterance.endsWith('」')).toBe(false);
+    }
+
+    for (const scenario of SCENARIOS) {
+      const scenarioCards = getScenarioCards(scenario);
+      expect(scenario.commonCardIds.length).toBeGreaterThanOrEqual(4);
+      expect(scenario.caseCards.length).toBeGreaterThanOrEqual(2);
+      expect(scenarioCards.length).toBe(
+        scenario.commonCardIds.length + scenario.caseCards.length
+      );
+      const lv1Unlocked = getUnlockedScenarioCards(scenario, 1);
+      expect(lv1Unlocked.length).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('レベルルールが Lv1〜Lv5 でデッキ枠上限が 6→7→8→9→10 へ成長拡張される', () => {
+    expect(LEVEL_RULES).toHaveLength(5);
+    expect(LEVEL_RULES.map((r) => r.deckCapacity)).toEqual([6, 7, 8, 9, 10]);
+    expect(LEVEL_RULES[0]).toMatchObject({ level: 1, requiredExp: 0, deckCapacity: 6 });
+    expect(LEVEL_RULES[1]).toMatchObject({ level: 2, requiredExp: 80, deckCapacity: 7 });
+    expect(LEVEL_RULES[4]).toMatchObject({ level: 5, requiredExp: 550, deckCapacity: 10 });
+  });
+
+  it('専門用語辞書（GLOSSARY_ENTRIES）が40語以上定義され、全5カテゴリを網羅している', () => {
+    expect(GLOSSARY_ENTRIES.length).toBeGreaterThanOrEqual(40);
+    const categories = new Set(GLOSSARY_ENTRIES.map((e) => e.category));
+    expect(categories).toEqual(
+      new Set(['fde', 'ai', 'business', 'system', 'governance'])
+    );
+  });
+
+  it('5ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-05は4章×3択の提案デッキ構成である', () => {
+    expect(SCENARIOS).toHaveLength(5);
+    const case00 = SCENARIOS_BY_ID.case00_tutorial;
+    const case01 = SCENARIOS_BY_ID.case01;
+    const case02 = SCENARIOS_BY_ID.case02;
+    const case03 = SCENARIOS_BY_ID.case03_retail_forecast;
+    const case04 = SCENARIOS_BY_ID.case04_buzzword_corp;
+    expect(case00).toBeDefined();
+    expect(case01).toBeDefined();
+    expect(case02).toBeDefined();
+    expect(case03).toBeDefined();
+    expect(case04).toBeDefined();
+
+    expect(case00?.stageNumber).toBe(1);
+    expect(case00?.brief.caseCode).toBe('CASE-01');
+    expect(case01?.stageNumber).toBe(2);
+    expect(case01?.brief.caseCode).toBe('CASE-02');
+    expect(case02?.stageNumber).toBe(3);
+    expect(case02?.brief.caseCode).toBe('CASE-03');
+    expect(case03?.stageNumber).toBe(4);
+    expect(case03?.brief.caseCode).toBe('CASE-04');
+    expect(case04?.stageNumber).toBe(5);
+    expect(case04?.brief.caseCode).toBe('CASE-05');
+
+    expect(case00?.proposalChapters).toHaveLength(3);
+    expect(case01?.proposalChapters).toHaveLength(3);
+    expect(case02?.proposalChapters).toHaveLength(4);
+    expect(case03?.proposalChapters).toHaveLength(4);
+    expect(case04?.proposalChapters).toHaveLength(4);
+
+    for (const scenario of SCENARIOS) {
+      for (const ch of scenario.proposalChapters) {
+        expect(ch.options).toHaveLength(3);
+        expect(
+          ch.options.some(
+            (o) => o.requiredPanelIds.length === 0 && o.grade === 'risky'
+          )
+        ).toBe(true);
+        expect(ch.options.some((o) => o.grade === 'accepted')).toBe(true);
+        expect(ch.options.some((o) => o.grade === 'best')).toBe(true);
+      }
+    }
+  });
+
+  it('全ステージに事前共有資料（preSharedMaterials）が2枚以上あり、ID重複・空要約がない', () => {
+    for (const scenario of SCENARIOS) {
+      const materials = scenario.brief.preSharedMaterials ?? [];
+      expect(materials.length, scenario.id).toBeGreaterThanOrEqual(2);
+      expect(new Set(materials.map((m) => m.id)).size).toBe(materials.length);
+      for (const m of materials) {
+        expect(m.summary.length).toBeGreaterThan(0);
+        expect(m.bullets.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('全ステージの全反応に playerQuestion と coachingFeedback が設定されている', () => {
+    for (const scenario of SCENARIOS) {
+      for (const st of scenario.statements) {
+        for (const target of st.targets) {
+          const allReactions = [
+            ...Object.entries(target.reactions),
+            ...Object.entries(target.chainReactions ?? {}),
+            ...Object.entries(target.unsafeReactions ?? {}),
+          ];
+          for (const [key, reaction] of allReactions) {
+            expect(
+              reaction.playerQuestion && reaction.playerQuestion.trim().length > 0,
+              `${scenario.id}/${target.id}/${key} に playerQuestion がありません`
+            ).toBe(true);
+            expect(
+              reaction.coachingFeedback &&
+                reaction.coachingFeedback.trim().length > 0,
+              `${scenario.id}/${target.id}/${key} に coachingFeedback がありません`
+            ).toBe(true);
+          }
+        }
+      }
+      for (const gAction of scenario.globalCardActions ?? []) {
+        expect(gAction.reaction.playerQuestion).toBeTruthy();
+        expect(gAction.reaction.coachingFeedback).toBeTruthy();
+      }
+    }
+  });
+
+  it('全ステージのすべての要件パネルがいずれかの反応で unlocked に到達可能である', () => {
+    for (const scenario of SCENARIOS) {
+      const unlockablePanels = new Set<string>();
+
+      for (const st of scenario.statements) {
+        for (const target of st.targets) {
+          const allReactions = [
+            ...Object.values(target.reactions),
+            ...Object.values(target.chainReactions ?? {}),
+          ];
+          for (const reaction of allReactions) {
+            if (reaction.revealTo === 'unlocked') {
+              unlockablePanels.add(target.panelId);
+            }
+            for (const upd of reaction.additionalPanelUpdates ?? []) {
+              if (upd.revealTo === 'unlocked') {
+                unlockablePanels.add(upd.panelId);
+              }
+            }
+          }
+        }
+      }
+
+      for (const gAction of scenario.globalCardActions ?? []) {
+        for (const upd of gAction.reaction.additionalPanelUpdates ?? []) {
+          if (upd.revealTo === 'unlocked') {
+            unlockablePanels.add(upd.panelId);
+          }
+        }
+      }
+
+      for (const panel of scenario.panels) {
+        expect(
+          unlockablePanels.has(panel.id),
+          `${scenario.id} のパネル ${panel.id} を unlocked にできるルートが存在しません`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('CASE-02（case01）初見失敗時（45%報酬）でもちょうど Lv2 (80EXP) に到達する設計である', () => {
+    const case01 = SCENARIOS_BY_ID.case01;
+    expect(case01).toBeDefined();
+    const minFailExp = Math.round((case01?.baseExpReward ?? 0) * 0.45);
+    const lv2Exp = LEVEL_RULES[1]?.requiredExp ?? 999;
+    expect(minFailExp).toBeGreaterThanOrEqual(lv2Exp);
+  });
+
+  it('提案カードは中立メタ情報を持ち、表示順は決定論的で正解が常に同じ位置にならない', () => {
+    const bestPositions = new Set<number>();
+    for (const scenario of SCENARIOS) {
+      for (const chapter of scenario.proposalChapters) {
+        for (const opt of chapter.options) {
+          expect(opt.tagline && opt.merit && opt.assumption && opt.tradeoff).toBeTruthy();
+        }
+        const a = shuffleOptionsDeterministic(chapter.options, scenario.id, chapter.slotId);
+        const b = shuffleOptionsDeterministic(chapter.options, scenario.id, chapter.slotId);
+        expect(a.map((o) => o.id)).toEqual(b.map((o) => o.id));
+        expect(a).toHaveLength(chapter.options.length);
+        bestPositions.add(a.findIndex((o) => o.grade === 'best'));
+      }
+    }
+    // 真打案が常に同じ位置（例: 右端）に来ない
+    expect(bestPositions.size).toBeGreaterThan(1);
+  });
+
+  it('全反論にコーチング文が執筆されている', () => {
+    for (const scenario of SCENARIOS) {
+      for (const obj of scenario.objections) {
+        expect(obj.successCoaching).toBeTruthy();
+        expect(obj.failCoaching).toBeTruthy();
+        if (obj.requiredEvidenceCount === 2) expect(obj.partialCoaching).toBeTruthy();
+      }
+    }
+  });
+
+  it('二重カギカッコ根治: 全反応の playerQuestion・全聞き方の utterance・exampleUtterance が「で始まらない', () => {
+    const offenders: string[] = [];
+    const check = (where: string, text: string | undefined) => {
+      if (text && text.trimStart().startsWith('「')) offenders.push(`${where}: ${text.slice(0, 24)}`);
+    };
+    for (const scenario of SCENARIOS) {
+      for (const card of getScenarioCards(scenario)) check(`${card.id}.exampleUtterance`, card.exampleUtterance);
+      for (const st of scenario.statements) {
+        for (const t of st.targets) {
+          const reactions = [
+            ...Object.entries(t.reactions),
+            ...Object.entries(t.chainReactions ?? {}),
+            ...Object.entries(t.unsafeReactions ?? {}),
+          ];
+          for (const [k, r] of reactions) check(`${scenario.id}/${t.id}/${k}`, r.playerQuestion);
+          for (const [k, list] of Object.entries(t.questionChoices ?? {})) {
+            for (const c of list) check(`${scenario.id}/${t.id}/${k}/${c.id}`, c.utterance);
+          }
+        }
+      }
+      for (const g of scenario.globalCardActions ?? []) check(`${scenario.id}/global/${g.cardId}`, g.reaction.playerQuestion);
+      for (const c of scenario.interruptEvent?.choices ?? []) check(`${scenario.id}/interrupt/${c.id}`, c.utterance);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('全5案件に勝負どころの聞き方3択が4箇所ずつあり、best/ok/bad が揃っている', () => {
+    expect(SCENARIOS).toHaveLength(5);
+    for (const scenario of SCENARIOS) {
+      let count = 0;
+      for (const st of scenario.statements) {
+        for (const t of st.targets) {
+          for (const list of Object.values(t.questionChoices ?? {})) {
+            count += 1;
+            expect(list.map((c) => c.grade).sort()).toEqual(['bad', 'best', 'ok']);
+          }
+        }
+      }
+      expect(count).toBe(4);
+    }
+  });
+
+  it('Lv2以上の特化カードはすべて inspireWhen を持ち、Lv1特化カードは持たない（初期手札）', () => {
+    for (const scenario of SCENARIOS) {
+      for (const card of scenario.caseCards) {
+        if (card.unlockLevel >= 2) {
+          expect(card.inspireWhen, `${card.id}`).toBeTruthy();
+        } else {
+          expect(card.inspireWhen, `${card.id}`).toBeUndefined();
+        }
+      }
+    }
+  });
+});

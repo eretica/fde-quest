@@ -1,0 +1,327 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { LEVEL_RULES, SCENARIOS_BY_ID } from '@/data';
+import { getLevelInfo } from '@/engine';
+import { useGameStore, useProgressStore } from '@/store';
+import { sfx } from '@/audio/sfx';
+import { bgm, type BgmMood } from '@/audio/bgm';
+import { TopBar } from '@/components/common';
+import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
+import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
+import { HearingScreen } from '@/components/hearing/HearingScreen';
+import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
+import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
+import { ResultScreen } from '@/components/result/ResultScreen';
+import { SoundRoomScreen } from '@/components/sound/SoundRoomScreen';
+import type { PlayerSettings } from '@/types';
+
+const TEXT_SPEED_ORDER: PlayerSettings['textSpeed'][] = [
+  'normal',
+  'fast',
+  'instant',
+];
+
+const BGM_STORAGE_KEY = 'fde-quest-bgm-enabled';
+
+function loadInitialBgmEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(BGM_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export default function App() {
+  const phase = useGameStore((s) => s.phase);
+  const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
+  const hearing = useGameStore((s) => s.hearing);
+  const lastOutcome = useGameStore((s) => s.lastOutcome);
+  const proposalPlacement = useGameStore((s) => s.proposalPlacement);
+  const objectionResults = useGameStore((s) => s.objectionResults);
+  const result = useGameStore((s) => s.result);
+  const returnToTitle = useGameStore((s) => s.returnToTitle);
+
+  const exp = useProgressStore((s) => s.exp);
+  const settings = useProgressStore((s) => s.settings);
+  const toggleMuted = useProgressStore((s) => s.toggleMuted);
+  const setTextSpeed = useProgressStore((s) => s.setTextSpeed);
+
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(loadInitialBgmEnabled);
+  const [showSoundRoom, setShowSoundRoom] = useState<boolean>(false);
+  const [previewMood, setPreviewMood] = useState<BgmMood | null>(null);
+
+  const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
+
+  // ゲーム状態に応じた3ムードBGM自動算出
+  const bgmMood: BgmMood = useMemo(() => {
+    if (phase === 'hearing' && hearing) {
+      if (
+        hearing.trust <= 35 ||
+        (lastOutcome?.feedbackTag === 'landmine_hit' && lastOutcome.trustDelta < 0) ||
+        lastOutcome?.feedbackTag === 'miss'
+      ) {
+        return 'bad';
+      }
+      if (hearing.trust >= 70 || hearing.comboStreak >= 1) {
+        return 'good';
+      }
+      return 'normal';
+    }
+
+    if (phase === 'proposal') {
+      const scenario = selectedScenarioId
+        ? SCENARIOS_BY_ID[selectedScenarioId]
+        : undefined;
+      if (scenario) {
+        const picked = new Set(
+          Object.values(proposalPlacement).filter((v): v is string => Boolean(v))
+        );
+        const hasSynergy = scenario.synergies.some((syn) =>
+          syn.requiredOptionIds.every((id) => picked.has(id))
+        );
+        if (hasSynergy) return 'good';
+      }
+      return 'normal';
+    }
+
+    if (phase === 'objection') {
+      const lastObj = objectionResults[objectionResults.length - 1];
+      if ((hearing && hearing.trust <= 35) || lastObj?.outcome === 'failed') {
+        return 'bad';
+      }
+      if (lastObj?.outcome === 'perfect') {
+        return 'good';
+      }
+      return 'normal';
+    }
+
+    if (phase === 'result' && result) {
+      if (result.rank === 'F' || result.triggeredBurnouts.length >= 2) {
+        return 'bad';
+      }
+      if (result.rank === 'S' || result.rank === 'A' || result.rank === 'B') {
+        return 'good';
+      }
+      return 'normal';
+    }
+
+    return 'normal';
+  }, [
+    phase,
+    hearing,
+    lastOutcome,
+    selectedScenarioId,
+    proposalPlacement,
+    objectionResults,
+    result,
+  ]);
+
+  const activeBgmMood: BgmMood =
+    showSoundRoom && previewMood ? previewMood : bgmMood;
+
+  const effectiveBgmOn = bgmEnabled && !settings.muted;
+
+  // ミュート設定を Web Audio SFX / BGM へ常時同期
+  useEffect(() => {
+    sfx.setMuted(settings.muted);
+    bgm.setEnabled(effectiveBgmOn);
+  }, [settings.muted, effectiveBgmOn]);
+
+  // BGMムードを同期
+  useEffect(() => {
+    bgm.setMood(activeBgmMood);
+  }, [activeBgmMood]);
+
+  // 最初のユーザー操作時にBGMを自動再生開始（ブラウザ自動再生ポリシー対策）
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFirstGesture = () => {
+      bgm.startIfEnabled();
+    };
+    window.addEventListener('pointerdown', handleFirstGesture, { once: true });
+    window.addEventListener('keydown', handleFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, []);
+
+  const handleToggleMute = () => {
+    const nextMuted = !settings.muted;
+    toggleMuted();
+    sfx.setMuted(nextMuted);
+    bgm.setEnabled(bgmEnabled && !nextMuted);
+    if (!nextMuted) {
+      sfx.playClick();
+      if (bgmEnabled) {
+        bgm.startIfEnabled();
+      }
+    }
+  };
+
+  const handleToggleBgm = () => {
+    const next = !bgmEnabled;
+    setBgmEnabled(next);
+    try {
+      window.localStorage.setItem(BGM_STORAGE_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
+    bgm.setEnabled(next && !settings.muted);
+    if (next && !settings.muted) {
+      sfx.playClick();
+      bgm.startIfEnabled();
+    } else if (!settings.muted) {
+      sfx.playClick();
+    }
+  };
+
+  const handleCycleTextSpeed = () => {
+    sfx.playClick();
+    const currentIdx = TEXT_SPEED_ORDER.indexOf(settings.textSpeed);
+    const nextSpeed =
+      TEXT_SPEED_ORDER[(currentIdx + 1) % TEXT_SPEED_ORDER.length] ?? 'normal';
+    setTextSpeed(nextSpeed);
+  };
+
+  const handleReturnTitle = () => {
+    sfx.playClick();
+    setShowSoundRoom(false);
+    setPreviewMood(null);
+    returnToTitle();
+  };
+
+  const handleToggleSoundRoom = () => {
+    sfx.playClick();
+    setShowSoundRoom((prev) => {
+      if (prev) setPreviewMood(null);
+      return !prev;
+    });
+  };
+
+  const handleSelectPreviewMood = (mood: BgmMood) => {
+    setPreviewMood(mood);
+    if (settings.muted) {
+      toggleMuted();
+      sfx.setMuted(false);
+    }
+    if (!bgmEnabled) {
+      setBgmEnabled(true);
+      try {
+        window.localStorage.setItem(BGM_STORAGE_KEY, 'true');
+      } catch {
+        // ignore storage errors
+      }
+    }
+    bgm.setEnabled(true);
+    bgm.setMood(mood);
+    bgm.startIfEnabled();
+  };
+
+  const handleStopBgmFromRoom = () => {
+    setBgmEnabled(false);
+    try {
+      window.localStorage.setItem(BGM_STORAGE_KEY, 'false');
+    } catch {
+      // ignore storage errors
+    }
+    bgm.setEnabled(false);
+  };
+
+  const isViewportLockedPhase =
+    !showSoundRoom &&
+    (phase === 'briefing' || phase === 'hearing' || phase === 'proposal');
+
+  const renderPhaseScreen = () => {
+    switch (phase) {
+      case 'title':
+        return <TitleBoardScreen />;
+      case 'briefing':
+        return <BriefingDeckScreen />;
+      case 'hearing':
+        return <HearingScreen />;
+      case 'proposal':
+        return <ProposalBuilderScreen />;
+      case 'objection':
+        return <ObjectionBattleScreen />;
+      case 'result':
+        return <ResultScreen />;
+      default:
+        return <TitleBoardScreen />;
+    }
+  };
+
+  return (
+    <div
+      className={`min-h-screen bg-whiteboard-grid text-ink flex flex-col ${
+        isViewportLockedPhase ? 'lg:h-dvh lg:overflow-hidden' : ''
+      }`}
+    >
+      <TopBar
+        level={levelInfo.level}
+        levelTitle={levelInfo.currentRule.title}
+        muted={settings.muted}
+        textSpeed={settings.textSpeed}
+        onToggleMute={handleToggleMute}
+        onCycleTextSpeed={handleCycleTextSpeed}
+        bgmEnabled={effectiveBgmOn}
+        bgmMood={activeBgmMood}
+        onToggleBgm={handleToggleBgm}
+        isSoundRoomOpen={showSoundRoom}
+        onToggleSoundRoom={handleToggleSoundRoom}
+        showReturn={showSoundRoom || phase !== 'title'}
+        onReturnTitle={
+          showSoundRoom
+            ? () => {
+                sfx.playClick();
+                setShowSoundRoom(false);
+                setPreviewMood(null);
+              }
+            : handleReturnTitle
+        }
+      />
+
+      <main
+        className={`flex-1 ${
+          isViewportLockedPhase
+            ? 'lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col'
+            : ''
+        }`}
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={showSoundRoom ? 'sound_room' : phase}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className={
+              isViewportLockedPhase
+                ? 'lg:h-full lg:min-h-0 lg:flex lg:flex-col'
+                : ''
+            }
+          >
+            {showSoundRoom ? (
+              <SoundRoomScreen
+                activeMood={activeBgmMood}
+                isPlaying={bgmEnabled}
+                muted={settings.muted}
+                onSelectMood={handleSelectPreviewMood}
+                onStopBgm={handleStopBgmFromRoom}
+                onToggleMute={handleToggleMute}
+                onClose={() => {
+                  sfx.playClick();
+                  setShowSoundRoom(false);
+                  setPreviewMood(null);
+                }}
+              />
+            ) : (
+              renderPhaseScreen()
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}

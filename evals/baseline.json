@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "calibrated": true,
+  "hashes": {
+    "scripts/llm-eval.sh": "a4ca9351475100c3976bca676fe172802b6eee05ab1aaa05f9188cda7e8f033d",
+    ".agents/skills/fde-case-authoring/SKILL.md": "9047d81eaabc1a2eb8f1e911db5100bd48c9d93e5c0260b241117317942872b4",
+    "evals/calibration/expected.json": "a3efb622e0580a0970881fcabc7d50a76ad19796115541a680c1fdbaf6324e56",
+    "evals/calibration/bad_card_mismatch/cards.ts": "2c722e5ee93d30c47e1ff04cf5a1915f4f67985f596c33451fd589e4d791074c",
+    "evals/calibration/bad_card_mismatch/scenario.ts": "dd53a18995c687abefde764ae07590afed8b6de3de847c7c8a23ea4615f176e6",
+    "evals/calibration/bad_meta_spoiler/cards.ts": "2c722e5ee93d30c47e1ff04cf5a1915f4f67985f596c33451fd589e4d791074c",
+    "evals/calibration/bad_meta_spoiler/scenario.ts": "111f983463762f55fed6d462f7699b55d962af6bb34f67407e2a7977c612d7c7",
+    "evals/calibration/bad_proposal_spoiler/cards.ts": "2c722e5ee93d30c47e1ff04cf5a1915f4f67985f596c33451fd589e4d791074c",
+    "evals/calibration/bad_proposal_spoiler/scenario.ts": "83a21f48b3f2e3788aa5ffe8d44cb6d656b10763cc8d07e75209278686db9e63",
+    "evals/calibration/good_baseline/cards.ts": "2c722e5ee93d30c47e1ff04cf5a1915f4f67985f596c33451fd589e4d791074c",
+    "evals/calibration/good_baseline/scenario.ts": "aecd6591ab8de55864adcd0a2f04e9648dd475430121bbda3fc54c5c2385487e"
+  },
+  "last_pass": {
+    "at": "2026-12-12T13:48:34.831Z",
+    "engine": "claude",
+    "runs": 1,
+    "fixtures": [
+      {
+        "fixture": "good_baseline",
+        "judge": "claude",
+        "class": "OK",
+        "observed": "PASS"
+      },
+      {
+        "fixture": "bad_card_mismatch",
+        "judge": "claude",
+        "class": "OK",
+        "observed": "FAIL"
+      },
+      {
+        "fixture": "bad_meta_spoiler",
+        "judge": "claude",
+        "class": "OK",
+        "observed": "FAIL"
+      },
+      {
+        "fixture": "bad_proposal_spoiler",
+        "judge": "claude",
+        "class": "OK",
+        "observed": "FAIL"
+      }
+    ]
+  }
+}

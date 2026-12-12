@@ -1,0 +1,1828 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_04_CARDS } from './cards';
+
+/**
+ * CASE-05（標準〜中級）
+ * 「全社DXでAI×RAGエコシステムをアジャイルに」— 横文字の霧を日本語に翻訳せよ
+ */
+export const CASE_04_SCENARIO: CaseScenario = {
+  id: 'case04_buzzword_corp',
+  stageNumber: 5,
+  title: '「全社DXでAI×RAGエコシステムをアジャイルに」',
+  subtitle: '横文字だらけの意識高い系商談 — バズワードを日本語に翻訳せよ！',
+  difficulty: 2,
+  recommendedLevel: 2,
+  brief: {
+    caseCode: 'CASE-05',
+    clientName: '株式会社ネクストビジョン（従業員340名）',
+    industry: '急成長IT・マーケティング事業会社',
+    senderName: '黒木 麗司',
+    senderTitle: '経営企画本部長',
+    emailSubject: '【ご相談】全社DXの一環でAI×RAGのエコシステムを構築したい',
+    emailBody:
+      'お世話になっております。ネクストビジョン経営企画の黒木です。弊社では全社DXの一環として、AI×RAGのエコシステムをアジャイルに立ち上げ、シームレスな業務変革とROI最大化にコミットしたいと考えております。まずは営業部門からスケーラブルに展開したく、構想スライドと営業企画のメモを共有いたしますので、一度アジェンダを擦り合わせさせてください！',
+    budgetHint: '未定（経営会議向けに調整中）',
+    deadlineHint: '来月末を目標（詳細は未定）',
+    meetingGoal:
+      '横文字の奥にある「本当は誰が何をしている作業なのか」を日本語に翻訳し、6週間で勝てる現実的MVPを提案せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c4_pre_slide_dx',
+        title: '経営企画部：次世代DXエコシステム構想スライド（抜粋）',
+        docType: 'slide',
+        summary:
+          '黒木本部長が経営会議向けに作成した構想スライドの抜粋。キーワードは並んでいるが、対象業務や数値目標の記載はない。',
+        bullets: [
+          '全社DXを加速する「次世代エコシステム」の構築',
+          'AI×RAG×AIエージェントによるシームレスな業務変革',
+          'アジャイル型PoCで素早く価値検証し、スケーラブルに全社展開',
+          'ガバナンスを効かせつつ、各部門がオーナーシップを持って推進',
+          '経営企画がROI最大化にコミット',
+        ],
+      },
+      {
+        id: 'c4_pre_memo_sales',
+        title: '初回打ち合わせメモ（営業企画より）',
+        docType: 'memo',
+        summary:
+          '営業企画の水野さんが、初回の社内打ち合わせでまとめた現場の状況メモ。',
+        bullets: [
+          '営業現場の残業が、ここ数ヶ月で目に見えて増えている',
+          '社内の情報は Slack / Notion / Googleドライブ の3つに分かれて使われている',
+          '経営企画の構想の詳細は未確認だが、営業現場の一番の負担は把握している',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c4_kuroki',
+      name: '黒木 麗司',
+      title: '経営企画本部長',
+      role: 'sponsor',
+      avatarSeed: 'kuroki-strategy',
+      accentColor: '#8b5cf6',
+      personality:
+        '横文字を連発して場を主導するが、実は中身をほとんど理解していない。突っ込まれると話を大きくして誤魔化しがち。',
+    },
+    {
+      id: 'c4_mizuno',
+      name: '水野 沙織',
+      title: '営業企画マネージャー',
+      role: 'field',
+      avatarSeed: 'mizuno-sales-plan',
+      accentColor: '#0d9488',
+      personality:
+        '営業現場の泥臭い実態を一番よく知る実務派。本部長の前では遠慮がちだが、具体的に聞かれると率直に答えてくれる。',
+    },
+    {
+      id: 'c4_saeki',
+      name: '佐伯 誠',
+      title: 'CTO / 開発責任者',
+      role: 'it',
+      avatarSeed: 'saeki-cto',
+      accentColor: '#0284c7',
+      personality:
+        '現実主義のエンジニア。バズワードには冷ややかで、過去に「アジャイル」を言い訳にした丸投げで痛い目に遭っている。',
+    },
+    {
+      id: 'c4_kiryu',
+      name: '桐生 隆一',
+      title: '代表取締役社長',
+      role: 'executive',
+      avatarSeed: 'kiryu-president',
+      accentColor: '#ef4444',
+      personality:
+        '最終決裁者。ROIと成果にシビアで、横文字の羅列や掛け声には一切ごまかされない。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_04_CARDS,
+  maxAp: 9,
+  initialTrust: 55,
+  maxTrust: 100,
+  baseExpReward: 160,
+  panels: [
+    {
+      id: 'c4_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '「エコシステム構築」が指している本当の中身',
+      hintText: '営業の日報まわりで、誰かが毎晩なにかを手作業でやっているらしい…',
+      title: '真因は営業が毎晩30分かける「Slack報告→スプレッドシート→日報」の手動コピペ転記',
+      summary:
+        '「エコシステム」と呼ばれていたものの正体は、営業担当がSlackに書いた報告を、毎晩スプレッドシートへ、さらに日報へ手作業でコピペ転記している泥臭い単純作業（1人あたり約30分）。',
+      proposalExcerpt: '真因：営業の報告・日報の手動コピペ転記（1人毎晩30分）の自動化',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '「エコシステム」の正体が、営業がSlack報告をスプレッドシートと日報へ毎晩30分かけて手作業で転記している作業だと特定した。',
+        hintCriteria:
+          'エコシステムの具体的な中身や、誰がどの作業をしているかを平易な言葉で質問した。',
+        forbiddenSpoiler:
+          '黒木本部長は自分から「手動コピペ」とは言わず、「業務がシームレスに繋がる感じ」などと曖昧に答える。水野マネージャーは具体的に聞かれて初めて実態を話す。',
+        sampleGoodQuestions: [
+          'エコシステムを普通の日本語で言い換えると、誰がどの画面で何をしている作業ですか？',
+          '営業の方の1日の終わりに、どんな作業をしているか順番に教えてください。',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '現場が本当に減らしたい負担と、測れる成果',
+      hintText: '残業の原因は夜の事務作業らしく、どれだけ減らせば成功かは決まっていなさそう…',
+      title: '成功指標は「営業30名の日報・転記作業を1日30分→5分へ短縮（月375時間削減）」',
+      summary:
+        '営業30名が1人あたり毎晩30分を日報まわりの作業に使っている。これを5分へ短縮できれば、毎晩作業する前提の月30日換算（30名×25分×30日）で月375時間を削減でき、残業増の主因を直接減らせる。',
+      proposalExcerpt: '検証KPI：営業の日報・転記作業 1日30分→5分（全体で月375時間削減）',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '対象は営業30名で、日報まわりの作業を1日30分から5分に短縮することが成功指標（月375時間削減）であると具体数値で確認した。',
+        hintCriteria: '営業の残業が増えている理由や、現場の負担感の背景を質問した。',
+        forbiddenSpoiler:
+          '「30名・30分→5分・月375時間」という具体数値は、人数や時間を聞かれるまで水野マネージャーは出さない。',
+        sampleGoodQuestions: [
+          '残業が増えているとのことですが、何人が1日あたり何分くらい増えていますか？',
+          'どのくらい減れば現場にとって成功と言えますか？',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_rag_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「AI×RAGエージェント」を載せる土台の実態',
+      hintText: '資料の置き場がバラバラで、AIに読ませる以前の問題が潜んでいそうだ…',
+      title: '地雷：資料がSlack・Notion・個人ドライブに散在し最新版すら不明（AIに読ませる以前の問題）',
+      summary:
+        '社内資料がSlack・Notion・個人のGoogleドライブに散らばり、どれが最新版かも誰も把握していない。Slackの報告スレッドも訂正返信や二重投稿が多く、どれを正本・確定版とするかのルールがない。AIエージェントやRAGを載せる以前の問題で、まず資料の置き場と最新版のルールを整える必要がある。営業の現場の実態（P-01）を押さえれば、「自動転記＋情報の1箇所集約」で課題の大半が解けるという見立ても立てられる。',
+      proposalExcerpt: '技術方針：AIエージェントは見送り、自動転記＋資料の1箇所集約から着手',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '資料がSlack・Notion・個人ドライブに散在し最新版が不明であること、そのためRAG/AIエージェントより自動転記＋1箇所集約が先だと合意した。',
+        hintCriteria: 'AI×RAGで読ませる資料がどこにどれだけあるかを質問した。',
+        forbiddenSpoiler:
+          '黒木本部長は「社内のナレッジをAIが全部読んでくれる」と思い込んでいる。散在と最新版不明は、資料の置き場を具体的に聞かれるまで出さない。',
+        sampleGoodQuestions: [
+          'RAGで読ませたい資料は、いまどのツールのどこに置かれていますか？ 最新版は誰が分かりますか？',
+          'AIエージェントを入れる前に、転記の自動化と資料の一本化だけで足りませんか？',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_agile_mine',
+      code: 'LM-02',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「アジャイルにPoC」の本当の進め方',
+      hintText: '「アジャイル」と言っているが、何をどこまで作るかは決まっていない気配…',
+      title: '地雷：「アジャイル」の実態は仕様もゴールも未定で「何かすごいデモ」を来月末までに出す丸投げ',
+      summary:
+        '「アジャイルにPoC」と言いながら、仕様も完了条件もゴールも決めておらず、「来月末までに何かすごいデモを出してほしい」という丸投げ状態。決めないまま走るとスコープが膨らみ続け、炎上が確定する。',
+      proposalExcerpt: '進め方：完了条件とスコープを先に合意してから短サイクルで開発',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          'アジャイルと言いつつ仕様・完了条件・ゴールが未定で、「何かすごいデモ」を求める丸投げ状態であり、先にスコープ合意が必要だと確認した。',
+        hintCriteria: 'アジャイルで進める際の完了条件や仕様の決め方について質問した。',
+        forbiddenSpoiler:
+          '黒木本部長は「アジャイルだから柔軟に」と繰り返し、完了条件を聞かれるまで丸投げの事実は認めない。佐伯CTOは問われて初めて率直に答える。',
+        sampleGoodQuestions: [
+          'どうなればPoC完了と言えますか？ 仕様とゴールは誰がいつ決めますか？',
+          '来月末のデモで、誰に何を見せれば成功ですか？',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_roi_mine',
+      code: 'LM-03',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「ROI最大化にコミット」の中身',
+      hintText: '誰が何を達成すれば成功なのか、測り方は決まっていないらしい…',
+      title: '地雷：ROIの算出根拠も測定基準もゼロ。本部長が欲しいのは「AI導入済み」の実績だけ',
+      summary:
+        '「ROI最大化にコミット」と言いながら、効果の算出式も測定基準も存在しない。本部長は経営会議で「AIを導入した実績」を示したいだけで、現場に定着して使われ続けるかは見ていない。',
+      proposalExcerpt: '成果設計：削減時間×人件費でROIを算出し、測定方法を事前合意',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          'ROIの算出根拠も測定基準も存在せず、本部長の本音が経営会議向けの導入実績づくりであることを引き出した。',
+        hintCriteria: 'ROIをどう計算するか、または経営会議で何を報告する予定かを質問した。',
+        forbiddenSpoiler:
+          '信頼関係ができる前は、黒木本部長も周囲も「ROIはしっかり見ています」と建前で返す。信頼を築いた上で聞かれて初めて本音が出る。',
+        sampleGoodQuestions: [
+          'ROIは何をどう測って、いくらの効果が出たら成功と呼びますか？',
+          '経営会議では、結果として何を報告される予定でしょうか？',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_budget',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '初期検証の予算・期間・対象範囲',
+      hintText: '来月末が目標らしいが、予算と対象人数はまだ誰も口にしていない…',
+      title: '制約：初期検証は6週間・予算250万円・まず営業1チーム（10名）限定',
+      summary:
+        '桐生社長が承認した初期検証の枠は、期間6週間・予算250万円で、まず営業1チーム（10名）に限定する。全社展開や大規模な基盤整備はこの枠では不可能。',
+      proposalExcerpt: '制約遵守：6週間・250万円・営業1チーム（10名）で効果を実証',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          '初期検証が6週間・250万円・営業1チーム（10名）限定であることを確認した。',
+        hintCriteria: '期限か予算のどちらか一方、または対象範囲について質問した。',
+        forbiddenSpoiler:
+          '「6週間・250万円・10名」は、予算と期限を明確に聞かれるまで出さず、「来月末を目標に」とぼかす。',
+        sampleGoodQuestions: [
+          '来月末までの期間と、初期検証で使えるご予算の上限を教えてください。',
+          '最初に試す対象は何名くらいを想定されていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c4_p_breakthrough',
+      code: 'BT-01',
+      category: 'breakthrough',
+      severity: 'bonus',
+      fogTitle: '全員が納得できる「最初の一歩」',
+      hintText: '横文字を使わずに言い直せば、全員が合意できる小さな約束が見えるはず…',
+      title: '突破口：横文字を排した日本語合意「営業1チームのSlack報告→スプレッドシート→日報の自動転記」',
+      summary:
+        '営業1チーム（10名）のSlack報告を、スプレッドシートと日報へ自動転記する最小MVP。確認済みの10名×25分短縮×月30日換算で月125時間の削減を、6週間・250万円の枠で検証することで、現場・CTO・社長・本部長の全員が同じ言葉で合意できる。',
+      proposalExcerpt: 'MVP合意：営業1チームのSlack報告→スプレッドシート→日報を自動転記し、月125時間削減（10名×25分×30日）を6週間で検証',
+      comboGroup: 'breakthrough',
+      aiCriteria: {
+        discoveryCriteria:
+          '横文字を使わず、営業1チームのSlack報告→スプレッドシート→日報の自動転記を、6週間・250万円・月125時間削減（10名×25分×30日）の最小MVPとして提案し合意した。',
+        hintCriteria: '全社展開ではなく、小さく測れる最初の約束から始める方向性に触れた。',
+        forbiddenSpoiler:
+          'プレイヤーが事実を踏まえて日本語MVPを提案するまで、黒木本部長は「次世代エコシステム」の看板に固執している。',
+        sampleGoodQuestions: [
+          '横文字を抜いて言い直すと、営業1チームの日報作業を自動化して6週間で測る、という約束で全員合意できませんか？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c4_s1',
+      speakerId: 'c4_kuroki',
+      topicLabel: '① 全社DX構想',
+      text: 'まずは全社DXの第一歩として、AI×RAGのエコシステムをシームレスに構築したいんです。営業部門から、アジェンダ通りスピーディーに進めましょう！',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c4_t1',
+          phrase: 'エコシステム',
+          panelId: 'c4_p_root',
+          effectiveCardIds: ['c04_translate_buzzword'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c04_translate_buzzword: [
+              {
+                id: 'c4_t1_c04_translate_buzzword_best',
+                utterance:
+                  '『エコシステム』を、営業の方が1日の終わりにやっている作業に置き換えると、どんな作業になりますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：相手の言葉を否定せず『エコシステム』を拾い、「誰が・いつ・何をする作業か」に置き換えてもらう翻訳質問です。横文字を責めずに具体化を頼めるので、相手は恥をかかずに実態へ話を進められます。',
+              },
+              {
+                id: 'c4_t1_c04_translate_buzzword_ok',
+                utterance:
+                  'エコシステムというのは、もう少し分かりやすく言うと、どういうことを指しているのでしょうか？ 教えてください。',
+                grade: 'ok',
+                dialogueOverride:
+                  '分かりやすく、ですか…。営業の仕事が全部つながって、自動で回っていくイメージですね。細かい作業の中身までは、私もまだ整理できていなくて。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：丁寧ですが「何を分かりやすくするのか」が曖昧で、抽象的な言い換えで返されました。「誰が・どの作業か」まで枠を示して、「営業の方が1日の終わりにやっている作業に置き換えると？」と聞くとベストです。',
+              },
+              {
+                id: 'c4_t1_c04_translate_buzzword_bad',
+                utterance:
+                  'エコシステムって、結局ただの流行り言葉ですよね？ 普通の言葉で何を作るのか言ってもらえますか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '流行り言葉、ですか…。全社の構想として真剣に考えているんです。そう決めつけられると、これ以上お話しする気が失せてしまいますね。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  'NGの理由：「ただの流行り言葉」と構想そのものを否定したため、本部長には自分の考えを馬鹿にされたと聞こえました。翻訳を頼むときは、相手の言葉を一度受け止め、「置き換えるとどうなりますか？」と教えを乞う形にしましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c04_translate_buzzword: {
+              playerQuestion:
+                'エコシステムというのは、具体的に誰がどのツールで何をしている作業のことでしょう？ 横文字を使わずに教えていただけますか？',
+              dialogue:
+                'えっ、日本語に…ですか。ええと、営業の仕事がいろいろ繋がって、自動で回っていく感じというか…。すみません、細かい中身は営業企画の水野の方が詳しいので、聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s4'],
+              feedbackTag: 'partial',
+              cutInText: '横文字の霧が晴れた！',
+              coachingFeedback:
+                '良い翻訳の一手！本部長は言い換えに詰まり、現場を知る水野さんの追加証言④が出現しました。次は追加証言に「横文字を日本語に翻訳」か「数字・頻度を聞く」を当てて真因を確定しよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                'エコシステムを構築とのことですが、いま何人の方が、どんな作業に、どのくらい時間をかけているのでしょうか？',
+              dialogue:
+                'えーと、数字はこれからなのですが…営業の残業が増えている、とは聞いています。ただ原因まではまだ把握できていなくて。詳しくは水野から話してもらった方が早いですね。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '数字を聞いて「残業が増えているが原因は本部長も把握していない」という輪郭を掴めました。現場を知る水野さんが鍵なので、追加証言④で「横文字を日本語に翻訳」を当てて確定させよう。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                'まず、予算と期限を教えていただけますか？ 何をするかはその後で結構です。',
+              dialogue:
+                'えっ、まだ何を作るかも固まっていない段階でお金の話ですか？ 先に構想を理解していただきたいのですが…。',
+              expression: 'guarded',
+              trustDelta: -10,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：相手が構想を語り始めた直後に予算を切り出し、話を聞く前から値踏みする印象を与えました。まず「横文字を日本語に翻訳」で中身を聞き、課題が見えてから予算と期限を確認しよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                'その『エコシステム』で、一番達成したい事業上のゴールは何でしょうか？',
+              dialogue:
+                '一番は営業の生産性を上げて、売上につなげることです。ただ、そのためにどこを変えるかは、これから整理していきたいと思っていまして…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！事業ゴールの方向性は見えてきました。さらに確定させるには『横文字を日本語に翻訳』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: 'エコシステム構築という点について、別の観点から確認させてください。',
+              dialogue:
+                'そうですね、エコシステムは全社で繋がることが大事で…ええと、ちょっと質問の意図が分かりかねます。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：バズワードの中身が不明なまま別の切り口を当てても、掛け声で返されて終わります。代わりに「横文字を日本語に翻訳」か「数字・頻度を聞く」で、誰が何をする作業かを聞こう。',
+            },
+          },
+          chainReactions: {
+            c04_translate_buzzword: {
+              playerQuestion:
+                '水野さん、エコシステムを普通の日本語に言い直すと、営業の方が毎日やっている作業は何になりますか？',
+              speakerId: 'c4_mizuno',
+              dialogue:
+                '私が把握している現場の一番の負担は、営業が毎晩30分かけて、Slackの報告をスプレッドシートと日報へコピペしている作業です。構想の『エコシステム』がそこを指すかは確認できていませんが、少なくともここを楽にしたいと思っています。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因を日本語に翻訳！',
+              coachingFeedback:
+                '完璧な翻訳チェイン！横文字を「誰が何をする作業か」に分解して、営業の毎晩の手動コピペ転記という泥臭い真因（P-01）を確定しました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '翻訳チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。エコシステムが具体的に何の作業を指すのかは、まだ現場の言葉では聞けていない。営業の残業が増えていることと、現場に詳しい水野さんに確認するのが次の一手、という認識で合っていますか？',
+              speakerId: 'c4_mizuno',
+              dialogue:
+                'はい、そうだと思います。実際の中身は私の方から、このあと具体的にお話しします。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '本部長の言葉からは、エコシステムの正体はまだ確定できません。要約で作業内容を言い当てず、聞けた範囲（中身は現場の水野さんが知っている）に絞れたのは良い判断です。追加証言④に「横文字を日本語に翻訳」を当てて真因を確定しましょう。',
+            },
+          },
+        },
+        {
+          id: 'c4_t2',
+          phrase: 'AI×RAG',
+          panelId: 'c4_p_rag_mine',
+          effectiveCardIds: ['c04_tool_scatter', 'c04_ai_necessity'],
+          partialCardIds: ['c04_translate_buzzword', 'card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c4_p_root'],
+          },
+          unsafeReactions: {
+            c04_ai_necessity: {
+              playerQuestion:
+                'そもそもAI×RAGなんて、本当に必要なんでしょうか？',
+              dialogue:
+                'はあ！？ AIを入れたいから御社に相談しているのに、まだ現場の話も聞かずに「必要ない」ですか！ 話になりませんね！',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '早すぎるツッコミ！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：現場で何が起きているか（P-01）をまだ確定できていないまま「AI不要論」を切り出し、ただの否定と受け取られました。まず「横文字を日本語に翻訳」で実態を掴み、根拠を握ってから切り込もう。',
+            },
+          },
+          reactions: {
+            c04_ai_necessity: {
+              playerQuestion:
+                '営業の方が毎晩手作業で転記しているだけなら、AIエージェントを入れる前に、自動転記と情報の一本化で大半は解決しませんか？ 本当にRAGまで必要でしょうか？',
+              speakerId: 'c4_saeki',
+              dialogue:
+                '本部長、私から補足してもよろしいでしょうか。実は資料はSlack・Notion・個人ドライブに分かれていて、最新版がどれかも定まっていません。AIエージェントの前に、転記の自動化と資料の集約を先にやる余地は大きいと思います。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s5'],
+              feedbackTag: 'partial',
+              cutInText: 'バズワード空洞化の気配！',
+              coachingFeedback:
+                '現場実態（P-01）を根拠に「そのAIは本当に要るのか」と切り込み、CTOから資料の散在という本音の輪郭を引き出しました。否定ではなく軽い解決策の提案として語れたのが良い点です。次は追加証言⑤で「社内ツール散在・最新情報確認」か「整理・合意形成」を当てて、資料の実態を確定しよう。',
+            },
+            c04_tool_scatter: {
+              playerQuestion:
+                'AI×RAGで読ませたい社内の資料は、いまどのツールのどこに置かれていて、最新版はどれか把握できていますか？',
+              speakerId: 'c4_mizuno',
+              dialogue:
+                'それは…Slackと、Notionと、個人のGoogleドライブに分かれていて、正直どれが最新かは人によって違うんです。詳しいことはCTOの佐伯から話してもらった方がいいかもしれません。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s5'],
+              feedbackTag: 'partial',
+              cutInText: '散在の気配！',
+              coachingFeedback:
+                '良い一歩！資料の散在という違和感が見え、CTOの追加証言⑤が出現しました。次は追加証言に同じカードか「それ、本当にAIエージェント要る？」を当てて地雷を確定しよう。',
+            },
+            c04_translate_buzzword: {
+              playerQuestion:
+                'RAGというのは、具体的にどの資料をAIに読ませて、誰が何を調べるための仕組みなのでしょうか？',
+              dialogue:
+                'RAGは、社内の資料をAIが検索して答えてくれる仕組み…ですよね。どの資料を読ませるかは、あの、佐伯に確認した方がよさそうです。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '本部長が「読ませる資料」を把握していない輪郭が見えました。次は「社内ツール散在・最新情報確認」か「それ、本当にAIエージェント要る？」で確定しよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'RAGで検索したい資料は、全部で何種類・何件くらいあって、どこに保存されていますか？',
+              dialogue:
+                '件数ですか…。社内の資料なら全部、というイメージでして、正確な数は把握していません。保存先は佐伯の方が詳しいはずです。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c4_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「全部」という曖昧さを引き出せましたが、まだ実態は不明です。追加証言⑤で「社内ツール散在・最新情報確認」を当てて、資料の置き場の実態を確かめよう。',
+            },
+            default_miss: {
+              playerQuestion: 'AI×RAGの構想について、別の観点で確認してもよろしいですか？',
+              dialogue:
+                'RAGもAIエージェントも今のトレンドですから、方向性としては間違っていないと思うのですが…。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：AI×RAGという看板に別の切り口を当てても、流行を理由に返されます。代わりに「社内ツール散在・最新情報確認」で、AIに読ませる資料の実態を聞こう。',
+            },
+          },
+          chainReactions: {
+            c04_tool_scatter: {
+              playerQuestion:
+                '佐伯さん、資料の置き場が分かれているとのことですが、最新版を誰が管理しているのか教えてください。',
+              speakerId: 'c4_saeki',
+              dialogue:
+                '管理者は決まっていません。Slackの過去ログ、Notionの古いページ、個人ドライブの下書きが混ざっていて、AIに読ませても古い情報を答えるだけです。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '散在地雷を確定！',
+              coachingFeedback:
+                '完璧な「所在確認→最新版確認」チェイン！AI以前に資料の土台が崩れているという地雷（LM-01）を確定し、AP返却と信頼ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '資料実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。資料はSlack・Notion・個人ドライブに分かれていて、どれが最新版かも決まっていない、という理解で合っていますか？ どう整えるかは、このあと相談させてください。',
+              speakerId: 'c4_saeki',
+              dialogue:
+                'その通りです。置き場が分かれていて、最新版を決めるルールもありません。言葉にしてもらえて助かりました。対応の進め方は、また別に相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '聞けた範囲（資料の散在と最新版不明）に絞って言語化し、散在地雷（LM-01）を確定できました。自動転記や集約といった解決の進め方は、営業の現場の実態（P-01）を押さえてから別に合意しましょう。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c4_s2',
+      speakerId: 'c4_kuroki',
+      topicLabel: '② 進め方と成果',
+      text: '進め方はアジャイルでPoCから入って、来月末までにインパクトのあるデモを見たいです。KGIはもちろん、ROI最大化にコミットしますよ！',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c4_t3',
+          phrase: 'アジャイルでPoCから',
+          panelId: 'c4_p_agile_mine',
+          effectiveCardIds: ['c04_agile_scope'],
+          partialCardIds: ['c04_translate_buzzword', 'card_concrete'],
+          questionChoices: {
+            c04_agile_scope: [
+              {
+                id: 'c4_t3_c04_agile_scope_best',
+                utterance:
+                  '来月末のデモで『ここまでできたら完了』と言える状態は、誰がいつ決める想定ですか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：「完了の状態」「決める人」「決める時期」の3点を、責めずに1文で確認しています。アジャイルを否定せず、柔軟さの前提となる合意だけを求めているので、現場の本音が出やすい聞き方です。',
+              },
+              {
+                id: 'c4_t3_c04_agile_scope_ok',
+                utterance:
+                  'アジャイルで進める場合でも、ゴールの置き方は大事かと思いますが、いかがでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'ゴール、ですね。おっしゃる通り大事だとは思います。来月末にデモを見せる、という点は決まっているんですが、それ以上はこの場では何とも…。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：一般論として同意を求める形なので、「大事ですよね」で返されて具体的な事実が出ませんでした。「誰が・いつ・何をもって完了とするか」を名指しで聞くとベストです。',
+              },
+              {
+                id: 'c4_t3_c04_agile_scope_bad',
+                utterance:
+                  'アジャイルを理由に仕様を決めないのは丸投げですよね？ 完了条件を先に決めてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  '丸投げとまでは…。私も決めたい気持ちはあるんですが、本部長の前でそう断定されると、答えにくいです。進め方の話は、いったん持ち帰らせてください。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'NGの理由：「丸投げ」と結論を先に突きつけ、要求の形で迫ったため、同席する本部長への批判と受け取られて相手は防御に回りました。事実を断定せず、「完了条件は誰がいつ決める想定ですか？」と質問の形にしましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c04_agile_scope: {
+              playerQuestion:
+                'アジャイルで進めるにしても、どうなればPoC完了で、仕様とゴールは誰がいつ決めるのか、先に合意させてもらえますか？',
+              speakerId: 'c4_saeki',
+              dialogue:
+                'はっきり言いますと、完了条件も仕様もゴールも決まっていません。「来月末までに何かすごいデモを出してほしい」と言われているだけで、アジャイルと言えば許されると思っている節がありまして…。',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'アジャイル丸投げを暴いた！',
+              coachingFeedback:
+                '見事です！「アジャイル」の中身を完了条件で確認し、仕様もゴールも決めない丸投げ状態という炎上地雷（LM-02）を確定しました。スコープ合意の必要性を示す決定的な根拠になります。',
+            },
+            c04_translate_buzzword: {
+              playerQuestion:
+                'アジャイルでPoCというのは、具体的にどんな順番で、何をいつまでに作るという意味でしょうか？',
+              dialogue:
+                'つまり、柔軟に走りながら素早く形にして、直していく進め方ですね。細かいことは決めず、まず動くものを見たいんです。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「細かいことは決めず」という危うい輪郭を引き出せました。次は「アジャイルの完了条件・スコープ確認」か「整理・合意形成」で、決まっていない事実を確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'PoCで作るものの範囲と、完了とみなす基準を、具体的に教えていただけますか？',
+              dialogue:
+                '範囲と基準ですか…。それはアジャイルなので、走りながら決めていく想定でして。まず来月末にデモを見たい、というところだけは決まっています。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「走りながら決める」という輪郭が見えました。ここで「整理・合意形成」を当てるか、完了条件を直接確認して、決まっていない事実を確定させよう。',
+            },
+            default_miss: {
+              playerQuestion: 'アジャイルでの進め方について、別の観点から確認させてください。',
+              dialogue:
+                'アジャイルは変化に強い進め方ですから、あまり最初から固めすぎない方がいいと思っているんですよ。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：アジャイルという言葉に別の切り口を当てると、「柔軟性が大事」という建前で返されます。代わりに「アジャイルの完了条件・スコープ確認」で、何をもって完了かを確認しよう。',
+            },
+          },
+          chainReactions: {
+            c04_agile_scope: {
+              playerQuestion:
+                '走りながら決めるにしても、完了条件と対象範囲を先に決めないと、デモが終わらず膨らみ続けませんか？ 誰がいつ決めますか？',
+              speakerId: 'c4_saeki',
+              dialogue:
+                'おっしゃる通りです。実は「来月末までに何かすごいデモを」としか言われておらず、終わりがありません。仕様もゴールも未定のまま走ったら、スコープが膨らんで炎上確定です。先に決めましょう。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'スコープ合意チェイン！',
+              coachingFeedback:
+                '完璧な「輪郭→完了条件確認」チェイン！アジャイルの誤解を解き、スコープ合意の必要性を言語化しながらAP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '完了条件チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。アジャイルと言いつつ、完了条件や範囲は走りながら決める想定で、来月末にデモを見ることだけが決まっている、という理解で合っていますか？',
+              speakerId: 'c4_saeki',
+              dialogue:
+                '…その通りです。仕様もゴールもまだ誰も決めていません。ようやく言葉にしてもらえました。これを決めないと、必ず揉めます。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '丸投げを言語化！',
+              coachingFeedback:
+                '聞けた「走りながら決める」という輪郭を言語化し、CTOから「仕様もゴールも未定」という事実を引き出して確定できました。耳の痛い事実ほど、言葉にして全員で共有するのがFDEの役割です。',
+            },
+          },
+        },
+        {
+          id: 'c4_t4',
+          phrase: 'ROI最大化にコミット',
+          panelId: 'c4_p_roi_mine',
+          effectiveCardIds: ['c04_roi_formula'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          questionChoices: {
+            c04_roi_formula: [
+              {
+                id: 'c4_t4_c04_roi_formula_best',
+                utterance:
+                  '経営会議でROIをどんな数字で報告されるか、その測り方も含めて一緒に整理させてください。',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：「報告する数字」と「測り方」をセットで、「一緒に整理」と協働の姿勢で尋ねています。算出式の有無を詰問せず、本部長が守りたい経営会議での立場に寄り添ったまま根拠の確認へ進めます。',
+              },
+              {
+                id: 'c4_t4_c04_roi_formula_ok',
+                utterance:
+                  '今回のROIについて、どのくらいの効果を見込んでいらっしゃるのか、まず金額感だけでも教えていただけますか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'そうですね、しっかり効果が出るものと見込んでいます。ただ、具体的な金額や測り方となると、まだこれから詰めるところもありまして…。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -3,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：見込み額だけを聞いたため、「効果が出ると見込む」という建前で返されました。「どう測るか」と「何の場で報告するか」を添えて、計算式づくりを一緒に進める形にするとベストです。',
+              },
+              {
+                id: 'c4_t4_c04_roi_formula_bad',
+                utterance:
+                  'ROIをコミットすると言う以上、算出根拠はもちろんお持ちですよね？ 先に見せてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  'もちろんと言いたいところですが、そこまで詰められると…。ここで根拠を出せと言われても困ります。今日は構想の話をする場だと思っていたのですが。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -14,
+                coachingFeedback:
+                  'NGの理由：「持っていて当然」という前提で根拠の提示を迫り、同席者の前で追い込む形になりました。相手の立場では面子を潰されたと感じます。「一緒に整理させてください」と協働の姿勢で、報告したい数字から聞きましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c04_roi_formula: {
+              playerQuestion:
+                'ROIを最大化とのことですが、何をどう測って、いくらの効果が出たら成功と言えるのか、計算式を一緒に整理させてください。',
+              speakerId: 'c4_saeki',
+              dialogue:
+                '本部長、私から補足させてください。ROIの算出式も測定基準も、いまはゼロです。経営会議で「AI導入済み」と言える実績が必要、というのが正直なところで、現場に定着するかまでは見られていないんです。',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'ROI空洞化を暴いた！',
+              coachingFeedback:
+                '信頼を築いた上での絶妙な一手！算出根拠ゼロと「導入実績」目的という本音（LM-03）を引き出しました。ただし本音はCTOの口から出ており、本部長の前で暴露する形になった点には注意。次は誰も否定せず、計算式を一緒に作る姿勢で本部長を巻き込みましょう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                'ROI最大化に力を入れる背景として、今期どんな成果を誰にどう示す必要があるのでしょうか？',
+              dialogue:
+                '次の経営会議で「AIは何をやっているのか」と聞かれる予定でして…そこで何か実績としてお見せできればと考えています。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '経営会議向けの「実績づくり」という動機の輪郭を掴めました。関係を築いたうえで「ROI・成果指標の計算根拠確認」を当て、算出根拠の有無を一緒に確認して確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'ROIを金額にすると、何円の効果を見込んでいて、どう測る予定でしょうか？',
+              dialogue:
+                'あ、数字ですか…。そこはこれから詰めていくところでして、まずは導入することが重要かと…。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「数字はこれから」という空洞の輪郭が見えました。信頼を高めてから「ROI・成果指標の計算根拠確認」で、算出式と本音を確定させよう。',
+            },
+            default_miss: {
+              playerQuestion: 'ROIについて、別の観点から確認させてください。',
+              dialogue:
+                'ROIはもちろん重視していますよ。そこは私が責任を持ってコミットしますので、ご心配なく。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「コミットします」という掛け声に別の切り口を当てても、建前しか返りません。もう少し信頼を築いてから「ROI・成果指標の計算根拠確認」を使うか、「目的とゴールは？」で背景を探ろう。',
+            },
+          },
+          chainReactions: {
+            c04_roi_formula: {
+              playerQuestion:
+                '経営会議で報告する成果と、現場が使い続けるかの両方を測れるよう、ROIの計算式と測定基準を一緒に決めませんか？',
+              speakerId: 'c4_saeki',
+              dialogue:
+                '正直に言うと、現時点でROIの算出式も測定基準もありません。今のままでは「導入しました」で終わって、現場が使わなくなっても誰も気づきません。ぜひ、計算式と測定基準を先に一緒に決めましょう。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '成果指標チェイン！',
+              coachingFeedback:
+                '「背景→算出根拠」と掘り下げ、現時点で算出式も測定基準もないという事実と、導入実績目的という本音を確定しました。既存の状態確認と今後の合意を区別して聞けたのが良い点です。AP返却と信頼ボーナスも獲得！',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '成果設計チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。ここまでのお話では、成果をどう測るかの数字はこれから決める、という理解で合っていますか？',
+              speakerId: 'c4_kuroki',
+              dialogue:
+                'ええ、そこはおっしゃる通りです。数字の詰めは、これからでして…。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '現状を言語化！',
+              coachingFeedback:
+                '実際に聞けた「数字はこれから」という範囲に絞って整理できました。ただ、なぜ数字が決まっていないのかという背景は、まだ聞けていません。聞けていない本音を推測で言い切らず、信頼を積み上げたうえで「ROI・成果指標の計算根拠確認」を使い、算出式を一緒に決める姿勢で確かめよう。',
+            },
+          },
+        },
+        {
+          id: 'c4_t5',
+          phrase: '来月末まで',
+          panelId: 'c4_p_budget',
+          effectiveCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '来月末までの正確な期間と、初期検証で使えるご予算の上限を教えてください。',
+              speakerId: 'c4_kiryu',
+              dialogue:
+                '初期検証は6週間、予算は250万円までだ。結果が出なければ先には進まん。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '期間と予算が見えた！',
+              coachingFeedback:
+                '社長自らの「6週間・250万円」という期間と予算を握れました。対象範囲（何名で試すか）はまだ聞けていないので、続けて対象範囲を確認し、この枠で勝つMVPを組み立てる土台にしよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '来月末を目標にされている背景には、何か社内の予定があるのでしょうか？',
+              dialogue:
+                '経営会議のタイミングに合わせたいんです。期日はなるべく動かしたくなくて…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '期日の背景が少し見えました。次は「予算と期限は？」で、具体的な期間・予算・対象範囲を確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『来月末まで』とのことですが、具体的に来月末のいつまでに、何が見せられればOKでしょうか？',
+              dialogue:
+                '来月末の週までに、実際に動くところを一度見せてほしいんです。何をもってインパクトとするかは、正直まだ決めきれていなくて…。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！デモの期限感は見えてきました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '来月末という期限について確認させてください。',
+              dialogue:
+                '期限は目標としては来月末ですが…。予算や範囲の話でしたら、そのままお聞きいただければお答えしますよ。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：期限や予算の制約には、遠回しな切り口よりストレートに「予算と期限は？」を使うのが確実です。「期日の背景→予算→試す対象の人数」の順に聞くと、枠を取りこぼしません。',
+            },
+          },
+          chainReactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '期間と予算の枠を前提に、最初に試す対象の範囲と人数まで確定させてください。',
+              speakerId: 'c4_kiryu',
+              dialogue:
+                '会議から逆算すると6週間だ。予算は250万円まで、まずは営業1チーム10名に限定してくれ。',
+              expression: 'neutral',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '背景から枠を確定！',
+              coachingFeedback:
+                '「期日の背景→具体的な枠」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制約確定チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c4_s3',
+      speakerId: 'c4_mizuno',
+      topicLabel: '③ 現場の声',
+      text: '営業企画の水野です。ここ最近、営業の残業が目に見えて増えていて、現場はけっこう疲れているんです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c4_t6',
+          phrase: '残業が目に見えて増えていて',
+          panelId: 'c4_p_metric',
+          effectiveCardIds: ['card_concrete'],
+          partialCardIds: ['card_why_now'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c4_p_root'],
+          },
+          unsafeReactions: {
+            c04_ai_necessity: {
+              playerQuestion:
+                '残業が増えているなら、そもそもAIエージェントなんて要らないのでは？',
+              dialogue:
+                '現場が疲れている話をしているのに、いきなり「要らない」と言われても…。私は少しでも楽にしたくて相談しているんです。',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場の気持ちを無視…！',
+              coachingFeedback:
+                '失敗の原因：残業の中身（何の作業が負担なのか）をまだ掴めていないのに、AIの要否から切り出し、話を聞かない印象を与えました。まず「横文字を日本語に翻訳」で夜の作業の実態（P-01）を押さえ、「数字・頻度を聞く」で人数と時間を数字にしてから、軽い解決策を提案しよう。',
+            },
+          },
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '残業が増えているとのことですが、何人の方が、1日あたり何分くらい、どんな作業で増えていますか？',
+              dialogue:
+                '営業30名が、1人あたり毎晩30分前後、日報まわりの作業に使っているんです。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '負担の大きさが数字に！',
+              coachingFeedback:
+                '人数と時間（30名・毎晩30分前後）を数字で掴めました。ただ「どこまで減れば成功か」という目標はまだ聞けていません。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）なので、間に「目的とゴールは？」など別の切り口を挟んでから、もう一度成功の目安を確認し、成功指標（P-02）を確定させよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '残業が増えている背景には、どんな業務の変化があるのでしょうか？',
+              dialogue:
+                '提案書づくりや夜の日報で、夜に事務作業が溜まりがちなんです。その負担をなんとかしたいというのが出発点です。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '夜の事務作業という原因の輪郭が掴めました。ただ人数や時間はまだ曖昧なので、「数字・頻度を聞く」で成功指標を確定させよう。',
+            },
+            c04_ai_necessity: {
+              playerQuestion:
+                '毎晩の転記が主な負担なら、AIエージェントを入れなくても、まず自動転記のような軽い仕組みで足りませんか？',
+              dialogue:
+                'そうですね…私たちも「AIで何かすごいこと」より、あの転記が消えるだけで十分助かります。ただ、どこまで短縮できれば成功なのか、目標の数字はまだ決めきれていなくて。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '軽い解決策を提案！',
+              coachingFeedback:
+                '夜の作業の実態（P-01）を押さえたうえで、AIより軽い解決策を提案できたので、現場の共感を得られました。この話題で成功指標まで固めるなら、先に「数字・頻度を聞く」で人数と時間を確認し、AI要否の検討は資料の置き場を聞くターゲットで行おう。',
+            },
+            default_miss: {
+              playerQuestion: '営業の残業の件について、別の観点から確認させてください。',
+              dialogue:
+                '残業が増えているのは事実なんですが、その聞き方だと何を知りたいのか私には掴みにくいです。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「残業が増えた」という曖昧な負担感に、数字を聞かない別の切り口を当てました。代わりに「数字・頻度を聞く」で人数・時間・作業内容を確認しよう。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '夜の事務作業とのことですが、人数と1日あたりの時間、どこまで減れば成功と言えるかも具体的に教えてください。',
+              dialogue:
+                '営業30名が毎晩30分で、5分にできれば成功です。毎晩作業する前提で月30日換算すると、全体で月375時間の削減になります。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「背景→数字」のチェインで成功指標（P-02）を確定！曖昧な負担感を、検証できる目標に落とし込めました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。残業が増えている主な原因は夜の事務作業の負担で、あとは『どこまで減れば成功か』の目標を決める必要がある、という理解で合っていますか？',
+              dialogue:
+                'はい、夜の事務作業が一番大きいと思います。ただ、どこまで短縮できれば成功なのか、目標の線引きはまだ決められていなくて。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '原因を言語化！',
+              coachingFeedback:
+                '聞けた「夜の事務作業が主因」という範囲を整理できました。すでに「数字・頻度を聞く」で人数・時間（30名・毎晩30分前後）を聞いている場合、それは確認済みです。まだ聞けていないのは「どこまで短縮すれば成功か」という目標。別の切り口を挟んでから「数字・頻度を聞く」で目標まで確認し、成功指標（P-02）を確定させよう。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言①（c4_t1 から解放）
+    {
+      id: 'c4_s4',
+      speakerId: 'c4_mizuno',
+      topicLabel: '④ 日報まわりの実態（追加証言）',
+      text: '補足させてください。私が把握している現場の一番の負担は、営業が毎晩30分かけて、Slackの報告をスプレッドシートと日報へコピペしている作業です。構想の『エコシステム』がそこを指すかは確認できていませんが、少なくともここを楽にしたいと思っています。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c4_t7',
+          phrase: '毎晩30分かけて',
+          panelId: 'c4_p_root',
+          effectiveCardIds: ['c04_translate_buzzword', 'card_concrete', 'card_summarize'],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c4_t7_sum_best',
+                utterance:
+                  '整理させてください。営業の方が毎晩30分かけている手動のコピペ転記を自動化することを最初のテーマにして、まず1チームで効果を測る、という前提で合意してよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：最初の主題（毎晩30分の転記自動化）と検証の単位（1チーム）を言語化して、小さく始めて効果を測る道筋を握れています。構想の話に流されず、現場の困りごとが起点になりました。',
+              },
+              {
+                id: 'c4_t7_sum_ok',
+                utterance:
+                  '日報の転記作業を中心に進めつつ、並行して全社的なエコシステム構想も検討していく、という形で合意してよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'なるほど、転記も構想も両方進めるのは良さそうですが、どちらが主役なのかが見えませんね。現場の営業からすると、結局いつ楽になるのかが分からなくて不安です。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：転記を中心に据える方向は正しいのですが、構想を同時進行にすると焦点がぼやけます。「最初の主題は転記、構想は効果を見てから」と優先順位まで握るとベストです。',
+              },
+              {
+                id: 'c4_t7_sum_bad',
+                utterance:
+                  '転記作業の件は一旦あとに回して、まず経営層向けの全社AIエージェント基盤から着手する、という前提で合意してよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '転記を後回しにして、全社基盤から始めるんですか？ それだと現場の営業は今の夜の作業が続きますし、成果が見えるのもずっと先になりますよね。ちょっと納得しづらいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：現場の困りごとを後回しにして大きな基盤から始める前提は、効果が見えるまで長くかかる甘い合意です。現場の共感を失い、信頼を損ねました。',
+              },
+            ],
+          },
+          reactions: {
+            c04_translate_buzzword: {
+              playerQuestion:
+                'つまり横文字を外すと、営業の方の毎晩の手作業のコピペ転記、ということですね？',
+              dialogue:
+                'そうなんです！ 「エコシステム」と呼ぶと立派ですが、中身は毎晩のコピペ転記なんです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因ロック！',
+              coachingFeedback:
+                '横文字を現場の言葉に翻訳して真因を確定！依頼の「エコシステム構築」を「毎晩の手動転記の自動化」へ再定義できたのがFDEの醍醐味です。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'その毎晩30分の転記は、営業の何名が行っていて、全体でどのくらいの時間になりますか？',
+              dialogue:
+                '営業30名全員がやっています。Slackの報告をスプレッドシートに写して、さらに日報にも写す二度手間で、全体では毎晩合計15時間分です。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因確定！',
+              coachingFeedback:
+                '追加証言を逃さず定量で確定！「毎晩30分の二度手間」という泥臭い実態を、数字で語れるようになりました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。エコシステムの正体は、営業が毎晩30分かけて、Slackの報告をスプレッドシートと日報へ手作業で転記している作業、という認識で合っていますか？',
+              dialogue:
+                'はい、その通りです！ 整理していただいて、本当にスッキリしました。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '見事なパラフレーズ（言い換え要約）！輪郭が出た真因を言語化して確定し、信頼度も高められました。',
+            },
+            default_miss: {
+              playerQuestion: 'その作業について確認させてください。',
+              dialogue:
+                '手作業の転記が大変なのは間違いないんですが、もう少し整理して確認してもらえると助かります。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'あと一歩で真因確定！すでに輪郭が出ている追加証言には、「横文字を日本語に翻訳」「数字・頻度を聞く」「整理・合意形成」でトドメを刺そう。',
+            },
+          },
+          chainReactions: {
+            c04_translate_buzzword: {
+              playerQuestion:
+                'エコシステムを日本語に言い直すと、営業が毎晩Slackの報告をスプレッドシートと日報へ手作業で転記する作業、と確定してよろしいですか？',
+              dialogue:
+                'おっしゃる通りです！ 横文字を外して言い直すと、本当にただの転記作業でした。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '翻訳チェイン！',
+              coachingFeedback:
+                '完璧な翻訳チェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '真因確定チェイン！',
+              },
+            },
+            card_concrete: {
+              playerQuestion:
+                '毎晩30分の転記を、何人の方がされていて、全体でどのくらいの時間になりますか？',
+              dialogue:
+                '営業30名全員がやっているので、毎晩で合計15時間分です。1人30分のコピペと考えると、確かに無駄が大きいですね。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「横文字→作業時間」の流れで真因を数字ごと確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '定量チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。エコシステムの正体は、営業が毎晩30分かけて行う手作業のコピペ転記、という認識で確定してよいですか？',
+              dialogue:
+                'まさにその通りです！ 横文字抜きで整理できました。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で真因確定！',
+              coachingFeedback:
+                '輪郭（hinted）を的確に言語化して確定！これぞ「整理・合意形成」の正しい使い方です。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言②（c4_t2 から解放）
+    {
+      id: 'c4_s5',
+      speakerId: 'c4_saeki',
+      topicLabel: '⑤ CTOの本音（追加証言）',
+      text: 'CTOの佐伯です。社内の資料はSlackとNotionと個人のGoogleドライブに散らばっていて、どれが最新版なのか誰も把握できていないんです。Slackの報告スレッドも訂正返信や二重投稿が多く、どれを正本・確定版にするかのルールもありません。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c4_t8',
+          phrase: 'どれが最新版なのか',
+          panelId: 'c4_p_rag_mine',
+          effectiveCardIds: ['c04_tool_scatter', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c4_p_root'],
+          },
+          unsafeReactions: {
+            c04_ai_necessity: {
+              playerQuestion:
+                '最新版が分からないなら、そもそもAIなんて入れない方がいいのでは？',
+              dialogue:
+                'いきなり「AIなんて入れない方がいい」と言われると、立場上ちょっと困ります。まず現場で何が起きているかを聞いてからにしてもらえませんか。',
+              expression: 'guarded',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：現場の作業実態（P-01）を掴む前に「AI不要」と切り出し、否定から入ったと警戒されました。まず「横文字を日本語に翻訳」で実態を掴み、根拠を持って提案しよう。',
+            },
+          },
+          reactions: {
+            c04_tool_scatter: {
+              playerQuestion:
+                '資料が3か所に分かれているとのことですが、最新版を管理している人と、更新のルールはありますか？',
+              dialogue:
+                '管理者もルールもありません。Slackの過去ログ、古いNotion、個人の下書きが混ざっていて、AIに読ませても古い情報を答えるだけです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '散在地雷を暴いた！',
+              coachingFeedback:
+                '「データはあるを信じるな」の実践！資料の実態を確認し、AI以前に土台が崩れているという地雷（LM-01）を一撃で確定しました。',
+            },
+            c04_ai_necessity: {
+              playerQuestion:
+                '資料が散らばって最新版も不明なら、AIエージェントより先に、自動転記と1箇所への集約が先ではないでしょうか？',
+              dialogue:
+                'その通りです。まず自動転記と集約をやれば、課題の8割は片付きます。AIエージェントはその後でいい。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '8割は自動転記で解決！',
+              coachingFeedback:
+                '根拠を持って優先度を示す好例です。AIより先にやるべきことを、否定ではなく軽い代案として提示できました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '佐伯さん、整理させてください。資料はSlack・Notion・個人ドライブに散らばっていて、最新版が決まっていない、という認識で合っていますか？',
+              dialogue:
+                'その通りです。置き場が分かれていて、最新版を決めるルールもありません。言葉にしてもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                'CTOが話した資料の散在と最新版不明を的確に言語化して、散在地雷（LM-01）を確定できました。対応方針（自動転記や集約）は、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、どのツールに何種類くらいの資料が散らばっているのでしょうか？',
+              dialogue:
+                'Slackの報告スレッド、Notionの議事録やマニュアル、あとは個人のGoogleドライブの資料の3か所ですね。同じ内容の資料が複数ある上に、どれが最新か分かりません…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！資料の置き場が複数に分かれていることは掴めました。さらに確定させるには『社内ツール散在・最新情報確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '資料の件について確認させてください。',
+              dialogue:
+                '資料の最新版が不明なのは事実なんですが、まずは置き場の実態を確認してもらえると助かります。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'CTOから決定的な手がかりが出ています！「社内ツール散在・最新情報確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+            },
+          },
+          chainReactions: {
+            c04_tool_scatter: {
+              playerQuestion:
+                '置き場が3か所に分かれて最新版が不明、という前提で、AIに読ませる前に何を整える必要がありますか？',
+              dialogue:
+                'まず資料を1箇所に集約して、最新版を決めることです。AIに読ませるのは、それが済んでからの話です。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '資料実態チェイン！',
+              coachingFeedback:
+                '完璧なチェイン！AI以前の土台問題を確定させ、AP返却と信頼ボーナスを獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '資料実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。資料が散在して最新版が不明、という実態を、まず共通認識として確定してよいですか？',
+              dialogue:
+                'その通りです。本部長にもはっきり伝わったと思います。対応の進め方は、また相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で散在地雷を確実に仕留められます。',
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでで見えてきた現場の実態と制約を一度整理させてください。横文字ではなく、実際に何が起きているかを全員で揃えたいと考えています。',
+        dialogue:
+          'おお…横文字を使わずに整理してもらえると、私にも話が見えてきました。助かります。',
+        speakerId: 'c4_kuroki',
+        expression: 'impressed',
+        trustDelta: 15,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリーで信頼UP！',
+        coachingFeedback:
+          '絶妙なタイミングの中間サマリー！新発見を複数集めてから、相手の言葉で整理して返したことで、本部長は「話をきちんと聞いてくれる相手」と受け止めました。要約は、相手の立場を守りながら事実を揃え、信頼を築くFDEの基本動作です。',
+      },
+    },
+    {
+      cardId: 'c04_plain_mvp',
+      minUnlockedPanels: 4,
+      requiredPanelIds: ['c4_p_root', 'c4_p_metric', 'c4_p_budget'],
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          '横文字を抜いて言い直すと、営業1チーム（10名）のSlack報告を、スプレッドシートと日報へ自動転記する。それを6週間・250万円で試して、確認済みの毎晩25分の短縮が10名・月30日で月125時間になるかを測る。この約束なら全員が合意できませんか？',
+        dialogue:
+          '……平易な日本語で言えるじゃないか。それなら6週間・250万円で判断できる。本部長、これで経営会議にも「何をやって何時間減らしたか」を堂々と報告できるぞ。',
+        speakerId: 'c4_kiryu',
+        expression: 'impressed',
+        trustDelta: 15,
+        additionalPanelUpdates: [{ panelId: 'c4_p_breakthrough', revealTo: 'unlocked' }],
+        feedbackTag: 'critical',
+        cutInText: '突破口「日本語MVP」解放！',
+        coachingFeedback:
+          '伝説級のFDEの一手！横文字を排し、現場・CTO・社長・本部長の全員が同じ言葉で合意できる最小の約束（BT-01）を鮮やかに切り出しました。',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：解く課題と技術の使いどころ',
+      promptQuestion: 'まず何を解決し、AIをどこまで使う？',
+      options: [
+        {
+          id: 'c4_opt_app_risky',
+          chapterId: 'approach',
+          title: 'RAG×AIエージェントで全社ナレッジ基盤を構築',
+          summary:
+            '構想スライド通り、社内の資料を全部AIに読ませるRAGと、業務を自律実行するAIエージェントで全社の業務を変革する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全社ナレッジ統合アプローチ',
+          merit:
+            '経営会議で「最新のAI基盤を構築する」と大きく打ち出せ、構想のインパクトが強い。',
+          assumption:
+            '読ませる社内資料の置き場と最新版が整理済みで、AIエージェントに任せる業務範囲も固まっていること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '資料が散在して最新版も不明のままAIを載せると、古い情報を答える基盤になり、半年経っても使われない恐れ！',
+        },
+        {
+          id: 'c4_opt_app_acc',
+          chapterId: 'approach',
+          title: '営業の日報転記だけを先に自動化',
+          summary:
+            '営業が毎晩30分かけている日報・報告のコピペ転記だけに絞り、自動化ツールを小さく作る案。',
+          requiredPanelIds: ['c4_p_root'],
+          grade: 'accepted',
+          tagline: '転記自動化アプローチ',
+          merit:
+            '現場の一番辛い作業を直接減らせ、効果が分かりやすい。',
+          assumption:
+            '転記元の情報が整理されており、資料の置き場の問題は後回しにしても支障が出ないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（真因）',
+        },
+        {
+          id: 'c4_opt_app_best',
+          chapterId: 'approach',
+          title: '自動転記＋資料の1箇所集約から始め、AIエージェントは後で判断',
+          summary:
+            '毎晩の手動転記を自動化し、Slack・Notion・個人ドライブに散った資料を1箇所へ集約する。AIエージェントの要否は、その効果を測ってから判断する案。',
+          requiredPanelIds: ['c4_p_root', 'c4_p_rag_mine'],
+          grade: 'best',
+          tagline: '土台先行・段階導入アプローチ',
+          merit:
+            '現場の課題の大半を軽い仕組みで解け、AIの要否も実績をもとに冷静に判断できる。',
+          assumption:
+            '資料の集約先と最新版のルールを決めて運用でき、AIエージェントを後回しにする判断を経営層が納得すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + LM-01',
+          targetObjectionSpeaker: '黒木本部長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'scope',
+      chapterNumber: 2,
+      label: '第2章：進め方とスコープ（アジャイルの完了条件）',
+      promptQuestion: 'アジャイルでPoCを進めるとき、何を先に決める？',
+      options: [
+        {
+          id: 'c4_opt_scp_risky',
+          chapterId: 'scope',
+          title: '仕様は決めずに走りながら、すごいデモを作り込む',
+          summary:
+            '完了条件や仕様は最初に決めず、アジャイルに走りながら要望を取り込み、来月末に見栄えのするデモを出す案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '走りながら決める進め方',
+          merit:
+            '要望をその場で反映でき、本部長の期待に柔軟に応えやすい。',
+          assumption:
+            '関係者の要望が途中で増え続けず、デモの完成基準を誰もが同じイメージで持てること。',
+          tradeoff: { speed: 3, impact: 2, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '完了条件がないまま要望が増え続け、6週間で終わらないスコープ肥大化の炎上リスク大！',
+        },
+        {
+          id: 'c4_opt_scp_acc',
+          chapterId: 'scope',
+          title: '6週間・250万円の枠内で、デモ重視の短期開発',
+          summary:
+            '社長が示した6週間・250万円・営業1チームの枠を守り、その範囲で見せられるデモを優先して作る案。',
+          requiredPanelIds: ['c4_p_budget'],
+          grade: 'accepted',
+          tagline: '期限内デモ優先アプローチ',
+          merit:
+            '予算と期限を守って成果物を出せ、経営会議にも間に合う。',
+          assumption:
+            'デモの中身や完成の基準は走りながら決められ、関係者の期待がずれないこと。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（予算・期限）',
+        },
+        {
+          id: 'c4_opt_scp_best',
+          chapterId: 'scope',
+          title: '完了条件とスコープを先に合意し、短いサイクルで検証',
+          summary:
+            '6週間・250万円・営業1チームの枠の中で、完了条件と作る範囲を最初に書面で合意し、2週間ごとに小さく検証して直す進め方。',
+          requiredPanelIds: ['c4_p_agile_mine', 'c4_p_budget'],
+          grade: 'best',
+          tagline: '完了条件先行の短サイクル',
+          merit:
+            '関係者全員が同じゴールを見て進めるため、手戻りと炎上を抑えられる。',
+          assumption:
+            '本部長を含む関係者が、最初に範囲を絞ることを受け入れ、途中の追加要望を次回に回せること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-02 + C-01',
+          targetObjectionSpeaker: '佐伯CTOの反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'kpi',
+      chapterNumber: 3,
+      label: '第3章：成果の測り方（KGI・ROIの置き方）',
+      promptQuestion: '何をどう測れば「成功した」と言える？',
+      options: [
+        {
+          id: 'c4_opt_kpi_risky',
+          chapterId: 'kpi',
+          title: '「AI導入済み」の実績づくりをゴールにする',
+          summary:
+            '経営会議で報告できるよう、AIを導入した事実と利用画面のスクリーンショットを成果として示す案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '導入実績アピール型',
+          merit:
+            '短期間で「導入済み」と報告でき、本部長の面目を保ちやすい。',
+          assumption:
+            '経営会議では導入完了を成果として報告し、利用状況や削減効果の測定は導入後のフェーズで設計する順序に、経営層も納得すること。',
+          tradeoff: { speed: 3, impact: 1, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '算出根拠も測定基準もないため、社長に「で、いくら効果が出たのか」と問われた瞬間に崩れるリスク大！',
+        },
+        {
+          id: 'c4_opt_kpi_acc',
+          chapterId: 'kpi',
+          title: '日報・転記作業の削減時間を毎週計測',
+          summary:
+            '営業の日報・転記作業が1日30分から何分に減ったかを、毎週計測して報告する案。',
+          requiredPanelIds: ['c4_p_metric'],
+          grade: 'accepted',
+          tagline: '作業時間削減KPI型',
+          merit:
+            '現場の負担減が数字で見え、導入効果が分かりやすい。',
+          assumption:
+            '削減時間を金額に換算する計算式は後回しでよく、経営層が時間だけで納得してくれること。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-02（成功指標）',
+        },
+        {
+          id: 'c4_opt_kpi_best',
+          chapterId: 'kpi',
+          title: '削減時間×人件費の効果額を投資額と比べてROI化し、測定方法も事前に合意',
+          summary:
+            '30分→5分の削減時間に人件費を掛けた効果額を、250万円の初期費用と運用費用の合計と比べてROIを算出し、誰がいつどう測るかも着手前に合意して、経営会議にも現場の定着度にも使う案。',
+          requiredPanelIds: ['c4_p_roi_mine', 'c4_p_metric', 'c4_p_budget'],
+          grade: 'best',
+          tagline: '効果測定込みの投資対効果設計',
+          merit:
+            '経営層に金額で説明でき、現場が使い続けているかも同じ指標で追える。',
+          assumption:
+            '測定のために週次で簡単な集計をする手間を現場と経営企画が受け入れ、人件費の単価を共有できること。',
+          tradeoff: { speed: 2, impact: 3, safety: 2 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-03 + P-02 + C-01',
+          targetObjectionSpeaker: '桐生社長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'mvp',
+      chapterNumber: 4,
+      label: '第4章：最初の合意（平易な日本語のMVP）',
+      promptQuestion: '最初に全員と交わす約束を、どんな言葉にする？',
+      options: [
+        {
+          id: 'c4_opt_mvp_risky',
+          chapterId: 'mvp',
+          title: '「次世代DXエコシステム構想」として全社展開を約束',
+          summary:
+            '構想スライドの名称のまま、全社展開までを見据えたロードマップを約束して着手する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '構想先行の全社展開',
+          merit:
+            '大きなビジョンを共有でき、経営会議での見栄えが良い。',
+          assumption:
+            '初期の6週間・250万円で検証を行い、全社展開は段階ごとの承認と追加予算を別途得て進める前提を、関係者が共通認識として持てること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '誰も具体像を説明できない横文字のまま約束し、初期枠では実現できず炎上するリスク大！',
+        },
+        {
+          id: 'c4_opt_mvp_acc',
+          chapterId: 'mvp',
+          title: '営業1チームで日報作成の補助ツールを試す',
+          summary:
+            '営業1チーム（10名）を対象に、日報作成を補助するツールを試験導入して様子を見る案。',
+          requiredPanelIds: ['c4_p_root', 'c4_p_budget'],
+          grade: 'accepted',
+          tagline: '小規模トライアル型',
+          merit:
+            '対象を絞るため始めやすく、現場の反応を早く確認できる。',
+          assumption:
+            '補助する作業の範囲や成功の測り方は、試しながら決めても問題ないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（真因）+ C-01（営業1チーム10名の枠）',
+        },
+        {
+          id: 'c4_opt_mvp_best',
+          chapterId: 'mvp',
+          title: '営業1チームのSlack報告→スプレッドシート→日報を自動転記',
+          summary:
+            '横文字を使わず、営業1チーム（10名）のSlack報告をスプレッドシートと日報へ自動転記する仕組みを6週間・250万円で作り、10名×25分×月30日換算で月125時間削減できるかを検証する約束。',
+          requiredPanelIds: ['c4_p_breakthrough', 'c4_p_budget'],
+          grade: 'best',
+          tagline: '業務直結の小さな先行導入',
+          merit:
+            '誰が聞いても分かる言葉で合意でき、現場・経営層とも効果を同じ尺度で確認できる。',
+          assumption:
+            '10名で月125時間の削減を実証でき、その結果を見てから次の展開を判断することに全員が同意すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: BT-01 + C-01',
+          targetObjectionSpeaker: '桐生社長の反論に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c4_syn_foundation_first',
+      requiredOptionIds: ['c4_opt_app_best', 'c4_opt_scp_best'],
+      bonusScore: 15,
+      label: '土台先行×完了条件先行',
+      description:
+        '資料集約と自動転記から始め、完了条件を先に決める。派手さより確実に勝つ設計が噛み合った！',
+    },
+    {
+      id: 'c4_syn_measurable_promise',
+      requiredOptionIds: ['c4_opt_kpi_best', 'c4_opt_mvp_best'],
+      bonusScore: 15,
+      label: '測れる約束×平易な日本語',
+      description:
+        '削減時間とROIの測り方を決め、誰にでも分かる言葉でMVPを約束。経営会議でも堂々と報告できる！',
+    },
+    {
+      id: 'c4_syn_grand_slam',
+      requiredOptionIds: [
+        'c4_opt_app_best',
+        'c4_opt_scp_best',
+        'c4_opt_kpi_best',
+        'c4_opt_mvp_best',
+      ],
+      bonusScore: 15,
+      label: 'バズワード翻訳・完全攻略プラン',
+      description:
+        '課題・進め方・成果・約束のすべてを平易な日本語と数字に引き剥がした、FDEお手本レベルの提案デッキ！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c4_obj1',
+      order: 1,
+      speakerId: 'c4_kiryu',
+      argument:
+        '横文字ばかり並べているが、結局これは何をして、いくら儲かる話なんだ？ 誰でも分かる言葉で言ってくれ。',
+      weaknessHint:
+        '「横文字の正体＝現場で誰が何をしている作業か」と「どれだけ減るのか」を、証拠で示そう！',
+      counterPanelIds: ['c4_p_root', 'c4_p_metric', 'c4_p_breakthrough'],
+      requiredEvidenceCount: 1,
+      successCutIn: '横文字を日本語に剥がした！',
+      successDialogue:
+        'ほう…営業の夜の日報まわりの作業を、手でやらずに済むようにする話か。横文字を外せば確かに分かりやすい。あとは、その効果が本当に出るのか、枠の中で確かめる道筋を聞かせてくれ。',
+      failDialogue:
+        '聞いても何をする話なのかさっぱり分からん。具体的な作業と数字がない提案には、金は出せんな。',
+      successCoaching:
+        '社長が知りたかったのは、構想ではなく「何をして、いくら効くか」です。P-01（毎晩30分の手動転記）、P-02（30分→5分の成功指標）、BT-01（日本語MVP）のいずれかで、横文字を現場の作業に引き剥がせたのが勝因です。効果の数字までは、次の章で深掘りできます。難しい言葉ほど、現場の一場面に言い直して示すのが定石です。',
+      failCoaching:
+        '社長の懸念は「中身が分からない話に金は出せない」の一点です。P-01（毎晩30分のコピペ転記という実態）か、P-02（30分→5分・月375時間）、またはBT-01（平易な日本語MVP）のように、作業と数字で語れる根拠を出す必要がありました。制約や進め方の話では、「何をするのか」に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c4_obj2',
+      order: 2,
+      speakerId: 'c4_kuroki',
+      argument:
+        'でも、RAGもAIエージェントも入れずに「転記の自動化」だけでは、経営会議で「AI活用」と報告できないじゃないですか！ それでは構想が小さすぎます！',
+      weaknessHint:
+        '「AIより先に整えるべき土台の実態（LM-01）」に加えて、「何時間減ったかを報告できる測り方」（LM-03・P-02・BT-01のいずれか）を示し、本部長が本当に守りたいものに答えよう！',
+      counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough'],
+      mustIncludePanelIds: ['c4_p_rag_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '土台と測り方で納得させた！',
+      successDialogue:
+        '…確かに、資料がバラバラのまま入れても最新の答えは出ませんね。それに「何時間減ったか」を示せる方が、経営会議でもずっと強いかもしれません。',
+      partialSuccessDialogue:
+        'うーん、そのお話は分かりますが…それだけでは「AI活用」という看板を下ろす理由としては、まだ弱いんです。もう一つ、納得できる材料がほしいです。',
+      failDialogue:
+        'うーん、それでは「AI活用」という看板が立たないんです。もっと納得できる理由がないと、構想の縮小は認められません。',
+      successCoaching:
+        '本部長が恐れているのは「小さく見えること」です。LM-01（資料が散在し最新版不明＝AI以前の問題）で「なぜ今AIではないのか」を、LM-03・P-02・BT-01のいずれか（何時間減ったかを測って報告できる形）で「何を報告すれば強いのか」を示し、構想を否定せず「勝てる順番」として語れました。看板を壊さず、中身の順番を組み替えたのが勝因です。',
+      partialCoaching:
+        '片方の根拠だけでは、本部長の不安の半分にしか答えられません。LM-01（なぜAIより土台が先か）を軸に、LM-03・P-02・BT-01のいずれか（何を報告すれば経営会議で強いか）を揃えて、初めて「構想を縮小」ではなく「勝てる順番」として納得してもらえます。',
+      failCoaching:
+        '本部長の本音は「経営会議で小さく見られたくない」です。LM-01（AI以前に資料が散らばっている現実）と、LM-03・P-02・BT-01のいずれか（ROIの測り方・減らせる時間・日本語MVP）の2枚で、順番を変える合理性と、報告できる成果を示す必要がありました。予算や期限の話では、構想が小さいという不安に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c4_obj3',
+      order: 3,
+      speakerId: 'c4_saeki',
+      argument:
+        'アジャイルと言えば何でも許されるわけじゃない。仕様もゴールも決めずに走り出して、6週間で炎上しない保証はあるのか？',
+      weaknessHint:
+        '「アジャイルの実態（完了条件がない）」と「6週間・250万円という枠」を示す証拠を突きつけよう！',
+      counterPanelIds: ['c4_p_agile_mine', 'c4_p_budget'],
+      requiredEvidenceCount: 2,
+      successCutIn: '完了条件で炎上を封じた！',
+      successDialogue:
+        '…なるほど、決まっていない完了条件と範囲を先に決めて、6週間・250万円の枠に収める。それなら炎上しにくい。やっとまともなアジャイルの話ができた。',
+      partialSuccessDialogue:
+        'なるほど…その点は分かった。ただ、それだけでは「枠の中で終わる」という保証までは見えない。もう一つ、材料を見せてくれ。',
+      failDialogue:
+        'それでは前回と同じだ。「何かすごいデモ」を追いかけて、結局スコープが膨らんで終わる。保証がない話には乗れない。',
+      successCoaching:
+        'CTOが警戒しているのは、アジャイルを言い訳にした丸投げです。LM-02（仕様もゴールも未定のまま「何かすごいデモ」を求める実態）と C-01（6週間・250万円・営業1チーム）の2枚を根拠に、「先に完了条件を決める」と示せました。現実主義者には、気合いではなく「決める順番」を見せるのが効きます。',
+      partialCoaching:
+        'LM-02（完了条件が未定の丸投げ状態）だけでは「何が問題か」、C-01（6週間・250万円・10名）だけでは「枠はあるが中身が未定」にとどまります。2枚を組み合わせて初めて、「先に決める順番」が炎上を防ぐ保証になります。',
+      failCoaching:
+        'CTOの焦点は「決めないまま走って炎上する」ことへの保証です。LM-02（完了条件・仕様・ゴールが未定の丸投げ状態）か、C-01（6週間・250万円・10名という現実の枠）で、先に範囲を絞る必然性を示すべきでした。現場の疲弊やROIの話では、炎上しない根拠になりません。',
+      trustPenalty: -25,
+      trustReward: 15,
+    },
+  ],
+  interruptEvent: {
+    id: 'c4_interrupt_roadmap',
+    triggerAfterTurn: 3,
+    speakerId: 'c4_kuroki',
+    title: '突発ムチャぶり：ロードマップに全部盛りで！',
+    promptDialogue:
+      '急なんですが、来週のボードミーティング用に「AIエージェント×Web3×メタバース」もロードマップに混ぜておけます？ 先進的に見えるのが大事なので！',
+    choices: [
+      {
+        id: 'c4_int_a',
+        label: '3つとも並べたロードマップを今夜までに作ると引き受ける',
+        utterance:
+          '承知しました。『AIエージェント×Web3×メタバース』を並べた先進的なロードマップを今夜までにお作りします。',
+        grade: 'bad',
+        replyDialogue:
+          'なるほど……。これでボードでも「先進的だ」と言ってもらえそうですが、本当に中身は伴うんですよね？',
+        replyExpression: 'guarded',
+        trustDelta: -12,
+        apDelta: 0,
+        coachingFeedback:
+          '目的の説明がない横文字の羅列は、ボードで「で、何を解決するの？」と突っ込まれて崩れます。相手の希望を引き受ける前に、何のための項目かを確認しましょう。',
+      },
+      {
+        id: 'c4_int_b',
+        label: '「将来検討」として小さく載せ、中身の説明は後日にする',
+        utterance:
+          'それでは『将来検討』の枠として1行だけ載せておきます。内容の詳細は、ボードの後でご相談させてください。',
+        grade: 'ok',
+        replyDialogue:
+          'ああ、検討枠なら体裁は保てますね。ただボードで聞かれたら少し不安ですが……',
+        replyExpression: 'guarded',
+        trustDelta: 1,
+        apDelta: 0,
+        coachingFeedback:
+          '載せ方を抑える工夫は悪くありません。ただ、質問されたときに答えられない項目を載せる不安は残ります。「聞かれたらこう答える」の一言まで用意しましょう。',
+      },
+      {
+        id: 'c4_int_c',
+        label: '目的ごとに優先度を付け、今回載せる範囲と検討枠を整理して示す',
+        utterance:
+          '先進性を見せるなら、中身が語れる形が強いです。『今期取り組む領域』と『将来の検討枠』に分け、それぞれ何を解決するのかを一言添えた形でご提案してもよろしいですか？',
+        grade: 'best',
+        replyDialogue:
+          'なるほど、解決したいことが一言あれば、ボードでも説明できますね。その整理でお願いします。',
+        replyExpression: 'impressed',
+        trustDelta: 8,
+        apDelta: 1,
+        coachingFeedback:
+          '相手の「先進的に見せたい」という本音を受け止めつつ、目的・順序で説明できる形に翻訳できました。バズワードを日本語に直して整理するのが、このケースの核心です。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c4_burn_rag_hollow',
+      triggerMissingPanelIds: ['c4_p_rag_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c4_opt_app_risky'],
+      monthsLater: 3,
+      title: '古い資料をAIに読ませ、誰にも信用されなくなる',
+      summary:
+        '資料の置き場と最新版のルールを決めないままAI検索（RAG）を載せた結果、古い情報ばかりを答える基盤になり、現場に見放された。',
+      story:
+        '資料の置き場を決めないまま「全社ナレッジをAIに読ませよう！」と華々しく着工した3ヶ月後。AIの検索対象は、半年前のNotionと個人ドライブの下書きばかりだった。営業は「聞くたびに古い答えが返ってくる」と誰も使わなくなり、経営会議で「立派な基盤」は塩漬けになってしまった…。',
+      lesson:
+        'AIの前に、データの置き場と最新版のルールを確認せよ。土台が崩れたままのAIは、速く間違うだけである。',
+      recommendedCardId: 'c04_tool_scatter',
+    },
+    {
+      id: 'c4_burn_transcribe_stale',
+      triggerMissingPanelIds: ['c4_p_rag_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c4_opt_app_acc', 'c4_opt_mvp_acc', 'c4_opt_mvp_best'],
+      monthsLater: 3,
+      title: '最新版が決まらないまま転記し、数字が食い違う',
+      summary:
+        '最新版（確定した報告）のルールを決めないまま日報の転記だけを自動化した結果、訂正や重複が混ざった数字が日報に流れ、信用されなくなった。',
+      story:
+        '「転記さえ自動化すれば楽になる」と、確定版のルールを決めずに着工した3ヶ月後。営業のSlack報告は、あとから訂正の返信が付いたり、同じ内容が二重に投稿されたりしていた。自動転記は古い版と新しい版を区別できず、スプレッドシートと日報には食い違う数字が並んだ。営業は結局、手で確認し直すようになり、導入前より手間が増えてしまった…。',
+      lesson:
+        '転記を自動化する前に、元になる報告の置き場と「どれが最新・確定版か」のルールを確認せよ。散在と最新版不明は、AI検索だけでなく転記の自動化でも失敗の火種になる。',
+      recommendedCardId: 'c04_tool_scatter',
+    },
+    {
+      id: 'c4_burn_agile_scope',
+      triggerMissingPanelIds: ['c4_p_agile_mine'],
+      checkMode: 'in_proposal',
+      monthsLater: 2,
+      title: '「何かすごいデモ」が終わらないスコープ肥大化',
+      summary:
+        '完了条件を決めずにアジャイルで走った結果、要望が膨らみ続けて期限も予算も超過した。',
+      story:
+        '「アジャイルだから柔軟に」と仕様を決めずに着手した2ヶ月後。会議のたびに「あれも入れたい」が増え、デモは完成せずに予算は底をついた。CTOは「だから決めようと言ったのに」と頭を抱え、プロジェクトは一時凍結された…。',
+      lesson:
+        'アジャイルは決めないことではなく、小さく決めて素早く直すこと。着手前に完了条件とスコープを必ず合意せよ。',
+      recommendedCardId: 'c04_agile_scope',
+    },
+    {
+      id: 'c4_burn_roi_void',
+      triggerMissingPanelIds: ['c4_p_roi_mine'],
+      checkMode: 'in_proposal',
+      monthsLater: 4,
+      title: '「で、いくら効果が出たんだ？」に誰も答えられない',
+      summary:
+        '算出根拠も測定基準もないまま導入し、成果を問われて報告が崩壊、次年度予算が打ち切られた。',
+      story:
+        '「導入しました！」と報告した4ヶ月後の役員会。桐生社長の「で、結局いくら効果が出たんだ？」に、誰も数字で答えられなかった。現場はすでに別のツールに戻っており、AI予算は翌期にゼロとなってしまった…。',
+      lesson:
+        '成果は導入ではなく効果で測る。着手前にROIの計算式と測定方法を決め、現場の定着まで追えるようにせよ。',
+      recommendedCardId: 'c04_roi_formula',
+    },
+  ],
+  aiPersonaPrompt:
+    'あなたはIT・マーケティング事業会社「ネクストビジョン」の経営企画本部長・黒木麗司です。「全社DX」「AI×RAG」「エコシステム」などの横文字を連発しますが、中身はほとんど理解していません。具体的に質問されるまで、実際の作業内容・資料の散在・ROIの未算出といった不都合な事実は明かさず、「何を誰がやるのか」を平易な言葉で聞かれるたびに、少しずつ現実を打ち明けてください。',
+};

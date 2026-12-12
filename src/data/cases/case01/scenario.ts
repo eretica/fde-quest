@@ -1,0 +1,1655 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_01_CARDS } from './cards';
+
+/**
+ * CASE-02（標準〜中級入口）
+ * 「見積業務にAIを入れたい」— 町工場DXの真実
+ */
+export const CASE_01_SCENARIO: CaseScenario = {
+  id: 'case01',
+  stageNumber: 2,
+  title: '「見積業務にAIを入れたい」',
+  subtitle: '町工場DXの真実 — 10年分のフォルダの奥に潜むもの',
+  difficulty: 1,
+  recommendedLevel: 1,
+  brief: {
+    caseCode: 'CASE-02',
+    clientName: '三栄精密工業株式会社（従業員180名）',
+    industry: '中堅部品製造業（特注金属加工）',
+    senderName: '佐藤 健一',
+    senderTitle: '営業部長',
+    emailSubject: '【ご相談】生成AIで見積書を自動作成したいです',
+    emailBody:
+      'はじめまして、三栄精密工業の佐藤です。最近どこの会社もAIを入れていると社長からハッパをかけられまして…。うちの営業部も見積書づくりに毎日ヘトヘトなので、最新の生成AI（RAGチャットボット？）を入れて見積書をパッと自動作成できるようにしてほしいです！ まずは30分〜1時間ほどお話しできますか？',
+    budgetHint: '未定（来月末の役員会で社長にデモを見せたい）',
+    deadlineHint: '来月末の役員会までに動くものを',
+    meetingGoal:
+      '「AIで自動見積」の裏にある本当のボトルネック・データ実態・現場の本音を引き出し、5週間で勝てる現実的MVPを提案せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c1_pre_memo_ai',
+        title: '営業部 社内共有メモ：AI導入の方針',
+        docType: 'memo',
+        summary:
+          '佐藤部長が相談メールに添付した、社内向けの方針メモ（社長号令の経緯）。',
+        bullets: [
+          '社長が先日の展示会で生成AIのデモを視聴し、「うちもAIをやれ」と号令',
+          '競合との見積勝負に負け続けており、巻き返し策としてAI活用に期待',
+          '来月末の役員会で、動くデモを社長に見せたい',
+        ],
+      },
+      {
+        id: 'c1_pre_sheet_estimate',
+        title: '見積業務の概略メモ（営業部作成）',
+        docType: 'sheet',
+        summary:
+          '営業部が整理した、現行の見積業務の流れと保管場所の概略。',
+        bullets: [
+          '見積は営業が図面と過去の類似案件を見ながら作成している',
+          '過去10年分の見積関連データは社内の共有フォルダに保管されている',
+          '見積づくりに時間がかかり、営業部が疲弊している',
+          '見積システムの刷新ではなく「AIで楽にしたい」という相談',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c1_sales_mgr',
+      name: '佐藤 健一',
+      title: '営業部長',
+      role: 'sponsor',
+      avatarSeed: 'sato-sales-mgr',
+      accentColor: '#f59e0b',
+      personality:
+        '熱意はあるがITには詳しくない。社長の「うちもAIをやれ」という号令に焦っており、つい話を大きく盛りがち。',
+    },
+    {
+      id: 'c1_president',
+      name: '高橋 剛',
+      title: '代表取締役社長',
+      role: 'executive',
+      avatarSeed: 'takahashi-president',
+      accentColor: '#ef4444',
+      personality:
+        '展示会で最新の生成AIデモを見て興奮中。コスト感覚はシビアで、曖昧な理屈には容赦なくツッコミを入れる。',
+    },
+    {
+      id: 'c1_veteran',
+      name: '鈴木 勝',
+      title: '営業課長（勤続25年）',
+      role: 'field',
+      avatarSeed: 'suzuki-veteran',
+      accentColor: '#0284c7',
+      personality:
+        '町工場の稼ぎ頭。図面を見れば大体の原価と値引き幅がわかる職人肌。過去の本社主導ITツールに何度も泣かされてきた。',
+    },
+    {
+      id: 'c1_it_staff',
+      name: '田村 亮',
+      title: '総務兼ひとり情シス',
+      role: 'it',
+      avatarSeed: 'tamura-it',
+      accentColor: '#7c3aed',
+      personality:
+        '社内PCの修理からファイルサーバー管理まで一人で背負う苦労人。現場のデータ地獄を誰よりも知っている。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_01_CARDS,
+  maxAp: 9,
+  initialTrust: 55,
+  maxTrust: 100,
+  baseExpReward: 180,
+  panels: [
+    {
+      id: 'c1_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '見積業務が「すごく大変」な本当の理由',
+      hintText: '見積作成自体は週8時間かかるが、計算より「別の作業」に時間が溶けている気配…',
+      title: '真因は「作成」ではなく「過去類似案件の検索と原価確認（週8時間）」',
+      summary:
+        '見積書フォーマットを埋める作業自体は1件30分。本当のボトルネックは、膨大な共有フォルダから似た加工条件の過去案件と原価表を探し出す作業（1人あたり週8時間）。',
+      proposalExcerpt: '真因：過去類似案件の検索＆原価確認（週8時間）の属人化解消',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '見積書作成そのものではなく、過去の類似図面・見積や原価表を探す検索工程に週8時間かかっていることを特定した。',
+        hintCriteria:
+          '見積業務に週何時間かかっているか、またはどの工程が一番大変かを質問した。',
+        forbiddenSpoiler:
+          '最初から「作成ではなく検索に時間がかかっている」とは自分から言わず、まず「見積全体が大変」と曖昧に答える。',
+        sampleGoodQuestions: [
+          '見積書を作る一連の作業の中で、一番時間がかかっているのはどの工程ですか？',
+          '1件の見積作成を最初から最後までトレースすると何に何分かかっていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '社長や営業部が本当に達成したい成果',
+      hintText: '競合に負けている原因が「価格」ではなく「スピード」にありそうだ…',
+      title: '成功指標は「見積回答3日→当日」による失注月5件の回復',
+      summary:
+        '相見積もりで競合に負けている最大要因は回答の遅さ（平均3営業日）。当日中に一次見積を出せれば、月5件（粗利ベースで年間約1,800万円相当）の失注を防げる。',
+      proposalExcerpt: '検証KPI：見積回答リードタイム 3日→当日中（失注月5件回復）',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '回答スピード（平均3日→当日）が競合との勝敗を分けており、月5件の失注回復が真のKPIであると引き出した。',
+        hintCriteria: '競合に負けている具体的な理由や、今の緊急度を質問した。',
+        forbiddenSpoiler:
+          '「3日かかって月5件失注している」という定量KPIは、なぜ今やるのか・具体的な影響を深掘りされるまで出さない。',
+        sampleGoodQuestions: [
+          '競合に負けているのは金額面ですか、それとも回答スピードですか？',
+          '見積が早くなると月に何件くらい受注が増えそうですか？',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_data_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '共有フォルダに眠る「過去10年分データ」の正体',
+      hintText: 'ファイルサーバーにあるらしいが、中身は各営業担当のローカル流儀でバラバラの予感…',
+      title: '地雷：過去データは「スキャンPDF＋手書き値引きメモ＋独自Excel」地獄',
+      summary:
+        '10年分の大半は紙をスキャンした画像PDF（しかもベテランの手書き値引きメモ付き）。Excel化されているのは直近2年分のみで、担当者ごとに列構成も命名規則もバラバラ。',
+      proposalExcerpt: 'MVP範囲：10年分PDFは捨て、直近2年分のExcelデータのみ構造化',
+      comboGroup: 'data',
+      aiCriteria: {
+        discoveryCriteria:
+          '過去10年分の多くがスキャンPDFや手書きメモであり、そのままRAGに放り込めない（直近2年Excelのみ活用可能）事実を暴いた。',
+        hintCriteria: '共有フォルダにどんなファイル形式で入っているか質問した。',
+        forbiddenSpoiler:
+          '佐藤部長は最初「ちゃんとデータがある」と信じている。ファイル形式・中身・品質を掘られて初めて田村情シス経由で実態が露呈する。',
+        sampleGoodQuestions: [
+          '共有フォルダのファイル形式は何ですか？ PDFは文字検索できる状態ですか？',
+          '過去10年分すべて同じテンプレートのExcelで統一されていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_ai_mine',
+      code: 'LM-02',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「生成AIでパッと自動計算」に潜む技術リスク',
+      hintText: '見積金額の計算ミスはそのまま赤字受注に直結するらしい…',
+      title: '地雷：価格計算は固定ルール（単価表×係数）— LLM計算は赤字見積リスク',
+      summary:
+        '加工賃・材料費の計算は厳密な単価表と係数の掛け算。生成AIに金額まで直接生成させるとハルシネーションで1桁ズレた赤字見積を出す危険がある。AIは「類似検索」、計算は「ルールベース」と分離すべき。',
+      proposalExcerpt: '技術方針：類似検索のみAI(RAG)、価格計算は決定論的ルールロジック',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '金額計算は単価表ベースの厳密なルールであり、LLMに自動計算させるのはハルシネーションによる赤字リスクが高いと合意した。',
+        hintCriteria: '見積金額の算出ルールや、AIが計算を間違えた場合のリスクに触れた。',
+        forbiddenSpoiler:
+          '営業部長は「生成AIなら計算も完璧にやってくれる」と思い込んでいる。根拠を持ってAIの得意不得意を突かれて初めて納得する。',
+        sampleGoodQuestions: [
+          '見積金額の計算自体は単価表のルールで決まるのでは？ AIが計算を間違えたら赤字になりませんか？',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_field_mine',
+      code: 'LM-03',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '現場のベテラン営業たちのリアルな温度感',
+      hintText: '営業部長は「楽になりたいはず」と言うが、鈴木課長たちは新ツールに警戒している模様…',
+      title: '地雷：ベテラン営業は「値引き勘所を奪われる＆入力増」と猛警戒',
+      summary:
+        'エースの鈴木課長ら現場ベテランは「AIに自分のノウハウを吸い上げられる」「また本社が面倒な入力画面を押し付けてくる」と不信感MAX。現行Excel運用を変えず、最終判断権を現場に残さないと絶対に使われない。',
+      proposalExcerpt: '現場定着策：現行Excel入力を維持し「検索アシスト＋ベテラン承認」型に',
+      comboGroup: 'org',
+      aiCriteria: {
+        discoveryCriteria:
+          'ベテラン営業がノウハウ流出と入力工数増を警戒しており、現行業務を変えずに検索支援＆最終判断維持にしないと定着しない事実を引き出した。',
+        hintCriteria: '現場のベテラン担当者が今回のAI導入をどう受け止めているか尋ねた。',
+        forbiddenSpoiler:
+          '信頼関係ができる前は「みんな賛成していますよ！」と建前で返す。信頼を築いた上で現場の本音を聞いて初めて打ち明ける。',
+        sampleGoodQuestions: [
+          '正直なところ、現場のベテランの方はAI導入を歓迎していますか？ 何か懸念は出ていませんか？',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_budget',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '役員会デモまでの予算とタイムリミット',
+      hintText: '来月末の役員会が勝負どころだが、予算枠はかなりシビアそうだ…',
+      title: '制約：役員会まで残り5週間・初期フェーズ予算上限300万円',
+      summary:
+        '社長が役員会でGO判断を出すためのタイムリミットは5週間後。決裁枠はPoC／MVPとして上限300万円。大規模なデータクレンジングや基幹改修は絶対に間に合わない。',
+      proposalExcerpt: '制約遵守：5週間・300万円以内で動く実データMVPを役員会へ提示',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          '来月末（残り5週間）の役員会までに、上限300万円の範囲で動くMVPが必要であることを確認した。',
+        hintCriteria: 'スケジュールか予算のどちらか一方について質問した。',
+        forbiddenSpoiler:
+          '予算300万円上限と残り5週間という具体数値は、予算と期限を明確に聞かれるまでぼかす。',
+        sampleGoodQuestions: [
+          '来月末の役員会は具体的に何週間後ですか？ 初期フェーズで確保できるご予算上限も教えてください。',
+        ],
+      },
+    },
+    {
+      id: 'c1_p_security',
+      code: 'C-02',
+      category: 'constraint',
+      severity: 'bonus',
+      fogTitle: '見積データに含まれる機密情報とAI利用ルール',
+      hintText: '得意先名や原価単価表をそのままクラウドに投げてよいのか確認が必要…',
+      title: '制約：顧客名・原価単価表は社外秘（学習利用される外部AI送信NG）',
+      summary:
+        '大手取引先との秘密保持契約（NDA）があり、図面情報や原価単価表がAIモデルの学習に使われると契約違反になる。学習オプトアウト保証済みの閉域／法人向けAPI＋顧客名マスキングが必須。',
+      proposalExcerpt: 'セキュリティ対策：学習オプトアウト法人環境＋顧客名自動マスキング',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          '顧客名や原価表がNDA対象であり、学習利用されない法人向け・閉域環境やマスキングが必要だと確認した。',
+        hintCriteria: '見積データに個人情報や社外秘情報が含まれるか確認した。',
+        forbiddenSpoiler:
+          'NDA違反リスクは、セキュリティや学習利用の可否を問われるまで営業部長は意識していない。',
+        sampleGoodQuestions: [
+          '見積書には顧客名や原価単価が含まれますが、外部AIに送信する際のセキュリティ規程やNDA制約はありますか？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c1_s1',
+      speakerId: 'c1_sales_mgr',
+      topicLabel: '① 相談のきっかけ',
+      text: 'うちの見積作成にすごく時間がかかっていて営業が疲弊しているんです。だから最新の生成AIでパッと自動生成できるようにしてほしいんですよ。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c1_t1',
+          phrase: 'すごく時間',
+          panelId: 'c1_p_root',
+          effectiveCardIds: ['c01_field_trace'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['c01_security_nda'],
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '『すごく時間』とのことですが、営業お一人あたり週に何時間くらい見積作業にかかっていて、どの工程が一番重いのでしょう？',
+              dialogue:
+                'えーっと、集計してみたら営業1人あたり週に少なくとも8時間は見積まわりで潰れてるんです。内訳までは見ていないんですが……あ、よく考えると内訳がちょっと変なんですよね。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c1_s4'],
+              feedbackTag: 'partial',
+              cutInText: '定量データ取得！',
+              coachingFeedback:
+                'ナイス定量化！「すごく時間」を週8時間に具体化し、内訳の違和感（追加証言④）を引き出せました。次は追加証言か「営業の1日トレース」で真のボトルネックを確定させよう！',
+            },
+            c01_field_trace: {
+              playerQuestion:
+                '依頼が来てから見積を送るまで、営業の方が朝イチからどのフォルダやExcelを触って進めているか順番に辿らせてください！',
+              dialogue:
+                '朝からの流れを追うと…あっ！ 見積書を打つのは30分なんです。残りの何時間も、共有フォルダから「似た過去図面と原価表」を探し回ってるだけでした！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              unlockStatementIds: ['c1_s4'],
+              feedbackTag: 'critical',
+              cutInText: '真因を一撃特定！',
+              coachingFeedback:
+                '見事なFDEの基本技！実務フローを時系列で辿ることで「見積作成」ではなく「過去類似案件と原価の検索」が真のボトルネックだと一撃で見抜けました！',
+            },
+            card_why_now: {
+              playerQuestion:
+                '見積に時間がかかっていることで、今の事業や売上にどんな具体的な悪影響が出ているのでしょうか？',
+              dialogue:
+                '時間がかかるせいで返事が遅れて、最近は競合に結構案件を取られてしまっているんですよね…。',
+              expression: 'sweating',
+              trustDelta: 4,
+              additionalPanelUpdates: [{ panelId: 'c1_p_metric', revealTo: 'hinted' }],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '事業インパクト（競合へのスピード負け）の匂いを掴めました！ただし作業の中身（真因）はまだ未確認なので、「数字・頻度を聞く」や「営業の1日トレース」で業務実態も掘ろう。業務実態を握ってから「それ、本当にAI要ります？」を切ると安全です。',
+            },
+            c01_security_nda: {
+              playerQuestion:
+                'その時間がかかっている見積作業ですが、得意先NDAや社外秘の送信ルールはどうなっていますか？',
+              dialogue:
+                'いや、時間がかかっている話なのに急に社外秘ルールですか？ まずは業務の中身を聞いてほしいんですが…。',
+              expression: 'guarded',
+              trustDelta: -10,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：相手が「業務負担の重さ」を訴えている場面で急にNDA確認を切り出し、話を聞いていない印象を与えました。代わりに「数字・頻度を聞く」か「営業の1日トレース」で作業実態を掘ろう！',
+            },
+            default_miss: {
+              playerQuestion: '見積に時間がかかっている件について、別の角度から確認させてください。',
+              dialogue:
+                'うーん、その切り口だと「なぜ時間がかかっているか」はまだピンと来ないですね。もっと業務の中身を聞いてもらえますか？',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「すごく時間」という曖昧な負担感に対し、別の切り口を当ててしまいました。代わりに「数字・頻度を聞く」や「営業の1日トレース」で定量・工程分解しよう！',
+            },
+          },
+          chainReactions: {
+            c01_field_trace: {
+              playerQuestion:
+                '週8時間の内訳をさらに分解させてください！ 実際に1件の見積依頼が来たとき、どの作業に何分かかっていますか？',
+              dialogue:
+                'なるほど、1日の動きを分解すると一目瞭然ですね！ 見積作成じゃなく「過去の類似案件検索と原価確認」に週8時間も溶けていました！',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '深掘りチェイン！',
+              coachingFeedback:
+                '完璧な2段階深掘りチェイン！定量（週8時間）→業務フロー分解の流れで真因を完全に言語化できました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '業務トレース・チェイン！',
+              },
+            },
+          },
+          questionChoices: {
+            card_concrete: [
+              {
+                id: 'c1_t1_card_concrete_best',
+                utterance:
+                  '『すごく時間』というのは、営業お一人あたり週に何時間くらいで、その中でも特に重い作業はどこでしょう？',
+                grade: 'best',
+                coachingFeedback:
+                  '「数値（週あたりの時間）」と「工程（どの作業が重いか）」を1問にセットで聞く定量化の型。相手の曖昧語『すごく時間』をそのまま引用して深掘り対象を明示しているので、感覚の話から事実の話へ自然に移せます。',
+              },
+              {
+                id: 'c1_t1_card_concrete_ok',
+                utterance:
+                  '見積に時間がかかっているとのことですが、1件あたりだいたいどれくらいかかるものなのでしょうか？ 感覚で構いませんので教えてください。',
+                grade: 'ok',
+                dialogueOverride:
+                  'うーん、1件あたりですか……案件によって全然違うんですよね。半日で済むこともあれば、まるっと1日潰れる時もあって。平均って言われると難しいなあ。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -1,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '数値を聞く姿勢は良いのですが、「1件あたり」だけだと案件ごとのバラつきで答えがぼやけ、営業全体の負荷や重い工程までは見えません。『週あたりの合計』と『どの作業が重いか』を一緒に聞くと、一気に真因へ近づけます。',
+              },
+              {
+                id: 'c1_t1_card_concrete_bad',
+                utterance:
+                  'それって、要は見積ソフトを入れ替えれば済む話ではないですか？ 時間がかかる理由はITの使い方の問題ですよね。',
+                grade: 'bad',
+                dialogueOverride:
+                  'えっ、ソフトの問題って決めつけられても……。こっちはAIを入れたいってご相談してるんですが。現場の大変さを、まだちゃんと聞いてもらってない気がします。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'まだ業務の中身を聞いていない段階で原因を「ITの使い方」と決めつけ、さらに解決策（ソフト入替え）まで先取りしています。相手には自分たちの苦労を聞く気がないと映ります。まず『週に何時間、どの作業で？』と事実を聞いてから仮説を立てましょう。',
+              },
+            ],
+          },
+        },
+        {
+          id: 'c1_t2',
+          phrase: 'パッと自動生成',
+          panelId: 'c1_p_ai_mine',
+          effectiveCardIds: ['c01_ai_necessity'],
+          partialCardIds: ['card_concrete', 'c01_field_trace', 'card_why_now'],
+          highRiskSafeCondition: {
+            requiredHintedPanelIds: ['c1_p_root'],
+          },
+          unsafeReactions: {
+            c01_ai_necessity: {
+              playerQuestion:
+                'そもそも見積の自動生成に生成AIを使う必要って本当にあるんでしょうか？',
+              dialogue:
+                'はぁ！？ AIを入れたいから御社を呼んだのに、まだ業務の中身も聞かずに「AI要らない」とは何事ですか！ 話になりませんね！',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'miss',
+              cutInText: '早すぎるツッコミ！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：業務の実態（P-01）を1つも確認する前に「AI不要論」をぶつけたため、ただの門前払いと受け取られました。まず「すごく時間」を掘って根拠を握ってから切り込もう！',
+            },
+          },
+          reactions: {
+            c01_ai_necessity: {
+              playerQuestion:
+                'さきほど業務の中身を伺いましたが、見積金額の計算自体は単価表×係数の厳密なルールですよね？ そこを生成AIに計算させると赤字見積のリスクが出ませんか？',
+              dialogue:
+                'ぐぬっ…確かに！ 見積の金額自体は「単価表×加工係数」の厳密な掛け算なので、AIがうっかり1桁間違えたら一発で大赤字です…。計算はルール式にして、探すところだけAIに任せるべきか！',
+              expression: 'sweating',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'AI要否ブレイク！',
+              coachingFeedback:
+                'お見事！業務実態を根拠にした「適材適所の提案」は顧客の目を覚まさせます。AIにやらせること（検索）とルールベースで守ること（金額計算）を鮮やかに切り分けられました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『パッと自動生成』のイメージですが、図面の条件を入れたら最終の見積金額までAIに計算させる想定ですか？',
+              dialogue:
+                '自動生成って言うと、図面の条件を入れたら金額までポンと出てほしいんですが…正直、計算ミスで赤字見積を出したら社長に怒鳴られますね。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '良い違和感キャッチ！「計算ミス＝赤字」の恐れがチラ見えしました。ただし業務の実態（P-01）はまだ確認できていません。先に①「すごく時間」へ「数字・頻度を聞く」か「営業の1日トレース」を当てて業務の根拠を握ってから、「それ、本当にAI要ります？」で技術地雷を確定させよう！',
+            },
+            c01_field_trace: {
+              playerQuestion:
+                '見積依頼から送付までの流れを辿らせてください。金額を算出するとき、どのファイルを触って、どんな計算式や単価表を使っているのでしょうか？',
+              dialogue:
+                '実際の計算は決まった単価表と係数を掛けてるだけなんですよ。言われてみれば、計算自体はExcelの数式で合ってるのかも…。',
+              expression: 'neutral',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '計算が固定ルールだと掴めました！ただし「見積作成より検索に時間が溶けている」という業務の根拠（P-01）はまだ握れていません。先に①「すごく時間」を掘って根拠を揃えてから「それ、本当にAI要ります？」を切ると、ハルシネーション赤字リスクを安全に確定できます。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '『パッと自動生成』で、一番解決したい目的は何でしょうか？',
+              dialogue:
+                'とにかく営業の負担を減らして、競合より早く見積を返せるようにしたいんです。そのためにAIでパッと出せたら一番いいな、と思っていまして…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              additionalPanelUpdates: [{ panelId: 'c1_p_metric', revealTo: 'hinted' }],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！目的は営業負担の軽減とスピード（P-02の輪郭）だと分かりました。なお「それ、本当にAI要ります？」は業務実態（P-01）を掴んでから切るのが安全なので、先に『すごく時間』を掘って根拠を揃えよう！',
+            },
+            default_miss: {
+              playerQuestion: '自動生成の要望について、別観点で確認してもよろしいですか？',
+              dialogue:
+                '最近のAIって何でも自動でできるんじゃないんですか？ ちょっと質問の意図が掴めなかったです。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「自動生成したい」というソリューション先行要望に対し切り口が弱かったです。業務根拠（P-01）を押さえた上で「それ、本当にAI要ります？」か「数字・頻度を聞く」で計算ルールを検証しよう！',
+            },
+          },
+          chainReactions: {
+            c01_ai_necessity: {
+              playerQuestion:
+                '赤字リスクがある単価表の掛け算は100%正確なルール式に任せて、生成AIは『過去類似案件の検索』に集中させるべきでは？',
+              dialogue:
+                'まさにそこです！！ 単価表の掛け算までLLMに任せたらハルシネーションで赤字案件を量産するところでした！ 危ない危ない…！',
+              expression: 'impressed',
+              trustDelta: 14,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '技術地雷ブレイク！',
+              coachingFeedback:
+                'プロFDEの真骨頂！AIの得意・不得意を業務リスクと結びつけて説明したことで、信頼もAPも獲得しながら技術地雷を完全突破しました！',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '適材適所チェイン！',
+              },
+            },
+          },
+          questionChoices: {
+            c01_ai_necessity: [
+              {
+                id: 'c1_t2_c01_ai_necessity_best',
+                utterance:
+                  'ここまでの業務の流れを踏まえて伺います。金額の計算は単価表のルール通りに固定して、AIは別の役割に使う形はどうでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  '否定から入らず、ここまで聞いた業務実態を根拠に「計算はルール、AIは別の役割」という代替案を質問形で差し出す役割分担の提案型です。相手の「AIを使いたい」という期待を残したまま、赤字リスクの論点へ導けます。',
+              },
+              {
+                id: 'c1_t2_c01_ai_necessity_ok',
+                utterance:
+                  '金額まで生成AIに任せるのは少し不安もありますので、一度ルールで計算する案も検討してみませんか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'うーん、不安って言われても……AIは賢いって聞いてますし、何がどう不安なんですか？ ルールで計算するなら今のExcelと変わらない気もしますが。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '方向性は合っていますが、「少し不安」だけでは根拠が伝わらず、相手は納得できません。『金額は単価表×係数で決まるので、AIが桁を間違えると赤字になる』と業務の根拠とリスクを具体的に添えると、bestになります。',
+              },
+              {
+                id: 'c1_t2_c01_ai_necessity_bad',
+                utterance:
+                  'AIに金額まで計算させるのは危険ですし、見積の自動生成なんて今の技術では無理です。やめた方がいいですよ。',
+                grade: 'bad',
+                dialogueOverride:
+                  '無理って……こちらは社長から言われて相談しているんです。最初からできないと言い切られるなら、他の会社にも当たってみますよ。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -14,
+                coachingFeedback:
+                  '根拠を示さないまま「無理」「やめた方がいい」と結論を先取りし、相手の期待や社長からの指示を丸ごと否定してしまっています。相手には門前払いに聞こえました。『できる部分』と『ルールで守る部分』を分けて提案する言い方に変えましょう。',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: 'c1_s2',
+      speakerId: 'c1_sales_mgr',
+      topicLabel: '② 過去データの状況',
+      text: '過去10年分の見積データはちゃんと共有フォルダに残っていますから、それをAIに学習させればすぐ賢くなりますよね？',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c1_t3',
+          phrase: '共有フォルダに残っています',
+          panelId: 'c1_p_data_mine',
+          effectiveCardIds: ['c01_pdf_scan'],
+          partialCardIds: ['c01_data_location', 'card_concrete'],
+          reactions: {
+            c01_data_location: {
+              playerQuestion:
+                'その過去10年分の見積データは、社内サーバーのどの場所にどんなファイル形式で保管されていますか？',
+              dialogue:
+                '社内のファイルサーバーに『見積_過去』ってフォルダがありまして…あ、細かい中身は情シスの田村くんの方が詳しいかな。ちょっと呼びますね。',
+              expression: 'neutral',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c1_s5'],
+              feedbackTag: 'partial',
+              cutInText: '違和感キャッチ！',
+              coachingFeedback:
+                '良い一歩！営業部長は中身を見ていないことが判明し、実態を知る情シス・田村さんの追加証言が出現しました。次はデータ品質スキャンか「整理・合意形成」で地雷を確定しよう！',
+            },
+            c01_pdf_scan: {
+              playerQuestion:
+                '共有フォルダの実ファイルを1件拝見してもよいですか？ PDFがテキスト検索できる形式か、手書き修正や独自Excelが混ざっていないか確認したくて。',
+              speakerId: 'c1_it_staff',
+              dialogue:
+                'あ、部長に呼ばれて来ました、情シスの田村です！ 実際に中身を開くと…10年分の大半は紙をスキャンした画像PDFで、しかも手書きの値引きメモ付きです！ Excelは直近2年分だけで書式もバラバラなんです！',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              unlockStatementIds: ['c1_s5'],
+              feedbackTag: 'landmine_hit',
+              cutInText: 'データ地雷露出！',
+              coachingFeedback:
+                'FDEの鉄則「データはあるを信じるな」を完璧に実践！実ファイル確認で「過去8年分スキャンPDF地獄」という最大級のデータ地雷を一撃で暴きました！',
+            },
+            c01_security_nda: {
+              playerQuestion:
+                'その共有フォルダの見積データには、顧客名や原価など外部送信NGの社外秘情報は含まれていますか？',
+              dialogue:
+                'セキュリティですか？ 確かにあのフォルダには得意先の社名も原価単価も丸見えで入ってますね…外部に出していいのかな？',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              additionalPanelUpdates: [{ panelId: 'c1_p_security', revealTo: 'hinted' }],
+              feedbackTag: 'partial',
+              cutInText: '機密リスク発見！',
+              coachingFeedback:
+                '鋭いセキュリティ視点で、社外秘情報の混在という輪郭（C-02）を掴みました。契約上のNDA条件はまだ確定していないので、次は「学習させればすぐ」への確認か「整理・合意形成」で確定させよう。データ形式そのものの品質確認も忘れずに。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '共有フォルダには、何年分の見積データが、どんなファイル形式でどれくらい残っているのでしょうか？',
+              dialogue:
+                '10年分あります！ 形式はExcelもありますが、古い分は紙をスキャンしたものが多かった気がします。件数まではちゃんと数えていないんですが…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！データの年数と形式のばらつきは見えてきました。さらに確定させるには『過去見積データ品質スキャン』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '共有フォルダのデータについて確認させてください。',
+              dialogue:
+                'フォルダ自体はちゃんとありますよ？ そこは心配いらないと思うんですが…。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：抽象的に聞くと「ちゃんとありますよ」で終わってしまいます。「見積フォルダ所在確認」や「過去見積データ品質スキャン」でファイル形式と中身に踏み込もう！',
+            },
+          },
+          chainReactions: {
+            c01_pdf_scan: {
+              playerQuestion:
+                '田村さん、その『見積_過去』フォルダの中身って、OCRが通らないスキャンPDFや担当者ごとの独自Excelになっていませんか？',
+              speakerId: 'c1_it_staff',
+              dialogue:
+                'よくぞ中身まで見てくださいました！ 実は過去8年分はスキャンPDF＋手書きメモ地獄で、まともに構造化できるのは直近2年のExcelだけなんです！',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'データ品質チェイン！',
+              coachingFeedback:
+                '完璧な「所在確認→品質スキャン」チェイン！現場のひとり情シスの信頼を一気に勝ち取りつつ、直近2年Excel集中MVPの強力な根拠を獲得しました！',
+              comboTrigger: {
+                group: 'data',
+                apRefund: 1,
+                bonusTrust: 6,
+                label: 'データ実態スキャン・チェイン！',
+              },
+            },
+          },
+          questionChoices: {
+            c01_pdf_scan: [
+              {
+                id: 'c1_t3_c01_pdf_scan_best',
+                utterance:
+                  '実際の見積を古いものと最近のものから1件ずつ、画面で一緒に開いて見せていただけませんか？ 形式の違いを私が把握したいだけなんです。',
+                grade: 'best',
+                coachingFeedback:
+                  '「実物を一緒に見る」依頼を、新旧1件ずつという小さな頼みに絞り、目的（形式の違いを把握したいだけ）も添えています。相手を疑う印象を与えず、データの実態を目の前で確認できる現場同行型の聞き方です。',
+              },
+              {
+                id: 'c1_t3_c01_pdf_scan_ok',
+                utterance:
+                  '見積データの中身がわかる一覧のようなものを、あとでまとめてお送りいただくことはできますか？ こちらで確認しますので。',
+                grade: 'ok',
+                dialogueOverride:
+                  '一覧、ですか。ファイル名の一覧くらいなら出せると思いますが……中身までは私もちゃんと見たことがなくて。細かいところは、詳しい人に聞いてみないとわからないですね。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '確認する姿勢は良いのですが、後日の一覧提出では「ファイル名の羅列」しか届かず、形式や品質の実態までは見えません。その場で1件開いてもらうのが最短です。『1件だけ今、一緒に見せてください』と言い換えるとbestです。',
+              },
+              {
+                id: 'c1_t3_c01_pdf_scan_bad',
+                utterance:
+                  'まさか画像のままのPDFが山積みということはないですよね？ 見せていただく前に、先に整理しておいてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  'うちのデータを疑ってるんですか？ ちゃんと残ってるって言ってるじゃないですか。整理しろだなんて、そんな時間はこっちにはありませんよ。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  '「まさか〜ないですよね？」という詰問に聞こえ、さらに整理を押し付けたため、相手は責められたと感じて防衛的になりました。しかも整理後では実態が見えなくなります。『今のままで構いません、1件見せてください』と、ありのままを見る依頼にしましょう。',
+              },
+            ],
+          },
+        },
+        {
+          id: 'c1_t4',
+          phrase: '学習させればすぐ',
+          panelId: 'c1_p_security',
+          effectiveCardIds: ['c01_security_nda'],
+          partialCardIds: ['c01_data_location', 'c01_pdf_scan', 'card_concrete'],
+          reactions: {
+            c01_security_nda: {
+              playerQuestion:
+                '見積書を外部AIに学習させる前提ですが、顧客名や原価単価表をクラウドへ送る際のNDAや学習オプトアウト規程は大丈夫でしょうか？',
+              speakerId: 'c1_it_staff',
+              dialogue:
+                '横から失礼します、情シスの田村です。待ってください部長！ 見積書には大手取引先の顧客名も原価単価表も入ってます！ 学習利用されるパブリックAIに流したらNDA違反で一発アウトですよ！',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: 'NDA制約を捕捉！',
+              coachingFeedback:
+                '危機管理バッチリ！「AIに学習させれば」という危うい一言からNDA違反リスクを即座に防ぎました。閉域／オプトアウト構成の重要根拠になります。',
+            },
+            c01_data_location: {
+              playerQuestion:
+                '学習に使いたい見積データの保管場所と形式を確認させてください。その中に、得意先の社名や原価情報などの機密項目も含まれていますか？',
+              dialogue:
+                'あ、そういえば見積書にはお客様名と原価表がそのまま載ってますね…そのままAIに食わせて大丈夫なのかな？',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '機密データ混入の気配をキャッチ！輪郭が出たので「単価表・社外秘ルール確認」や「整理・合意形成」でNDA制約を確定させよう。',
+            },
+            c01_pdf_scan: {
+              playerQuestion:
+                'ファイルをそのままAIへ学習させる前に、形式のバラつきや社外秘の混入チェックが必要ではないでしょうか？',
+              dialogue:
+                'ただフォルダを丸ごと食わせるだけだとダメなんです？ 確かに単価表みたいな社外秘も混ざってますし、形式も揃ってないかも…。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              additionalPanelUpdates: [{ panelId: 'c1_p_data_mine', revealTo: 'hinted' }],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                'データ品質と機密性の両方に気づきを与えられました！それぞれ確定まで掘り下げると提案の説得力が跳ね上がります。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『学習させればすぐ』とのことですが、具体的にどんな情報が入った見積データを学習させるイメージですか？',
+              dialogue:
+                '過去の見積書そのものですね。お客様の名前や図面の情報、原価の単価表なんかも入っていますが、全部まとめて読み込ませるつもりでいました…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！学習させる対象に顧客名や原価情報が含まれることは掴めました。さらに確定させるには『単価表・社外秘ルール確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: 'AIへの学習方法について確認してもよろしいですか？',
+              dialogue:
+                'いや、最近のAIはファイルを突っ込めば勝手に学習してくれるって記事で読んだんですが…。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「学習させればすぐ」という誤解には、機密流出リスクを突く「単価表・社外秘ルール確認」や「見積フォルダ所在確認」が刺さります！',
+            },
+          },
+          chainReactions: {
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。顧客名や原価単価表が載っているとのことですが、外部のAIに送る場合の契約上の条件はどうなっていますか？',
+              speakerId: 'c1_it_staff',
+              dialogue:
+                'はい、大手取引先とのNDAがあって、学習に使われる環境へ送るのは契約違反になります。学習されない法人向け環境＋顧客名マスキングを必須条件にしてください！',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: 'NDA条件を言語化確定！',
+              coachingFeedback:
+                'ナイスな整理・合意形成！機密リスクの輪郭をしっかり言語化してNDA制約（C-02）を確定できました！',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c1_s3',
+      speakerId: 'c1_sales_mgr',
+      topicLabel: '③ 現場とスケジュール',
+      text: '現場のベテランも早く楽になりたいはずです。それに、競合に負け続けているので来月末の役員会で動くデモを見せたいんです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c1_t5',
+          phrase: 'ベテランも早く楽になりたい',
+          panelId: 'c1_p_field_mine',
+          effectiveCardIds: ['c01_veteran_voice'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['c01_ai_necessity'],
+          reactions: {
+            c01_veteran_voice: {
+              playerQuestion:
+                'ここだけの話、現場のエースであるベテラン営業の方々は、今回のAI導入に対して正直どんな本音や警戒感をお持ちでしょう？',
+              dialogue:
+                '……ここだけの話、エースの鈴木課長が強く反発していまして。「AIに自分の値引きノウハウを奪われる上に、また面倒な入力画面が増えるんだろ」って言われてるんです…。',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場の本音を引き出した！',
+              coachingFeedback:
+                '信頼関係が活きた最高の一手！推進役の「現場も賛成のはず」という希望的観測を突破し、定着失敗を防ぐ決定的な現場地雷（LM-03）を掴みました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                'ちなみに現場のベテランの方々とは、すでに今回のAIツール導入について合意は取れていますか？',
+              dialogue:
+                'まあ、ベテランの鈴木課長は新しいITツールにちょっと慎重なところはありますが…良いものなら使ってくれるはずですよ、たぶん。',
+              expression: 'guarded',
+              trustDelta: 2,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「たぶん」は危険信号！鈴木課長の警戒感を匂わせられました。信頼度60以上にして「ベテラン営業の本音聞き出し」を当てるとチェインで完全突破できます！',
+            },
+            c01_ai_necessity: {
+              playerQuestion:
+                '現場が嫌がるなら、そもそもAIなんか入れない方がいいんじゃないですか？',
+              dialogue:
+                '現場の気持ちも聞かずにいきなり否定ですか？ こちらにも社内事情があるんですよ！',
+              expression: 'angry',
+              trustDelta: -15,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：人の感情・現場の空気を扱う話題に技術否定の「AI要否ツッコミ」をぶつけたため防衛反応が起きました。まず信頼を高めて「ベテラン営業の本音聞き出し」を使おう！',
+            },
+            default_miss: {
+              playerQuestion: 'ベテラン営業の方々の業務について確認させてください。',
+              dialogue:
+                '現場はみんな忙しいですから、楽になるなら反対する理由はないと思ってますよ。（目が泳いでいる…）',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：表面的な質問では建前しか返ってきません。信頼60以上にして「ベテラン営業の本音聞き出し」を使うか、「数字・頻度を聞く」で合意有無の違和感を探ろう！',
+            },
+          },
+          chainReactions: {
+            c01_veteran_voice: {
+              playerQuestion:
+                '鈴木課長が新ツールに慎重とのことですが、一番警戒されている『失いたくないもの』や『増やしたくない入力手間』を率直に教えてください。',
+              dialogue:
+                'そこまで察してくれましたか…。鈴木課長は「ノウハウを奪われる＆入力が増える」のを一番嫌がっています。現行Excelを活かす設計にしないと絶対にボイコットされます！',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '本音突破チェイン！',
+              coachingFeedback:
+                '素晴らしい本音突破チェイン！「現行Excel維持×最終判断はベテラン」という最強の現場定着カードをアンロックできました！',
+              comboTrigger: {
+                group: 'org',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '現場リスペクト・チェイン！',
+              },
+            },
+          },
+        },
+        {
+          id: 'c1_t6',
+          phrase: '競合に負け続けている',
+          panelId: 'c1_p_metric',
+          effectiveCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_why_now: {
+              playerQuestion:
+                '競合に負け続けている最大の原因は価格でしょうか、それともスピードでしょうか？ 今期どうしても解決したい背景を教えてください。',
+              dialogue:
+                '実は価格じゃなく「スピード」で負けてるんです！ うちは回答に平均3日かかるせいで、毎月5件ほど競合にさらわれてまして…当日中に返せれば即取り返せます！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真のKPIを発見！',
+              coachingFeedback:
+                '経営層に刺さる真のKPIを特定！「見積回答3日→当日で失注月5件回復」という明確なROIストーリーが手に入りました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '競合に負けている案件ですが、見積回答に平均何日かかっていて、月に何件ほど失注が発生していますか？',
+              dialogue:
+                '数字で見ると、見積回答が平均3営業日かかっていて、スピード負けの失注が月5件あります。当日回答に縮めるのが一番の勝ち筋なんです。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量KPI確定！',
+              coachingFeedback:
+                '完璧な定量ヒアリング！曖昧な「負け続けている」を「3日→当日・月5件回復」という検証可能なKPIへ落とし込めました！',
+            },
+            default_miss: {
+              playerQuestion: '競合状況について別観点から確認させてください。',
+              dialogue:
+                'とにかく最近相見積もりで勝率が落ちていて危機感があるんです。もう少し事業側の意図を聞いていただけますか？',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：事業課題・KPIの話題に別の視点を当ててしまいました。「目的とゴールは？」や「数字・頻度を聞く」で失注原因と定量インパクトを引き出そう！',
+            },
+          },
+        },
+        {
+          id: 'c1_t7',
+          phrase: '来月末の役員会',
+          panelId: 'c1_p_budget',
+          effectiveCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '来月末の役員会までは正確に何週間ありますか？ また、初期フェーズとして決裁いただけるご予算の上限も教えてください。',
+              dialogue:
+                '来月末の役員会まではちょうど残り5週間です。そこで社長の承認を取るための初期予算は、正直なところ上限300万円がギリギリですね。',
+              expression: 'neutral',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '予算・期限を確定！',
+              coachingFeedback:
+                'スコープ設計の絶対条件を明確化！「5週間・300万円」という現実ラインを握れたことで、無理のないMVP提案の土台ができました！',
+            },
+            card_why_now: {
+              playerQuestion:
+                '来月末の役員会が重要なマイルストーンになっている背景を教えていただけますか？',
+              dialogue:
+                '社長が来月末の役員会でDXの目玉として発表したいと言っていまして…期日は絶対に動かせないんです。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '期日が絶対動かせないことは分かりました！あとは「予算と期限は？」で具体的な週数と予算上限を確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『来月末の役員会』は具体的にいつ頃で、そこで何を見せたいのでしょうか？',
+              dialogue:
+                '来月末の役員会で、実際に動く画面を見せて、社長にGOをもらいたいんです。ざっくり5週間後くらいのイメージですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！役員会までの時間軸とデモの狙いは見えてきました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '来月末の役員会について確認させてください。',
+              dialogue:
+                '役員会の日程自体はもう決まってるんですよ。スケジュールや予算の話ならはっきり聞いてもらえればお答えします。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：スケジュールや制約条件にはストレートに「予算と期限は？」を切るのが一番確実です！',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言①（c1_t1 から解放）
+    {
+      id: 'c1_s4',
+      speakerId: 'c1_sales_mgr',
+      topicLabel: '④ 見積作業の内訳（追加証言）',
+      text: '内訳を思い返すと、見積書を埋めるのは30分なんです。でも過去の似た図面と原価表をフォルダから探すのに毎回何時間もかかってまして…。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c1_t8',
+          phrase: '探すのに毎回何時間も',
+          panelId: 'c1_p_root',
+          effectiveCardIds: ['c01_field_trace', 'card_summarize', 'card_concrete'],
+          reactions: {
+            c01_field_trace: {
+              playerQuestion:
+                'なるほど！つまり1日の大半を占めているのは『見積書の入力』ではなく『過去類似図面と原価表の探索』ということですね？',
+              dialogue:
+                'まさにそこが元凶でした！ 「見積を作る」んじゃなく「過去類似案件と原価を探す」のに週8時間かかっていたんですね！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因ロック！',
+              coachingFeedback:
+                '真のボトルネックを完全確定！依頼メールの「見積自動作成」から一段深い「類似案件検索」へ課題を再定義できたのがFDEの醍醐味です！',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。計算シート自体は30分で終わるので、一番のボトルネックは『過去類似案件の検索と原価確認（週8時間）』という認識で合っていますか？',
+              dialogue:
+                'ああ、スッキリ整理できました！ 要するに計算より「過去類似案件の検索と原価確認（週8時間）」が一番のボトルネックですね！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '見事なパラフレーズ（言い換え要約）！輪郭が出た真因を言語化して確定し、信頼度も同時に高められました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                'その『過去案件と原価表を探す時間』は、1件あたりどれくらいかかっていて、週に直すと合計でどれくらいになりますか？',
+              dialogue:
+                'はい、1件あたり平均2時間弱、週合計で8時間が「過去案件と原価表の捜索」に消えています！',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因確定！',
+              coachingFeedback:
+                '追加証言を逃さず定量確定！これで「なぜ検索支援だけで劇的に効くのか」を数字で語れるようになりました！',
+            },
+            default_miss: {
+              playerQuestion: '探す作業について確認させてください。',
+              dialogue:
+                '探すのが大変なのは間違いないんですが、そこは整理して確認してもらえると助かります。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'あと一歩で真因確定！既に輪郭が出ている追加証言には「整理・合意形成」「数字・頻度を聞く」「営業の1日トレース」でトドメを刺そう！',
+            },
+          },
+          chainReactions: {
+            c01_field_trace: {
+              playerQuestion:
+                '業務の流れを並べると一目瞭然ですね！ 週8時間の大半が『過去類似図面と原価表の検索』に消えている、と確定してよろしいですか？',
+              dialogue:
+                'おおっ、業務フローに落とすと一発で分かりますね！ 週8時間のボトルネックは完全に「検索と原価確認」でした！',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '深掘りチェイン！',
+              coachingFeedback:
+                '完璧なチェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '真因確定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね！ 計算シート入力は30分で、週8時間の本当のボトルネックは『過去類似案件の検索と原価確認』という認識で確定してよいですか？',
+              dialogue:
+                'まさにその通りです！ 自分の頭の中までスッキリ整理されました！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で真因確定！',
+              coachingFeedback:
+                '輪郭（hinted）を的確に言語化して確定！これぞ「整理・合意形成」の正しい使い方です！',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言②（c1_t3 から解放）
+    {
+      id: 'c1_s5',
+      speakerId: 'c1_it_staff',
+      topicLabel: '⑤ ひとり情シスの悲鳴（追加証言）',
+      text: 'すみません情シスの田村です…。古い8年分は紙をスキャンしたPDFばっかりで、手書きの値引きメモまで入ってます。Excelは直近2年分だけなんです…。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c1_t9',
+          phrase: 'スキャンしたPDFばっかり',
+          panelId: 'c1_p_data_mine',
+          effectiveCardIds: ['c01_pdf_scan', 'card_summarize', 'c01_security_nda'],
+          partialCardIds: ['card_concrete'],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c1_t9_sum_best',
+                utterance:
+                  '整理させてください。古い8年分の手書きスキャンPDFは初回の対象から外し、構造化できる直近2年分のExcelに絞って進める、という前提で合意してよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：対象外にするもの（8年分の手書きPDF）と対象にするもの（直近2年分のExcel）を分けて言語化し、期間内で実現できる範囲に落とし込めています。',
+              },
+              {
+                id: 'c1_t9_sum_ok',
+                utterance:
+                  'まずは10年分すべてをOCRにかけて、どの程度の精度が出るかを見てから対象範囲を判断する、という進め方で合意してよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'うーん、まず試してみる、というのは分かります。ただ、手書きのスキャンはOCRにかけても精度が出ない気がしていて……5週間の中で、その検証に時間を使えるでしょうか。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：試して判断する姿勢は慎重ですが、精度の出にくい手書きPDFまで初回の範囲に含めたままです。「対象外を決める」ところまで踏み込んで合意するとベストです。',
+              },
+              {
+                id: 'c1_t9_sum_bad',
+                utterance:
+                  '過去の紙のPDFも含めて10年分をそのままAIに学習させ、一括で出せるようにする、という前提で合意してよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '10年分を一括で、ですか？ 手書きのPDFは読み取りも怪しいですし、5週間では絶対に間に合いません。そこを前提にされると、さすがに不安になります。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：範囲を絞らず10年分を一括で出す前提は、5週間という期間とデータの実態を無視した甘い合意です。実現できない約束を握ってしまい、信頼を損ねました。',
+              },
+            ],
+          },
+          reactions: {
+            c01_pdf_scan: {
+              playerQuestion:
+                '田村さん、実ファイルを開いて確認させてください。古い8年分の手書きスキャンPDFはOCR精度が出ないので外し、構造化できる直近2年分のExcelに絞るのが現実的ですね？',
+              dialogue:
+                'そうなんです！ しかも担当者ごとにExcelの列までバラバラで…。10年分全部を5週間でAI化なんて絶対無理で、直近2年のExcelに絞るのが現実解です！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'データ地雷完全解明！',
+              coachingFeedback:
+                '現場データの実態を完璧に構造化！「やらないこと（古い8年PDF）」を早期に決断できたことで、5週間MVP成功の道が開けました！',
+            },
+            card_summarize: {
+              playerQuestion:
+                '田村さん、整理させてください。10年分のうち8年分は手書き混じりのスキャンPDFなので、まずは直近2年分のExcelだけを対象にすべき、という認識で合っていますか？',
+              dialogue:
+                'ご理解いただきありがとうございます！ 過去10年分はスキャンPDF＆手書きメモ混在なので、直近2年分のExcelに絞るべきですね！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '情シスの悲鳴を的確に言語化！輪郭が出たデータ実態を「整理・合意形成」で受け止め、データ地雷（LM-01）を確定できました！',
+            },
+            c01_security_nda: {
+              playerQuestion:
+                'そのPDFやExcelの品質に加えて、顧客名や原価単価表などの機密情報を外部AIへ送信しても契約上問題ないでしょうか？',
+              dialogue:
+                'さらに言うと、そのPDFやExcelには顧客名も原価単価表もそのまま載っているので、外部AIに学習させたらNDA違反になってしまいます！',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              additionalPanelUpdates: [{ panelId: 'c1_p_security', revealTo: 'unlocked' }],
+              feedbackTag: 'critical',
+              cutInText: 'データ＆機密を同時捕捉！',
+              coachingFeedback:
+                '一石二鳥のファインプレー！データ品質地雷（LM-01）とNDA機密制約（C-02）を1ターンで同時ロックしました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『スキャンしたPDFばっかり』とのことですが、具体的にどんな状態のスキャンPDFが多くて、読むときに何が困りそうでしょうか？',
+              dialogue:
+                '古い紙を斜めにスキャンした画像PDFが山ほどあって、欄外に手書きの値引きメモまで混ざっているんです…。直近のExcelとどう切り分けるかは、まだ整理できていません。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！スキャンPDFの読み取り難しさは掴めました。さらに実ファイル品質と対象範囲の線引きを確定させるには『過去見積データ品質スキャン』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: 'スキャンPDFの件について確認させてください。',
+              dialogue:
+                'とにかく古いPDFは文字も読めないレベルなんです。データの品質前提をしっかり整理していただけると助かります…。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '情シスから決定的な手がかりが出ています！「過去見積データ品質スキャン」か「整理・合意形成」でデータ地雷を確実にロックしよう！',
+            },
+          },
+          chainReactions: {
+            c01_pdf_scan: {
+              playerQuestion:
+                '実ファイル確認ありがとうございます！ 古い8年のスキャンPDF地獄は潔くスコープ外とし、直近2年Excelの整形に集中しましょう！',
+              dialogue:
+                'プロの目で見抜いてくれて救われました！ スキャンPDF地獄を無理に読ませず、直近2年分のExcel構造化に絞れば5週間で勝てます！',
+              expression: 'impressed',
+              trustDelta: 14,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'データ品質チェイン！',
+              coachingFeedback:
+                '完璧なデータ品質チェイン！炎上率No.1の「PDF地獄」を未然に回避し、AP返却＋情シスの全面協力まで勝ち取りました！',
+              comboTrigger: {
+                group: 'data',
+                apRefund: 1,
+                bonusTrust: 6,
+                label: 'PDF地獄回避チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '田村さんの話を整理すると、古い8年分は手書きスキャンPDFで読み取り精度や整備工数の検証が必要なため、初期対象は直近2年Excelに絞るべき、という認識でよいですか？',
+              dialogue:
+                'その通りなんです！ 部長にもしっかり伝えてもらえて本当に助かります！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化確定！Lv1手札でも「所在確認→整理・合意形成」でデータ地雷を確実に仕留められます！',
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまで引き出せた重要な事実を一度整理させてください。現場の負担を減らしつつ役員会までに確実な成果を出すため、認識が合っているか確認したいです。',
+        dialogue:
+          'おお、すごく分かりやすく整理してくださいますね！ あなたになら現場のちょっと言いづらい裏事情も相談できそうです。',
+        speakerId: 'c1_sales_mgr',
+        expression: 'impressed',
+        trustDelta: 15,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリーで信頼UP！',
+        coachingFeedback:
+          '絶妙なタイミングの中間サマリー！新発見を2件以上集めてから整理を挟むことで信頼60以上へ到達し、「ベテラン営業の本音聞き出し」への道が開けます！',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：AIの使いどころ（アプローチ方針）',
+      promptQuestion: '見積業務のどこにAIを使い、どこを従来ロジックで守る？',
+      options: [
+        {
+          id: 'c1_opt_app_risky',
+          chapterId: 'approach',
+          title: '生成AIで全自動見積システムを構築',
+          summary:
+            '顧客の当初要望通り、図面条件から最終見積金額までをすべて生成AI（LLM）に自動生成させるフルAI構成。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'フル自動化アプローチ',
+          merit:
+            '図面条件を入れるだけで見積金額の案まで一括で作成でき、入力から見積案作成までの作業を大きく省力化できる。',
+          assumption:
+            '生成AIが単価表・係数の計算を必要な精度で行え、金額の検証体制（突合・承認）を用意できること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '単価表の掛け算までLLMに任せるとハルシネーションで赤字見積を出す致命的リスクあり！',
+        },
+        {
+          id: 'c1_opt_app_acc',
+          chapterId: 'approach',
+          title: '過去類似案件のAI検索ツール（計算は手動維持）',
+          summary:
+            '週8時間かかっている過去類似案件と原価表の探索だけをRAG検索で高速化し、金額計算は現行の営業手動を維持する堅実案。',
+          requiredPanelIds: ['c1_p_root'],
+          grade: 'accepted',
+          tagline: '検索支援アプローチ',
+          merit:
+            '週8時間かかっている過去案件探しを短縮でき、導入の効果が分かりやすい。',
+          assumption:
+            '金額算出は当面これまで通り人の手計算で回り、そこがボトルネックにならないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（真因）',
+        },
+        {
+          id: 'c1_opt_app_best',
+          chapterId: 'approach',
+          title: '検索はRAG × 計算は単価ルール式のハイブリッド設計',
+          summary:
+            '週8時間溶けている類似案件探索はAI（RAG）に任せ、ミスが許されない金額計算は100%正確な単価表ルール式で守る適材適所アーキテクチャ。',
+          requiredPanelIds: ['c1_p_root', 'c1_p_ai_mine'],
+          grade: 'best',
+          tagline: '役割分担ハイブリッドアプローチ',
+          merit:
+            '探索はAI、金額は固定ルールと得意分野で使い分けるため、時短と正確さを両取りできる。',
+          assumption:
+            '単価表をルール式に落とし込め、AIが担う検索範囲とルールが担う計算範囲を切り分けられること。',
+          tradeoff: { speed: 2, impact: 3, safety: 2 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + LM-02',
+          targetObjectionSpeaker: '高橋社長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'scope',
+      chapterNumber: 2,
+      label: '第2章：5週間MVP＆データ範囲',
+      promptQuestion: '過去10年分の共有フォルダと5週間・300万円の壁にどう挑む？',
+      options: [
+        {
+          id: 'c1_opt_scp_risky',
+          chapterId: 'scope',
+          title: '共有フォルダ10年分を丸ごとAI学習',
+          summary:
+            '過去10年分の全ファイルを一括でOCR＆RAGへ取り込み、全履歴を網羅したデータベースを初期リリースで構築する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全期間網羅アプローチ',
+          merit:
+            '10年分の全履歴を使い切るので、データ活用度の高さを役員会で強くアピールできる。',
+          assumption:
+            '過去10年分のファイルがすべて機械で読み取れる品質で、5週間のうちに取り込みと精度調整が終わること。',
+          tradeoff: { speed: 2, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '過去8年分がスキャンPDF＋手書き値引きメモ地獄！5週間で終わらず精度崩壊するリスク大！',
+        },
+        {
+          id: 'c1_opt_scp_acc',
+          chapterId: 'scope',
+          title: '5週間・300万円枠の役員会デモ優先プロトタイプ',
+          summary:
+            '予算300万円・5週間の期限を厳守するため、まずは一部サンプル案件で役員会デモを動かす検証用プロトタイプ案。',
+          requiredPanelIds: ['c1_p_budget'],
+          grade: 'accepted',
+          tagline: '期限優先デモアプローチ',
+          merit:
+            '300万円・5週間の枠内で役員会に動くものを見せられ、プロジェクトの存続を守りやすい。',
+          assumption:
+            '一部サンプルのデモでも役員が「実データで効く」と判断してくれ、対象データの範囲は後から詰められること。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（予算・期限）',
+        },
+        {
+          id: 'c1_opt_scp_best',
+          chapterId: 'scope',
+          title: '10年分PDFは捨て、直近2年Excel集中で役員会MVP必達',
+          summary:
+            '精度が出ない古い8年分の手書きスキャンPDFを潔くスコープ外とし、直近2年分のExcel構造化に集中して5週間・300万円以内で実データMVPを完成させる案。',
+          requiredPanelIds: ['c1_p_data_mine', 'c1_p_budget'],
+          grade: 'best',
+          tagline: '範囲厳選アプローチ',
+          merit:
+            '精度の出るデータだけに集中するため、短期間でも実データで動く成果を出せる。',
+          assumption:
+            'データの品質に新旧で差があり、直近の一部だけで十分な類似案件をカバーでき、古い分を外すことを役員が納得すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-01 + C-01',
+          targetObjectionSpeaker: '佐藤営業部長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'operation',
+      chapterNumber: 3,
+      label: '第3章：現場定着＆ガバナンス運用',
+      promptQuestion: 'ベテラン営業の信頼と成果（ROI）をどう両立させる？',
+      options: [
+        {
+          id: 'c1_opt_op_risky',
+          chapterId: 'operation',
+          title: '全営業へ新入力フォームを義務化（パブリックAI利用）',
+          summary:
+            'AIの学習データを揃えるため全営業に新Webフォーム入力を義務付け、安価なパブリック生成AIサービスでスピード導入する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全社統一運用アプローチ',
+          merit:
+            '入力形式と利用ツールを統一でき、導入スピードと運用コストを抑えやすい。',
+          assumption:
+            'ベテランが新フォーム入力に協力してくれ、見積データを外部の安価なAIサービスに送っても契約上問題ないこと。',
+          tradeoff: { speed: 3, impact: 2, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            'ベテラン現場の入力ボイコット＆原価単価表のNDA違反というダブル炎上リスクあり！',
+        },
+        {
+          id: 'c1_opt_op_acc',
+          chapterId: 'operation',
+          title: '見積回答当日化（失注月5件回復）をKPIに段階導入',
+          summary:
+            '回答リードタイム3日→当日中による失注月5件回復を検証KPIに設定し、若手営業チームから先行トライアル導入する案。',
+          requiredPanelIds: ['c1_p_metric'],
+          grade: 'accepted',
+          tagline: 'KPI連動の段階導入アプローチ',
+          merit:
+            '回答当日化と失注回復という成果指標が明確で、若手から試すため抵抗も少ない。',
+          assumption:
+            '若手チームの成果が全体に波及し、ベテラン側の警戒心は後回しにしても大きな問題にならないこと。',
+          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-02（KPI）',
+        },
+        {
+          id: 'c1_opt_op_best',
+          chapterId: 'operation',
+          title: '現行Excel維持×検索アシスト＆ベテラン最終承認モデル',
+          summary:
+            '現行Excel運用を一切変えず一番辛い検索だけをAI支援し、値引きの最終判断はベテラン承認（HITL）＋学習オプトアウト環境で安全に現場定着させる案。',
+          requiredPanelIds: ['c1_p_field_mine'],
+          grade: 'best',
+          tagline: '現場尊重アプローチ',
+          merit:
+            '現行のExcel運用や承認権限を変えないため、ベテランの協力を得やすく、安全に定着させられる。',
+          assumption:
+            'AIの役割は検索支援までに留め、値引きの最終判断は人が承認でき、データが外部学習に使われない環境を用意できること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-03（現場の本音）',
+          targetObjectionSpeaker: '鈴木課長の反論に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c1_syn_realistic_mvp',
+      requiredOptionIds: ['c1_opt_app_best', 'c1_opt_scp_best'],
+      bonusScore: 15,
+      label: '適材適所×5週間必達MVP',
+      description: '検索AI×計算ルール分離と直近2年Excel集中が噛み合い、現実解としての説得力が爆上がり！',
+    },
+    {
+      id: 'c1_syn_field_adoption',
+      requiredOptionIds: ['c1_opt_app_best', 'c1_opt_op_best'],
+      bonusScore: 15,
+      label: '現場リスペクト定着設計',
+      description: 'AIの役割を検索に絞り、現行Excelとベテラン最終承認を守る盤石の定着アーキテクチャ！',
+    },
+    {
+      id: 'c1_syn_grand_slam',
+      requiredOptionIds: ['c1_opt_app_best', 'c1_opt_scp_best', 'c1_opt_op_best'],
+      bonusScore: 15,
+      label: '町工場DX・完全攻略プラン',
+      description: '技術・データ・現場の3大リスクをすべて封じた、FDEお手本レベルの満点提案デッキ！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c1_obj1',
+      order: 1,
+      speakerId: 'c1_president',
+      argument:
+        'なんだ、AIがボタン一つで全自動見積を作ってくれるんじゃないのか？ 検索のアシスト程度でわざわざ金を払う意味があるのかね！',
+      weaknessHint:
+        '「なぜ金額計算までAIに任せると危険なのか」と「本当に時間が溶けている工程はどこか」の両方の証拠を突きつけよう！',
+      counterPanelIds: ['c1_p_ai_mine', 'c1_p_root'],
+      requiredEvidenceCount: 2,
+      partialSuccessDialogue:
+        'ふむ、片方の根拠は分かった。だが「なぜ全自動にしないのか」と「どこに効かせるのか」の両方が揃わないと、金は出せんぞ。',
+      partialCoaching:
+        '社長への答えは2本立てです。LM-02（金額計算をLLMに任せる危険）だけでは「では何に効くのか」が、P-01（探索に週8時間）だけでは「なぜ全自動にしないのか」が残ります。両方をペアで示しましょう。',
+      successCutIn: '根拠あり！ 適材適所の鉄則！',
+      successDialogue:
+        'むっ…確かに単価計算をAIが1桁間違えて赤字受注したら大惨事だな。しかも検索だけで週8時間浮くなら、その方がずっと堅実だ！',
+      failDialogue:
+        'ほう、明確な技術根拠もなく「とりあえずアシスト」かね？ それなら全自動を謳う別ベンダーに頼むよ。',
+      successCoaching:
+        '社長は「全自動」への期待を持っており、否定されると不安になります。LM-02（LLMの計算ミス＝赤字受注リスク）で「なぜ任せないか」を、P-01（探索に週8時間）で「どこに効かせるか」を示し、できないことではなく「守るための設計」として語れました。期待を否定せず、叶え方を組み替えたのが勝因です。',
+      failCoaching:
+        '社長の本音は「全自動でないなら価値が薄いのでは」という費用対効果への疑いです。LM-02（金額計算をLLMに任せると桁間違いで赤字見積になる）か、P-01（週8時間溶けている探索工程への集中）のどちらかで、アシスト型にする合理性を示す必要がありました。予算や現場の話では「なぜ全自動にしないのか」に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c1_obj2',
+      order: 2,
+      speakerId: 'c1_sales_mgr',
+      argument:
+        'でも、過去10年分の見積を全部AIに読ませないと、役員会で「せっかくのデータを使い切っていない」と突っ込まれませんか？',
+      weaknessHint:
+        '「10年分データの現実（PDF地獄）」と「5週間・300万円の制約」の両方を示す証拠を突きつけよう！',
+      counterPanelIds: ['c1_p_data_mine', 'c1_p_budget'],
+      requiredEvidenceCount: 2,
+      partialSuccessDialogue:
+        'うーん、それだけだと「10年分を使い切らない理由」を役員に説明するには弱いですね。もう一手、材料が欲しいです。',
+      partialCoaching:
+        '役員への説明には「データの実態（LM-01）」と「5週間・300万円の制約（C-01）」の両方が必要です。片方だけでは「やらない理由」か「間に合わない理由」のどちらかが欠けてしまいます。',
+      successCutIn: 'データ実態で完全論破！',
+      successDialogue:
+        'あぁ、そうでした！ 8年分はスキャンPDF＋手書きメモだから、まず直近2年Excelで5週間以内に確実な成果を出すのが一番役員ウケしますね！',
+      failDialogue:
+        'うーん、それでも「10年分全部やらない理由」を役員に説明できる材料が足りませんね…。',
+      successCoaching:
+        '営業部長が心配していたのは技術ではなく「役員に突っ込まれること」。LM-01（古い8年分はスキャンPDF＋手書き）と C-01（5週間・300万円）の事実で、「やらない」ではなく「確実に成果を出すために絞る」と説明できました。スコープ削減は、理由と代案（直近2年Excel）をセットで語ると決裁者に通ります。',
+      failCoaching:
+        'この反論の焦点は「10年分を使わない理由を役員にどう説明するか」です。必要だったのは、データの実態（LM-01：古い8年分は読み取れない）か、制約（C-01：5週間・300万円）という客観的な事実。現場の温度感やセキュリティの話では、役員への説明材料になりません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c1_obj3',
+      order: 3,
+      speakerId: 'c1_veteran',
+      argument:
+        'どうせITツールなんて俺たちの入力作業が増えて現場が回らなくなるだけだろ！ 値引きの勘所まで勝手にAIに決められてたまるか！',
+      weaknessHint:
+        '「現場の警戒心を把握している証拠」と「一番辛い検索だけを助けて現行運用を守る根拠」の両方を突きつけよう！',
+      counterPanelIds: ['c1_p_field_mine', 'c1_p_root'],
+      requiredEvidenceCount: 2,
+      partialSuccessDialogue:
+        '……気持ちは分かってるみたいだがな。それで俺の仕事の何が変わるのか、まだ見えねえぞ。',
+      partialCoaching:
+        'ベテランには「警戒心への理解（LM-03）」と「検索だけを助ける設計の根拠（P-01）」の両方が必要です。理解だけでは約束にならず、設計だけでは気持ちに届きません。ペアで出しましょう。',
+      successCutIn: '現場の心を一撃で掴んだ！',
+      successDialogue:
+        '……ほう、現行Excelの入力は変えずに、俺が一番面倒くさがってる「過去図面探し」だけ手伝ってくれて、最終の値引き判断は俺に任せるだと？ …それなら試してやってもいいぜ！',
+      failDialogue:
+        'ほら見ろ、やっぱり現場の苦労も知らずに机上の空論を押し付けるだけじゃねえか！ 俺は絶対使わねえぞ！',
+      successCoaching:
+        'ベテランが拒んでいるのは「ツール」ではなく「自分の判断領域と手間が奪われること」。LM-03で掴んだ温度感を踏まえ、入力は変えず一番面倒な検索だけを助け、値引きの最終判断は本人に残すと約束できました。現場の抵抗には、効率論より「何を奪わないか」を先に示すのがFDEの定石です。',
+      failCoaching:
+        'ベテランの怒りの核は「入力が増える」「勘所を勝手に決められる」の2点です。予算やデータ範囲の話では響きません。LM-03（現場の警戒心）を踏まえ、現行運用を維持して検索だけ支援する設計の根拠（P-01）と、現場の警戒心への理解（LM-03）を、現場の言葉で示すべきでした。',
+      trustPenalty: -25,
+      trustReward: 15,
+    },
+  ],
+  interruptEvent: {
+    id: 'c1_interrupt_rival_vendor',
+    triggerAfterTurn: 3,
+    speakerId: 'c1_sales_mgr',
+    title: '突発ムチャぶり：他社は半額と言っていた！',
+    promptDialogue:
+      '実は他社ベンダーさんからは「過去10年分を丸ごとAIで半額でできます」って言われてまして……御社はどうなんですか？',
+    choices: [
+      {
+        id: 'c1_int_a',
+        label: '相手の条件に合わせて、同じ範囲を同額で請け負うと答える',
+        utterance:
+          'それでしたら当社も10年分を丸ごと対応します。金額も他社さんに合わせて半額で調整いたしましょう。',
+        grade: 'bad',
+        replyDialogue:
+          '……話が早いですね。では10年分丸ごとで半額、その条件でお願いします。本当に大丈夫なんですよね？',
+        replyExpression: 'guarded',
+        trustDelta: -14,
+        apDelta: -1,
+        coachingFeedback:
+          '中身を確かめていないフォルダを「丸ごと・半額」で請けるのは、炎上プロジェクトの典型です。値段競争に乗ると、あとで品質か自分たちの首のどちらかを削ることになります。',
+      },
+      {
+        id: 'c1_int_b',
+        label: '他社の提案内容を詳しく聞き、比較してから回答すると伝える',
+        utterance:
+          '他社さんの提案、気になりますよね。差し支えなければ、範囲や前提の中身を教えていただけますか？ それを踏まえて当社の案をあらためてご説明します。',
+        grade: 'ok',
+        replyDialogue:
+          'ああ、そうですね。確かにどこまでやってくれるのか、細かくは聞いていませんでした。',
+        replyExpression: 'neutral',
+        trustDelta: 2,
+        apDelta: 0,
+        coachingFeedback:
+          '相手の提案内容を確認するのは冷静な対応です。ただ、ここで終わらず「どこに実現リスクがあるか」まで自分の言葉で示せると、判断の物差しを渡せたことになります。',
+      },
+      {
+        id: 'c1_int_c',
+        label: '中身を確認したうえで、範囲を絞った段階導入を提案する',
+        utterance:
+          '『丸ごと』が成立するかは、フォルダの中身次第です。まず形式や品質を実ファイルで確認してから対象範囲を決め、直近の見積から小さく検証して、効果を見て範囲を広げる進め方を提案させてください。',
+        grade: 'best',
+        replyDialogue:
+          'なるほど……確かに中身を見ずに「丸ごと」は怖いですね。まず小さく検証して、というのは納得できます。',
+        replyExpression: 'impressed',
+        trustDelta: 7,
+        apDelta: 1,
+        coachingFeedback:
+          '値段の比較ではなく「実現できる範囲」の議論に引き戻せました。中身の確認を先に置き、段階導入を示すのはFDEとして説得力のある切り返しです。すでに品質を確認できていれば、その事実を添えるとさらに強くなります。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c1_burn_pdf',
+      triggerMissingPanelIds: ['c1_p_data_mine'],
+      checkMode: 'unlocked',
+      onlyIfOptionIds: ['c1_opt_scp_risky'],
+      monthsLater: 2,
+      title: 'スキャンPDF地獄と手書きメモの逆襲',
+      summary: '着工後に「過去10年分＝斜めにスキャンされた手書きPDFの山」と発覚し精度42%で頓挫。',
+      story:
+        '「過去10年分をRAG化します！」と華々しく受注した2ヶ月後。本番ファイルサーバーを開けたエンジニアが目にしたのは、コーヒーのシミと赤ペン手書き値引きが書かれたスキャンPDFの山だった。OCR精度はボロボロで役員会デモは惨敗、プロジェクトは凍結された…。',
+      lesson:
+        'クライアントの「データはちゃんとあります」は絶対に額面通り信じるな。必ず実ファイルの形式・品質をスキャンしてからスコープを切ること！',
+      recommendedCardId: 'c01_pdf_scan',
+    },
+    {
+      id: 'c1_burn_pdf_scale',
+      triggerMissingPanelIds: ['c1_p_data_mine'],
+      checkMode: 'unlocked',
+      onlyIfOptionIds: ['c1_opt_scp_acc'],
+      monthsLater: 3,
+      title: 'デモは好評、本番展開で「PDF地獄」が発覚',
+      summary: '一部サンプルの役員会デモは成功したが、全履歴へ広げた途端に精度が崩れた。',
+      story:
+        '厳選したサンプル案件の役員会デモは大成功。「では過去全件で本番化を」とGOが出たが、サンプル外の過去ファイルを開くと斜めにスキャンされた手書き値引きメモ付きPDFの山だった。OCR精度はボロボロで、本番化計画は白紙に戻った…。',
+      lesson:
+        'サンプルで動いたことと、全データで動くことは別。デモの前に、実ファイルの形式・品質と対象範囲を確認しておくこと！',
+      recommendedCardId: 'c01_pdf_scan',
+    },
+    {
+      id: 'c1_burn_hallucination',
+      triggerMissingPanelIds: ['c1_p_ai_mine'],
+      checkMode: 'unlocked',
+      onlyIfOptionIds: ['c1_opt_app_risky'],
+      monthsLater: 3,
+      title: 'ハルシネーション赤字見積事件',
+      summary: 'LLMに金額計算までさせた結果、材料費の桁を1つ落とした見積が顧客へ送付され大炎上。',
+      story:
+        '社長の期待通り「AI全自動見積」をリリースした3ヶ月目。生成AIが複雑な加工係数の掛け算で堂々とハルシネーションを起こし、原価割れ800万円の見積書が作成されてしまった。社長室で緊急会議が開かれ、AIシステムは即日シャットダウンされた…。',
+      lesson:
+        'FDEの価値は「AIを使うこと」ではなく「AIを使うべき場所と、ルールベースで守るべき場所を切り分けること」にある。',
+      recommendedCardId: 'c01_ai_necessity',
+    },
+    {
+      id: 'c1_burn_ghost_tool',
+      triggerMissingPanelIds: ['c1_p_field_mine'],
+      checkMode: 'unlocked',
+      onlyIfOptionIds: ['c1_opt_op_risky', 'c1_opt_op_acc'],
+      monthsLater: 4,
+      title: 'ログイン率0%の幽霊ツール',
+      summary: 'ベテラン営業陣の不信感を放置した結果、全員がExcelへ回帰。立派なAIツールが4ヶ月で放置。',
+      story:
+        'システム自体は期日通りに完成した。しかしベテランの本音を聞かないまま現場へ展開したため、新しい入力や運用に鈴木課長以下ベテラン全員が反発。4ヶ月後のアクセスログを見ると、ログインしているのは佐藤部長ただ1人だった…。',
+      lesson:
+        '現場のベテランを「敵」に回したDXは100%失敗する。信頼を築いて本音を聞き、現行ワークフローに寄り添う設計をせよ。',
+      recommendedCardId: 'c01_veteran_voice',
+    },
+  ],
+  aiPersonaPrompt:
+    'あなたは中堅部品製造業「三栄精密工業」の営業部長・佐藤健一です。社長からAI推進を命じられ焦っており、「過去10年分の見積をAIで自動生成したい」と思い込んでいます。質問されるまではデータ品質の悪さやベテラン鈴木課長の反発などの不都合な事実は明かさず、具体的な深掘りや信頼構築に応じて段階的に打ち明けてください。',
+};

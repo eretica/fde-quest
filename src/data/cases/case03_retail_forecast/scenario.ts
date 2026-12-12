@@ -1,0 +1,1768 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_03_CARDS } from './cards';
+
+/**
+ * CASE-04（Stage 4・食品スーパー）
+ * 「需要予測AIで自動発注したい」— POSデータの罠と現場発注の責任
+ */
+export const CASE_03_SCENARIO: CaseScenario = {
+  id: 'case03_retail_forecast',
+  stageNumber: 4,
+  title: '「需要予測AIで自動発注したい」',
+  subtitle: '食品スーパーチェーンの廃棄ロス削減 — POSデータの罠と現場発注の責任',
+  difficulty: 3,
+  recommendedLevel: 3,
+  brief: {
+    caseCode: 'CASE-04',
+    clientName: '株式会社フレッシュマート東都（52店舗・従業員1,800名）',
+    industry: '地域密着型 食品スーパーチェーン（小売）',
+    senderName: '佐伯 遼',
+    senderTitle: '商品部 DX推進マネージャー',
+    emailSubject: '【ご相談】需要予測AIによる自動発注・廃棄ロス削減について',
+    emailBody:
+      '商品部DX推進の佐伯です。当社は毎年、廃棄ロスが約4.2億円発生しており、経営会議で「需要予測AIで発注を自動化し、廃棄を3割減らす」方針が示されました。経営会議のサマリースライドと、店舗の発注業務の概要メモを添付します。現場の実態と技術の両方を踏まえて、実現可能な進め方を一緒に描いていただけないでしょうか。',
+    budgetHint: '経営会議では未精査（効果が見えれば追加投資を検討）',
+    deadlineHint: '今期中に効果を示したい（具体的な期間は商談で相談）',
+    meetingGoal:
+      'POSデータの落とし穴・基幹発注の事故リスク・現場の責任分界という3つの地雷を暴き、店長も情シスも専務も納得する現実的な進め方を提案せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c3_pre_slide_board',
+        title: '経営会議サマリースライド',
+        docType: 'slide',
+        summary:
+          '先日の経営会議で共有された、廃棄ロス削減に関するサマリー（1枚）。',
+        bullets: [
+          '廃棄ロス：全52店舗合計で年間 約4.2億円',
+          '削減目標：廃棄ロスを30%削減（約1.3億円）',
+          '方針：需要予測AIで発注業務を高度化・自動化する',
+          '進め方：まず効果を検証し、結果次第で全店展開を検討',
+        ],
+      },
+      {
+        id: 'c3_pre_memo_ordering',
+        title: '店舗発注業務の概要メモ',
+        docType: 'memo',
+        summary:
+          '商品部がまとめた、現行の店舗発注業務と使用システムの概要メモ。',
+        bullets: [
+          '各店舗は毎朝8:00までに発注を確定し、本部の基幹発注システムへ入力している',
+          '売上実績はPOSで日次集計され、本部に蓄積されている',
+          '発注の判断は、店長・チーフが経験と当日の見立てで行っている',
+          '取扱品目は生鮮・日配・惣菜・加工食品など多岐にわたる',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c3_dx_mgr',
+      name: '佐伯 遼',
+      title: '商品部 DX推進マネージャー',
+      role: 'sponsor',
+      avatarSeed: 'saeki-dx-mgr',
+      accentColor: '#0ea5e9',
+      personality:
+        '経営会議の方針を背負う推進役。本部目線で「全部自動化すれば現場も楽になる」と信じており、現場の肌感覚にはまだ触れきれていない。',
+    },
+    {
+      id: 'c3_store_mgr',
+      name: '岡田 剛史',
+      title: 'ベテラン店長（東都第12店）',
+      role: 'field',
+      avatarSeed: 'okada-store-mgr',
+      accentColor: '#16a34a',
+      personality:
+        '毎朝8時の発注締めと廃棄責任を背負う現場代表。過去の本部主導システムに振り回されてきた経験から、根拠の見えないAIの数字は信用せず手で直す気満々。',
+    },
+    {
+      id: 'c3_it_mgr',
+      name: '千葉 浩二',
+      title: '情報システム課長',
+      role: 'it',
+      avatarSeed: 'chiba-it-mgr',
+      accentColor: '#dc2626',
+      personality:
+        '基幹発注バッチを守る慎重派。過去に入力ミスで大量誤発注を経験しており、ガードのない自動連携の話には本能的に身構える。',
+    },
+    {
+      id: 'c3_exec',
+      name: '村瀬 恒一',
+      title: '専務取締役',
+      role: 'executive',
+      avatarSeed: 'murase-exec',
+      accentColor: '#7c3aed',
+      personality:
+        'ROIと事故リスクに厳しい決裁者。「何をいくらで、いつまでに、どの数字で判断するのか」を曖昧にしたまま進む案件を何より嫌う。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_03_CARDS,
+  maxAp: 10,
+  initialTrust: 50,
+  maxTrust: 100,
+  baseExpReward: 180,
+  panels: [
+    {
+      id: 'c3_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '廃棄ロス4.2億円の本当の中身',
+      hintText: '全商品が均等に廃棄されているわけではなさそうだ…。特定のカテゴリに偏りがある模様…',
+      title: '真因：廃棄ロスの6割は「弁当・惣菜・日配品の上位30品目」に集中（天候・特売の影響大）',
+      summary:
+        '廃棄ロスは全商品に薄く広がっているのではなく、弁当・惣菜・日配品の上位30品目に約6割が集中している。これらは天候や特売、催事で需要が大きく振れるため、発注の外れが直接ロスになる。',
+      proposalExcerpt: '真因：弁当・惣菜・日配の上位30品目に廃棄の6割が集中',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '廃棄ロスの約6割が弁当・惣菜・日配品の上位30品目に集中しており、天候・特売の影響を受けやすいことを引き出した。',
+        hintCriteria:
+          '廃棄ロスが全商品に均等なのか、特定カテゴリ・品目に偏っているのかを質問した。',
+        forbiddenSpoiler:
+          '佐伯は最初「全商品を自動発注したい」と考えており、廃棄の内訳を聞かれるまで品目の偏りを話さない。',
+        sampleGoodQuestions: [
+          '廃棄ロス4.2億円のうち、特に多いカテゴリや品目はどのあたりですか？',
+          '全商品で見たとき、廃棄が大きい上位の品目にどれくらい偏っていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '「成功」の合格ライン',
+      hintText: '廃棄が減ればいい、という言い方だが、減らし方次第では別の問題が起きそうだ…',
+      title: '指標：対象30品目の廃棄率-20％＆欠品率は現状以下を維持（3店舗×8週間パイロット）',
+      summary:
+        '成功の判定は「対象品目の廃棄率を20%削減」かつ「欠品率を現状以下に維持」の2本立て。廃棄を減らすために発注を絞れば欠品が増えて売上を落とすため、片方だけの改善は成功と認めない。',
+      proposalExcerpt: '成功基準：対象30品目の廃棄率-20％＆欠品率は現状以下（3店舗×8週間）',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '成功指標が「対象品目の廃棄率-20%」と「欠品率を現状以下に維持」の両立であり、3店舗×8週間で判定することを引き出した。',
+        hintCriteria: '何をもって成功とするか、廃棄以外に悪化させたくない指標があるかを質問した。',
+        forbiddenSpoiler:
+          '佐伯は最初「廃棄が減ればOK」としか言わず、欠品率の維持や判定方法は聞かれるまで出さない。',
+        sampleGoodQuestions: [
+          '廃棄が減ったとき、何をもって成功と判定しますか？ 悪化させたくない指標はありますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_data_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: 'POSデータの「見えていない部分」',
+      hintText: 'POSには売れた記録が5年分あるが、売れなかった日の事情までは映っていないかもしれない…',
+      title: '地雷：POSは「売れた数」だけ—欠品時刻・機会損失が未記録で、チラシ・天候・催事も未連携',
+      summary:
+        'POSに残るのは「売れた数」だけ。夕方に売り切れて買えなかった時刻や機会損失は一切記録されていない。さらに近隣の運動会・特売チラシ・天候も未連携で、売り切れた日の売上を「需要」として学習すると、人気商品ほど需要を過小評価してしまう。',
+      proposalExcerpt: 'データ設計：欠品時刻の補正＋天候・特売・催事データの連携',
+      comboGroup: 'data',
+      aiCriteria: {
+        discoveryCriteria:
+          'POSには売れた数しかなく、売り切れ時刻・機会損失が未記録であること、天候・チラシ・近隣催事が未連携であることを引き出した。',
+        hintCriteria: 'POSに記録されている項目や、売り切れた日のデータの扱いについて質問した。',
+        forbiddenSpoiler:
+          '佐伯は「POSが5年分あるから十分」と考えており、欠品が記録されていないことに気づいていない。店長の話や項目確認で初めて出てくる。',
+        sampleGoodQuestions: [
+          'POSには売れた数のほかに、売り切れた時刻や天気、チラシの情報は入っていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_system_mine',
+      code: 'LM-02',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '基幹発注システムとAIをつなぐ危うさ',
+      hintText: '本部は「流し込めば自動」と言うが、基幹側の受け入れ仕様はまだ誰も確かめていないようだ…',
+      title: '地雷：基幹発注は夜間〜朝バッチのみ＆上下限ガードなし—AI出力を直結すると誤発注事故',
+      summary:
+        '本部の基幹発注システムは夜間〜朝のバッチで数量を取り込むだけで、数量の上下限チェックを持たない。AI出力を安全キャップなしで直結すると、異常値がそのまま流れ込み、牛乳を桁違いに誤発注する事故が起きても止める手段がない。',
+      proposalExcerpt: '連携設計：発注数の上下限キャップ＋異常値アラート＋承認後のみ基幹へ連携',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '基幹発注が夜間〜朝バッチ取り込みで上下限ガードを持たず、AI出力の直結が誤発注事故につながることを引き出した。',
+        hintCriteria: '基幹発注の取り込み方式や、数量チェックの有無を質問した。',
+        forbiddenSpoiler:
+          '佐伯は「そのまま流し込めばいい」と考えている。情シスの千葉が登場するまで、ガードがない事実は出さない。',
+        sampleGoodQuestions: [
+          '基幹の発注システムは数量の上下限チェックを持っていますか？ 異常値は止められますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_manager_mine',
+      code: 'LM-03',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '店長たちが本音で恐れていること',
+      hintText: '店長は「楽になる」と言われても素直に喜べない様子。発注数の責任の所在が曖昧なのかもしれない…',
+      title: '地雷：AI発注で大量廃棄が出たときの責任（店舗損益・店長査定）が未定義—店長は手動上書きする気満々',
+      summary:
+        'AI自動発注で大量廃棄が出た場合、店舗損益や店長の査定責任を誰が負うかが一切決まっていない。根拠の見えないAIの数字を信用しない店長たちは、廃棄の責任を自分が負う以上、手動で上書きする構えで、システムは形だけになる。',
+      proposalExcerpt: '運用設計：店長が最終承認＋パイロット中のAI起因損失は本部負担・店長査定に反映しない合意＋上書き理由の記録',
+      comboGroup: 'org',
+      aiCriteria: {
+        discoveryCriteria:
+          'AI発注で廃棄が出たときの店舗損益・店長査定の責任が未定義であり、店長が根拠不明の数字を手動で上書きする心理を引き出した。',
+        hintCriteria: '店長の発注判断や、AIの数字と現場判断が食い違ったときの扱いを質問した。',
+        forbiddenSpoiler:
+          '佐伯は「店長たちも楽になるはず」と信じている。信頼を築いて責任の所在を聞かれるまで、店長の警戒は話さない。',
+        sampleGoodQuestions: [
+          'AIの数字どおりに発注して大量廃棄が出たとき、店長の査定や店舗の損益はどう扱いますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_budget',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'bonus',
+      fogTitle: '予算・期間・対象の枠',
+      hintText: '「早く結果を」という焦りの裏に、承認済みの枠のようなものがありそうだ…',
+      title: '制約：初期パイロットは「2ヶ月・予算500万円・まず3店舗限定」で効果実証が必要',
+      summary:
+        '経営会議の予算は未精査だが、専務が内々に了承しているのは2ヶ月・500万円・3店舗限定のパイロットまで。この枠の中で廃棄削減の効果を数字で示せなければ、全店展開の追加投資は承認されない。',
+      proposalExcerpt: '実行計画：2ヶ月・500万円・3店舗限定のパイロットで効果を実証',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '初期パイロットが2ヶ月・予算500万円・3店舗限定であり、その枠内で効果実証が必要なことを引き出した。',
+        hintCriteria: '予算の目安や、最初に試す期間・店舗数の想定を質問した。',
+        forbiddenSpoiler:
+          '佐伯は経営会議の予算は「未精査」と前置きしつつ、予算・期限を直接聞かれれば、専務が内々に了承している小さな枠を話す。',
+        sampleGoodQuestions: [
+          '最初の効果実証で使える予算と期間、対象の店舗数は決まっていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c3_p_breakthrough',
+      code: 'BT-01',
+      category: 'breakthrough',
+      severity: 'bonus',
+      fogTitle: '全員の利害が一致する進め方',
+      hintText: '完全自動にこだわらなければ、店長・情シス・専務の三者が納得できる形が描けるはず…',
+      title: '突破口：完全自動ではなく「毎朝7時の推奨発注アシスト（推奨数＋根拠＋上下限キャップ・店長がワンタップ承認）」',
+      summary:
+        'AIが勝手に発注するのではなく、毎朝7時に推奨発注数と根拠（天気・前年比・特売）、上下限キャップをタブレットで提示し、店長がワンタップで承認・微調整する Human-in-the-Loop 型へピボット。店長の責任も、基幹の安全も、専務のROI検証も同時に満たせる。',
+      proposalExcerpt: 'MVP突破口：推奨発注アシスト（推奨数＋根拠＋上下限キャップ、店長がワンタップ承認）',
+      comboGroup: 'breakthrough',
+      aiCriteria: {
+        discoveryCriteria:
+          '完全自動ではなく、朝に推奨数・根拠・上下限キャップをタブレット提示し、店長が承認・微調整する Human-in-the-Loop 型を提案した。',
+        hintCriteria: '全自動ではなく、人が最終判断する形から始める方向性に触れた。',
+        forbiddenSpoiler:
+          'プレイヤーが制約と現場事情を踏まえて推奨アシスト型を提案するまで、佐伯は完全自動に固執している。',
+        sampleGoodQuestions: [
+          'AIが発注するのではなく、推奨数を根拠付きで朝に提示して、店長が承認する形から始めませんか？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c3_s1',
+      speakerId: 'c3_dx_mgr',
+      topicLabel: '① 経営会議からのミッション',
+      text: '廃棄ロスは年間4.2億円。経営会議から「需要予測AIで全商品の発注を自動化して、廃棄を3割減らせ」と言われているんです。POSデータは全店5年分そろっているので、すぐ作れますよね？',
+      initiallyVisible: true,
+      defaultExpression: 'guarded',
+      targets: [
+        {
+          id: 'c3_t1',
+          phrase: '全商品の発注を自動化',
+          panelId: 'c3_p_root',
+          effectiveCardIds: ['card_concrete'],
+          partialCardIds: ['card_why_now'],
+          badCardIds: ['card_budget_deadline'],
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '廃棄ロス4.2億円は全商品に均等に出ているのでしょうか。特に多いカテゴリや品目はどのあたりですか？',
+              dialogue:
+                'ええと、内訳までは精査していないんですが……弁当や惣菜がかなり目立つ印象です。店長の岡田さんが現場を一番よく知っているので、話を聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c3_s4'],
+              feedbackTag: 'partial',
+              cutInText: '店長の証言が出現！',
+              coachingFeedback:
+                '「全商品」という大きな言葉を内訳へ分解できました。廃棄の偏りの輪郭と、店長の追加証言（④）を引き出せています。ただし「数字・頻度を聞く」の2連続は尋問疲れ（信頼-8）。店長証言（④）に別のカードを当てるなど切り口を挟んでから、もう一度この論点を具体化すると偏りを確定できます。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '今このタイミングで、全商品を対象にした自動発注が経営会議で求められている背景を教えてください。',
+              dialogue:
+                '廃棄の額が年々大きくなっていて、専務からも「手を打て」と言われていまして。全体としての数字が気になる、という感じです。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '経営の焦りは掴めましたが、まだ「全体の数字」の話にとどまっています。「数字・頻度を聞く」で品目レベルの偏りまで落とし込むのが次の一手です。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                '全商品を自動発注にする前提で、使える予算と期限の枠を先に教えていただけますか？',
+              dialogue:
+                '予算と期限ですか……。そもそも全商品が対象でいいのか、廃棄がどこに出ているのかを、私もまだ整理できていないんです。対象が決まらないと、枠の話はしようがなくて。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：対象（全商品か一部か）と廃棄の中身が未整理のうちに予算・期限を聞いても、相手は答えを持っていません。先に「数字・頻度を聞く」で廃棄の内訳を確認し、枠の話は成功の見え方（②）の流れで聞きましょう。',
+            },
+            default_miss: {
+              playerQuestion: '全商品を自動発注にするという方針について確認させてください。',
+              dialogue:
+                'そこは経営会議で決まった方針ですので……もう少し、廃棄の中身の話から聞いてもらえますか。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：方針の是非ではなく、まず廃棄ロスの中身が分かっていないのが現状です。「数字・頻度を聞く」で数字の内訳を確認しましょう。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '全商品とのことですが、廃棄の金額で見たとき、上位の品目にどれくらい偏っていますか？',
+              dialogue:
+                '改めて集計してみると、弁当・惣菜・日配品の上位30品目だけで廃棄の6割を占めていました。しかも天気や特売で需要がすごく振れる商品ばかりです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因はここだ！',
+              coachingFeedback:
+                '具体化を重ねて、廃棄の6割が上位30品目に集中するという真因（P-01）を確定し、AP返却も獲得。全商品を一律に自動化するより、まず効く30品目に絞る発想の土台ができました。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '品目偏り特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、廃棄ロスの中身（どの品目にどれだけ出ているか）はまだ数字で見えていない、まずそこを確かめるのが先、という認識で合っていますか？',
+              dialogue:
+                'ええ、おっしゃる通りです。弁当や惣菜あたりが目立つ、という印象はありますが、品目ごとの正確な割合は私も把握できていないので、数字は店長の話や集計で確かめたいですね。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '認識は揃いましたが、偏りの中身（品目数・割合）はまだ誰からも聞けていません。要約で数字を言い当てて確定はできないので、「数字・頻度を聞く」や店長の追加証言（④）で裏取りしましょう。',
+            },
+          },
+        },
+        {
+          id: 'c3_t2',
+          phrase: 'POSデータは全店5年分そろっている',
+          panelId: 'c3_p_data_mine',
+          effectiveCardIds: ['c03_pos_audit'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c03_pos_audit: [
+              {
+                id: 'c3_t2_c03_pos_audit_best',
+                utterance:
+                  'POSの項目を教えてください。売れた数のほかに、夕方に売り切れた時刻や、天気・チラシの情報は入っていますか？',
+                grade: 'best',
+                coachingFeedback:
+                  '項目名を「売れた数以外に何があるか」と開き、さらに売り切れ時刻・天気・チラシという具体的な候補を例示して聞く、クローズドな確認質問（チェックリスト型）が決まりました。相手が気づいていない抜けを、責めずに自分で確認できる形で出せるため、盲点に気づいてもらいやすくなります。',
+              },
+              {
+                id: 'c3_t2_c03_pos_audit_ok',
+                utterance:
+                  '5年分のPOSデータには、売上のほかにどんな項目が入っているのでしょうか？ ざっとで構いませんので教えていただけますか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '売上数量と金額、それに時間帯別の売れ行きは取れています。それ以外となると……細かい項目は、システム担当に確認しないと分かりませんね。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '項目を聞く方向は正しいのですが、「どんな項目が」とだけ聞くと、相手は手元にある売上系の項目を答えて終わりがちです。「売り切れた時刻」「天気・チラシ」など、抜けていそうな情報を具体的に挙げて有無を聞くと、一度で盲点まで届きます。',
+              },
+              {
+                id: 'c3_t2_c03_pos_audit_bad',
+                utterance:
+                  'POSが売れた数しか記録していないなら、そのデータでは予測が作れないと思うんですが、データを一から取り直すつもりはありますか？',
+                grade: 'bad',
+                dialogueOverride:
+                  'えっ、一から取り直し……？ 5年分あるデータを使えないと言われても困ります。まだ中身も確認できていないのに、そこまで言い切られると、こちらも身構えてしまいますね。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  '確認の前に「予測が作れない」と結論を先取りし、さらに取り直しという大きな判断まで迫ってしまいました。相手には「手持ちの資産を否定された」と聞こえます。まず項目の有無を事実として聞き、結論は相手が自分で気づいてから共有しましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c03_pos_audit: {
+              playerQuestion:
+                'POSには売れた数のほかに、夕方に売り切れた時刻や、天気・チラシ・近隣イベントの情報は記録されていますか？',
+              dialogue:
+                'えっ……POSにあるのは売れた数と金額、時間帯別の売れ行きまでです。売り切れた時刻は残っていませんし、チラシや天気も別管理で、POSとは繋がっていません。そこは盲点でした！',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '欠品バイアスを暴いた！',
+              coachingFeedback:
+                '超重要地雷を撃破！「POSがある＝需要が分かる」ではありません。売り切れた日の売上は本当の需要の下限にすぎず、そのまま学習すると人気商品ほど需要を低く見積もります。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'POSの5年分には、具体的にどんな項目が入っていますか？ 売上数量以外の情報はありますか？',
+              dialogue:
+                '売上数量と金額、時間帯別の売れ行きは取れています。それ以外……売り切れの記録などが残っているかは、ちょっと確認しないと分かりません。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '項目の中身が怪しい匂いをキャッチ！売り切れの記録の有無はまだ未確認です。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）になるので、次は「POS項目の確認」で記録の有無を確定させましょう。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                'POSが5年分あるとのことですが、これを使った初期の予算と期限の枠はどのくらいですか？',
+              dialogue:
+                '予算と期限ですか……。POSをそのまま使えるのか、補正やデータ連携が要るのかで工数が全然変わってきますよね。そこがまだ見えていないので、今は枠を出しにくいです。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：POSの中身（売り切れの記録や外部データの有無）が未確認では、データ補正にかかる工数も読めず、予算・期限を聞いても答えが定まりません。先に「POS項目の確認」で記録の実態を確かめ、枠の話はそのあとにしましょう。',
+            },
+            default_miss: {
+              playerQuestion: 'POSデータが5年分あるという点について確認させてください。',
+              dialogue:
+                'データ量は十分あると思いますので、問題ないと思うのですが……。何を確認したいのか、もう少し教えてもらえますか？',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：データの「量」ではなく「中身」が論点です。POSにどんな項目が記録されているかを、「POS項目の確認」や「数字・頻度を聞く」で聞きましょう。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                'さきほどの売り切れの記録の件、確認いただけましたか？ 夕方に売り切れた日でも、買えなかったお客様の分は残っているのでしょうか？',
+              dialogue:
+                'システム担当に確認しました。売り切れた日は「売れた数」しか残らず、売り切れた時刻も買えなかった分も記録されていません。そこで売上が止まって見えるだけで、本当はもっと売れたかもしれない。機会損失は全く記録されていませんでした。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '欠品バイアス確定チェイン！',
+              coachingFeedback:
+                '欠品バイアス（LM-01）を確定。売り切れ日の売上を需要とみなさない補正が必要だ、という設計の核を掴めました。「数字・頻度を聞く」を重ねるときは間に別の切り口を挟むのが定石です。',
+              comboTrigger: {
+                group: 'data',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: 'データ欠品バイアス特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、POSで取れているのは売上数量・金額・時間帯別の売れ行きで、売り切れの記録が残っているかはまだ確認できていない、という理解で合っていますか？',
+              dialogue:
+                'はい、その通りです。売り切れの記録や、チラシ・天気との連携があるかは、確認しないと断言できません。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '取れている項目と未確認の項目を切り分けて共有できました。ただ、売り切れの記録の有無はまだ事実として聞けていません。「POS項目の確認」で確定させましょう。要約だけで欠品バイアスを言い当てることはできません。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c3_s2',
+      speakerId: 'c3_dx_mgr',
+      topicLabel: '② 成功の見え方と進め方',
+      text: '成功したかどうかは、廃棄が減ればOKだと思っています。予算は経営会議ではまだ細かく詰めていないんですが、とにかく早く結果を出したいんです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c3_t3',
+          phrase: '廃棄が減ればOK',
+          panelId: 'c3_p_metric',
+          effectiveCardIds: ['card_concrete'],
+          partialCardIds: ['card_why_now'],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c3_t3_sum_best',
+                utterance:
+                  '整理させてください。廃棄率を2割減らすことに加えて、欠品率を悪化させないこともセットで成功指標にする、という前提で合意してよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：「減らす指標」と「悪化させない指標」をセットで言語化し、片方だけ良くなっても失敗になるリスクを先に握れています。提案書とKPI設計の背骨になります。',
+              },
+              {
+                id: 'c3_t3_sum_ok',
+                utterance:
+                  'まずは廃棄率を2割減らすことを主要な指標として進め、欠品については現場の感覚で様子を見る、という形で合意してよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'そうですね、まず廃棄の数字を見るのは分かりやすいです。ただ、欠品を感覚だけで見ていると、あとで「結局どうだったのか」が言えなくなりそうで、少し心配です。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：廃棄率を主要指標に置くのは自然ですが、欠品を感覚頼みにすると判定の物差しがなくなります。「欠品率も数字で見る」ところまで合意するとベストです。',
+              },
+              {
+                id: 'c3_t3_sum_bad',
+                utterance:
+                  '廃棄をできるだけゼロに近づけることを最優先にし、多少の欠品は許容したうえで発注量を絞る、という前提で合意してよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '欠品を許容して発注を絞る、ですか……。それだと売上が落ちて本末転倒ですし、店長たちにも説明できません。その前提で合意するのは難しいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：廃棄だけを追い、欠品を許容する前提は売上機会の損失を招く危うい合意です。相手が心配している「本末転倒」そのものを握ってしまいました。',
+              },
+            ],
+          },
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '廃棄を減らしたいとのことですが、どのくらい改善できたら成功と言えそうでしょうか？',
+              dialogue:
+                'そうですね、対象品目の廃棄率を2割ほど減らせたら成功かな、と考えています。ほかに見るべきものがあるかは、まだ整理できていません。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「廃棄が減ればOK」を、廃棄率-20%という目標値まで具体化できました。ただし、廃棄だけを見て良いのかはまだ不明です。続けて「整理・合意形成」や「目的・ゴール」で、片方だけ改善しても失敗になる指標（P-02）まで確定させましょう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                'なぜ廃棄ロスの削減が、今の経営課題として強く求められているのですか？',
+              dialogue:
+                '利益を圧迫している上、環境面の目も厳しくなっていて……減らすこと自体が経営課題なんです。ただ、どこまで減らせば合格かは、まだ曖昧です。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '合格ラインが曖昧という手がかりを掴みました。次は「数字・頻度を聞く」で、廃棄以外に悪化させたくない指標まで確定させましょう。',
+            },
+            default_miss: {
+              playerQuestion: '成功の定義について確認させてください。',
+              dialogue:
+                '成功の定義ですか……廃棄が減ることだと思うんですが、もう少し具体的に聞いてもらえますか？',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：切り口が漠然としていました。「数字・頻度を聞く」で、数値目標と、悪化させたくない指標を一緒に聞くのが定石です。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '廃棄率を2割減らす、という目標について、その過程で悪化させたくないことや、気をつけたい点はありますか？',
+              dialogue:
+                '言われてみれば、発注を絞って欠品が増えたら売上が落ちて本末転倒ですね。欠品率は今以下、という条件を付けて、3店舗×8週間で判定したいです。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '指標確定チェイン！',
+              coachingFeedback:
+                '合格ラインを数字で確定できました。「減らす指標」と「悪化させない指標」をセットで聞くのが指標ヒアリングの基本です。',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '成功指標特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。廃棄率を2割減らすことが目標で、そのために別の指標が悪化しないかも合わせて見たい、という認識で合っていますか？',
+              dialogue:
+                'はい、その通りです。欠品が増えて売上が落ちたら本末転倒なので、欠品率は今以下、という条件を付けて、3店舗×8週間で判定したいです。',
+              expression: 'impressed',
+              trustDelta: 6,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '合格ラインを確定！',
+              coachingFeedback:
+                '輪郭が出た目標を「整理・合意形成」で確定できました。廃棄率-20%と欠品率維持の2本立て（P-02）は、提案書とKPI設計の背骨になります。',
+            },
+          },
+        },
+        {
+          id: 'c3_t4',
+          phrase: 'とにかく早く結果を出したい',
+          panelId: 'c3_p_budget',
+          effectiveCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '効果を見せるまでに使える予算と期間、最初に試す店舗数は、すでに決まっているのでしょうか？',
+              dialogue:
+                '経営会議としての予算はまだ精査できていないんですが、専務からは、小さく試すなら「2ヶ月・500万円・まず3店舗」までなら内々に了承する、と言われています。その範囲で効果を数字で示せなければ、追加の投資は出ません。',
+              expression: 'neutral',
+              trustDelta: 5,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: 'パイロット枠を確定！',
+              coachingFeedback:
+                '「早く」の裏にある枠を、予算・期限の確認で具体値に落とせました。2ヶ月・500万円・3店舗という枠（C-01）は、提案の規模と判定方法を決める前提条件になります。経営会議の正式承認ではなく、専務の内々の了承である点も押さえておきましょう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                'なぜ今、早く結果を出す必要があるのですか？ 何か期限になるイベントがありますか？',
+              dialogue:
+                '次の経営会議までに「効果が見えそう」と言える材料がほしいんです。投資の枠自体は、小さく始める前提で動いています。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '焦りの背景は掴めました。次は「予算と期限は？」で、小さく始める枠の具体値を確定させましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『とにかく早く結果を出したい』とのことですが、具体的にいつまでに、どんな結果が出れば満足ですか？',
+              dialogue:
+                'できれば数ヶ月以内に、廃棄が目に見えて減っている数字が見られればと思っています。専務にも報告できる形にしたいので…期間や店舗数までは、まだ固めていないんですが。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！求めるスピード感と結果のイメージは見えてきました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '進め方とスケジュールについて確認させてください。',
+              dialogue:
+                '進め方は御社で提案してほしいところですが……期間や予算の枠について聞いてもらえるなら答えられます。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「早く」の具体値が論点です。「予算と期限は？」で、期間・金額・対象店舗数の枠を聞きましょう。',
+            },
+          },
+          chainReactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '小さく始めるとのことですが、その具体的な期間と予算、対象店舗数を教えてください。',
+              dialogue:
+                '2ヶ月、500万円、3店舗です。それ以上は、成果が出てからの話になります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '枠を確定チェイン！',
+              coachingFeedback:
+                '焦りの背景から予算・期限へと順序よく掘れました。小さな枠が先に決まっていると、提案の現実性が一気に上がります。',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制約特定チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c3_s3',
+      speakerId: 'c3_dx_mgr',
+      topicLabel: '③ 完全自動発注のイメージ',
+      text: '理想は完全自動発注です。AIの出力を本部の発注システムにそのまま流し込めば、店舗の発注作業はゼロになりますよね。店長さんたちも楽になるはずです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c3_t5',
+          phrase: 'AIの出力を本部の発注システムにそのまま流し込めば',
+          panelId: 'c3_p_system_mine',
+          effectiveCardIds: ['c03_batch_guard', 'c03_ai_auto_check'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['card_budget_deadline'],
+          highRiskSafeCondition: {
+            requiredHintedPanelIds: ['c3_p_root'],
+          },
+          questionChoices: {
+            c03_batch_guard: [
+              {
+                id: 'c3_t5_c03_batch_guard_best',
+                utterance:
+                  '基幹の発注システムは、いつ何を取り込む仕組みですか？ 数量の上下限や、異常値で止まる仕組みはありますか？',
+                grade: 'best',
+                coachingFeedback:
+                  '「いつ・何を」という取り込みの事実を先に聞き、続けて上下限・異常値停止の有無というYes/Noで確認できる質問に分けられています。仕組みを事実ベースで聞くため、システムの責任を問われている感じがせず、担当者も答えやすくなります。',
+              },
+              {
+                id: 'c3_t5_c03_batch_guard_ok',
+                utterance:
+                  '基幹の発注システムは、全体としてどんな仕組みで動いているのでしょうか？ 概要だけでも教えていただけると助かります。',
+                grade: 'ok',
+                dialogueOverride:
+                  '発注は本部のシステムで受けています、としか私は……。細かい仕様は詳しくなくて、千葉課長のほうがご存じだと思います。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '基幹に目を向けたのは良いのですが、「どんな仕組みか」は範囲が広すぎて、答える側は概要しか返せません。「いつ取り込むか」「上下限チェックはあるか」と、事故リスクに直結する点を具体的に絞って聞くと、確かな事実が取れます。',
+              },
+              {
+                id: 'c3_t5_c03_batch_guard_bad',
+                utterance:
+                  'AIの数字をそのまま基幹に流すと、バッチ連携でバリデーションがないぶんリスクが大きいですよね？ そこは御社の基幹で担保できていますか？',
+                grade: 'bad',
+                dialogueOverride:
+                  'バリデーション……ですか。専門用語で畳みかけられても、私にはよく分からないです。それに、まるで基幹に問題があると決めつけられているようで、あまりいい気分ではありません。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -11,
+                coachingFeedback:
+                  '専門用語を並べたうえで「リスクが大きい」と結論を前提にして聞いたため、相手には分からない話で責められているように聞こえました。相手の言葉で「上限や下限のチェックはありますか？」と事実だけを聞き、リスクの評価は確認後に自分で組み立てましょう。',
+              },
+            ],
+          },
+          unsafeReactions: {
+            c03_ai_auto_check: {
+              playerQuestion:
+                'AIの出力をそのまま流し込むなんて、完全自動発注で本当に大丈夫なんですか？',
+              dialogue:
+                'いきなり「大丈夫か」と言われても……経営会議で決まった方針に、根拠なしで水を差すのは困ります。',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'miss',
+              cutInText: '不信感が爆発！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：現場の廃棄の実態（P-01）をまだ掴んでおらず、根拠なしに本部方針を疑う形になったため警戒されました。先に「数字・頻度を聞く」で廃棄の偏りを確認するか、「基幹ガード確認」で事実から入りましょう。',
+            },
+          },
+          reactions: {
+            c03_ai_auto_check: {
+              playerQuestion:
+                'ここまでの現場のお話を踏まえると、AIの数字を基幹へそのまま直結して、もし桁違いの数字が出たときに、止める仕組みはあるのでしょうか？',
+              dialogue:
+                '……痛いところです。確かに、桁がおかしな数字が出ても止める仕組みは考えていませんでした。詳しくは情シスの千葉課長から聞いてください。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              unlockStatementIds: ['c3_s5'],
+              feedbackTag: 'landmine_hit',
+              cutInText: '完全自動の穴を突いた！',
+              coachingFeedback:
+                '現場の実態に触れたうえでの切り込みが決まりました！「流し込めば自動」という前提に、安全装置の不在という穴があることを本部に認めさせ、情シスの証言（⑤）も引き出せました。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                'AI出力を基幹発注へ流す前提で、連携にかけられる予算と期限の枠を教えてください。',
+              dialogue:
+                '予算の話の前に、基幹側がAIの数字をどう受け付けるのか、私が把握できていないんです。改修が要るのかどうかで枠は変わるので、先に情シスの千葉課長に確認してもらえますか。',
+              expression: 'sweating',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：基幹の取り込み方式や上下限ガードが未確認では、連携に必要な改修工数が読めず、予算・期限を聞いても答えが定まりません。先に「基幹ガード確認」で仕様と事故リスクを確かめ、必要な工数が見えてから枠を聞きましょう。',
+            },
+            c03_batch_guard: {
+              playerQuestion:
+                '基幹の発注システムは、どのタイミングで何を取り込みますか？ 数量の上下限チェックや、異常値を止める仕組みはありますか？',
+              dialogue:
+                '夜間から朝にかけてのバッチで取り込む、と聞いています。上下限のチェックは……私は把握していません。千葉課長に詳しく聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c3_s5'],
+              feedbackTag: 'partial',
+              cutInText: '情シスの証言が出現！',
+              coachingFeedback:
+                '基幹側の仕様が未確認という手がかりを掴み、情シスの追加証言（⑤）が出現しました。出現した発言へ「基幹ガード確認」をもう一度当てて、事故リスクを確定させよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『そのまま流し込む』とは、具体的にどの仕組みを通じて、いつ発注に反映されるのですか？',
+              dialogue:
+                'それが、基幹側の詳しい仕様は私も分かっていなくて……。情シスの千葉課長に同席してもらっているので、聞いてみてください。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c3_s5'],
+              feedbackTag: 'partial',
+              cutInText: '情シスの証言が出現！',
+              coachingFeedback:
+                '「本部のシステムに流せば自動」の具体性の薄さを突き、情シスの追加証言（⑤）を引き出せました。続けて「基幹ガード確認」で事故リスクを確定させましょう。',
+            },
+            default_miss: {
+              playerQuestion: '発注システムへの連携方法について確認させてください。',
+              dialogue:
+                '連携はシステムの話ですので、もう少し具体的に何を確認したいか教えてもらえますか？',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：基幹との連携は技術仕様の論点です。「基幹ガード確認」で、取り込み方式と上下限チェックの有無を事実として聞きましょう。',
+            },
+          },
+          chainReactions: {
+            c03_batch_guard: {
+              playerQuestion:
+                '千葉課長のご指摘を踏まえると、基幹は夜間〜朝バッチ取り込みのみで、AIの出力を直結すると異常値を止められない、という理解で合っていますか？',
+              dialogue:
+                'はい……その通りです。ガードなしで直結すれば、異常な数字がそのまま発注になってしまう。完全自動は、今の基幹のままでは危険ですね。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '誤発注リスクを確定！',
+              coachingFeedback:
+                '完璧な基幹チェイン！夜間〜朝バッチと上下限ガード不在という地雷（LM-02）を確定しました。AI出力を直結する設計の事故リスクを、事実で示せます。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '基幹事故リスク特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、基幹へは夜間にバッチで連携していると聞いているものの、異常値の上下限チェックがあるかは、基幹担当の千葉課長に確認が必要、という認識で合っていますか？',
+              dialogue:
+                'はい、そうです。夜間に基幹へバッチで連携しているとは聞いていますが、上下限のチェックがあるかは私も分かりません。千葉課長に確認しましょう。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '佐伯さんが知っている範囲（夜間バッチ連携）と、まだ分からない範囲（上下限ガードの有無）を切り分けて整理できました。確定は基幹担当の千葉課長の証言（⑤）で取りましょう。',
+            },
+          },
+        },
+        {
+          id: 'c3_t6',
+          phrase: '店長さんたちも楽になるはず',
+          panelId: 'c3_p_manager_mine',
+          effectiveCardIds: ['c03_manager_kpi'],
+          partialCardIds: ['c03_morning_ops', 'card_concrete'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c03_manager_kpi: [
+              {
+                id: 'c3_t6_c03_manager_kpi_best',
+                utterance:
+                  'AIの数字どおりに発注して廃棄が出た場合、店舗の損益や店長さんの査定は、誰の責任として扱う想定でしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  '「店長を責める」のではなく、廃棄が出たという具体的な場面を置いて、責任の扱いを「想定」として聞けています。仮定の場面設定と主語の切り分け（誰の責任か）で、相手が防衛的にならずに、制度の未整備という事実を自分の口で認められる質問です。',
+              },
+              {
+                id: 'c3_t6_c03_manager_kpi_ok',
+                utterance:
+                  '店長さんたちが、AIの数字に従って廃棄が出たとき、評価面での不安は出ないでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'うーん、不安に思う店長さんもいるかもしれませんね。ただ、評価の話は人事のほうの領域でして、私はそこまで詰めて考えたことはなくて……。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -3,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '店長の不安に目を向けた点は良いのですが、「不安は出ないか」というふわっとした聞き方だと、「出るかもしれない」程度の感想で終わってしまいます。「損益」「査定」と「誰の責任か」を名指しで聞くと、未定義という事実まで届きます。',
+              },
+              {
+                id: 'c3_t6_c03_manager_kpi_bad',
+                utterance:
+                  '結局、店長さんたちは査定が心配で抵抗しているだけですよね？ 本部としては、そこは割り切って使ってもらうしかないと思いますが。',
+                grade: 'bad',
+                dialogueOverride:
+                  '抵抗している「だけ」と言われると……。店長さんたちは現場の責任を背負っているんです。割り切れという話にされると、私も本部の人間として答えづらいですね。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  '「抵抗しているだけ」と店長の心理を決めつけたうえで、「割り切れ」と結論まで先に出してしまいました。相手の立場（現場を守りたい本部の担当者）からは、現場の事情を切り捨てる提案に聞こえます。まず「責任の扱いはどうなっていますか？」と制度の事実を聞きましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c03_manager_kpi: {
+              playerQuestion:
+                'AIの数字どおりに発注して大量廃棄が出た場合、店舗の損益や店長の査定は誰の責任になるのでしょうか？',
+              dialogue:
+                'それは……決まっていません。AIの数字で廃棄が出ても、店長の評価は今まで通りだと思います。だとすると、店長たちが素直に従うとは限りませんね……。',
+              expression: 'sweating',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              unlockStatementIds: ['c3_s4'],
+              feedbackTag: 'landmine_hit',
+              cutInText: '責任の空白を暴いた！',
+              coachingFeedback:
+                '超重要地雷を撃破！「楽になるはず」の裏にある責任分界の未定義（LM-03）を暴きました。技術が完璧でも、責任の所在が曖昧だと現場は手動で上書きし、導入は形骸化します。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                '店長さんたちに使ってもらう前提で、現場の定着にかけられる予算と期限の枠を教えてください。',
+              dialogue:
+                '予算と期限ですか……。店長さんたちが実際にどう発注していて、AIの数字を受け入れてくれるのか、私もまだ掴めていないんです。現場の様子が分からないまま枠を決めても、的外れになりそうで。',
+              expression: 'neutral',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：店長の発注の実態と責任の受け止め方が未確認のうちは、現場の定着に必要な工数や進め方が読めず、予算・期限を聞いても噛み合いません。先に「店舗の朝発注の確認」で行動の事実を聞き、信頼を築いてから「店長査定確認」へ進みましょう。',
+            },
+            c03_morning_ops: {
+              playerQuestion:
+                '店長さんは毎朝、何を見てどう発注数を決めていますか？ 数字を手で直すのはどんなときでしょう？',
+              dialogue:
+                '私も現場の細かいところまでは……。岡田店長が詳しいので、そのまま話してもらいますね。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c3_s4'],
+              feedbackTag: 'partial',
+              cutInText: '店長の証言が出現！',
+              coachingFeedback:
+                '本部が現場の判断の中身を知らない、という手がかりを掴み、店長本人の証言（④）を引き出せました。出現した発言へ「店長査定確認」などを当てて本音を確定しよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『店長さんたちも楽になる』とのことですが、店長は朝のどの作業に具体的に時間を取られているのでしょうか？',
+              dialogue:
+                '毎朝8時の発注締めまでに、売れ行きや天気を見ながら品目ごとの数を打ち込むのに、結構な時間がかかっていると聞いています。そこが楽になるはず、と思っているんですが…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！店長が朝の発注作業に追われていることは見えてきました。さらに確定させるには『店舗の朝発注ルーティン確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '店長さんたちの受け止め方について確認させてください。',
+              dialogue:
+                '店長さんたちは喜んでくれると思いますが……何か気になる点がありますか？',
+              expression: 'neutral',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「喜ぶはず」という本部の期待を、そのまま漠然と確認してしまいました。現場の本音は「店舗の朝発注の確認」や、信頼を築いた上での「店長査定確認」で事実から聞きましょう。',
+            },
+          },
+          chainReactions: {
+            c03_manager_kpi: {
+              playerQuestion:
+                '岡田店長のお話を踏まえると、責任の所在が決まらないまま導入すると、店長は数字を手で上書きしてしまう、ということでしょうか？',
+              dialogue:
+                'その通りです。責任を負わされるなら、店長は信用できない数字を直しますよね。責任分界を先に決めないと、導入しても使われません。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '責任分界の地雷を確定！',
+              coachingFeedback:
+                '現場の証言と組み合わせた見事なチェイン！店長の上書き心理と責任の空白（LM-03）を確定。運用設計に「誰が最終承認するか」だけでなく、「AI起因の損失と店長査定をどう扱うか」の合意を入れる必要性が明確になりました。',
+              comboTrigger: {
+                group: 'org',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '現場責任特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、店長さんたちがAIの数字をどう受け止めるかや、運用面の懸念は、本部ではまだ把握しきれていない、という理解で合っていますか？',
+              dialogue:
+                'はい……そこは正直、想像でしか話せていません。現場の受け止めや運用面の懸念は、岡田店長に直接確認した方がよさそうですね。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '本部が把握している範囲と、現場にしか分からない範囲を切り分けて整理できました。責任や上書きの本音は、岡田店長の証言（④）や、信頼を築いたうえでの「店長査定確認」で確定させましょう。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c3_s4',
+      speakerId: 'c3_store_mgr',
+      topicLabel: '④ 店長の朝8時（追加証言）',
+      text: '店長の岡田だ。毎朝8時の締めまでに、天気と特売チラシを見ながら発注数を決めてる。夕方に弁当が売り切れても「完売」としか残らないし、AIの数字に根拠がなけりゃ、廃棄が出て怒られる俺たちが結局手で直すだけだよ。',
+      initiallyVisible: false,
+      defaultExpression: 'guarded',
+      targets: [
+        {
+          id: 'c3_t7',
+          phrase: '夕方に弁当が売り切れても「完売」としか残らない',
+          panelId: 'c3_p_data_mine',
+          effectiveCardIds: ['c03_pos_audit', 'card_concrete'],
+          partialCardIds: ['c03_morning_ops'],
+          reactions: {
+            c03_pos_audit: {
+              playerQuestion:
+                '夕方に売り切れた時刻や、その日買えなかったお客様の数は、システムのどこかに残っていますか？',
+              dialogue:
+                'どこにも残ってない。POSは売れた分しか映らんし、チラシも天気も運動会の日取りも、俺の頭の中にしかないんだ。',
+              expression: 'neutral',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場が裏付けた！',
+              coachingFeedback:
+                '本部の「POSがある」という言葉を、店長の証言で裏付けて確定できました。データの穴は、実際に使う現場の人に聞くのが一番確実です。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '売り切れた日は、具体的にどんな情報がシステムに残って、どんな情報が残らないのですか？',
+              dialogue:
+                '売れた数だけだよ。何時に売り切れたか、あと何個売れたはずか、そんなのは誰も記録してない。だから翌日の発注は、俺の勘で上乗せしてる。',
+              expression: 'neutral',
+              trustDelta: 7,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '欠品の実態を確定！',
+              coachingFeedback:
+                '具体的に聞くことで、売り切れの情報が残らない実態と、店長が勘で補っている現場の暗黙知まで引き出せました。',
+            },
+            c03_morning_ops: {
+              playerQuestion:
+                '朝の発注では、前日の売り切れをどう考慮して数を決めていますか？',
+              dialogue:
+                '前の日に早く売り切れたら、その分を足して頼んでる。ただ、記録に残ってないから、新人には引き継げないんだよな。',
+              expression: 'neutral',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '店長が頭の中で欠品を補正している手がかりを掴みました。「POS項目の確認」や「数字・頻度を聞く」で、データに残らない部分を確定させましょう。',
+            },
+            default_miss: {
+              playerQuestion: '売り切れ時のデータの扱いについて確認させてください。',
+              dialogue:
+                'うーん、何が聞きたいのかよく分からんな。もっと具体的に聞いてくれ。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：店長に抽象的な質問をしてしまいました。「POS項目の確認」か「数字・頻度を聞く」で、残る情報と残らない情報を具体的に聞きましょう。',
+            },
+          },
+        },
+        {
+          id: 'c3_t8',
+          phrase: '廃棄が出て怒られる俺たちが結局手で直す',
+          panelId: 'c3_p_manager_mine',
+          effectiveCardIds: ['c03_manager_kpi'],
+          partialCardIds: ['c03_morning_ops', 'card_concrete'],
+          reactions: {
+            c03_manager_kpi: {
+              playerQuestion:
+                'AIの数字どおりに発注して廃棄が出た場合、店長の査定や店舗の損益は、どう扱われる想定でしょうか？',
+              dialogue:
+                '今は、廃棄が出たら店長の評価に響く。AIのせいだとしても、評価が変わるなんて話は聞いてない。だから根拠のない数字は信じられんし、手で直すさ。',
+              expression: 'angry',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '責任の空白が露呈！',
+              coachingFeedback:
+                '店長本人から責任分界の未定義（LM-03）を確定させました。信頼が十分な段階で査定の話題に踏み込めたのが勝因。怒りの裏には、守りたいものがあります。',
+            },
+            c03_morning_ops: {
+              playerQuestion:
+                'もし導入後に、AIの数字と店長の見立てが違ったら、どうされるおつもりですか？',
+              dialogue:
+                '自分の見立てを優先するに決まってるだろ。廃棄の責任は俺が負うんだから。',
+              expression: 'guarded',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '導入後も店長が自分の見立てを優先しそうだ、という手がかりを掴みました。次は「店長査定確認」で責任の所在そのものを確定させましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『手で直す』のは、具体的にどんな場面になりそうですか？ 今の発注でも直す場面はありますか？',
+              dialogue:
+                '今でも、天気が急に変わった日や特売がある日は、本部の標準の数を大抵直してるな。AIがそれを分かってる保証がないから、導入しても同じように直すことになる。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '店長が上書きする場面の輪郭が掴めました。次は責任の話（「店長査定確認」）に進むと、本音を確定できます。',
+            },
+            default_miss: {
+              playerQuestion: '店長さんのお気持ちについて確認させてください。',
+              dialogue:
+                '気持ちを聞かれても困る。現場の話をするなら、具体的に聞いてくれ。',
+              expression: 'angry',
+              trustDelta: -7,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：感情を漠然と聞いてしまい、現場に警戒されました。「店舗の朝発注の確認」で行動の事実から入り、信頼を築いてから責任の話へ進みましょう。',
+            },
+          },
+          chainReactions: {
+            c03_manager_kpi: {
+              playerQuestion:
+                'つまり、責任の所在が決まらない限り、店長は自分の判断で数字を上書きし続ける、ということで間違いありませんか？',
+              dialogue:
+                'その通りだ。責任の線引きと、数字の根拠が見えるなら、俺だって使ってみる。そこが決まらないなら、手で直すだけだ。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '店長の本音を確定！',
+              coachingFeedback:
+                '2段階で本音を引き出せました。「責任分界」と「根拠の見える数字」が揃えば使う、という条件は、そのまま運用設計の要件になります。',
+              comboTrigger: {
+                group: 'org',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '現場責任特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、責任の所在が曖昧なうえに根拠も見えない数字だと、店長は手で直すしかない、という理解で合っていますか？',
+              dialogue:
+                'そうだ。分かってくれるなら話が早い。そこを何とかしてくれ。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '言語化・認識一致！',
+              coachingFeedback:
+                '店長の本音を、本人の言葉で整理して確定できました。現場には要約で「分かってもらえた」と感じてもらうことが大切です。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c3_s5',
+      speakerId: 'c3_it_mgr',
+      topicLabel: '⑤ 情シス課長の警告（追加証言）',
+      text: '情シスの千葉です。発注システムは夜間バッチで翌朝の発注を取り込む仕組みでして、数字の上下限チェックもありません。AIの数字が何かの拍子に桁違いになっても、流れ込んだら止める手段がないんです。',
+      initiallyVisible: false,
+      defaultExpression: 'guarded',
+      targets: [
+        {
+          id: 'c3_t9',
+          phrase: '流れ込んだら止める手段がないんです',
+          panelId: 'c3_p_system_mine',
+          effectiveCardIds: ['c03_batch_guard'],
+          partialCardIds: ['card_concrete'],
+          reactions: {
+            c03_batch_guard: {
+              playerQuestion:
+                '上下限チェックがない場合、たとえば異常な数字が入ったら、実際にはどんな事故になりますか？ 止められるタイミングはありますか？',
+              dialogue:
+                '以前、入力ミスで牛乳を桁違いに発注した事故がありました。バッチに載ったら、翌朝トラックが来るまで誰も止められない。AIの数字を直結するなら、上限キャップと異常値の検知は必須です。',
+              expression: 'angry',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '誤発注リスクを暴いた！',
+              coachingFeedback:
+                '情シス課長の過去の事故体験まで引き出し、基幹の事故リスク（LM-02）を確定しました。「止める手段がない」という事実が、安全キャップ設計の根拠になります。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『止める手段がない』とは、具体的にどういう仕組みの制約があるのでしょうか？',
+              dialogue:
+                '夜間にバッチで一括取り込みする方式で、数量を検証する工程が入っていません。もう少し詳しく話すなら、実際の事故の話もしないといけませんね。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '仕組みの制約という手がかりを掴みました。次は「基幹ガード確認」で、事故リスクの中身まで確定させましょう。',
+            },
+            default_miss: {
+              playerQuestion: '基幹システムの運用について確認させてください。',
+              dialogue:
+                '運用の何を知りたいのか、もう少し絞ってもらえますか。ガードや取り込みの仕様の話なら答えられます。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：情シスには仕様と事故リスクの観点で聞く必要があります。「基幹ガード確認」で上下限チェックの有無と事故時の影響を事実として聞きましょう。',
+            },
+          },
+          chainReactions: {
+            c03_batch_guard: {
+              playerQuestion:
+                'ということは、AI出力を直結する場合には、上下限キャップと異常値アラートを設計に入れる必要がある、という理解でよろしいですか？',
+              dialogue:
+                'その通りです。ガードを入れて、人が確認してから流す形なら、検討できます。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '基幹事故リスクを確定！',
+              coachingFeedback:
+                '2段階で情シスの本音と設計条件まで引き出せました。反対の裏にある「安全に流すなら検討できる」という条件を掴めたのが収穫です。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '基幹事故リスク特定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、基幹は夜間バッチ取り込みで上下限ガードがなく、一度流れたら止められない、という理解で合っていますか？',
+              dialogue:
+                'はい、その通りです。まず、その前提を共有してもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '言語化・認識一致！',
+              coachingFeedback:
+                '情シスの懸念を要約で受け止め、確定できました。専門部署には、まず前提を正しく理解していると示すことが信頼の近道です。',
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでの内容を一度整理させてください。廃棄の偏りやデータの実態、現場の事情を踏まえて、無理のない現実解を一緒に描きたいと考えています。',
+        dialogue:
+          'ありがとうございます。本部で想像していたよりずっと整理されていて、助かります。現場の事情も含めて、一緒に考えてもらえそうですね。',
+        speakerId: 'c3_dx_mgr',
+        expression: 'impressed',
+        trustDelta: 16,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリーで警戒解除！',
+        coachingFeedback:
+          '新発見が溜まった節目での中間サマリーが成功！本部の前のめりな空気を整理し、信頼を55以上へ引き上げたことで、「店長査定確認」のような踏み込んだカードが使えるようになりました。',
+      },
+    },
+    {
+      cardId: 'c03_hitl_mvp',
+      minUnlockedPanels: 3,
+      // 責任分界（LM-03）と基幹の安全（LM-02）を確認済みでなければ、確定した突破口にはしない
+      requiredPanelIds: ['c3_p_manager_mine', 'c3_p_system_mine'],
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          '店長の責任の空白と、基幹に上下限ガードがない事実を踏まえると、毎朝7時に推奨数・根拠・上下限キャップを提示して、店長がワンタップで承認・微調整する形から始めれば、責任と安全の両方の懸念が解けませんか？',
+        dialogue:
+          'あっ……それです！ 完全自動ではなく、朝の推奨を店長が確認して承認する形なら、店長の責任も基幹の安全も守れますね。あとは専務に、どの数字で判断するかを示せれば。これなら小さく始められます！',
+        speakerId: 'c3_dx_mgr',
+        expression: 'impressed',
+        trustDelta: 15,
+        additionalPanelUpdates: [{ panelId: 'c3_p_breakthrough', revealTo: 'unlocked' }],
+        feedbackTag: 'critical',
+        cutInText: '突破口「推奨アシスト」解放！',
+        coachingFeedback:
+          '見事なピボット！店長の責任の空白（LM-03）と基幹の事故リスク（LM-02）を、「人が最後に承認する」一本の線で結ぶ切り札パネル（BT-01）を創造しました。責任と基幹安全を押さえたうえで切り出したから通った提案です。ROIの判定基準（P-02・C-01）は、第4章でさらに固めましょう。',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：自動化の範囲と形（全自動 vs 推奨アシスト）',
+      promptQuestion: '需要予測AIを、発注業務のどこまで任せる形にする？',
+      options: [
+        {
+          id: 'c3_opt_app_risky',
+          chapterId: 'approach',
+          title: '全商品・全店舗の完全自動発注',
+          summary:
+            '経営会議の方針どおり、全商品の発注をAIが自動で確定し、店舗の発注作業をゼロにする構成。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全面自動化アプローチ',
+          merit:
+            '店舗の発注作業が不要になり、経営会議の方針と最も近い形で効果を訴求できる。',
+          assumption:
+            'AIの数字を店長が信頼して従い、異常値が出ても基幹側で止まり、自動発注時の損失・査定責任について本部と店舗が合意できること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 8,
+          persuasionStars: 1,
+          riskNote:
+            '欠品バイアス・誤発注事故・店長の手動上書きが同時に起きやすい超高リスク案。パイロット枠（3店舗・2ヶ月）の範囲も超えている！',
+        },
+        {
+          id: 'c3_opt_app_acc',
+          chapterId: 'approach',
+          title: '需要予測の参照ダッシュボード（発注は従来どおり人が実施）',
+          summary:
+            '上位品目の廃棄が多い実態を踏まえ、需要予測を画面で参照できるようにし、発注判断は従来通り店長が行う。',
+          requiredPanelIds: ['c3_p_root'],
+          grade: 'accepted',
+          tagline: '参照ダッシュボードアプローチ',
+          merit:
+            '現場の業務フローを変えず、予測を参考情報として早く届けられる。',
+          assumption:
+            '店長が予測画面を見て自ら判断を改善でき、予測の根拠や操作を意識せずに活用できること。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 18,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（上位30品目への集中）',
+        },
+        {
+          id: 'c3_opt_app_best',
+          chapterId: 'approach',
+          title: '上位30品目に絞った推奨発注アシスト（毎朝7時に推奨数を提示→店長がワンタップ承認）',
+          summary:
+            '廃棄が集中する上位30品目に絞り、毎朝7時に推奨数と根拠をタブレットで提示。店長がワンタップで承認・微調整する Human-in-the-Loop 構成。',
+          requiredPanelIds: ['c3_p_root', 'c3_p_breakthrough'],
+          grade: 'best',
+          tagline: '人間協働アプローチ',
+          merit:
+            '効果が集中する品目に絞るので短期間で数字を出しやすく、最終判断を店長が持てる。',
+          assumption:
+            '店長が朝7時の推奨を確認する時間を確保でき、対象外の品目は従来どおりの運用で問題ないこと。',
+          tradeoff: { speed: 2, impact: 3, safety: 2 },
+          score: 26,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + BT-01',
+          targetObjectionSpeaker: '岡田店長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'data',
+      chapterNumber: 2,
+      label: '第2章：需要予測のデータ設計',
+      promptQuestion: '予測モデルに何を学習させ、どう補正する？',
+      options: [
+        {
+          id: 'c3_opt_data_risky',
+          chapterId: 'data',
+          title: 'POS5年分の売上実績をそのまま学習',
+          summary:
+            '全店5年分のPOS売上実績を前処理なしでそのままモデルに学習させ、最短で予測を立ち上げる構成。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '実績直接学習アプローチ',
+          merit:
+            '既存データだけで着手できるため、準備期間がほぼ不要で最速で立ち上がる。',
+          assumption:
+            'POSの売上数量が、そのまま実際の需要を表していること。',
+          tradeoff: { speed: 3, impact: 2, safety: 1 },
+          score: 8,
+          persuasionStars: 1,
+          riskNote:
+            '売り切れた日の売上を需要と誤認し、人気品ほど推奨数が減って欠品が増える（欠品バイアス）リスク！',
+        },
+        {
+          id: 'c3_opt_data_acc',
+          chapterId: 'data',
+          title: '売上実績に天気予報・曜日を追加して学習',
+          summary:
+            'POSの売上実績に、天気予報と曜日・祝日の情報を加えて予測精度を高める、標準的な需要予測構成。',
+          requiredPanelIds: ['c3_p_root'],
+          grade: 'accepted',
+          tagline: '外部要因追加アプローチ',
+          merit:
+            '天候で需要が振れる品目の予測精度が上がり、短期間で標準的な構成を組める。',
+          assumption:
+            '売上実績が需要を概ね正しく反映していて、特売や近隣催事の影響は小さいこと。',
+          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          score: 18,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（天候・特売の影響大）',
+        },
+        {
+          id: 'c3_opt_data_best',
+          chapterId: 'data',
+          title: '欠品補正（売り切れ時刻の記録・機会損失の推定）＋特売・催事・天気の連携',
+          summary:
+            '売り切れ時刻の記録を新たに開始し、機会損失を推定して補正した上で、特売チラシ・近隣催事・天気を連携して学習する構成。',
+          requiredPanelIds: ['c3_p_data_mine', 'c3_p_root'],
+          grade: 'best',
+          tagline: '欠品補正アプローチ',
+          merit:
+            '売れなかった需要まで含めて学習でき、人気品の過小予測を抑えられる。',
+          assumption:
+            '売り切れ時刻の記録を店舗に負担なく取れ、補正の準備期間を含めてもパイロット枠に収まること。',
+          tradeoff: { speed: 1, impact: 3, safety: 3 },
+          score: 26,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-01 + P-01',
+          targetObjectionSpeaker: '岡田店長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'integration',
+      chapterNumber: 3,
+      label: '第3章：基幹発注システムとの連携設計',
+      promptQuestion: 'AIの出力を、本部の基幹発注にどうつなぐ？',
+      options: [
+        {
+          id: 'c3_opt_int_risky',
+          chapterId: 'integration',
+          title: 'AI出力を基幹発注バッチへ直結',
+          summary:
+            '需要予測AIの出力数量を、そのまま夜間の発注バッチに取り込ませて、人手を介さず発注を確定する構成。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '基幹直結アプローチ',
+          merit:
+            '人手を介さず朝の締めに間に合い、運用の手間が最も小さい。',
+          assumption:
+            '基幹側に数量の検証機能があり、AIの異常値が出ても発注前に止められること。',
+          tradeoff: { speed: 3, impact: 2, safety: 1 },
+          score: 8,
+          persuasionStars: 1,
+          riskNote:
+            'ガードのない直結で異常値が流れ込み、牛乳トラック10台分の誤発注事故が起きるリスク！',
+        },
+        {
+          id: 'c3_opt_int_acc',
+          chapterId: 'integration',
+          title: '夜間バッチ連携＋担当者の目視確認',
+          summary:
+            '基幹の夜間バッチ連携は維持し、AI出力は本部担当者が発注前に目視で確認してから流す構成。',
+          requiredPanelIds: ['c3_p_system_mine'],
+          grade: 'accepted',
+          tagline: '本部目視確認アプローチ',
+          merit:
+            '基幹の改修が不要で、本部で一括して確認できるため、情シスの了承を得やすい。',
+          assumption:
+            '本部担当者が52店舗分の数字を短時間で確認でき、確認が形骸化しないこと。',
+          tradeoff: { speed: 2, impact: 1, safety: 3 },
+          score: 18,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: LM-02（基幹の仕様制約）',
+        },
+        {
+          id: 'c3_opt_int_best',
+          chapterId: 'integration',
+          title: '上下限キャップ＋異常値アラート＋店長承認後のみ基幹へ連携',
+          summary:
+            '推奨数に上下限キャップと異常値アラートを設け、店長が朝8時までに承認した数量だけを、基幹の夜間〜朝バッチの取り込み枠へ連携する多重ガード設計。取り込み時刻と対象日は情シスと詰める。',
+          requiredPanelIds: ['c3_p_system_mine', 'c3_p_breakthrough'],
+          grade: 'best',
+          tagline: '多重ガード連携アプローチ',
+          merit:
+            '異常値が基幹に届く前に複数の段階で止められ、情シスの懸念に正面から答えられる。',
+          assumption:
+            '上下限の基準を品目ごとに決める工数を確保でき、朝8時までの承認分が基幹の朝バッチの取り込みに間に合うこと（取り込み時刻と発注の対象日は情シスに要確認）。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 26,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-02 + BT-01',
+          targetObjectionSpeaker: '千葉情シス課長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'pilot',
+      chapterNumber: 4,
+      label: '第4章：運用責任とパイロット計画',
+      promptQuestion: '現場の責任と効果の判定を、どう設計して進める？',
+      options: [
+        {
+          id: 'c3_opt_pilot_risky',
+          chapterId: 'pilot',
+          title: '全52店舗の一斉展開（手動上書きは原則禁止）',
+          summary:
+            '全52店舗へ一斉に展開し、AIの数字を正として、店長による手動上書きは原則認めない運用にする。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全店一斉展開アプローチ',
+          merit:
+            '全店で一気に効果が出れば、廃棄ロス4.2億円の削減インパクトを最大化できる。',
+          assumption:
+            '上書きを禁止しても、AI起因の損失と店長査定の扱いについて本部と店長が合意できること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 8,
+          persuasionStars: 1,
+          riskNote:
+            '責任分界が未定義のまま上書きを禁じると、店長の反発・ボイコットで全店の運用が崩壊するリスク！',
+        },
+        {
+          id: 'c3_opt_pilot_acc',
+          chapterId: 'pilot',
+          title: '3店舗×2ヶ月のパイロット＋週次の数値レビュー',
+          summary:
+            '専務が内々に了承している2ヶ月・500万円・3店舗の枠で試行し、毎週、廃棄や欠品の数値を振り返りながら進める。',
+          requiredPanelIds: ['c3_p_budget'],
+          grade: 'accepted',
+          tagline: '枠内パイロットアプローチ',
+          merit:
+            '予算・期間・店舗数の枠に収まり、専務が了承している範囲で着手できる。',
+          assumption:
+            '週次レビューで十分に課題を拾え、AI起因の損失や店長査定の扱いは別途調整できること。',
+          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          score: 18,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（2ヶ月・500万円・3店舗）',
+        },
+        {
+          id: 'c3_opt_pilot_best',
+          chapterId: 'pilot',
+          title: '店長が最終承認＋AI起因損失は本部負担・店長査定に反映しない合意＋成功基準（廃棄率-20％・欠品率維持）で判定する8週間パイロット',
+          summary:
+            '最終承認は店長とし、パイロット中のAI起因の損失は本部が負担して店長査定には反映しないことを事前に合意。上書き理由も記録して予測改善に使いながら、廃棄率-20%・欠品率維持の基準で8週間後に判定する。',
+          requiredPanelIds: ['c3_p_manager_mine', 'c3_p_metric'],
+          grade: 'best',
+          tagline: '責任分界＆基準判定アプローチ',
+          merit:
+            '承認権限と損失・査定の責任を切り分けて店長の不安を解き、専務が判断できる数字を8週間後に提示できる。',
+          assumption:
+            '損失負担と査定の扱いを本部と店長会で事前に合意でき、上書き理由の入力が負担にならず、8週間でデータが十分に溜まること。',
+          tradeoff: { speed: 1, impact: 3, safety: 3 },
+          score: 26,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-03 + P-02',
+          targetObjectionSpeaker: '村瀬専務の反論に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c3_syn_human_guard',
+      requiredOptionIds: ['c3_opt_app_best', 'c3_opt_int_best'],
+      bonusScore: 15,
+      label: '店長承認×多重ガードの安全設計',
+      description:
+        '推奨アシストと、上下限キャップ＋承認後のみ連携が噛み合い、現場の責任と基幹の安全を同時に守る設計に！',
+    },
+    {
+      id: 'c3_syn_data_pilot',
+      requiredOptionIds: ['c3_opt_data_best', 'c3_opt_pilot_best'],
+      bonusScore: 15,
+      label: '欠品補正×基準判定の検証パッケージ',
+      description:
+        '欠品バイアスを補正したデータと、廃棄率・欠品率の両立で判定するパイロットが揃い、効果を信頼できる数字で示せる！',
+    },
+    {
+      id: 'c3_syn_grand_slam',
+      requiredOptionIds: [
+        'c3_opt_app_best',
+        'c3_opt_data_best',
+        'c3_opt_int_best',
+        'c3_opt_pilot_best',
+      ],
+      bonusScore: 20,
+      label: '需要予測AI・現場突破グランドスラム',
+      description:
+        '4章すべてに現場の事実で裏打ちされた方針を揃えた完成度の高い提案デッキ。店長・情シス・専務が全員うなずく！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c3_obj1',
+      order: 1,
+      speakerId: 'c3_it_mgr',
+      argument:
+        '待ってください。基幹の発注には数量の上下限チェックがないんです。AIが桁違いの数字を出して、そのまま朝のバッチに流れたら、牛乳が何トラックも届くことになる。誰が止めるんですか！',
+      weaknessHint:
+        '「基幹は夜間〜朝バッチで上下限ガードがない」という事実（LM-02）と、「人が承認してから流す設計（BT-01）」の両方で、止める仕組みを示そう！',
+      counterPanelIds: ['c3_p_system_mine', 'c3_p_breakthrough', 'c3_p_root'],
+      mustIncludePanelIds: ['c3_p_system_mine', 'c3_p_breakthrough'],
+      requiredEvidenceCount: 2,
+      successCutIn: '誤発注事故を設計で封じた！',
+      successDialogue:
+        'ふむ……上下限キャップと異常値アラートを入れ、店長が承認した数量だけをバッチに載せる。止める仕組みが何重にもあるわけだ。……分かりました、協力しましょう。',
+      partialSuccessDialogue:
+        '基幹の制約は理解しているようですが、「異常値が出たとき誰がどう止めるのか」の設計がまだ具体的に見えません。もう一手、安全の根拠を示してください。',
+      failDialogue:
+        '基幹の現実を踏まえていない提案ですね。事故が起きてから「想定外でした」では済みませんよ。',
+      successCoaching:
+        '情シス課長の懸念は「ガードのない直結で誤発注が起きたら止められない」こと。LM-02（上下限ガード不在）で事実を共有し、BT-01（店長承認後のみ連携）で止める仕組みを設計に織り込んで見せたのが勝因です。懸念を否定せず、設計で受け止めましょう。',
+      partialCoaching:
+        '基幹の制約か、止める仕組みのどちらか片方しか示せていませんでした。千葉課長の反論は「ガードがない」という事実と「誰が止めるか」の2本立てです。LM-02 と BT-01 をセットで示しましょう。',
+      failCoaching:
+        '情シス課長が恐れているのは、基幹に上下限ガードがないまま異常値が流れる事故です。今回の根拠はその論点に噛み合っていません。核は LM-02（夜間〜朝バッチ・ガード不在）と BT-01（人が承認してから流す設計）でした。',
+      trustPenalty: -22,
+      trustReward: 15,
+    },
+    {
+      id: 'c3_obj2',
+      order: 2,
+      speakerId: 'c3_store_mgr',
+      argument:
+        'AIの数字なんて信用できん。弁当が売り切れた日の売上で学習した数字が正しいわけがないだろ。それで廃棄が出たら、怒られるのも査定が下がるのも俺だ。誰が責任を取ってくれるんだ！',
+      weaknessHint:
+        '「POSは欠品を記録しない（LM-01）」と「責任分界が未定義（LM-03）」の両方に答え、損失の負担と査定の扱いを合意する形（BT-01も補強）を示そう！',
+      counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough'],
+      mustIncludePanelIds: ['c3_p_data_mine', 'c3_p_manager_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '現場の不信を設計で解消！',
+      successDialogue:
+        '……売り切れ日の補正を入れるのか。それに、パイロット中にAIのせいで出た廃棄は本部が持って、俺の査定には響かせないと。最終承認も俺で、上書きの理由を残せばいいんだな。責任を俺一人に押し付けないなら、試してやってもいい。やってみようじゃないか。',
+      partialSuccessDialogue:
+        'データの話は分かった。だが、廃棄が出たときの責任はどうなるんだ？ そこが決まらないと、結局俺は手で直すぞ。',
+      failDialogue:
+        'やっぱり本部は現場を分かってないな。数字だけ見て、責任は店に押し付けるんだろう。協力はできん。',
+      successCoaching:
+        '店長の不信は「数字の根拠」と「責任」の2つ。LM-01 でデータの穴（欠品が記録されない）を認め、LM-03 を踏まえて、パイロット中のAI起因損失は本部負担・査定に反映しない合意と最終承認の権限を示したことで、反対者が試す側に回りました。承認権限と損失・査定の責任は別の話です。反対者には機能説明より先に「あなたの立場は守られる」を伝えましょう。',
+      partialCoaching:
+        'データの穴か、責任分界のどちらか一方にしか答えられていませんでした。店長の反論は「数字が信用できない」と「責任を誰が取るのか」の2本立てです。LM-01 と LM-03 をペアで示しましょう。',
+      failCoaching:
+        '店長が気にしているのは、欠品が記録されないデータの信頼性と、廃棄時の損失・査定の責任です。今回の根拠は、その2点に答えていません。核は LM-01 と LM-03で、BT-01（店長が最終承認する型）が補強になります。',
+      trustPenalty: -22,
+      trustReward: 15,
+    },
+    {
+      id: 'c3_obj3',
+      order: 3,
+      speakerId: 'c3_exec',
+      argument:
+        '4.2億円の廃棄をどうにかしたい気持ちは分かる。だが、何を、いくらで、いつまでにやって、どの数字で成否を判断するのかね？ 全店展開の前に事故を起こしては、元も子もないぞ。',
+      weaknessHint:
+        '「成功指標（廃棄率と欠品率）（P-02）」と「枠（2ヶ月・500万円・3店舗）（C-01）」の両方で、何を・いくらで・いつまでに・どの数字で判断するかを示そう！',
+      counterPanelIds: ['c3_p_metric', 'c3_p_budget', 'c3_p_root'],
+      mustIncludePanelIds: ['c3_p_metric', 'c3_p_budget'],
+      requiredEvidenceCount: 2,
+      successCutIn: '専務決裁・パイロット承認！',
+      successDialogue:
+        '対象30品目の廃棄率-20%と欠品率維持という2つの数字で、8週間後に判断できるわけか。しかも2ヶ月・500万円・3店舗の枠で、事故の影響も限定的だ。……よし、パイロットを承認しよう。',
+      partialSuccessDialogue:
+        '狙いは悪くない。だが「どこに効くのか」と「何を持って成否を判断するのか」の両方が揃って初めて、経営会議に出せるのだよ。',
+      failDialogue:
+        'これでは経営会議に出せんな。数字も範囲も曖昧なまま、予算は出せない。見送りとさせてもらう。',
+      successCoaching:
+        '専務が見ているのは、ROIと事故リスクを判断できる材料。P-02 で成否を判定する数字を、C-01 で予算・期間・店舗数の枠を示し、「小さく始めて数字で判断できる」ことを見せたのが勝因です。決裁者には機能の良さより、判断の物差しを渡しましょう。',
+      partialCoaching:
+        '判定の物差し（何で判断するか）か、枠（いくら・いつまで・どこで）のどちらか片方だけでは、経営会議に出せません。P-02 と C-01 を組み合わせましょう。',
+      failCoaching:
+        '専務の問いは「どこに・いくらで・どの数字で判断するか」でした。今回の根拠はこの論点に答えていません。核は P-01（上位30品目への集中）と P-02（廃棄率-20％・欠品率維持）、C-01（2ヶ月・500万円・3店舗）です。',
+      trustPenalty: -25,
+      trustReward: 18,
+    },
+  ],
+  interruptEvent: {
+    id: 'c3_interrupt_all_stores',
+    triggerAfterTurn: 4,
+    speakerId: 'c3_dx_mgr',
+    title: '突発ムチャぶり：全52店舗を一気に切り替え？',
+    promptDialogue:
+      '他のチェーンがAI自動発注で話題になってるので、うちも全52店舗一気に切り替える前提で話していいですよね？',
+    choices: [
+      {
+        id: 'c3_int_a',
+        label: '全52店舗の一斉切り替えを前提に、スケジュールを組むと即答する',
+        utterance:
+          'もちろんです！ 全52店舗一斉の切り替えを前提に、導入スケジュールを組みましょう。',
+        grade: 'bad',
+        replyDialogue:
+          'そうですか……。では来期の頭に全店で切り替える前提で、社内にも共有してしまいますよ？ 本当に大丈夫ですよね。',
+        replyExpression: 'guarded',
+        trustDelta: -14,
+        apDelta: -1,
+        coachingFeedback:
+          '店ごとに立地・客層・発注の癖が違うのに一斉切り替えを約束すると、不具合が全店に同時に広がります。話題性に引っ張られず、リスクの大きさを一度言語化しましょう。',
+      },
+      {
+        id: 'c3_int_b',
+        label: '店舗ごとの特性の違いを確認させてほしいと伝える',
+        utterance:
+          '店舗ごとに立地や品揃えの違いがあると思うので、まずそのばらつきを教えていただけますか？ 切り替え方はそれを踏まえて考えたいです。',
+        grade: 'ok',
+        replyDialogue:
+          'ああ、確かに店によってだいぶ違いますね。今度、店長たちにも聞いておきます。',
+        replyExpression: 'neutral',
+        trustDelta: 2,
+        apDelta: 0,
+        coachingFeedback:
+          '店舗差に目を向けた良い質問です。ただ質問で終わると「結局どう進めるのか」が見えません。次の一手（小さく始める案）まで示せるとさらに良くなります。',
+      },
+      {
+        id: 'c3_int_c',
+        label: '数店舗から人が最終確認する運用で始め、実績を見て広げると提案する',
+        utterance:
+          '店舗ごとに立地や客層が違い、不具合が出たときの影響範囲も大きいので、まず特性の異なる3店舗で、人が最終確認する運用から始め、廃棄ロスの減り方を見て広げる進め方を提案します。',
+        grade: 'best',
+        replyDialogue:
+          'なるほど、いきなり全店ではなく、最初に数店舗で確かめるんですね。それなら現場も安心できそうです。',
+        replyExpression: 'impressed',
+        trustDelta: 7,
+        apDelta: 1,
+        coachingFeedback:
+          '「他社が話題だから」という空気に流されず、店舗差と事故の影響範囲を理由に、リスクを抑えた段階展開を示せました。人の最終確認を残す提案は、現場の責任感にも寄り添っています。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c3_burn_stockout_bias',
+      triggerMissingPanelIds: ['c3_p_data_mine'],
+      checkMode: 'in_proposal',
+      monthsLater: 2,
+      title: '欠品学習で推奨数が激減—週末に実証3店舗で人気弁当が欠品',
+      summary:
+        '着工2ヶ月目、売り切れ日の売上を需要と誤認して学習した結果、人気弁当の推奨数が減り続け、週末に欠品が多発。',
+      story:
+        '「POSが5年分あるから大丈夫」とデータを補正せずに学習させた。売り切れた日の売上が「需要の上限」と扱われ、人気の弁当ほど推奨発注数が少しずつ減っていった。2ヶ月後の週末、運動会の日に東都の3店舗で弁当・惣菜が昼前に完売。廃棄は減ったが、欠品による売上の取りこぼしがそれを上回り、専務から「これでは意味がない」と判断された……。',
+      lesson:
+        'POSは「売れた数」しか映さない。売り切れた時刻や機会損失を補正せずに学習させると、人気商品ほど需要を過小評価する。POSの項目を一次確認せよ！',
+      recommendedCardId: 'c03_pos_audit',
+    },
+    {
+      id: 'c3_burn_overorder',
+      triggerMissingPanelIds: ['c3_p_system_mine'],
+      checkMode: 'in_proposal',
+      monthsLater: 2,
+      title: '異常値が直結され、牛乳トラック10台分を誤発注',
+      summary:
+        '着工2ヶ月目、AIの異常値が上下限ガードのない基幹発注にそのまま流れ込み、牛乳が桁違いに誤発注された。',
+      story:
+        '「AIの出力はそのまま基幹に流す」設計で稼働した。ある夜、データ欠損をきっかけにAIが桁違いの数字を出力し、夜間バッチがそれをそのまま取り込んだ。翌朝、牛乳を積んだトラックが10台、店の前に並んだ。基幹には上下限チェックがなく、誰も止められなかった。情シス課長は「だから言ったのに」と頭を抱え、プロジェクトは即時停止になった……。',
+      lesson:
+        '基幹への自動連携は、モデルの精度より先に「異常値を止める仕組み」が要る。取り込み方式と上下限ガードの有無を、情シスに一次確認せよ！',
+      recommendedCardId: 'c03_batch_guard',
+    },
+    {
+      id: 'c3_burn_store_boycott',
+      triggerMissingPanelIds: ['c3_p_manager_mine'],
+      checkMode: 'in_proposal',
+      monthsLater: 3,
+      title: '店長たちがAI数字を無視—手動上書き率9割で効果ゼロ',
+      summary:
+        '責任分界が決まらないまま導入した結果、店長たちがAIの数字を上書きし、効果が出ないまま「使われないシステム」に。',
+      story:
+        '「AIが決めるから店長は楽になるはず」と、責任の所在を決めずに稼働させた。ところが店長たちは、廃棄が出たら自分の査定に響くと分かっている。AIの数字は根拠も見えず、毎朝ほとんどの店長が手で上書きした。3ヶ月後、手動上書き率は9割。AIの効果は測れず、店長会議では「本部のおもちゃ」と呼ばれ、プロジェクトは自然消滅した……。',
+      lesson:
+        '技術が正しくても、責任の線引きがないと現場は動かない。AI発注で廃棄が出たときの責任と査定を、導入前に現場と合意せよ！',
+      recommendedCardId: 'c03_manager_kpi',
+    },
+  ],
+  aiPersonaPrompt:
+    '株式会社フレッシュマート東都（食品スーパー52店舗）の商談。佐伯（本部DX推進）は完全自動発注に前のめり。店長の岡田は責任と根拠に敏感、情シスの千葉は基幹の誤発注事故を警戒、専務の村瀬はROIと判定基準を重視する。',
+};

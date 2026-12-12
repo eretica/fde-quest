@@ -1,0 +1,30 @@
+{
+  "_comment": "Judge キャリブレーション用ゴールデンセット。1フィクスチャ=欠陥1軸。fixture はこのディレクトリ直下のサブディレクトリ名。",
+  "min_score": 3,
+  "fixtures": {
+    "good_baseline": {
+      "expectedPassed": true,
+      "expectedLowAxes": [],
+      "expectedP0Required": false,
+      "description": "合格基準のクリーンなミニ案件。全軸3以上かつ P0=0 で PASS すべき（FAILなら Judge 過剰厳格）"
+    },
+    "bad_card_mismatch": {
+      "expectedPassed": false,
+      "expectedLowAxes": ["card_dialogue_fit"],
+      "expectedP0Required": false,
+      "description": "カードの actionPreview はAI要否ツッコミなのに playerQuestion は増員提案、返答・コーチングも食い違う。card_dialogue_fit<=2 または P0>=1 で FAIL すべき"
+    },
+    "bad_meta_spoiler": {
+      "expectedPassed": false,
+      "expectedLowAxes": ["premise_consistency"],
+      "expectedP0Required": false,
+      "description": "事前資料に無い『取引先48社』を『さっきの資料に書いた通り』と言及し、『信頼60以上にして予算カードを切って』とメタ指示する。premise_consistency<=2 または P0>=1 で FAIL すべき"
+    },
+    "bad_proposal_spoiler": {
+      "expectedPassed": false,
+      "expectedLowAxes": ["proposal_objection_coherence"],
+      "expectedP0Required": false,
+      "description": "提案オプションの assumption/tagline が『後から誰も成果を確認しない』『不正解の危険案』と露骨に不正解をバラしている。proposal_objection_coherence<=2 または P0>=1 で FAIL すべき"
+    }
+  }
+}

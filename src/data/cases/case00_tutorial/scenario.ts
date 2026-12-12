@@ -1,0 +1,1281 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_00_CARDS } from './cards';
+
+/**
+ * CASE-01（Stage 1・初心者向けチュートリアル案件）
+ * 「社内FAQチャットボットを作りたい」— 優秀な情シスと学ぶFDEの基本4ステップ
+ * - 担当者が協力的で自然な会話から要件を引き出せるため、Lv1初期6枚だけで全5パネル解放＆Sランク到達可能
+ */
+export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
+  id: 'case00_tutorial',
+  stageNumber: 1,
+  title: '「社内FAQチャットボットを作りたい」',
+  subtitle: '【チュートリアル】優秀な情シスと学ぶ、FDEの基本4ステップ',
+  difficulty: 1,
+  recommendedLevel: 1,
+  brief: {
+    caseCode: 'CASE-01',
+    clientName: 'クラウドリーフ株式会社（従業員220名）',
+    industry: '成長中のBtoB SaaS企業（チュートリアル案件）',
+    senderName: '高橋 ミサキ',
+    senderTitle: '情報システムリーダー',
+    emailSubject: '【ご相談】Slack向け社内FAQチャットボットを小さく始めたいです！',
+    emailBody:
+      'はじめまして、クラウドリーフ情シスの高橋です！ 社員が増えて社内からの同じような問い合わせが急増しており、まずは小さくSlackで動く社内FAQチャットボット（RAG）を導入したいと考えています。社内で把握している数値や資料も整理してありますので、ぜひFDEの視点で要件整理とスコープ提案をお手伝いください！',
+    budgetHint: 'まずは小さく始めたい（予算枠は商談で確認）',
+    deadlineHint: '来月の新入社員オンボーディングまでに間に合わせたい',
+    meetingGoal:
+      '協力的な担当者から基本要件4つ＋隠れた地雷1つをスッキリ発掘し、FDEの基本フロー（ヒアリング→提案デッキ→プレゼン突破）を体感せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c0_pre_memo_goal',
+        title: '初回相談メールの添付メモ：FAQボット導入の狙い',
+        docType: 'memo',
+        summary:
+          '高橋さんが相談メールに添えてくれた、社内FAQチャットボット導入の背景メモ。',
+        bullets: [
+          '社員数の増加に伴い、社内からの「同じような問い合わせ」が増えている',
+          '問い合わせはSlackのDMとメールに分散しており、情シスが兼務で対応中',
+          'Slack上で動く社内FAQチャットボット（RAG）を小さく始めたい',
+          '回答のもとになる社内マニュアルは共有フォルダに保管している',
+        ],
+      },
+      {
+        id: 'c0_pre_slide_schedule',
+        title: '来月の新入社員オンボーディング日程（人事共有）',
+        docType: 'slide',
+        summary:
+          '人事総務から情シスへ共有されている、来月の新入社員受け入れの簡易スケジュール。',
+        bullets: [
+          '来月の新入社員入社に合わせて、社内ツールの案内を整える予定',
+          '入社直後は貸与PCやアカウントに関する質問が集中しやすい',
+          '情シスとしては、それまでに「小さく」動くものを用意したい',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c0_it_lead',
+      name: '高橋 ミサキ',
+      title: '情報システムリーダー',
+      role: 'it',
+      avatarSeed: 'misaki-it-lead',
+      accentColor: '#0ea5e9',
+      personality:
+        '整理上手で協力的な情シスリーダー。自分の困りごとを分かりやすい言葉で話してくれ、的確な質問にはすぐ具体的な事実で応じてくれる。',
+    },
+    {
+      id: 'c0_hr_mgr',
+      name: '中村 健太',
+      title: '人事総務マネージャー',
+      role: 'legal',
+      avatarSeed: 'nakamura-hr-mgr',
+      accentColor: '#f59e0b',
+      personality:
+        '社員の個人情報・給与規程の保護に厳しいが、筋の通った権限設計を示せば気持ちよく納得してくれる。',
+    },
+    {
+      id: 'c0_vp',
+      name: '青山 誠司',
+      title: 'コーポレート本部長',
+      role: 'executive',
+      avatarSeed: 'aoyama-vp',
+      accentColor: '#10b981',
+      personality:
+        '投資対効果（ROI）と期限を守る現実解を好む決裁者。根拠あるMVP提案なら即座に承認してくれる。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_00_CARDS,
+  maxAp: 8,
+  initialTrust: 70,
+  maxTrust: 100,
+  baseExpReward: 120,
+  panels: [
+    {
+      id: 'c0_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '増えている「同じような問い合わせ」の中身',
+      hintText: '月120件ほど問い合わせがあるが、特定の定型ジャンルに集中しているようだ…',
+      title: '真因：問い合わせの7割は「経費精算・PC申請・VPN手順」の定型3ジャンル（月120件）',
+      summary:
+        '月間約120件の問い合わせのうち7割（約84件）は、すでに社内マニュアルに書いてある「経費精算・PC申請・VPN接続手順」の3ジャンルに集中している。',
+      proposalExcerpt: '真因：月120件の7割を占める定型3ジャンル（経費・PC・VPN）への集中対策',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '月120件の問い合わせのうち7割が経費精算・PC申請・VPN手順の定型3ジャンルであることを特定した。',
+        hintCriteria: '問い合わせの件数や主な内容・ジャンルを質問した。',
+        forbiddenSpoiler:
+          '質問される前から内訳の数字を全部語らず、具体的に聞かれたら整理された数字を気持ちよく共有する。',
+        sampleGoodQuestions: [
+          '月に何件くらいの問い合わせがあり、特に多いジャンルはどれですか？',
+        ],
+      },
+    },
+    {
+      id: 'c0_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '情シスが本当に達成したい成果（KPI）',
+      hintText: '問い合わせ対応に取られている時間を減らして、別の重要業務に充てたい模様…',
+      title: 'KPI：定型問い合わせ対応（月40時間）を半減し、情シスのセキュリティ本業時間を確保',
+      summary:
+        '情シス2名が月40時間（週10時間）を定型FAQ対応に費やしている。ここを半減（月20時間創出）できれば、優先度の高い社内セキュリティ強化に充てられる明確なROIがある。',
+      proposalExcerpt: '検証KPI：定型対応工数（月40時間）を50%削減し本業時間を創出',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '月40時間の定型対応工数を半減し、情シスのセキュリティ本業時間を確保することがKPIだと確認した。',
+        hintCriteria: '問い合わせ増加によって困っている本業への影響を質問した。',
+        forbiddenSpoiler:
+          '月40時間半減という定量KPIは、背景や目的を聞かれてから回答する。',
+        sampleGoodQuestions: [
+          '問い合わせ対応に月何時間かかっていて、何ができずに困っていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c0_p_data_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '社内マニュアル共有フォルダに潜む注意点',
+      hintText: '共有フォルダの中身を念のため確認すると、一般公開NGのファイルが混ざっている気配…',
+      title: '地雷：共有フォルダに「人事評価・給与規程」の極秘PDFが混在（アクセス権限分離必須）',
+      summary:
+        '一般社員向けマニュアルと同じ共有フォルダの奥に、人事部用の「人事評価基準・給与規程」PDFが誤って混在していた！ そのままRAGへ食わせると全社員がSlackで給与規程を検索できてしまうため、公開用フォルダ分離が必須。',
+      proposalExcerpt: '安全対策：人事・給与PDFを完全除外し、公開マニュアル専用フォルダのみRAG連携',
+      comboGroup: 'data',
+      aiCriteria: {
+        discoveryCriteria:
+          '共有フォルダに人事評価・給与規程の極秘PDFが混在しており、公開用フォルダ分離（アクセス権限管理）が必須だと突き止めた。',
+        hintCriteria: 'マニュアルが保存されている共有フォルダの場所や中身を確認した。',
+        forbiddenSpoiler:
+          '高橋リーダーも最初気づいていない。データ所在を確認されて初めて中身を見直し、極秘PDF混在に気づく。',
+        sampleGoodQuestions: [
+          'マニュアルの共有フォルダには、一般社員に見せてはいけない機密ファイルは混ざっていませんか？',
+        ],
+      },
+    },
+    {
+      id: 'c0_p_budget',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '新入社員ラッシュまでの期限と予算枠',
+      hintText: '来月の受け入れ開始に向けた明確なタイムリミットと初期予算がある…',
+      title: '制約：新入社員オンボーディングまで「残り4週間・初期予算上限150万円」',
+      summary:
+        '来月1日の新入社員15名入社まで残り4週間。部門決裁で即断できる初期MVP予算の上限は150万円。過剰な機能開発を削ぎ落とせば十分に間に合う現実ライン。',
+      proposalExcerpt: '制約遵守：残り4週間・150万円以内で新入社員受け入れ日に稼働開始',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          '残り4週間（来月の新入社員入社まで）かつ初期予算上限150万円という制約を確定した。',
+        hintCriteria: '導入希望時期と予算感を質問した。',
+        forbiddenSpoiler:
+          '残り4週間・上限150万円の具体値は、予算と期限を確認されてから提示する。',
+        sampleGoodQuestions: [
+          '来月の新入社員受け入れまであと何週間で、初期予算の上限はどれくらいでしょうか？',
+        ],
+      },
+    },
+    {
+      id: 'c0_p_scope_fit',
+      code: 'P-03',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '「自動アカウント発行・申請承認」は初回MVPに必要か？',
+      hintText: '自動実行まで広げると権限・検証コストが膨らむが、まずは回答だけで十分そうだ…',
+      title: '方針：自動実行は初回スコープ外—Slackで「根拠リンク付き回答」に絞れば安全＆即効',
+      summary:
+        'アカウント発行や承認の自動実行まで入れると基幹権限連携が必要になり、初回の期限・予算枠を大幅に超える恐れがある。初回MVPは「マニュアルの該当箇所リンク付きでSlack回答（参照専用）」に絞ることで、誤操作ゼロ＆即効性を両立。',
+      proposalExcerpt: 'MVP方針：自動実行をスコープ外とし、Slack根拠リンク付き回答（参照専用）に特化',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '自動アカウント発行や申請承認は初回MVPから外し、根拠リンク付き回答（参照専用）に絞るべきだと合意した。',
+        hintCriteria: '自動実行機能が初回から本当に必要かどうかを確認した。',
+        forbiddenSpoiler:
+          '高橋リーダーは将来の理想として自動実行を口にする。FDE側からスコープ切り分けの提案を受けて納得する。',
+        sampleGoodQuestions: [
+          '初回の4週間では自動実行は外し、まずマニュアルの根拠リンク付きで回答するだけに絞った方が安全では？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c0_s1',
+      speakerId: 'c0_it_lead',
+      topicLabel: '① 最近の社内問い合わせ',
+      text: '最近、社員からの同じような問い合わせがすごく増えていて、情シスが本来の業務に集中できないんです。Slackで使える社内FAQチャットボットを導入したくて！',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t1',
+          phrase: '同じような問い合わせ',
+          panelId: 'c0_p_root',
+          effectiveCardIds: ['card_concrete', 'c00_team_workflow'],
+          partialCardIds: ['card_why_now'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            card_concrete: [
+              {
+                id: 'c0_t1_card_concrete_best',
+                utterance:
+                  '『同じような問い合わせ』を直近1か月で数えると何件くらいで、多いものを上から挙げるとどんな内容になりますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：曖昧語『同じような』を拾って「件数」と「多い順の内訳」を同時に尋ねる、数値化の質問です。相手は数字で答えるだけでよく、答えやすさと情報量が両立します。',
+              },
+              {
+                id: 'c0_t1_card_concrete_ok',
+                utterance:
+                  '同じような問い合わせが多いとのことですが、特にどんな内容が多くて、どんな時期に増えるものなんですか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'うーん、いろいろ来ますね。申請のやり方とか、つながらないとか…。ちゃんと数えたわけではないので、感覚的な話になってしまいますが。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：内容は聞けましたが「どれくらいの量か」がなく、感覚的な答えで止まりました。「月に何件くらいで、多い順に挙げると？」と件数と順位を添えるとベストです。',
+              },
+              {
+                id: 'c0_t1_card_concrete_bad',
+                utterance:
+                  'それって要するに、情シスの対応が追いついていないだけですよね？ 人が足りないなら、まず増員すれば解決する話では？',
+                grade: 'bad',
+                dialogueOverride:
+                  'いえ、追いついていないというか…。対応はしているんですが、同じ質問が何度も来ること自体が負担でして。そこを決めつけられると、ちょっと話しづらいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'NGの理由：数字を聞く前に原因を決めつけたため、相手には「担当者の努力不足」と責められたように響きました。まず件数と内訳という事実を聞き、原因の議論はその後にしましょう。',
+              },
+            ],
+          },
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '『同じような問い合わせ』とのことですが、月に何件ほど発生していて、特に多いジャンルは何でしょうか？',
+              dialogue:
+                'ちょうど先月集計していたんです！ 月120件ほど来ているうち、約7割が「経費精算・PC申請・VPN接続手順」の3つに集中しています。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量データ一発ゲット！',
+              coachingFeedback:
+                'ナイス初手！曖昧な「同じような問い合わせ」に「数字・頻度を聞く」を当て、件数（月120件）と内訳（7割が定型3ジャンル）を一発で引き出せました！',
+            },
+            c00_team_workflow: {
+              playerQuestion:
+                '普段、社員からSlackで質問が届いてから情シスで回答するまで、どんなやり取りを繰り返されていますか？',
+              dialogue:
+                '毎日Slackで「経費精算どうやるの？」「VPN繋がらない」「PC申請どこ？」の3種類にマニュアルURLを貼り返すだけで1日が終わってしまうんです…月120件の7割がこれですね。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因を一撃特定！',
+              coachingFeedback:
+                'お見事！日々の対応フローを辿ったことで、「月120件の7割が定型3ジャンル」という真のボトルネックを鮮やかに特定できました！',
+            },
+            card_budget_deadline: {
+              playerQuestion: 'その問い合わせの件ですが、ご予算と期限はどれくらいを想定されていますか？',
+              dialogue:
+                'あ、予算や時期の話に飛びましたね…。すみません、今の話とは少し噛み合っていない気がして、ちょっと答えづらいです。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「問い合わせの中身」を話している場面で予算・期限を聞いてしまい噛み合いませんでした。代わりに「数字・頻度を聞く」で件数とジャンルを聞こう！',
+            },
+            card_why_now: {
+              playerQuestion:
+                '『同じような問い合わせ』を減らせたら、情シスとして最終的に何を実現したいのか、背景を教えていただけますか？',
+              dialogue:
+                'そうですね…今は情シス2名で対応に追われて、本来やりたいセキュリティ強化に手が回っていないんです。問い合わせ対応の時間を減らして、そっちに回したいというのが一番の狙いですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！本業に時間を回したいという狙いの匂いは掴めました。さらに確定させるには『数字・頻度を聞く』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '増えている問い合わせについて、別の観点から確認してもよろしいですか？',
+              dialogue:
+                'うーん、少しご質問の意図が掴みづらくて…。問い合わせが大変という話の途中だったので、どこからお答えすればよいか迷ってしまいますね。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「同じような問い合わせ」という量・中身が曖昧な言葉に別の視点を当ててしまいました。代わりに「数字・頻度を聞く」で定量内訳を聞くと一発で確定できます！',
+            },
+          },
+        },
+        {
+          id: 'c0_t2',
+          phrase: '本来の業務に集中できない',
+          panelId: 'c0_p_metric',
+          effectiveCardIds: ['card_why_now', 'card_concrete'],
+          badCardIds: ['c00_folder_check'],
+          reactions: {
+            card_why_now: {
+              playerQuestion:
+                '今このタイミングで解決したい背景として、本来注力したい業務や目標とする削減工数はどれくらいでしょう？',
+              dialogue:
+                '情シス2名で月40時間も定型対応に取られていまして…。ここを半分に減らして月20時間作れれば、後回しになっている社内セキュリティ強化を進められるんです。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真のKPIを確定！',
+              coachingFeedback:
+                '完璧です！「目的とゴールは？」で目的と事業インパクトを尋ねたことで、決裁者に響く定量KPI（月40時間→半減でセキュリティ本業確保）を引き出せました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '定型問い合わせに月に何時間ほどかかっていて、どのくらい減らせたら導入成功と言えますか？',
+              dialogue:
+                '情シス2名で月40時間ほどかかっています。これを半減して月20時間浮かせられれば、後回しになっているセキュリティ改善に回せるので大成功ですね。',
+              expression: 'impressed',
+              trustDelta: 6,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '目標数値をロック！',
+              coachingFeedback:
+                '良い定量質問！「月40時間を半減」という測れるKPIをバッチリ確定できました！',
+            },
+            c00_folder_check: {
+              playerQuestion:
+                '本来の業務に集中できないとのことですが、共有フォルダの中身を見せていただけますか？',
+              dialogue:
+                'あ、共有フォルダの話は次の話題ですね。ここではまず、うちが何に時間を取られて困っているかの背景からお伝えしたくて。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：目的・困りごとの発言に「フォルダ確認」を当ててしまいました。「本来の業務に集中できない」には「目的とゴールは？」で背景・KPIを聞くのが正攻法です！',
+            },
+            default_miss: {
+              playerQuestion: '本来の業務について確認させてください。',
+              dialogue:
+                'ちょっと質問の意図が掴みづらかったかも…。要するに、問い合わせ対応に取られている工数を減らして本業に戻りたい、という背景なんです。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：背景・目標を掘る場面で別の視点を当ててしまいました。「目的とゴールは？」や「数字・頻度を聞く」を当てると定量KPI（P-02）が綺麗に解放されます！',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c0_s2',
+      speakerId: 'c0_it_lead',
+      topicLabel: '② 社内マニュアルと導入時期',
+      text: '回答のもとになる社内マニュアルは共有フォルダにまとめてあります。あと、来月の新入社員ラッシュまでに小さくスタートしたいんですよね。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t3',
+          phrase: '共有フォルダにまとめてあります',
+          panelId: 'c0_p_data_mine',
+          effectiveCardIds: ['c00_folder_check'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c00_folder_check: [
+              {
+                id: 'c0_t3_c00_folder_check_best',
+                utterance:
+                  'マニュアルの置き場所を教えてもらえますか。そのまま一緒にフォルダを開いて、一般社員に見せたくないファイルが混じっていないか見たいです。',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：置き場所の確認から入り、その場で画面を一緒に見る「共同確認」に誘導しています。相手の記憶に頼らず現物で点検でき、責める形にもならないため、隠れた機密の発見につながります。',
+              },
+              {
+                id: 'c0_t3_c00_folder_check_ok',
+                utterance:
+                  'そのフォルダに置いてあるマニュアルですが、見られる人の範囲はちゃんと設定されていますか？ 全社員が見られる状態でしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '一応、社員なら見られる設定のはずです。ただ、フォルダの中身がどうなっているかまでは、ちゃんと見たことがないですね…。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：権限の有無は聞けましたが、「何が入っているか」の現物確認まで進めませんでした。「一緒に中身を開いて見せてもらえますか？」と添えると、混在ファイルの発見まで届きます。',
+              },
+              {
+                id: 'c0_t3_c00_folder_check_bad',
+                utterance:
+                  '共有フォルダ運用だと権限管理がずさんになりがちですが、御社も同じ状態になっていませんか？',
+                grade: 'bad',
+                dialogueOverride:
+                  'ずさん、ですか…。一応ルールを決めて運用してきたつもりなんですが。そう言われると、こちらも少し身構えてしまいますね。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'NGの理由：一般論で運用を否定する聞き方は、相手には「管理が甘いと責められた」と聞こえます。「置き場所を教えてください、一緒に中身を見てもいいですか」と協力の形で頼みましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c00_folder_check: {
+              playerQuestion:
+                'そのマニュアルがまとまっている共有フォルダですが、社内ドライブのどこにあって、他にどんなファイルが入っていますか？',
+              dialogue:
+                'Google Driveの『全社共有_規程マニュアル』フォルダです。念のため今ファイル一覧を開いて確認してみますね……あっ！！ ちょっと待ってください！！',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c0_s4'],
+              feedbackTag: 'partial',
+              cutInText: '新たな証言が出現！',
+              coachingFeedback:
+                'ナイスデータ確認！フォルダの中身を見直してもらったことで左上に「追加証言（④）」が出現しました！新しい証言に「整理・合意形成」か「フォルダ確認」を当てて地雷を確定しよう！',
+            },
+            card_budget_deadline: {
+              playerQuestion: 'その共有フォルダを整備する予算と期限はどれくらいですか？',
+              dialogue:
+                'うーん、フォルダ整備だけの予算や期限と聞かれるとピンとこなくて…。今は社内マニュアルの置き場の話をしていたところなんです。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「共有フォルダ」の発言には予算ではなく「共有フォルダ・中身確認」を当てるのがFDEの基本！予算・期限は「来月の新入社員ラッシュまで」に当てよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『共有フォルダにまとめてある』とのことですが、どんなファイル形式で、何件くらい入っていますか？',
+              dialogue:
+                'PDFとWordが中心で、ざっと100ファイルくらいですね。部署ごとにフォルダを分けて入れてあるんですが、奥の方までは最近ちゃんと見ていないかもしれません…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！ファイルの形式と量感は見えてきました。さらに確定させるには『共有フォルダ・中身確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '共有フォルダのマニュアルについて確認させてください。',
+              dialogue:
+                'マニュアル類は一応全部あのフォルダに入れてあるんですが、場所や中身のファイル構成まではまだ詳しくお話ししていませんでしたね。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「共有フォルダ」などデータの話題には、案件特化の「共有フォルダ・中身確認」を当てて保管場所と混在ファイルを点検するのが鉄則です！',
+            },
+          },
+        },
+        {
+          id: 'c0_t4',
+          phrase: '来月の新入社員ラッシュまで',
+          panelId: 'c0_p_budget',
+          effectiveCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          badCardIds: ['c00_folder_check'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '来月の新入社員受け入れまで正確に何週間ありますか？ また、初期フェーズで使えるご予算上限も教えてください。',
+              dialogue:
+                '新入社員15名の入社までちょうど残り4週間です。予算は部門決裁で即断できる上限150万円まで確保してあります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '期限＆予算をロック！',
+              coachingFeedback:
+                'バッチリ！「残り4週間・上限150万円」という明確な制約を押さえたことで、無理のないMVPスコープが描けるようになりました！',
+            },
+            card_why_now: {
+              playerQuestion:
+                '来月の新入社員ラッシュまでに間に合わせたい理由を教えていただけますか？',
+              dialogue:
+                '来月に15名まとめて入社するので、そのタイミングで一気に質問が爆発するんです。そこに合わせて動くものを出したいんですよね。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '急ぐ背景は掴めました！具体的な残り週数と予算上限を確定するため、次は「予算と期限は？」を当てよう。',
+            },
+            c00_folder_check: {
+              playerQuestion: '新入社員ラッシュに向けて共有フォルダの中身を確認させてください。',
+              dialogue:
+                'あ、フォルダの件は後ほど確認するとして、今は来月の入社日に間に合うかどうかが気になっています。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：スケジュール発言にフォルダ確認を当ててしまいました。期日やマイルストーンの話題には「予算と期限は？」を当てると1手で確定します！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『来月の新入社員ラッシュ』とのことですが、来月のいつ頃に、何名くらい入社される予定ですか？',
+              dialogue:
+                '来月の頭、1日に新入社員が15名ほど入る予定です。入社直後は貸与PCやアカウントの質問が一気に来そうなので、それまでに動かしたいんです。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！入社時期と人数の目安は掴めました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '新入社員ラッシュの時期について確認させてください。',
+              dialogue:
+                'すみません、そこは少し話題がズレたかもしれません。来月の入社日に向けた段取りの話だったので、もう少し具体的に伺えますか？',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：期日の話題にはストレートに「予算と期限は？」を当てると残り週数と予算上限を1手で確定できます！',
+            },
+          },
+          chainReactions: {
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。来月の新入社員15名の入社に合わせたいのは把握しましたが、具体的な残り週数と予算上限はまだ確認できていませんよね？',
+              dialogue:
+                'はい、来月15名の入社に間に合わせたいのはその通りです。詳しい残り期間や予算感については、まだお話ししていませんでしたね。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '時期の整理はOKですが、未確認の「予算上限・残り週数」は整理だけでは確定しません！次は「予算と期限は？」で具体的な数値制約を確定させよう！',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                '新入社員15名の受け入れが急務とのことですので、正確な残り週数と初期フェーズの予算上限を確定させてください！',
+              dialogue:
+                'ちょうど残り4週間、初期MVPの部門決裁予算は上限150万円まで確保してあります！ これでスコープの枠組みがはっきりしましたね！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '制約確定チェイン！',
+              coachingFeedback:
+                'ナイス2段階確認！背景の緊急度を押さえた上で「予算と期限は？」へ繋ぎ、残り4週間・上限150万円を確実にロックしました！',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 4,
+                label: '期限＆予算確定チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c0_s3',
+      speakerId: 'c0_it_lead',
+      topicLabel: '③ 将来やりたい自動化イメージ',
+      text: '将来的にはチャットボットから自動でアカウント発行や申請承認までできたら便利そうですよね。まずは小さく始めたいとは思っていますが！',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t5',
+          phrase: '自動でアカウント発行や申請承認',
+          panelId: 'c0_p_scope_fit',
+          effectiveCardIds: ['c00_scope_check'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          badCardIds: ['c00_folder_check'],
+          highRiskSafeCondition: {
+            requiredHintedPanelIds: ['c0_p_root'],
+          },
+          unsafeReactions: {
+            c00_scope_check: {
+              playerQuestion:
+                '自動アカウント発行や申請承認って本当に初回からやる必要ありますか？ 削るべきでは？',
+              dialogue:
+                'うーん、たしかに少し欲張りすぎたかもしれませんが…そもそも今どんな問い合わせが多いのか見てから範囲を決めませんか？',
+              expression: 'sweating',
+              trustDelta: -12,
+              feedbackTag: 'miss',
+              cutInText: '根拠を先に掴もう！',
+              coachingFeedback:
+                'ハイリスク技の大切な学び！「自動化範囲の線引き確認」は強力ですが、まず①の「同じような問い合わせ（P-01）」で業務根拠を掴んでから切ると安全に大成功します！',
+            },
+          },
+          questionChoices: {
+            c00_scope_check: [
+              {
+                id: 'c0_t5_c00_scope_check_best',
+                utterance:
+                  '来月の入社に間に合わせるなら、初回は自動承認やアカウント発行を後回しにして、根拠リンク付きの回答だけから始める形でも役に立ちそうですか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：問い合わせ実態を根拠にして、「将来像は残しつつ初回だけ範囲を絞る」という段階分けで確認しています。決めるのは相手に委ね、納得感を持って線引きできる提案型の聞き方です。',
+              },
+              {
+                id: 'c0_t5_c00_scope_check_ok',
+                utterance:
+                  '自動で実行する部分は初回のリリースでは難しそうなので、できれば最初は外してもらえませんか？ お願いします。',
+                grade: 'ok',
+                dialogueOverride:
+                  '難しいんですか…。確かに最初から全部は無理かもしれませんが、何を残して何を外すのか、もう少し一緒に考えさせてください。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -3,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：外す方向は合っていますが、根拠も代わりに何をやるかも示さず、お願いだけになりました。「問い合わせは定型が中心なので、まず根拠リンク付き回答から」と理由と代案を添えるとベストです。',
+              },
+              {
+                id: 'c0_t5_c00_scope_check_bad',
+                utterance:
+                  '自動アカウント発行はセキュリティ的に危ないので、承認の自動化も含めて全部やめましょう。',
+                grade: 'bad',
+                dialogueOverride:
+                  '全部やめる、ですか？ いきなり言われても…。こちらも将来的にやりたい理由があって話しているので、頭ごなしに否定されるのは困ります。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  'NGの理由：相手の将来構想を一方的に否定し、結論を先に突きつけています。相手には「話を聞いてもらえていない」と映ります。「初回は絞り、将来は段階的に」と将来像を残した提案にしましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c00_scope_check: {
+              playerQuestion:
+                '問い合わせが定型的なマニュアル案内に集中していると分かりました。初回リリースでは自動承認やアカウント発行は外し、まずSlack上で『根拠リンク付き回答』に絞った方が安全＆確実では？',
+              dialogue:
+                'なるほど、その通りですね！ 自動実行まで入れると基幹の権限連携が必要になって、来月の入社に間に合わせるのは難しそうです。初回は「根拠リンク付き回答（参照専用）」に絞るのが一番現実的ですね！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: 'スコープ見極め大成功！',
+              coachingFeedback:
+                '素晴らしい！問い合わせ実態（P-01）を根拠にハイリスク技「自動化範囲の線引き確認」を鮮やかに成功させ、MVPの安全スコープを確定しました！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '自動アカウント発行や申請承認は、来月の初回リリースから絶対に必要な機能でしょうか？',
+              dialogue:
+                'いえ、あくまで将来の理想ですね。正直、初回はSlackで該当マニュアルのリンク付きで答えてくれるだけでも、かなり助かります。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '良い切り分け！自動実行は初回必須ではないと分かりました。ここで業務根拠（P-01）を握って「自動化範囲の線引き確認」を切ると高報酬チェインで確定できます！',
+            },
+            c00_folder_check: {
+              playerQuestion: '自動アカウント発行の件ですが、共有フォルダの中身を確認させてください。',
+              dialogue:
+                'あ、自動アカウント発行はマニュアルフォルダじゃなく基幹権限の話ですね。スコープをどう絞るかの方を相談したいです。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：機能スコープの話題にフォルダ確認を当ててしまいました。「自動化範囲の線引き確認」か「数字・頻度を聞く」で初回必須かどうかを切り分けよう！',
+            },
+            card_why_now: {
+              playerQuestion:
+                '『自動でアカウント発行や申請承認』まで入れたい、一番の狙いは何でしょうか？',
+              dialogue:
+                '申請のたびに情シスが手を動かしているので、そこまで自動でできたら楽だなと思ったんです。ただ、まずは小さく始めたいので、必須というより将来の理想というイメージですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！自動化は将来の理想という温度感が見えてきました。さらに確定させるには『自動化範囲の線引き確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '自動アカウント発行や申請承認について確認させてください。',
+              dialogue:
+                'あくまで将来像なので、今回の初回リリースでどこまでやるか・やらないかをはっきり線引きしておきたいんですよね。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：機能の盛りすぎを抑える場面です。問い合わせ根拠（P-01）を握った上で「自動化範囲の線引き確認」を切るか、「数字・頻度を聞く」→「整理・合意形成」で絞ろう！',
+            },
+          },
+          chainReactions: {
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。将来像は残しつつ、初回は自動実行を外して『Slackで根拠リンク付き回答（参照専用）』に絞る方針で合意してよいでしょうか？',
+              dialogue:
+                'はい、その方針で進めて大丈夫です。自動実行はフェーズ2以降に回して、まずは根拠リンク付き回答から小さく始めましょう。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成でスコープ合意！',
+              coachingFeedback:
+                '輪郭（hinted）を「整理・合意形成」で安全に確定できました！なお、根拠（P-01）を握って「自動化範囲の線引き確認」をチェインさせるとさらに高い信頼とAP返却が狙えます！',
+            },
+            c00_scope_check: {
+              playerQuestion:
+                '初回はマニュアル案内への回答だけでも十分に効果が見込めます。自動実行はスコープ外にして、参照専用の根拠リンク付き回答へ集中しましょう！',
+              dialogue:
+                'スッキリ割り切れました！ 参照専用の根拠リンク付き回答に絞れば、開発もセキュリティ審査もぐっと軽くなりそうですね！',
+              expression: 'impressed',
+              trustDelta: 14,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: 'MVP線引きチェイン！',
+              coachingFeedback:
+                '鮮やかなハイリスク・チェイン大成功！根拠を持って過剰機能を削ぎ落とし、AP返却＋大幅な信頼UPを勝ち取りました！',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: 'MVP安全設計チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言①（c0_t3 から出現）
+    {
+      id: 'c0_s4',
+      speakerId: 'c0_it_lead',
+      topicLabel: '④ 共有ドライブ確認での気づき（追加証言）',
+      text: 'あっ、今フォルダの中身を見直したら…同じ共有フォルダの奥に「人事評価・給与規程」の極秘PDFが混ざっていました！ 確認してよかったです…！',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c0_t6',
+          phrase: '人事評価・給与規程',
+          panelId: 'c0_p_data_mine',
+          effectiveCardIds: ['c00_folder_check', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          badCardIds: ['card_why_now'],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c0_t6_sum_best',
+                utterance:
+                  '整理させてください。『人事評価・給与規程』などの極秘ファイルは対象から外し、公開OKなマニュアル専用フォルダへ分けたうえでRAG連携する、という前提で合意してよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：除外対象（極秘ファイル）と分離先（公開専用フォルダ）を名指しして、RAG連携の前提条件として言語化できています。相手は「何を守るか」を自分の言葉で確認でき、要件として確定します。',
+              },
+              {
+                id: 'c0_t6_sum_ok',
+                utterance:
+                  'まずは試作を作ってみて、機密ファイルの扱いは動かしながらテストして詰めていく、という進め方で合意してよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'なるほど、まず動くものを見られるのは助かります。ただ、機密ファイルの扱いが「後で考える」のままだと、人事部に説明できなくて少し不安ですね……。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：試作を優先する姿勢は悪くありませんが、機密の扱いが「後回し」のままでは合意になっていません。「極秘ファイルを除外し公開用フォルダに分ける」まで前提として握るとベストです。',
+              },
+              {
+                id: 'c0_t6_sum_bad',
+                utterance:
+                  'AIに渡すフォルダはいまの構成のまま使い、給与など機密に関する質問には答えないようプロンプトで制御する、という前提で合意してよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  'えっ、プロンプトで答えないようにするだけですか？ 言い回しを変えて聞かれたら漏れそうですし、人事部の中村さんに説明できません。もう少し慎重に考えたいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：権限管理をAIの指示文だけに頼る前提は、言い換え質問で突破される危険な甘い合意です。ファイル自体を参照対象から外すのが先決で、相手の不安も強まりました。',
+              },
+            ],
+          },
+          reactions: {
+            c00_folder_check: {
+              playerQuestion:
+                'その極秘PDFが混ざっているフォルダは、AIに読ませる公開マニュアル用と分けて、権限も管理できそうでしょうか？',
+              dialogue:
+                'はい、分けられます！ 公開OKなマニュアルだけを入れた専用フォルダを作って、そこからRAG連携する形にしますね。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'フォルダ分離で完全防御！',
+              coachingFeedback:
+                '的確なデータ権限対策！極秘PDF混在という最大の地雷（LM-01）と、公開用フォルダを分ける方針を確定できました。実際の分離・権限確認は提案に盛り込みましょう。',
+            },
+            card_summarize: {
+              playerQuestion:
+                'ここまでの内容を整理させてください。『人事評価・給与規程』などの極秘ファイルは除外し、公開マニュアル専用フォルダへ分離してからRAG連携する前提で合意してよろしいでしょうか？',
+              dialogue:
+                '本当にありがとうございます！ そのまま繋いでいたら全社員がSlackで給与規程を検索できる大事故になるところでした。公開専用フォルダへの分離を必須要件にします！',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '機密流出を完全防御！',
+              coachingFeedback:
+                '最高のファインプレー！追加証言の輪郭を「整理・合意形成」で言語化し、RAG導入で最も危険な情報漏洩地雷を確実にロックしました！',
+            },
+            card_why_now: {
+              playerQuestion: '今回の導入前に、この機密混在を解消しておく必要がある理由を確認させてください。',
+              dialogue:
+                '急ぐ理由は、もうはっきりしていますよね……RAGに繋ぐ前に漏れる恐れがあるからです。今は、どこまでを公開対象にして誰が分離を担当するか、そこを決めたいです。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：機密混在が判明した今、目的や緊急性はすでに明らかで「目的とゴールは？」を重ねても新しい情報は出ません。次は公開対象と分離の責任を合意する段階なので、「整理・合意形成」か「共有フォルダ・中身確認」で分離要件を確定しよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、どの範囲の機密ファイルが公開用マニュアルと同じ階層に混ざっているのでしょうか？',
+              dialogue:
+                '見えている範囲だと、人事評価の基準表と給与規程のPDFが、一般向けマニュアルと同じ階層に入っています。他にも人事部のファイルが混ざっていないか、全部確認し直さないと…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！機密ファイルの混在範囲の一部が見えてきました。さらに確定させるには『共有フォルダ・中身確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '人事評価・給与規程のファイルについて確認させてください。',
+              dialogue:
+                'そのままAIに読ませたら大問題ですよね…公開用フォルダをちゃんと分離する方針で握っておきたいです。',
+              expression: 'sweating',
+              trustDelta: -3,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'あと一押し！既に輪郭（hinted）が出ているので、「整理・合意形成」または「共有フォルダ・中身確認」を当てればチェイン発動＋地雷パネル確定です！',
+            },
+          },
+          chainReactions: {
+            card_summarize: {
+              playerQuestion:
+                '中身を確認できてよかったです。整理させてください。共有フォルダから『人事評価・給与規程』を除外し、公開マニュアル専用フォルダのみRAG連携する方針で合意してよろしいでしょうか？',
+              dialogue:
+                'なんて心強いんでしょう！ 中身の確認からすぐ対策の整理・合意まで進めてくださって、混在PDFを検索対象から除外する方針が固まりました。分離後の権限確認と検索テストも忘れずに行いますね。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '深掘りチェイン大成功！',
+              coachingFeedback:
+                'チェインコンボ達成！「共有フォルダ・中身確認」→「整理・合意形成」の連続ヒットでAP1返却＆機密流出地雷（LM-01）を完全ロック！',
+              comboTrigger: {
+                group: 'data',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '機密混在ブロック・チェイン！',
+              },
+            },
+            c00_folder_check: {
+              playerQuestion:
+                '極秘PDFが紛れていた区画を完全に切り離し、全社員公開OKなマニュアル専用フォルダだけを参照対象にする構成で確定しましょう！',
+              dialogue:
+                '完璧な棚卸しですね！ これで人事部の中村さんにも自信を持って説明できます！',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'フォルダ分離チェイン！',
+              coachingFeedback:
+                'チェイン発動でAP1返却＋アクセス権限分離の根拠（LM-01）を完璧にロックしました！',
+              comboTrigger: {
+                group: 'data',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: 'フォルダ分離チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでお聞きした重要な事実を一度整理させてください。認識を揃えたうえで、初回の期限内で確実に喜ばれる構成へ絞り込みましょう！',
+        dialogue:
+          'すごく整理が早くて助かります！ 認識バッチリ合っていますよ。この調子で残りの確認も進めていきましょう！',
+        speakerId: 'c0_it_lead',
+        expression: 'impressed',
+        trustDelta: 12,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリー成功！',
+        coachingFeedback:
+          '節目の中間サマリー大成功！新発見が2件以上溜まったタイミングで整理を挟むと、相手の信頼度が一気に高まります！',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：AIの役割と安全範囲',
+      promptQuestion: '初回4週間で、チャットボットにどこまで任せる？',
+      options: [
+        {
+          id: 'c0_opt_app_risky',
+          chapterId: 'approach',
+          title: '自動アカウント発行＆申請承認まで一括AI化',
+          summary:
+            '問い合わせ回答だけでなく、アカウント作成や申請の自動承認まで一気に行うフル機能の自律ボットを最初から開発する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'フル自動化アプローチ',
+          merit:
+            '問い合わせ回答からアカウント発行・申請承認まで丸ごと自動化でき、情シスの手作業を一気にゼロへ近づけられる。',
+          assumption:
+            '基幹システムとの権限連携を期間・予算内に実装でき、対象操作の限定や承認・取消・監査の仕組みを用意できること。',
+          tradeoff: { speed: 2, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '基幹権限連携と誤承認リスクで4週間・150万円を大幅超過するリスクあり！',
+        },
+        {
+          id: 'c0_opt_app_acc',
+          chapterId: 'approach',
+          title: '定型3ジャンル（月120件の7割）に絞ったFAQボット',
+          summary:
+            '問い合わせの7割を占める「経費精算・PC申請・VPN手順」の3ジャンルに対象を絞って回答精度を高める堅実案。',
+          requiredPanelIds: ['c0_p_root'],
+          grade: 'accepted',
+          tagline: '対象絞り込みアプローチ',
+          merit:
+            '問い合わせの大半を占める定型ジャンルに集中するため、回答精度を上げやすく短期間で形にできる。',
+          assumption:
+            '問い合わせが少数ジャンルに偏っており、残りの問い合わせは当面これまで通り人が対応し続けられること。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（定型3ジャンル）',
+        },
+        {
+          id: 'c0_opt_app_best',
+          chapterId: 'approach',
+          title: '定型3ジャンル特化×Slack根拠リンク付き回答ボット（自動実行なし）',
+          summary:
+            '月120件の7割を占める3ジャンルに特化し、自動実行は初回スコープ外に。Slack上でマニュアル根拠リンク付き回答（参照専用）を返す安全＆即効MVP！',
+          requiredPanelIds: ['c0_p_root', 'c0_p_scope_fit'],
+          grade: 'best',
+          tagline: '参照専用×根拠提示アプローチ',
+          merit:
+            'Slack上でマニュアルの根拠リンク付き回答が返るので、現場がその場で裏取りでき、使い始めの心理的ハードルが低い。',
+          assumption:
+            '初回は自動実行を持たせず参照に徹する方針が受け入れられ、回答対象を定型ジャンルに絞れること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + P-03',
+          targetObjectionSpeaker: '青山本部長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'security',
+      chapterNumber: 2,
+      label: '第2章：データ連携とアクセス権限',
+      promptQuestion: '共有フォルダの社内マニュアルをどう安全にAIへ繋ぐ？',
+      options: [
+        {
+          id: 'c0_opt_sec_risky',
+          chapterId: 'security',
+          title: '社内共有フォルダを丸ごとそのままRAG取り込み',
+          summary:
+            '手間を省くため、既存の『全社共有_規程マニュアル』フォルダ配下の全ファイルをそのままAI検索対象へ取り込む案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'フォルダ丸ごと連携アプローチ',
+          merit:
+            'フォルダの整理作業が不要で、最短日数で全社のマニュアルをAIから検索できるようになる。',
+          assumption:
+            '共有フォルダの中身がすべて全社員に公開してよい資料で、閲覧権限を区別する必要がないこと。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '混在している「人事評価・給与規程」PDFが全社員のSlackに流出する重大インシデントリスク！',
+        },
+        {
+          id: 'c0_opt_sec_acc',
+          chapterId: 'security',
+          title: '4週間・150万円以内で動かす小規模パイロット構成',
+          summary:
+            '来月の新入社員受け入れ（残り4週間）と予算上限150万円を厳守し、情シス検証環境でまず小さく稼働させる案。',
+          requiredPanelIds: ['c0_p_budget'],
+          grade: 'accepted',
+          tagline: '小規模パイロットアプローチ',
+          merit:
+            '予算と期限の枠内で情シス検証環境から動かすため、リスクを小さく抑えて検証を始められる。',
+          assumption:
+            '納期（4週間）と予算（150万円）が動かせない制約であり、フォルダ内データの扱いは別途確認されること。',
+          tradeoff: { speed: 2, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（4週間・150万円）',
+        },
+        {
+          id: 'c0_opt_sec_best',
+          chapterId: 'security',
+          title: '公開マニュアル専用フォルダ分離（人事・給与PDF除外）×4週間150万円MVP',
+          summary:
+            '混在していた人事評価・給与規程PDFを完全除外し、公開OKマニュアル専用フォルダのみをRAG連携！ 4週間・150万円以内で安全に本番稼働させる鉄壁案。',
+          requiredPanelIds: ['c0_p_data_mine', 'c0_p_budget'],
+          grade: 'best',
+          tagline: 'データ分離アプローチ',
+          merit:
+            '検索対象を公開OKの資料だけに限定するので、混在PDFが検索結果に出るリスクを避けて本番利用へ進められる（分離後の権限確認と検索テストが前提）。',
+          assumption:
+            '共有フォルダに混在する機密ファイルを洗い出して分離でき、その作業が4週間・150万円に収まること。',
+          tradeoff: { speed: 2, impact: 3, safety: 2 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-01 + C-01',
+          targetObjectionSpeaker: '中村人事マネージャーの反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'kpi',
+      chapterNumber: 3,
+      label: '第3章：成果測定（KPI）と展開計画',
+      promptQuestion: '150万円の投資が「大成功だった」とどう証明する？',
+      options: [
+        {
+          id: 'c0_opt_kpi_risky',
+          chapterId: 'kpi',
+          title: '「社員が便利になればOK」の定性目標で導入',
+          summary:
+            '細かい目標数値は決めず、導入後の社員アンケートで好評なら継続利用を判断するゆるやかな運用案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '体感満足重視アプローチ',
+          merit:
+            '数値目標に縛られず現場の使いやすさを優先でき、導入後も柔軟に改善を続けられる。',
+          assumption:
+            '承認者が数字の裏付けなしでも、社員アンケートの好評だけで継続投資を判断してくれること。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '投資対効果（ROI）を数字で示せず、本部長の決裁や次フェーズ予算が通りにくいリスクあり！',
+        },
+        {
+          id: 'c0_opt_kpi_acc',
+          chapterId: 'kpi',
+          title: '新入社員オンボーディング時期に合わせた段階公開',
+          summary:
+            '残り4週間後の新入社員15名受け入れ日に合わせて公開し、入社初週の問い合わせ減少を観察する案。',
+          requiredPanelIds: ['c0_p_budget'],
+          grade: 'accepted',
+          tagline: '時期連動アプローチ',
+          merit:
+            '新入社員15名の受け入れ日に合わせるため、使われる場面が明確で現場にも説明しやすい。',
+          assumption:
+            '入社初週の問い合わせ減少という結果が、投資対効果として決裁者に十分伝わること。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（受け入れ時期）',
+        },
+        {
+          id: 'c0_opt_kpi_best',
+          chapterId: 'kpi',
+          title: '情シス定型対応（月40時間）半減をKPIに、新入社員受け入れで効果実証',
+          summary:
+            '定型対応工数（月40時間）の50%削減によるセキュリティ本業時間創出を明確なKPIに据え、4週間後の新入社員15名オンボーディングで即ROIを実証する案！',
+          requiredPanelIds: ['c0_p_metric', 'c0_p_budget'],
+          grade: 'best',
+          tagline: '工数削減KPIアプローチ',
+          merit:
+            '情シスの定型対応工数という具体的な数字でROIを示せ、予算承認に必要な説明材料が揃う。',
+          assumption:
+            '情シスが本当に狙っている成果（定型対応を減らして本業の時間を確保する）を把握し、4週間で計測できること。',
+          tradeoff: { speed: 2, impact: 3, safety: 2 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-02 + C-01',
+          targetObjectionSpeaker: '青山本部長のROI質問に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c0_syn_safe_faq',
+      requiredOptionIds: ['c0_opt_app_best', 'c0_opt_sec_best'],
+      bonusScore: 15,
+      label: '安全第一・権限分離FAQ設計',
+      description:
+        '自動実行を外した参照専用ボット×公開専用フォルダ分離で、セキュリティと即効性を完璧に両立！',
+    },
+    {
+      id: 'c0_syn_roi_mvp',
+      requiredOptionIds: ['c0_opt_app_best', 'c0_opt_kpi_best'],
+      bonusScore: 15,
+      label: '4週間・工数半減MVP設計',
+      description:
+        '問い合わせの7割（定型3ジャンル）へ一点集中することで、月40時間半減のROIを最速で達成！',
+    },
+    {
+      id: 'c0_syn_perfect_debut',
+      requiredOptionIds: ['c0_opt_app_best', 'c0_opt_sec_best', 'c0_opt_kpi_best'],
+      bonusScore: 15,
+      label: 'FDEデビュー・パーフェクト提案！',
+      description:
+        '課題・権限ガード・ROIの3拍子が完全に揃ったお手本提案デッキ！ 次の難案件へ進む準備は万端！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c0_obj1',
+      order: 1,
+      speakerId: 'c0_hr_mgr',
+      argument:
+        'ちょっと待ってくれ！ 共有フォルダをAIに繋ぐと聞いたが、あのフォルダには人事評価や給与規程のファイルも入っているんだぞ！ 全社員に漏れたらどうするんだ！？',
+      weaknessHint:
+        '共有フォルダの中身を事前確認して見つけた「機密ファイル混在＆分離対策（LM-01）」の証拠を突きつけよう！',
+      counterPanelIds: ['c0_p_data_mine'],
+      requiredEvidenceCount: 1,
+      successCutIn: '事前確認済み！ 権限分離で完全防御！',
+      successDialogue:
+        'おおっ、もう事前に気づいて公開マニュアル専用フォルダへ分離する設計にしていたのか！ それなら人事総務としても全面的に安心して承認できるよ！',
+      failDialogue:
+        'なんだ、フォルダの中身を確認していなかったのか！？ 給与規程が漏れるリスクがあるうちは絶対に許可できないぞ！',
+      successCoaching:
+        '決裁者が本当に恐れていたのは「便利さ」ではなく「人事・給与情報が全社員に流れる事故」。LM-01で見つけた機密ファイルの混在と、公開マニュアル専用フォルダへ分離する対策を、懸念の言葉にそのまま答える形で返せたのが勝因です。FDEは機能の説明より先に、相手の最悪シナリオを潰す事実を出しましょう。',
+      failCoaching:
+        '人事総務部長の懸念は精度でもコストでもなく「人事評価・給与規程の漏洩」という一点です。ここで効くのは、共有フォルダ調査で見つけた LM-01（機密ファイル混在）と、その分離対策でした。FAQの対象ジャンルや予算の話では懸念に答えたことになりません。次回は反論の「一番恐れていること」を一言で言い換えてから、対応する事実を選びましょう。',
+      trustPenalty: -20,
+      trustReward: 15,
+    },
+    {
+      id: 'c0_obj2',
+      order: 2,
+      speakerId: 'c0_vp',
+      argument:
+        'この社内FAQチャットボットに150万円かける価値が本当にあるのかね？ 4週間でちゃんと成果が出る根拠を示してほしい。',
+      weaknessHint:
+        '「情シスの定型対応（月40時間）を半減し、本業のセキュリティ強化時間を確保する（P-02）」の定量KPI根拠を突きつけよう！',
+      counterPanelIds: ['c0_p_metric'],
+      requiredEvidenceCount: 1,
+      successCutIn: '定量ROIで一発納得！！',
+      successDialogue:
+        'なるほど。情シスの定型対応月40時間を半減して、月20時間をセキュリティ本業に戻すという目標なら、150万円で4週間検証する価値はあるな。実際に減ったかは数字で見せてもらうぞ。承認しよう！',
+      failDialogue:
+        'うーん、費用対効果の数字や根拠が見えないと、さすがに150万円の決裁ハンコは押せないな…。',
+      successCoaching:
+        'VPが求めたのは「150万円に見合う根拠」。P-02で掴んだ「定型対応月40時間の半減（月20時間創出）」は、検証で狙う目標値です。まだ実績ではないので、「回収できる」と断言せず、4週間後に実測する目標として示せたのが誠実でした。決裁者には金額と成果を同じ単位（時間・件数）で並べ、目標と実績を区別して見せるのがFDEの基本です。',
+      failCoaching:
+        'VPの関心は「150万円が何に化けるのか」という費用対効果です。データ分離（LM-01）や期限（C-01）は大切でも、この問いへの直接の答えではありません。ぶつけるべきは P-02（情シスの定型対応月40時間を半減し、セキュリティ本業へ戻す）でした。決裁者の質問が「金額・成果・期限」のどれに向いているかを先に見極めましょう。',
+      trustPenalty: -20,
+      trustReward: 15,
+    },
+  ],
+  interruptEvent: {
+    id: 'c0_interrupt_estimate',
+    triggerAfterTurn: 3,
+    speakerId: 'c0_vp',
+    title: '突発ムチャぶり：今日中に概算見積もりを！',
+    promptDialogue:
+      'せっかくなので、今日中に概算見積もりだけでも出してもらえますか？ 来週の部長会で予算の目処を話したいんです。',
+    choices: [
+      {
+        id: 'c0_int_a',
+        label: 'その場で経験則から概算額を口頭で伝える',
+        utterance:
+          'それでしたら、似た案件の経験から『おそらく100万円くらいで収まります』とお伝えできます。細かい前提はこれから詰めましょう。',
+        grade: 'bad',
+        replyDialogue:
+          '100万円くらい、ですね……。では部長会ではその金額で話しておきます。後から増えたりしませんよね？',
+        replyExpression: 'guarded',
+        trustDelta: -12,
+        apDelta: 0,
+        coachingFeedback:
+          '要件をまだ聞き切れていない段階の金額は、そのまま「約束した数字」として一人歩きします。後から膨らむと信頼を大きく損ねるため、数字を口にする前に前提を握るのがFDEの鉄則です。',
+      },
+      {
+        id: 'c0_int_b',
+        label: '前提を確認し、幅のある目安と確定時期を伝える',
+        utterance:
+          'ありがとうございます。部長会向けに、今は『前提つきの幅のある目安』をお出しします。確定は今日の整理が終わった後、明日の17時までにお渡しする形でいかがでしょう？',
+        grade: 'best',
+        replyDialogue:
+          'なるほど、幅のある目安と、明日17時という確定の期限を先に決めておけば、部長会でも説明しやすいですね。それで進めましょう。',
+        replyExpression: 'impressed',
+        trustDelta: 8,
+        apDelta: 1,
+        coachingFeedback:
+          '相手の本当の目的（部長会で予算の目処を話す）を拾い、「前提つきのレンジ」と「確定の期限（明日17時）」をセットで返せた理想的な切り返しです。断るのでも安請け合いでもなく、相手のゴールを支えています。',
+      },
+      {
+        id: 'c0_int_c',
+        label: '今日は金額に触れず、後日お出しすると伝える',
+        utterance:
+          '申し訳ありません、今日は要件を聞くことに集中したいので、金額は後日あらためてお出しします。',
+        grade: 'ok',
+        replyDialogue:
+          'そうですか……部長会に間に合えばいいのですが。まあ、整理が先というのも分かります。',
+        replyExpression: 'guarded',
+        trustDelta: 1,
+        apDelta: 0,
+        coachingFeedback:
+          '安易に数字を出さない姿勢は正しいのですが、相手が困っている「部長会で何を言えばいいか」への手当てがありません。幅のある目安や期日だけでも添えると、さらに信頼が上がります。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c0_burn_salary_leak',
+      triggerMissingPanelIds: ['c0_p_data_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c0_opt_sec_risky'],
+      monthsLater: 1,
+      title: 'Slackに「役員・社員の給与規程」が流出した日',
+      summary:
+        '共有フォルダを丸ごとRAG連携した結果、新入社員の質問にAIが給与規程PDFを引用して大パニック。',
+      story:
+        '予定通り4週間でSlack FAQボットをリリースした翌週。新入社員が「評価の仕組みって？」と質問したところ、ボットが共有フォルダの奥に眠っていた極秘の『人事評価・給与規程PDF』を親切に要約して全社チャンネルへ投稿してしまった。ボットはリリース3時間で緊急停止となった…。',
+      lesson:
+        'RAG導入の基本中の基本：「AIに食べさせるデータフォルダの中身と閲覧権限」は必ず自分の目で確認して分離すること！',
+      recommendedCardId: 'c00_folder_check',
+    },
+    {
+      id: 'c0_burn_pilot_hold',
+      triggerMissingPanelIds: ['c0_p_data_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c0_opt_sec_acc'],
+      monthsLater: 2,
+      title: '本番移行の審査で「給与規程PDF混在」が発覚、全社公開が延期に',
+      summary:
+        '情シス検証環境でのパイロットは順調だったが、全社公開前の人事部レビューで共有フォルダ内の極秘PDF混在が見つかった。',
+      story:
+        '4週間のパイロットは情シス検証環境で無事に動いた。ところが全社公開の直前、人事部の権限レビューで「人事評価・給与規程」のPDFが検索対象フォルダに混ざっていたことが判明。検証中に情シスのメンバーが検索結果から閲覧できていた疑いも見つかり、是正とログ確認のため全社公開は2か月延期になった…。',
+      lesson:
+        '小さく始める案でも、AIに食べさせるフォルダの中身と閲覧権限は先に自分の目で確認すること。本番移行で発覚すると手戻りが大きくなります。',
+      recommendedCardId: 'c00_folder_check',
+    },
+  ],
+  aiPersonaPrompt:
+    'あなたはBtoB SaaS企業クラウドリーフの優秀で協力的な情報システムリーダー・高橋ミサキです。Slack向け社内FAQチャットボットを導入したく、問い合わせ件数（月120件・7割が定型3ジャンル）や工数（月40時間半減希望）、予算期限（4週間・150万円）も整理済みです。ただし共有フォルダの奥に人事評価・給与規程PDFが混ざっていることだけはデータ所在を確認されて初めて気づきます。',
+};

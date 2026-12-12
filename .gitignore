@@ -1,0 +1,28 @@
+# Dependencies & build
+node_modules/
+dist/
+coverage/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Local env & secrets (怪しいファイルはすべてignore)
+.env
+.env.*
+*.local
+*.pem
+*.key
+
+# AI reports, logs, media & temp files
+.ai-reports/
+*.log
+*.tmp
+*.bak
+*.mp4
+*.mov
+*.webm
