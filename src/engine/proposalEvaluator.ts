@@ -8,11 +8,11 @@ import type {
   ProposalSynergy,
 } from '@/types';
 
-/** 根拠パネル未発掘のまま best / accepted を選んだ際のスコア係数 */
-export const UNBACKED_SCORE_RATE = 0.7;
+/** 根拠パネル未発掘のまま best / accepted を選んだ際のスコア係数（空論ペナルティ） */
+export const UNBACKED_SCORE_RATE = 0.4;
 
 export const UNBACKED_FEEDBACK =
-  '方針は的確でしたが、裏付けとなる現場確認が不足していたため説得力がやや弱まりました。';
+  '方向性は悪くありませんが、現場で裏付けを取れていない空論状態のため、説得力・評価が大きく下がりました。';
 
 /** 提案戦略カードの根拠パネルを、ヒアリングで実際にすべて発掘できているかを判定する */
 export function isProposalOptionUnlocked(
@@ -28,7 +28,7 @@ export function evaluateProposal(
   panelStates: Record<string, PanelRevealState>
 ): ProposalEvaluation {
   const slotResults: ProposalSlotResult[] = [];
-  const validSelectedOptionIds = new Set<string>();
+  const backedSelectedOptionIds = new Set<string>();
 
   for (const chapter of scenario.proposalChapters) {
     const selectedOptionId = placement[chapter.slotId] ?? null;
@@ -50,10 +50,11 @@ export function evaluateProposal(
       continue;
     }
 
-    validSelectedOptionIds.add(matchedOption.id);
-
-    // 全案は未発掘でも選択可能。根拠パネルをヒアリングで掴めていたかで説得力が変わる
+    // 全案は未発掘でも選択可能。根拠パネルをヒアリングで掴めていたかで説得力が大きく変わる
     const hasEvidenceBacking = isProposalOptionUnlocked(matchedOption, panelStates);
+    if (hasEvidenceBacking && matchedOption.grade !== 'risky') {
+      backedSelectedOptionIds.add(matchedOption.id);
+    }
 
     let feedback: string;
     let score = matchedOption.score;
@@ -84,10 +85,11 @@ export function evaluateProposal(
     });
   }
 
+  // シナジーは対象オプションすべてに現場の裏付けがある場合のみ発動
   const triggeredSynergies: ProposalSynergy[] = scenario.synergies.filter(
     (synergy) =>
       synergy.requiredOptionIds.length > 0 &&
-      synergy.requiredOptionIds.every((id) => validSelectedOptionIds.has(id))
+      synergy.requiredOptionIds.every((id) => backedSelectedOptionIds.has(id))
   );
 
   const totalMaxChapterScore = scenario.proposalChapters.reduce((acc, ch) => {

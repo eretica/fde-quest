@@ -23,6 +23,14 @@ export {
 export { shuffleOptionsDeterministic } from './proposalOrder';
 export { normalizeDialogueBody, wrapDialogueQuote } from './dialogueQuote';
 export {
+  aiHearingEngine,
+  checkAiServerHealth,
+  sanitizeAiTurnResponse,
+  resolveAiTurnFallback,
+  type AiServerHealth,
+  type RawAiTurnResult,
+} from './aiHearingEngine';
+export {
   buildDebriefReport,
   type DebriefReport,
   type TimelineTurnSummary,

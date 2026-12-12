@@ -9,6 +9,7 @@ import { TopBar } from '@/components/common';
 import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
 import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
 import { HearingScreen } from '@/components/hearing/HearingScreen';
+import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen';
 import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
 import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
 import { ResultScreen } from '@/components/result/ResultScreen';
@@ -34,6 +35,7 @@ function loadInitialBgmEnabled(): boolean {
 
 export default function App() {
   const phase = useGameStore((s) => s.phase);
+  const hearingAdapterMode = useGameStore((s) => s.hearingAdapterMode);
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
   const hearing = useGameStore((s) => s.hearing);
   const lastOutcome = useGameStore((s) => s.lastOutcome);
@@ -240,7 +242,11 @@ export default function App() {
       case 'briefing':
         return <BriefingDeckScreen />;
       case 'hearing':
-        return <HearingScreen />;
+        return hearingAdapterMode === 'ai_voice' ? (
+          <AiVoiceHearingScreen />
+        ) : (
+          <HearingScreen />
+        );
       case 'proposal':
         return <ProposalBuilderScreen />;
       case 'objection':

@@ -6,6 +6,7 @@ import {
   getScenarioCardsById,
 } from '@/data';
 import {
+  aiHearingEngine,
   applyHearingOutcome,
   cardHearingEngine,
   createInitialHearingState,
@@ -44,12 +45,20 @@ export interface GameStoreState extends GameSessionState {
 
 export interface GameStoreActions {
   selectScenario: (scenarioId: string) => void;
+  setHearingAdapterMode: (mode: 'card' | 'ai_voice') => void;
   startHearing: (deckCardIds: string[]) => void;
+  startAiVoiceHearing: () => void;
   playHearingCard: (
     cardId: string,
     statementId?: string,
     targetId?: string,
     questionChoiceId?: string
+  ) => Promise<HearingTurnOutcome | null>;
+  /** Phase 2: AI×音声／テキスト自由対話の1ターンを実行 */
+  submitAiHearingUtterance: (
+    utterance: string,
+    inputMode: 'voice' | 'free_text',
+    targetSpeakerId?: string
   ) => Promise<HearingTurnOutcome | null>;
   /** 突発ムチャぶり割り込みへの回答（信頼0なら打ち切り） */
   resolveInterruptChoice: (choiceId: string) => InterruptResult | null;
@@ -82,6 +91,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     });
   },
 
+  setHearingAdapterMode: (mode) => {
+    set({ hearingAdapterMode: mode });
+  },
+
   startHearing: (deckCardIds) => {
     const { selectedScenarioId } = get();
     if (!selectedScenarioId) return;
@@ -103,6 +116,31 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     });
     set({
       phase: 'hearing',
+      hearingAdapterMode: 'card',
+      hearing,
+      proposalPlacement: {},
+      proposalEvaluation: null,
+      objectionIndex: 0,
+      objectionResults: [],
+      result: null,
+      lastOutcome: null,
+      isResolvingTurn: false,
+    });
+  },
+
+  startAiVoiceHearing: () => {
+    const { selectedScenarioId } = get();
+    if (!selectedScenarioId) return;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario) return;
+
+    const hearing = createInitialHearingState(scenario, [], {
+      seed: Date.now() >>> 0,
+      interruptMode: 'none',
+    });
+    set({
+      phase: 'hearing',
+      hearingAdapterMode: 'ai_voice',
       hearing,
       proposalPlacement: {},
       proposalEvaluation: null,
@@ -137,6 +175,51 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         questionChoiceId,
       };
       const outcome = await cardHearingEngine.resolveTurn(
+        hearing,
+        input,
+        scenario,
+        scenarioCardsById
+      );
+      const nextHearing = applyHearingOutcome(
+        hearing,
+        input,
+        outcome,
+        scenarioCardsById,
+        scenario
+      );
+
+      set({
+        hearing: nextHearing,
+        lastOutcome: outcome,
+        isResolvingTurn: false,
+      });
+
+      return outcome;
+    } catch (err) {
+      set({ isResolvingTurn: false });
+      throw err;
+    }
+  },
+
+  submitAiHearingUtterance: async (utterance, inputMode, targetSpeakerId) => {
+    const { selectedScenarioId, hearing, isResolvingTurn } = get();
+    const trimmed = utterance.trim();
+    if (!selectedScenarioId || !hearing || isResolvingTurn || !trimmed) {
+      return null;
+    }
+
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario) return null;
+
+    const scenarioCardsById = getScenarioCardsById(scenario);
+    set({ isResolvingTurn: true });
+    try {
+      const input: HearingInput =
+        inputMode === 'voice'
+          ? { mode: 'voice', transcript: trimmed, targetSpeakerId }
+          : { mode: 'free_text', text: trimmed, targetSpeakerId };
+
+      const outcome = await aiHearingEngine.resolveTurn(
         hearing,
         input,
         scenario,

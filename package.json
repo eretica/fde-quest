@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server:ai": "node server/aiHearingServer.mjs",
+    "dev:ai": "bash scripts/dev-ai.sh",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

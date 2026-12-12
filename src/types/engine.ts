@@ -25,15 +25,34 @@ export type HearingInput =
   | {
       mode: 'free_text';
       text: string;
+      /** 話しかけ対象の同席者ID（省略時は現在のアクティブ話者） */
+      targetSpeakerId?: string;
       /** Phase 2: カード補助付き発話時の参照カード */
       assistCardId?: string;
     }
   | {
       mode: 'voice';
       transcript: string;
+      /** 話しかけ対象の同席者ID（省略時は現在のアクティブ話者） */
+      targetSpeakerId?: string;
       assistCardId?: string;
       audioDurationMs?: number;
     };
+
+export interface AiCoachingMeta {
+  /** ローカルLLM接続かオフライン体験フォールバックか */
+  source: 'llm' | 'offline';
+  /** 使用したLLMエンジン名（例: claude:sonnet / codex） */
+  engine?: string;
+  /** 応答レイテンシ（ms） */
+  latencyMs?: number;
+  /** この発話で良かったFDE観点 */
+  goodPoints: string[];
+  /** 次に踏み込むべき具体化ポイント（ネタバレ禁止） */
+  missingPoints: string[];
+  /** 曖昧・丸投げ質問を弾いたときの解説 */
+  strictnessNote?: string;
+}
 
 export interface PanelStateUpdate {
   panelId: string;
@@ -69,6 +88,8 @@ export interface HearingTurnOutcome {
   cutInText?: string;
   /** 毎ターンのFDEコーチングフィードバック（良かった理由・ダメだった理由＆改善ヒント） */
   coachingFeedback: string;
+  /** Phase 2（AI×音声モード）の詳細コーチング情報 */
+  aiCoachingMeta?: AiCoachingMeta;
   isTrustDepleted: boolean;
   shouldAdvanceToProposal: boolean;
 }

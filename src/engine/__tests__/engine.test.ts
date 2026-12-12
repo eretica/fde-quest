@@ -15,7 +15,9 @@ import {
   getSRankBlockers,
   isProposalOptionUnlocked,
   normalizeDialogueBody,
+  resolveAiTurnFallback,
   resolveInterruptChoice,
+  sanitizeAiTurnResponse,
   shuffleQuestionChoicesForDisplay,
   wrapDialogueQuote,
 } from '@/engine';
@@ -984,14 +986,15 @@ describe('proposal draft evaluator & evaluateObjection', () => {
         p_breakthrough: 'locked',
       }
     );
-    // 未発掘でも選択可能：強制 unselected にはならず、根拠なしとして70%に抑えられる
+    // 未発掘でも選択可能：強制 unselected にはならず、根拠なしとして40%に抑えられシナジーも不発
     expect(evalLockedGuard.unselectedCount).toBe(0);
     expect(evalLockedGuard.riskyCount).toBe(1);
+    expect(evalLockedGuard.triggeredSynergies).toHaveLength(0);
     const guardApproach = evalLockedGuard.slotResults[0]!;
     expect(guardApproach.grade).toBe('best');
     expect(guardApproach.hasEvidenceBacking).toBe(false);
-    expect(guardApproach.score).toBeCloseTo(bestOpt.score * 0.7);
-    expect(guardApproach.feedback).toContain('裏付けとなる現場確認が不足');
+    expect(guardApproach.score).toBeCloseTo(bestOpt.score * 0.4);
+    expect(guardApproach.feedback).toContain('裏付けを取れていない空論状態');
 
     const backedApproach = evalBest.slotResults[0]!;
     expect(backedApproach.hasEvidenceBacking).toBe(true);
@@ -1164,7 +1167,8 @@ describe('progression & final evaluation', () => {
         { ...allUnlocked, p_root: 'locked' },
         perfectObjections()
       );
-      expect(result.totalScore).toBeGreaterThanOrEqual(90);
+      // 空論ペナルティ（UNBACKED_SCORE_RATE）で S 閾値(90)は割るが、A 閾値(72)は維持する
+      expect(result.totalScore).toBeGreaterThanOrEqual(72);
       expect(
         proposalEvaluation.slotResults.some((r) => r.hasEvidenceBacking === false)
       ).toBe(true);
@@ -1849,5 +1853,77 @@ describe('objection mustIncludePanelIds / burnout onlyIfOptionIds', () => {
     );
     expect(reportS.modelRoute).not.toBeNull();
     expect(reportS.modelRoute!.length).toBeGreaterThan(0);
+  });
+});
+
+describe('aiHearingEngine deterministic guards & fallback', () => {
+  it('sanitizeAiTurnResponse clamps trust, rejects invalid/demoted panels, and caps updates to 2', () => {
+    const baseState = createInitialHearingState(MOCK_SCENARIO, ['probe_detail']);
+    const stateWithUnlocked: HearingSessionState = {
+      ...baseState,
+      panelStates: {
+        ...baseState.panelStates,
+        p_root: 'unlocked',
+        p_data_mine: 'hinted',
+      },
+    };
+
+    const sanitized = sanitizeAiTurnResponse(
+      {
+        speakerId: 'non_existent_id',
+        dialogue: 'なるほど、それについては制約があります。',
+        expression: 'happy',
+        trustDelta: 99,
+        feedbackTag: 'good',
+        panelUpdates: [
+          { panelId: 'unknown_panel', nextState: 'unlocked' },
+          { panelId: 'p_root', nextState: 'hinted' }, // 既unlocked→降格は拒否
+          { panelId: 'p_data_mine', nextState: 'hinted' }, // 現状維持は拒否
+          { panelId: 'p_data_mine', nextState: 'unlocked', evidenceQuote: 'スキャンPDFばかり', confidence: 1.5 },
+          { panelId: 'p_ai_mine', nextState: 'hinted', confidence: 0.7 },
+          { panelId: 'p_breakthrough', nextState: 'unlocked' }, // 3件目なので上限2枚でカット
+        ],
+        coachingFeedback: '具体的な制約へ踏み込めました。',
+        goodPoints: ['データ実態の確認', '丁寧な聞き方', '3つ目はカット'],
+        missingPoints: ['次の一手'],
+      },
+      stateWithUnlocked,
+      MOCK_SCENARIO,
+      '過去のPDFファイルはテキスト検索できますか？',
+      'yamada',
+      { source: 'llm', engine: 'claude:sonnet', latencyMs: 1200 }
+    );
+
+    expect(sanitized.clientReply.speakerId).toBe('yamada');
+    expect(sanitized.clientReply.expression).toBe('impressed');
+    expect(sanitized.trustDelta).toBe(14);
+    expect(sanitized.feedbackTag).toBe('critical');
+    expect(sanitized.panelUpdates).toHaveLength(2);
+    expect(sanitized.panelUpdates[0]?.panelId).toBe('p_data_mine');
+    expect(sanitized.panelUpdates[0]?.nextState).toBe('unlocked');
+    expect(sanitized.panelUpdates[0]?.confidence).toBe(1);
+    expect(sanitized.panelUpdates[1]?.panelId).toBe('p_ai_mine');
+    expect(sanitized.aiCoachingMeta?.source).toBe('llm');
+    expect(sanitized.aiCoachingMeta?.goodPoints).toHaveLength(2);
+  });
+
+  it('resolveAiTurnFallback strictly rejects vague questions and unlocks on concrete domain terms', () => {
+    const state = createInitialHearingState(MOCK_SCENARIO, ['probe_detail']);
+
+    const vague = resolveAiTurnFallback(state, '具体的に教えてください', MOCK_SCENARIO, 'yamada');
+    expect(vague.feedbackTag).toBe('miss');
+    expect(vague.trustDelta).toBeLessThan(0);
+    expect(vague.panelUpdates).toHaveLength(0);
+    expect(vague.aiCoachingMeta?.strictnessNote).toBeTruthy();
+
+    const concrete = resolveAiTurnFallback(
+      state,
+      '共有フォルダの過去10年分の見積データって、Excelですか？それともスキャンPDFや手書きが多いんでしょうか？',
+      MOCK_SCENARIO,
+      'yamada'
+    );
+    expect(concrete.panelUpdates.length).toBeGreaterThan(0);
+    expect(concrete.panelUpdates[0]?.panelId).toBe('p_data_mine');
+    expect(concrete.trustDelta).toBeGreaterThan(0);
   });
 });

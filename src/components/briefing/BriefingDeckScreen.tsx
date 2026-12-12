@@ -1,18 +1,23 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CalendarClock,
   Clock,
+  Cpu,
   FileText,
   HeartHandshake,
   Layers,
   Mail,
+  Mic,
   Play,
+  ShieldCheck,
   Sparkles,
   Star,
   Target,
   Users,
   Wallet,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import {
   getScenarioCards,
@@ -20,6 +25,7 @@ import {
   getUnlockedScenarioCards,
   SCENARIOS_BY_ID,
 } from '@/data';
+import { checkAiServerHealth, type AiServerHealth } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import type { DeckPreset } from '@/store/useProgressStore';
 import { sfx } from '@/audio/sfx';
@@ -78,8 +84,22 @@ function InspireBadge({ card }: { card: SkillCard }) {
 
 export function BriefingDeckScreen() {
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
+  const hearingAdapterMode = useGameStore((s) => s.hearingAdapterMode);
+  const setHearingAdapterMode = useGameStore((s) => s.setHearingAdapterMode);
   const startHearing = useGameStore((s) => s.startHearing);
+  const startAiVoiceHearing = useGameStore((s) => s.startAiVoiceHearing);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
+
+  const [aiHealth, setAiHealth] = useState<AiServerHealth>({ online: false });
+  useEffect(() => {
+    let active = true;
+    checkAiServerHealth().then((h) => {
+      if (active) setAiHealth(h);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     level,
@@ -198,6 +218,11 @@ export function BriefingDeckScreen() {
   };
 
   const handleStart = () => {
+    if (hearingAdapterMode === 'ai_voice') {
+      sfx.playStamp();
+      startAiVoiceHearing();
+      return;
+    }
     if (!canStart) return;
     sfx.playStamp();
     startHearing(activeDeckIds);
@@ -386,9 +411,117 @@ export function BriefingDeckScreen() {
           </div>
         </div>
 
-        {/* 右カラム：案件特化＋共通基礎のデッキ編成＋下部固定「商談スタート！」フッター */}
+        {/* 右カラム：モード切替（カード基礎 vs AI×音声プロ）＋デッキ編成／AIモード案内＋下部固定「商談スタート！」フッター */}
         <div className="lg:col-span-7 flex flex-col lg:min-h-0">
           <div className="flex-1 lg:min-h-0 card-pop bg-board-surface flex flex-col overflow-hidden">
+            {/* モード切替タブ（固定最上段） */}
+            <div className="shrink-0 px-4 pt-3 pb-2.5 bg-board-manila border-b-2 border-ink flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-xl border-2 border-ink bg-white p-0.5 gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setHearingAdapterMode('card');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5 ${
+                    hearingAdapterMode === 'card'
+                      ? 'bg-sticky-yellow text-ink border border-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>🃏 カードで学ぶ（基礎）</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setHearingAdapterMode('ai_voice');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5 ${
+                    hearingAdapterMode === 'ai_voice'
+                      ? 'bg-ink text-sticky-yellow border border-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>🎙️ AI×音声で挑む（実戦プロ）</span>
+                </button>
+              </div>
+
+              {hearingAdapterMode === 'ai_voice' && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-ink text-[11px] font-black ${
+                    aiHealth.online
+                      ? 'bg-sticky-mint text-ink'
+                      : 'bg-white text-ink-muted'
+                  }`}
+                >
+                  {aiHealth.online ? (
+                    <>
+                      <Wifi className="w-3.5 h-3.5 text-accent-success" />
+                      <span>ローカルLLM接続OK ({aiHealth.engine})</span>
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="w-3.5 h-3.5 text-accent-warning" />
+                      <span>オフライン厳格体験（npm run dev:ai でLLM接続）</span>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+
+            {hearingAdapterMode === 'ai_voice' ? (
+              <div className="flex-1 lg:min-h-0 lg:overflow-y-auto p-5 space-y-4">
+                <div className="rounded-2xl border-2 border-ink bg-sticky-yellow/35 p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-base sm:text-lg font-black text-ink">
+                    <Mic className="w-5 h-5 text-accent-primary" />
+                    <span>カードなし・自分の声と言葉で要件を引き出す実戦モード</span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-bold text-ink/90 leading-relaxed">
+                    Web Speech API（音声入力）＋テキスト入力で、ペルソナを持ったAIクライアントと直接商談します。
+                    発掘した要件パネルはそのまま次の<strong>提案書ビルダー・決裁者反論バトル・リザルト評価</strong>に引き継がれます。
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border-2 border-ink/80 bg-white p-3.5 space-y-1.5">
+                    <div className="text-xs font-black text-ink flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-accent-danger" />
+                      <span>「甘い解釈」なし・厳格クライアント判定</span>
+                    </div>
+                    <p className="text-xs font-medium text-ink/85 leading-relaxed">
+                      「具体的に教えてください」等の丸投げ質問はリアルに聞き返されます。対象・数値・業務手順・制約を絞って踏み込んだ質問にだけ、現場の隠れた事実（全{scenario.panels.length}パネル）が開きます。
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border-2 border-ink/80 bg-white p-3.5 space-y-1.5">
+                    <div className="text-xs font-black text-ink flex items-center gap-1.5">
+                      <Cpu className="w-4 h-4 text-accent-primary" />
+                      <span>毎ターンのFDEリアルタイムコーチング</span>
+                    </div>
+                    <p className="text-xs font-medium text-ink/85 leading-relaxed">
+                      1発話ごとに「良かった切り口」「次に踏み込むべき観点」「なぜクライアントが答えた／警戒したか」をネタバレなしでフィードバックします。
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border-2 border-dashed border-ink/40 bg-board-subtle p-3.5 space-y-1.5 text-xs">
+                  <div className="font-black text-ink">
+                    💻 ローカルLLM接続について（クローン実行時）
+                  </div>
+                  <p className="font-medium text-ink/85 leading-relaxed">
+                    ローカル環境で{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-white border border-ink/20 font-mono font-bold">
+                      npm run dev:ai
+                    </code>{' '}
+                    を起動すると、Claude Code (Sonnet) / Codex による本物のAIペルソナ対話が有効になります。静的公開環境やサーバー未起動時は、決定論的な厳格オフライン体験モードで動作します。
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
             {/* 編成ヘッダー（固定） */}
             <div className="shrink-0 p-4 pb-3 border-b-2 border-ink/15 space-y-2.5 bg-board-surface">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -551,11 +684,17 @@ export function BriefingDeckScreen() {
                 </div>
               )}
             </div>
+              </>
+            )}
 
             {/* 下部固定：商談スタートCTAバー（スクロール不要で常時アクセス） */}
             <div className="shrink-0 bg-board-manila border-t-2 border-ink px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="text-sm font-bold text-ink">
-                {!canStart ? (
+                {hearingAdapterMode === 'ai_voice' ? (
+                  <span className="font-black">
+                    デッキ編成不要！マイクまたはテキストでそのまま実戦AI商談へ挑めます。
+                  </span>
+                ) : !canStart ? (
                   <span className="text-accent-danger font-black">
                     最低1枚以上のカードを選択してください
                   </span>
@@ -576,12 +715,25 @@ export function BriefingDeckScreen() {
 
               <button
                 type="button"
-                disabled={!canStart}
+                disabled={hearingAdapterMode === 'card' && !canStart}
                 onClick={handleStart}
-                className="btn-pop px-7 py-3 rounded-2xl bg-sticky-yellow disabled:opacity-50 disabled:cursor-not-allowed font-black text-base text-ink inline-flex items-center gap-2 shrink-0"
+                className={`btn-pop px-7 py-3 rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed font-black text-base inline-flex items-center gap-2 shrink-0 ${
+                  hearingAdapterMode === 'ai_voice'
+                    ? 'bg-ink text-sticky-yellow'
+                    : 'bg-sticky-yellow text-ink'
+                }`}
               >
-                <Play className="w-5 h-5 fill-ink" />
-                <span>商談スタート！</span>
+                {hearingAdapterMode === 'ai_voice' ? (
+                  <>
+                    <Mic className="w-5 h-5" />
+                    <span>AI×音声で商談スタート！</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-5 h-5 fill-ink" />
+                    <span>商談スタート！</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
