@@ -284,11 +284,11 @@ export const CASE_02_SCENARIO: CaseScenario = {
       category: 'breakthrough',
       severity: 'bonus',
       fogTitle: '全ステークホルダーの利害が一致する「突破口」',
-      hintText: '顧客直接応答にこだわらなければ、現場・情シス・法務全員が拍手する設計が描けるはず…',
+      hintText: '顧客直接応答にこだわらなければ、現場・情シス・法務の制約に収まる現実的な設計が描けるはず…',
       title: '突破口：顧客直接応答ではなく「オペレーター横付けCo-pilot（3画面要約＋ドラフト提示）」',
       summary:
-        'AIが顧客に直接回答・変更するのではなく、オペレーターの画面横に3システム情報を横断要約し回答ドラフトを提示するCo-pilot型へピボット！ 人間承認（HITL）で法務OK、夜間バッチ参照で情シスOK、新人支援＆AHT短縮で現場も大歓迎の三方よし解。',
-      proposalExcerpt: 'MVP突破口：顧客直応答を捨て「オペレーター支援Co-pilot（3画面横断要約）」へ転換',
+        'AIが顧客に直接回答・変更するのではなく、オペレーターの画面横に3システム情報を横断要約し回答ドラフトを提示するCo-pilot型へピボット。人間承認（HITL）は法務の書き込み禁止、夜間バッチ参照は情シスの接続制約、新人支援＆AHT短縮は現場の課題に適合する現実的なMVP方針。ただし各部署の運用面の合意はこれから取り付ける。',
+      proposalExcerpt: 'MVP方針：顧客直応答を捨て「オペレーター支援Co-pilot（3画面横断要約）」へ転換（各部署の運用合意は着工前に取得）',
       comboGroup: 'breakthrough',
       aiCriteria: {
         discoveryCriteria:
@@ -645,12 +645,12 @@ export const CASE_02_SCENARIO: CaseScenario = {
                   '基幹CRMの連携まわりですが、APIのようなものは用意されているのでしょうか？ 夜間バッチなどもありますか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '……API、か。簡単に繋がる代物ではないとだけ言っておく。連携の中身は、そちらがもう少し要件を固めてから話そう。',
-                expressionOverride: 'guarded',
-                trustDeltaOverride: -2,
+                  '……APIは、うちの基幹CRMにはない。外に出せるのは夜間バッチで吐き出すファイルだけだ。聞かれたのはそこだな。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: 3,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '論点は合っていますが、API有無とバッチ有無の二択を並べたため、相手は「制約の理由」まで語る必要を感じませんでした。「今どう出すのが現実的か」と開いて聞けば、背景まで出てきます。',
+                  'API不在・夜間バッチのみという一次情報を押さえられた、妥当な確認です。ただ、有無の確認に絞ったため、なぜ繋げないのか（15年物のオンプレ・改修の重さ）という背景までは出ませんでした。「今どう出すのが現実的か」と開いて聞けば、背景と配慮点まで語ってもらえ、一撃で確定できます。',
               },
               {
                 id: 'c2_t4_c02_crm_api_bad',
@@ -985,10 +985,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
                 'コールセンター全体で、オペレーター約300名に一気に使わせたいと思っています。拠点ごとの内訳は、すみません、まだ手元にないんですが…。',
               expression: 'neutral',
               trustDelta: 3,
-              revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！展開規模の目安は見えてきました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！展開規模（約300名）の目安は見えてきました。ただし承認プロセスの期間はまだ聞けていません。『予算と期限』で、本番までに必要な審査・承認のリードタイムを確認しよう！',
             },
             default_miss: {
               playerQuestion: '全社展開の進め方について確認させてください。',
@@ -1248,7 +1247,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         playerQuestion:
           '集まった事実を統合すると、顧客直接応答ではなく『オペレーター横付け型Co-pilot（3画面横断要約＋ドラフト提示・人間承認）』へピボットすれば全員の利害が一致しませんか？',
         dialogue:
-          'あっ……それだ！！ 顧客直接応答のAIエージェントではなく、「オペレーター横付け型Co-pilot（3画面横断要約＋回答ドラフト提示）」なら、法務も情シスも現場も賛成してくれそうな突破口になります！ あとは各部署の本音も確認しておきたいですね。',
+          'あっ……それだ！！ 顧客直接応答のAIエージェントではなく、「オペレーター横付け型Co-pilot（3画面横断要約＋回答ドラフト提示）」なら、書き込み禁止・夜間バッチ参照・現場の負担軽減という制約に収まる現実的なMVPになりそうです！ ただ、各部署が運用面まで本当に合意してくれるかは、これから確認しないといけませんね。',
         speakerId: 'c2_dx_lead',
         expression: 'impressed',
         trustDelta: 15,
@@ -1256,7 +1255,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         feedbackTag: 'critical',
         cutInText: '突破口「Co-pilot転換」解放！',
         coachingFeedback:
-          '伝説級のFDEピボット！バラバラだった現場・情シス・法務の制約を一本の線に繋ぐ切り札パネル（BT-01）を鮮やかに創造しました！',
+          '伝説級のFDEピボット！バラバラだった現場・情シス・法務の制約に適合するMVP方針（BT-01）を描けました。ただし各部署の運用合意はこれからなので、次は関係者ごとに受け入れ条件を確認しましょう。',
       },
     },
   ],
@@ -1688,13 +1687,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
     {
       id: 'c2_burn_no_api',
       triggerMissingPanelIds: ['c2_p_crm_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
       onlyIfOptionIds: ['c2_opt_arch_risky'],
       monthsLater: 2,
       title: 'API不在発覚・追加見積3,000万円ショック',
       summary: '着工2ヶ月目にオンプレCRMのAPI不在が判明。改修見積3,000万円で即プロジェクト中止。',
       story:
-        '「API連携でスムーズに統合します！」と契約した2ヶ月後、情シスから渡された仕様書を見て現場が凍りついた。基幹CRMは15年前のオンプレ製でAPIなど影も形もない。ベンダーに新規API開発を見積もらせたところ3,000万円＆開発期間8ヶ月と回答され、CFOの鶴の一声でプロジェクトは中止になった…。',
+        '「API連携でスムーズに統合します！」と契約した2ヶ月後、情シスから渡された仕様書を見て現場が凍りついた（制約を知らなかった場合も、聞いていたのに提案へ反映しなかった場合も同じ結末だ）。基幹CRMは15年前のオンプレ製でAPIなど影も形もない。ベンダーに新規API開発を見積もらせたところ3,000万円＆開発期間8ヶ月と回答され、CFOの鶴の一声でプロジェクトは中止になった…。',
       lesson:
         'エンタープライズの「APIで繋げばいい」は最大の危険フレーズ。必ず情シス側の接続方式・バッチ仕様を一次確認せよ！',
       recommendedCardId: 'c02_crm_api',
@@ -1702,13 +1701,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
     {
       id: 'c2_burn_legal_stop',
       triggerMissingPanelIds: ['c2_p_legal_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
       onlyIfOptionIds: ['c2_opt_app_risky', 'c2_opt_arch_risky'],
       monthsLater: 3,
       title: 'リリース1週間前の法務ストップ＆監査NG',
       summary: 'AIの自動契約変更と監査ログ欠如が金融ガイドライン違反と指摘され本番差し止め。',
       story:
-        '苦労してAIエージェントを完成させ、リリース1週間前に法務・コンプライアンス部へ報告した瞬間、会議室の空気が氷点下になった。「AIに契約変更の書き込み権限？ 監査ログも不完全？ 金融庁検査で一発アウトです」。システムは本番環境に1秒も上がることなくお蔵入りとなった…。',
+        '苦労してAIエージェントを完成させ（禁止制約を知らなかった場合も、知りながら提案へ反映しなかった場合も同じ結末だ）、リリース1週間前に法務・コンプライアンス部へ報告した瞬間、会議室の空気が氷点下になった。「AIに契約変更の書き込み権限？ 監査ログも不完全？ 金融庁検査で一発アウトです」。システムは本番環境に1秒も上がることなくお蔵入りとなった…。',
       lesson:
         '金融・医療など規制産業のFDEは、モデル精度より先に「権限境界・監査ログ・承認ゲート」を設計の土台に置くこと。',
       recommendedCardId: 'c02_legal_audit',
