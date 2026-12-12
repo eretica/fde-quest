@@ -136,14 +136,14 @@ export const CASE_03_SCENARIO: CaseScenario = {
       severity: 'core',
       fogTitle: '「成功」の合格ライン',
       hintText: '廃棄が減ればいい、という言い方だが、減らし方次第では別の問題が起きそうだ…',
-      title: '指標：対象30品目の廃棄率-20％＆欠品率は現状以下を維持（3店舗×8週間パイロット）',
+      title: '指標：選定した対象品目の廃棄率-20％＆欠品率は現状以下を維持（3店舗×8週間パイロット）',
       summary:
-        '成功の判定は「対象品目の廃棄率を20%削減」かつ「欠品率を現状以下に維持」の2本立て。廃棄を減らすために発注を絞れば欠品が増えて売上を落とすため、片方だけの改善は成功と認めない。',
-      proposalExcerpt: '成功基準：対象30品目の廃棄率-20％＆欠品率は現状以下（3店舗×8週間）',
+        '成功の判定は「選定した対象品目の廃棄率を20%削減」かつ「欠品率を現状以下に維持」の2本立て（30品目という対象範囲はP-01と合わせて確定）。廃棄を減らすために発注を絞れば欠品が増えて売上を落とすため、片方だけの改善は成功と認めない。',
+      proposalExcerpt: '成功基準：選定した対象品目の廃棄率-20％＆欠品率は現状以下（3店舗×8週間）',
       comboGroup: 'business',
       aiCriteria: {
         discoveryCriteria:
-          '成功指標が「対象品目の廃棄率-20%」と「欠品率を現状以下に維持」の両立であり、3店舗×8週間で判定することを引き出した。',
+          '成功指標が「選定した対象品目の廃棄率-20%」と「欠品率を現状以下に維持」の両立であり、3店舗×8週間で判定することを引き出した。',
         hintCriteria: '何をもって成功とするか、廃棄以外に悪化させたくない指標があるかを質問した。',
         forbiddenSpoiler:
           '佐伯は最初「廃棄が減ればOK」としか言わず、欠品率の維持や判定方法は聞かれるまで出さない。',
@@ -282,8 +282,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
           phrase: '全商品の発注を自動化',
           panelId: 'c3_p_root',
           effectiveCardIds: ['card_concrete'],
-          partialCardIds: ['card_why_now'],
-          badCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_budget_deadline'],
           reactions: {
             card_concrete: {
               playerQuestion:
@@ -315,12 +314,13 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 '全商品を自動発注にする前提で、使える予算と期限の枠を先に教えていただけますか？',
               dialogue:
-                '予算と期限ですか……。そもそも全商品が対象でいいのか、廃棄がどこに出ているのかを、私もまだ整理できていないんです。対象が決まらないと、枠の話はしようがなくて。',
-              expression: 'guarded',
-              trustDelta: -5,
-              feedbackTag: 'miss',
+                '全商品対応にした場合の実装の見積もりは、対象が決まらないと出せないんです。ただ、試行の予算上限としては、2ヶ月・500万円・3店舗の枠が確保されています。',
+              expression: 'neutral',
+              trustDelta: 2,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                'ズレた原因：対象（全商品か一部か）と廃棄の中身が未整理のうちに予算・期限を聞いても、相手は答えを持っていません。先に「数字・頻度を聞く」で廃棄の内訳を確認し、枠の話は成功の見え方（②）の流れで聞きましょう。',
+                '予算・期限を聞くのは自然な確認です。試行の上限枠（2ヶ月・500万円・3店舗）は聞けましたが、全商品対応の工数見積もりは対象が決まるまで出せません。「数字・頻度を聞く」で廃棄の内訳を確認し、対象を絞り込む流れにつなげましょう。',
             },
             default_miss: {
               playerQuestion: '全商品を自動発注にするという方針について確認させてください。',
@@ -372,8 +372,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
           phrase: 'POSデータは全店5年分そろっている',
           panelId: 'c3_p_data_mine',
           effectiveCardIds: ['c03_pos_audit'],
-          partialCardIds: ['card_concrete'],
-          badCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_concrete', 'card_budget_deadline'],
           questionChoices: {
             c03_pos_audit: [
               {
@@ -441,12 +440,13 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 'POSが5年分あるとのことですが、これを使った初期の予算と期限の枠はどのくらいですか？',
               dialogue:
-                '予算と期限ですか……。POSをそのまま使えるのか、補正やデータ連携が要るのかで工数が全然変わってきますよね。そこがまだ見えていないので、今は枠を出しにくいです。',
-              expression: 'guarded',
-              trustDelta: -5,
-              feedbackTag: 'miss',
+                'POSをそのまま使えるのか、補正やデータ連携が要るのかで工数は変わるので、補正作業の見積もりは中身が分かるまで出せません。ただ、試行の予算上限としては、2ヶ月・500万円・3店舗の枠が確保されています。',
+              expression: 'neutral',
+              trustDelta: 2,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                'ズレた原因：POSの中身（売り切れの記録や外部データの有無）が未確認では、データ補正にかかる工数も読めず、予算・期限を聞いても答えが定まりません。先に「POS項目の確認」で記録の実態を確かめ、枠の話はそのあとにしましょう。',
+                '予算・期限を聞くのは自然な確認です。試行の上限枠は聞けましたが、データ補正の工数見積もりはPOSの中身が未確認のため出せません。「POS項目の確認」で記録の実態を確かめ、枠内で何ができるかを詰めましょう。',
             },
             default_miss: {
               playerQuestion: 'POSデータが5年分あるという点について確認させてください。',
