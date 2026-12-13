@@ -12,3 +12,4 @@
 | [0005](0005-hand-draw-and-hearing-twists.md) | 手札ドロー制とヒアリングの変化球 | Accepted | `src/engine/cardHearingEngine.ts`, `src/types/**`, `src/store/**`, `src/data/eval.ts` | 手札4〜5枚・初手保証・リロール・今が聞きどき・スタンス・突発イベントを導入（ドロー・リロール・スタンスは0007で撤去） |
 | [0006](0006-conversation-coherence-guards.md) | 会話整合性ガード | Accepted | `src/engine/**`, `src/types/scenario.ts`, `src/data/validate.ts`, `src/data/cases/*/scenario.ts` | 認識合わせの未聴取確定を廃止し、反応優先順・炎上/反論の条件限定で会話と結果を整合させる |
 | [0007](0007-inspire-and-question-choices.md) | 💡ひらめき派生 × 聞き方3択 | Accepted | `src/engine/cardHearingEngine.ts`, `src/types/**`, `src/data/cases/*/{cards,scenario}.ts`, `src/data/{validate,eval,levels}.ts` | ランダムドロー/スタンス/リロールを廃止し、手札常時オープン＋条件達成で特化カードがひらめく。勝負どころは best/ok/bad の聞き方3択 |
+| [0008](0008-nemawashi-and-executive-battle.md) | 根回し＆社長ボス戦 | Accepted | `src/types/nemawashi.ts`, `src/engine/nemawashiEngine.ts`, `src/data/cases/case01/scenario.ts` | 提案書ビルダーと反論バトルを、根回し（3人＋予備1手）→社長大局3問→因果振り返りに統合し、まず case01 で検証する |

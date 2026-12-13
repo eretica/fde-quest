@@ -4,3 +4,4 @@ export * from './game';
 export * from './engine';
 export * from './glossary';
 export * from './liveMeeting';
+export * from './nemawashi';

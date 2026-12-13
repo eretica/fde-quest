@@ -77,3 +77,11 @@ export {
   type LiveMeetingSilenceOutput,
   type LiveMeetingRecapOutput,
 } from './liveMeetingClient';
+export {
+  createInitialNemawashiState,
+  visitStakeholder,
+  recoverPanelInNemawashi,
+  answerExecutiveQuestion,
+  buildNemawashiFinalSummary,
+  MAX_EXECUTIVE_EVIDENCE,
+} from './nemawashiEngine';

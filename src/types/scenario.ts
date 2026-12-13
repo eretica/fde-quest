@@ -1,4 +1,5 @@
 import type { SkillCard } from './card';
+import type { NemawashiConfig } from './nemawashi';
 
 export type Expression =
   | 'neutral'
@@ -384,6 +385,8 @@ export interface CaseScenario {
   burnoutIfs: BurnoutIf[];
   /** 商談途中に1回発火する突発ムチャぶり割り込み */
   interruptEvent?: InterruptEvent;
+  /** 根回し＆社長ボス戦（ADR-0008。未定義の案件は従来の提案書→反論フローのまま） */
+  nemawashi?: NemawashiConfig;
   /** クリア・挑戦時の基本獲得経験値 */
   baseExpReward: number;
   /** Phase 2（AIクライアント）用のシステムプロンプト予約枠 */

@@ -1650,6 +1650,324 @@ export const CASE_01_SCENARIO: CaseScenario = {
       recommendedCardId: 'c01_veteran_voice',
     },
   ],
+  nemawashi: {
+    executiveCharacterId: 'c1_president',
+    stakeholders: [
+      {
+        id: 'c1_nm_veteran',
+        characterId: 'c1_veteran',
+        departmentLabel: 'ベテラン営業',
+        responsibility: '見積の値引き勘所と過去案件の記憶を持つ現場の稼ぎ頭',
+        openingConcern: '本社主導のITツールは、また現場の入力が増えるだけではないか。',
+        approaches: [
+          {
+            id: 'c1_nm_veteran_respect',
+            label: '現行のExcel運用を尊重し、検索支援から試す',
+            requiredPanelIds: ['c1_p_field_mine'],
+            alliedDialogue:
+              'ほう、俺の値引きの勘所を奪わず、探す手間だけ減らすのか。それなら現行Excelのまま試してやる。',
+            conditionalDialogue:
+              '話は分かった。ただ、まだ半信半疑だ。実際に動くところを見せてくれ。',
+            holdDialogue:
+              'また現場を知らない人が来たか。入力が増えるのは御免だ。話はそれからだ。',
+            endorsement: {
+              id: 'c1_en_veteran',
+              stakeholderId: 'c1_nm_veteran',
+              title: '現行Excel維持で検索支援を試行する協力',
+              scope: '値引き勘所には触れず、過去案件の検索支援だけを現場で試す',
+            },
+            coachingOnAllied:
+              '現場が恐れていた「勘所を奪われる・入力が増える」に先回りして答えたため、一度で味方になった。',
+            coachingOnConditional:
+              '話は通じたが、現場の不安への根拠が弱く、様子見の協力に留まった。',
+            coachingOnHold:
+              'ヒアリングでベテランの本音（勘所を奪われる不安）を押さえてから訪問する。',
+          },
+        ],
+        recovery: {
+          panelId: 'c1_p_root',
+          promptLabel: '見積で一番時間が溶けている工程を、もう一度確認する',
+          recoveryDialogue:
+            '時間がかかるのは書く作業じゃない。似た案件と原価表を探す作業だ。週に8時間は溶けてるな。',
+          coaching:
+            '現場の人に工程ごとの時間を聞くと、真因（検索と原価確認）が裏付けられる。',
+        },
+      },
+      {
+        id: 'c1_nm_it',
+        characterId: 'c1_it_staff',
+        departmentLabel: '情シス',
+        responsibility: '共有フォルダとPC環境を一人で守る総務兼情シス',
+        openingConcern: '10年分の乱雑なデータを、一人でどう整えろというのか。',
+        approaches: [
+          {
+            id: 'c1_nm_it_scope',
+            label: '直近2年分のExcelに絞った環境構築を相談する',
+            requiredPanelIds: ['c1_p_data_mine'],
+            preferredPriorAllyIds: ['c1_nm_veteran'],
+            alliedDialogue:
+              '現場の運用合意があって、対象が直近2年のExcelなら現実的です。環境構築は協力します。',
+            conditionalDialogue:
+              '対象を絞る方針は分かります。ただ、現場の運用合意が先です。そこが固まったら正式に協力します。',
+            holdDialogue:
+              'スキャンPDFや手書きメモ込みの10年分は私一人では無理です。まず実態を確認してください。',
+            endorsement: {
+              id: 'c1_en_it',
+              stakeholderId: 'c1_nm_it',
+              title: '直近2年Excel前提で環境構築に協力',
+              scope: '直近2年分のExcelに限定した検索環境の構築を支援する',
+              condition: '現場（ベテラン営業）の運用合意が取れていること',
+            },
+            coachingOnAllied:
+              '現場の合意を先に取ってから情シスへ行ったため、運用面の前提が揃い全面協力を得られた。',
+            coachingOnConditional:
+              '情シスは技術より運用合意を気にする。先に現場を味方にしてから訪問すれば一度で通る。再訪で格上げできる。',
+            coachingOnHold:
+              'データの実態（スキャンPDF・手書きメモ・独自Excel）を確認せずに環境構築は頼めない。',
+          },
+        ],
+        recovery: {
+          panelId: 'c1_p_security',
+          promptLabel: '外部AIに送ってよいデータの範囲を、もう一度確認する',
+          recoveryDialogue:
+            '顧客名と原価単価表は社外秘です。学習に使われる外部AIには送れません。',
+          coaching:
+            '情報セキュリティの制約は、情シスへの追加確認で最短に確定できる。',
+        },
+      },
+      {
+        id: 'c1_nm_sales',
+        characterId: 'c1_sales_mgr',
+        departmentLabel: '営業部長',
+        responsibility: '相談の依頼主で、役員会のデモ期限を背負う',
+        openingConcern: '社長にAIの成果を見せなければならないが、何から手を付けるべきか。',
+        approaches: [
+          {
+            id: 'c1_nm_sales_focus',
+            label: '検索支援に絞り、現場検証枠の確保を相談する',
+            requiredPanelIds: ['c1_p_root', 'c1_p_metric'],
+            alliedDialogue:
+              '自動見積より、探す時間を減らして当日回答を目指すのが筋ですね。5週間の現場検証枠は私が確保します。',
+            conditionalDialogue:
+              '方向性は賛成ですが、成果の数字が弱いと社長に説明しづらいです。',
+            holdDialogue:
+              'それだと社長に見せるデモの話になりません。もう少し根拠を教えてください。',
+            endorsement: {
+              id: 'c1_en_sales',
+              stakeholderId: 'c1_nm_sales',
+              title: '5週間の現場検証枠を確保する協力',
+              scope: '役員会までの5週間、営業部内で検証の時間と担当を確保する',
+            },
+            coachingOnAllied:
+              '真因とKPIの両方を示したため、依頼主が社長への説明役として動いてくれる。',
+            coachingOnConditional:
+              '依頼主を動かすには、成果指標と真因の両方が必要になる。',
+            coachingOnHold:
+              '真因（検索と原価確認の工数）と成果指標（回答日数）の両方をヒアリングで押さえる。',
+          },
+        ],
+        recovery: {
+          panelId: 'c1_p_budget',
+          promptLabel: '予算と期限の上限を、もう一度確認する',
+          recoveryDialogue:
+            '役員会まで残り5週間、初期フェーズは300万円までです。そこは動かせません。',
+          coaching: '予算と期限の上限は、依頼主に追加確認すれば確定できる。',
+        },
+      },
+    ],
+    executiveQuestions: [
+      {
+        id: 'c1_eq1',
+        order: 1,
+        theme: 'investment',
+        questionText: '社長「結局、なぜそこに投資するんだ。AIなら見積が丸ごと自動になるんじゃないのか。」',
+        policies: [
+          {
+            id: 'c1_eq1_best',
+            label: '検索と原価確認の支援に投資を絞る',
+            summary: '週8時間の検索工数を減らし、見積回答を当日にする。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: ['c1_p_root'],
+            synergyEndorsementIds: ['c1_en_veteran'],
+            comboDialogue:
+              '【お墨付き合体】鈴木課長「現行Excelのまま検索支援を試す話なら、俺が現場をまとめる。」',
+            comboAllyCharacterId: 'c1_veteran',
+            passDialogue:
+              '高橋社長「時間が溶けている所に絞るのか。筋が通っている。そこに投資しよう。」',
+            partialDialogue:
+              '高橋社長「根拠は十分とは言えないが、まず調べる範囲を決めるのは分かる。」',
+            failDialogue:
+              '高橋社長「根拠がないまま全面投資とは言えん。出直してこい。」',
+            coaching:
+              '投資理由は、ヒアリングで確認した真因（検索と原価確認の週8時間）と現場のお墨付きで裏付ける。',
+          },
+          {
+            id: 'c1_eq1_investigate',
+            label: '検索工数の内訳を2週間調べてから投資判断する',
+            summary: '未確認の内訳を明示し、調査の合意を取る。',
+            scopeKind: 'investigation',
+            requiredPanelIds: ['c1_p_root'],
+            passDialogue:
+              '高橋社長「内訳が分かっているなら、早く決めればよかったな。」',
+            partialDialogue:
+              '高橋社長「分からない点を分からないと言うのは誠実だ。2週間で結果を持ってこい。」',
+            failDialogue: '高橋社長「調べるだけか。」',
+            coaching:
+              '根拠が足りない時は、未確認の点と期限を示した調査合意が前進になる。',
+          },
+          {
+            id: 'c1_eq1_danger',
+            label: '見積書を全自動で生成するAIを全社導入する',
+            summary: '展示会のデモのように、見積を丸ごとAIに任せる。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: [],
+            isDangerous: true,
+            passDialogue: '',
+            partialDialogue: '',
+            failDialogue:
+              '高橋社長「その案は、計算ミスの赤字見積が出た時に誰が責任を取るのか。」',
+            coaching:
+              '価格は固定ルールで決まる業務で、生成AIに丸ごと任せる案は赤字見積のリスクが高い。',
+          },
+        ],
+      },
+      {
+        id: 'c1_eq2',
+        order: 2,
+        theme: 'execution',
+        questionText: '社長「本当に実行できるのか。作って終わりで、使われなくなるのが一番困る。」',
+        policies: [
+          {
+            id: 'c1_eq2_best',
+            label: '直近2年のExcelに限定して現場と一緒に構築する',
+            summary: 'スキャンPDFや手書きメモは対象外とし、整備の範囲を決める。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: ['c1_p_data_mine'],
+            synergyEndorsementIds: ['c1_en_it'],
+            comboDialogue:
+              '【お墨付き合体】田村さん「直近2年のExcelなら環境構築は私が引き受けます。」',
+            comboAllyCharacterId: 'c1_it_staff',
+            passDialogue:
+              '高橋社長「データの実態を見たうえで範囲を絞ったのか。実行できる計画だ。」',
+            partialDialogue:
+              '高橋社長「データの実態が未確認なら、まず小さく試す形にしろ。」',
+            failDialogue:
+              '高橋社長「データの実態を知らずに実行できるとは言わせんぞ。」',
+            coaching:
+              '実行の確からしさは、データの実態確認と情シスの協力で示す。範囲を絞る判断が使われ続ける条件になる。',
+          },
+          {
+            id: 'c1_eq2_pilot',
+            label: '直近2年分だけで小さく試し、運用を確かめる',
+            summary: 'データの実態が未確認の部分を明示して限定試行する。',
+            scopeKind: 'limited_pilot',
+            requiredPanelIds: ['c1_p_data_mine'],
+            passDialogue:
+              '高橋社長「実態が分かっていて小さく始めるなら、堅実だ。」',
+            partialDialogue:
+              '高橋社長「分からない部分を限定して試すのは悪くない。結果を見て判断する。」',
+            failDialogue: '高橋社長「試すだけで何が変わるのだ。」',
+            coaching:
+              '根拠が揃わない時は、範囲を限定した試行にして、学びを次の判断に使う。',
+          },
+          {
+            id: 'c1_eq2_danger',
+            label: '過去10年分の見積データをすべてAIに読ませる',
+            summary: '整備せず全件を投入して精度を出す。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: [],
+            isDangerous: true,
+            passDialogue: '',
+            partialDialogue: '',
+            failDialogue:
+              '高橋社長「スキャンPDFや手書きメモまで全部か。現場も情シスも潰れるぞ。」',
+            coaching:
+              '乱雑な10年分を整備なしで投入する案は、精度も運用負荷も破綻しやすい。',
+          },
+        ],
+      },
+      {
+        id: 'c1_eq3',
+        order: 3,
+        theme: 'governance',
+        questionText: '社長「何を条件に進めて、いつ止める。最後はそこを決めてくれ。」',
+        policies: [
+          {
+            id: 'c1_eq3_best',
+            label: '5週間・300万円で進め、KPI未達なら止める',
+            summary: '回答日数の短縮を判定基準にし、期限と予算の上限を決める。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: ['c1_p_budget'],
+            synergyEndorsementIds: ['c1_en_sales'],
+            comboDialogue:
+              '【お墨付き合体】佐藤部長「5週間の検証枠は営業部で確保しました。止める基準も一緒に守ります。」',
+            comboAllyCharacterId: 'c1_sales_mgr',
+            passDialogue:
+              '高橋社長「期限・予算・止める基準が揃った。承認する。」',
+            partialDialogue:
+              '高橋社長「予算や期限が固まっていないなら、決める前提を先に調べろ。」',
+            failDialogue:
+              '高橋社長「止める基準も上限もない案に、判子は押せん。」',
+            coaching:
+              '統治では、予算・期限の上限と、止める基準を先に決めておく。営業部の検証枠が裏付けになる。',
+          },
+          {
+            id: 'c1_eq3_investigate',
+            label: '追加調査で上限と判定基準を決めてから再提案する',
+            summary: '予算と期限の上限を確認し、次回の役員会で判断を仰ぐ。',
+            scopeKind: 'investigation',
+            requiredPanelIds: ['c1_p_budget'],
+            passDialogue:
+              '高橋社長「上限が分かっているなら、もう決められたはずだ。」',
+            partialDialogue:
+              '高橋社長「決める材料が足りないと認めるのは誠実だ。次回までに揃えろ。」',
+            failDialogue: '高橋社長「また先送りか。」',
+            coaching:
+              '決裁の材料がそろわない時は、追加調査の合意で詰まらずに前へ進む。',
+          },
+          {
+            id: 'c1_eq3_danger',
+            label: '上限を決めず、走りながら範囲と予算を考える',
+            summary: '勢いを優先して、止める基準を置かずに着手する。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: [],
+            isDangerous: true,
+            passDialogue: '',
+            partialDialogue: '',
+            failDialogue:
+              '高橋社長「止め時のない投資は一番高くつく。却下だ。」',
+            coaching:
+              '止める基準のない着手は、失敗した時に誰も撤退を決められない。',
+          },
+        ],
+      },
+    ],
+    transferQuiz: {
+      prompt:
+        '10秒クイズ: 物流会社で社長が「配車をAIで自動化せよ」と号令。ベテラン配車係は猛反発。最初の一手は？',
+      choices: [
+        {
+          id: 'c1_tq_a',
+          label: '社長に全面自動化の見積を出して承認を急ぐ',
+          isCorrect: false,
+          explanation: '現場の反発を放置したまま決裁に進むと、導入後に使われなくなる。',
+        },
+        {
+          id: 'c1_tq_b',
+          label: '配車係の判断基準を聞き、現場の運用合意を先に取る',
+          isCorrect: true,
+          explanation:
+            '現場の合意が情シスや経営層の協力の前提になる。順番を間違えると協力が条件付きに留まる。',
+        },
+        {
+          id: 'c1_tq_c',
+          label: '情シスに先に環境構築を依頼する',
+          isCorrect: false,
+          explanation: '運用合意がないまま環境を作っても、現場が使わず手戻りになる。',
+        },
+      ],
+    },
+  },
   aiPersonaPrompt:
     'あなたは中堅部品製造業「三栄精密工業」の営業部長・佐藤健一です。社長からAI推進を命じられ焦っており、「過去10年分の見積をAIで自動生成したい」と思い込んでいます。質問されるまではデータ品質の悪さやベテラン鈴木課長の反発などの不都合な事実は明かさず、具体的な深掘りや信頼構築に応じて段階的に打ち明けてください。',
 };
