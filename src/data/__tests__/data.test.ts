@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMMON_CARDS,
   COMMON_CARDS_BY_ID,
+  COMMON_CARDS_V2,
   GLOSSARY_ENTRIES,
   INITIAL_UNLOCKED_CARD_IDS,
   LEVEL_RULES,
@@ -24,7 +25,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
 
   it('共通基礎カード4枚と各案件の特化カードが正しく登録され、全カードに actionPreview がある', () => {
     expect(COMMON_CARDS).toHaveLength(4);
-    expect(Object.keys(COMMON_CARDS_BY_ID)).toHaveLength(4);
+    expect(COMMON_CARDS_V2).toHaveLength(5);
+    expect(Object.keys(COMMON_CARDS_BY_ID)).toHaveLength(9);
     expect(INITIAL_UNLOCKED_CARD_IDS.length).toBeGreaterThanOrEqual(4);
     expect(SKILL_CARDS.length).toBe(Object.keys(SKILL_CARDS_BY_ID).length);
 

@@ -2033,14 +2033,14 @@ describe('previewHearingQuestion（使用前の実質問プレビュー）', () 
     expect(c).toEqual({ kind: 'exact', text: '中身を開いて実物を見せてください。' });
   });
 
-  it('exact: チュートリアルの card_concrete × 本来の業務 は数字・頻度に噛み合う質問になる', () => {
+  it('exact: チュートリアルの card_volume × 本来の業務 は数字・工数に噛み合う質問になる', () => {
     const scenario = CASE_00_TUTORIAL_SCENARIO;
     const st = scenario.statements.find((s) => s.targets.some((t) => t.id === 'c0_t2'))!;
-    const concrete = COMMON_CARDS_BY_ID['card_concrete']!;
+    const concrete = COMMON_CARDS_BY_ID['card_volume']!;
     const state = createInitialHearingState(scenario, [concrete.id]);
     const p = previewHearingQuestion(state, concrete, scenario, st.id, 'c0_t2');
     expect(p.kind).toBe('exact');
-    expect(p.text).toContain('件数・時間');
+    expect(p.text).toContain('時間');
     expect(p.text).not.toMatch(/[「『]{2}|[」』]{2}/);
   });
 
@@ -2053,5 +2053,125 @@ describe('previewHearingQuestion（使用前の実質問プレビュー）', () 
     expect(
       previewHearingQuestion(start(), { ...bare, exampleUtterance: 'ざっくり教えてください' }, MOCK_SCENARIO)
     ).toEqual({ kind: 'generic', text: 'ざっくり教えてください' });
+  });
+});
+
+describe('新カード体系 共通5型 × CASE-01（case00_tutorial）', () => {
+  const scenario = CASE_00_TUTORIAL_SCENARIO;
+  const cardsById: Record<string, SkillCard> = Object.fromEntries(
+    [
+      ...scenario.commonCardIds.map((id) => COMMON_CARDS_BY_ID[id]!),
+      ...scenario.caseCards,
+    ].map((c) => [c.id, c])
+  );
+  const deck = Object.values(cardsById).map((c) => c.id);
+  const t1Statement = scenario.statements.find((s) => s.targets.some((t) => t.id === 'c0_t1'))!;
+
+  const play = async (
+    state: HearingSessionState,
+    cardId: string,
+    targetId: string,
+    questionChoiceId?: string
+  ) => {
+    const st = scenario.statements.find((s) => s.targets.some((t) => t.id === targetId))!;
+    const input: HearingInput = {
+      mode: 'card',
+      cardId,
+      statementId: st.id,
+      targetId,
+      questionChoiceId,
+    };
+    const outcome = await cardHearingEngine.resolveTurn(state, input, scenario, cardsById);
+    return {
+      outcome,
+      next: applyHearingOutcome(state, input, outcome, cardsById, scenario),
+    };
+  };
+
+  it('共通5型は situationTags 付きで、Lv1初期手札（共通5＋特化2＝7枚）が揃う', () => {
+    expect(scenario.commonCardIds).toEqual([
+      'card_details',
+      'card_volume',
+      'card_goal',
+      'card_conditions',
+      'card_align',
+    ]);
+    for (const id of scenario.commonCardIds) {
+      expect(cardsById[id]!.situationTags?.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(cardsById['card_details']!.situationTags).toEqual(['曖昧な内容', '業務が見えない']);
+    const lv1 = deck.filter((id) => cardsById[id]!.unlockLevel === 1);
+    expect(lv1).toHaveLength(7);
+    expect(scenario.minDeckCapacity).toBe(7);
+    expect(t1Statement.text).not.toMatch(/多い・大変|規模が不明|曖昧な内容/);
+  });
+
+  it.each([
+    ['card_details', 'card_volume'],
+    ['card_volume', 'card_details'],
+  ])('中身↔数字は順番を問わず補完チェインが成立する（%s → %s）', async (first, second) => {
+    const s0 = createInitialHearingState(scenario, deck);
+    const a = await play(s0, first, 'c0_t1');
+    expect(a.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+    expect(a.next.panelStates['c0_p_root']).toBe('hinted');
+    const b = await play(a.next, second, 'c0_t1');
+    expect(b.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(b.outcome.apRefund).toBe(1);
+    expect(b.outcome.trustDelta).toBeGreaterThan(0);
+  });
+
+  it('自然な確認（共有フォルダ×中身/数字）は信頼を下げず partial、フォルダ・権限確認で確定する', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    for (const id of ['card_details', 'card_volume']) {
+      const r = await play(s0, id, 'c0_t3');
+      expect(r.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+      expect(r.outcome.feedbackTag).toBe('partial');
+      expect(r.next.panelStates['c0_p_data_mine']).toBe('hinted');
+    }
+    const best = await play(s0, 'c00_folder_check', 'c0_t3', 'c0_t3_c00_folder_check_best');
+    expect(best.next.panelStates['c0_p_data_mine']).toBe('unlocked');
+    expect(best.next.visibleStatementIds).toContain('c0_s4');
+  });
+
+  it('Non-Goals線引きは根拠（P-01＋P-04）不足なら大きく信頼を失い、根拠後の3択は best > ok > bad', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    const unsafe = await play(s0, 'c00_scope_check', 'c0_t5');
+    expect(unsafe.outcome.trustDelta).toBeLessThan(0);
+    expect(unsafe.next.panelStates['c0_p_scope_fit']).not.toBe('unlocked');
+
+    const base: HearingSessionState = {
+      ...s0,
+      remainingAp: 8,
+      panelStates: { ...s0.panelStates, c0_p_root: 'hinted', c0_p_budget: 'hinted' },
+    };
+    const trusts: Record<string, number> = {};
+    for (const g of ['best', 'ok', 'bad']) {
+      const r = await play(base, 'c00_scope_check', 'c0_t5', `c0_t5_c00_scope_check_${g}`);
+      trusts[g] = r.outcome.trustDelta;
+      if (g === 'best') expect(r.next.panelStates['c0_p_scope_fit']).toBe('unlocked');
+    }
+    expect(trusts['best']).toBeGreaterThan(trusts['ok']!);
+    expect(trusts['ok']).toBeGreaterThan(trusts['bad']!);
+  });
+
+  it('数字・工数の2連続は尋問疲れ（信頼-8）で、中身→数字は疲れない', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    const first = await play(s0, 'card_volume', 'c0_t2');
+    const second = await play(first.next, 'card_volume', 'c0_t1');
+    expect(second.outcome.coachingFeedback).toContain('尋問疲れ');
+    const ok = await play(first.next, 'card_details', 'c0_t1');
+    expect(ok.outcome.coachingFeedback ?? '').not.toContain('尋問疲れ');
+  });
+
+  it('全カードのプレビューに二重カギカッコが出ない', () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    for (const st of scenario.statements) {
+      for (const t of st.targets) {
+        for (const id of deck) {
+          const p = previewHearingQuestion(s0, cardsById[id]!, scenario, st.id, t.id);
+          expect(p.text).not.toMatch(/[「『]{2}|[」』]{2}/);
+        }
+      }
+    }
   });
 });

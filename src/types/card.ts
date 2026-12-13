@@ -67,6 +67,8 @@ export interface SkillCard {
   canUseWithoutTarget?: boolean;
   /** 盤面全体への汎用使用時など、シナリオ側の上書きがない場合のデフォルト信頼変化 */
   defaultTrustDelta?: number;
+  /** カード表面に小さく表示するシチュエーションタグ（「どんな場面で使うか」。発言側には正解タグを出さない） */
+  situationTags?: string[];
   /** 連続解放チェイン判定のヒント用グループ（例: 'data', 'org', 'tech'） */
   comboGroup?: string;
   passiveBonus?: CardPassiveBonus;

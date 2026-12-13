@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Target, X } from 'lucide-react';
 import { shuffleQuestionChoicesForDisplay, wrapDialogueQuote } from '@/engine';
 import { sfx } from '@/audio/sfx';
+import { SUMMARIZE_CARD_IDS } from '@/data/commonCards';
 import { GlossaryText } from '@/components/common';
 import type { QuestionChoice, SkillCard } from '@/types';
 
@@ -94,7 +95,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
               <h2 className="font-display text-base sm:text-lg font-black text-ink flex items-center gap-2">
                 <Target className="w-5 h-5 text-accent-primary shrink-0" strokeWidth={2.6} />
                 <span>
-                  {pending.card.id === 'card_summarize'
+                  {SUMMARIZE_CARD_IDS.includes(pending.card.id)
                     ? '🤝 勝負どころ！ どの前提で合意を握る？'
                     : '🎯 勝負どころ！ 具体的にどう切り出す？'}
                 </span>

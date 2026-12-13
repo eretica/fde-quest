@@ -21,7 +21,11 @@ import type {
   TargetCardReaction,
 } from '@/types';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
-import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import {
+  COMMON_CARDS_BY_ID,
+  SUMMARIZE_CARD_IDS,
+  VOLUME_CARD_IDS,
+} from '@/data/commonCards';
 import { normalizeDialogueBody } from './dialogueQuote';
 
 const REVEAL_ORDER: Record<PanelRevealState, number> = {
@@ -56,7 +60,7 @@ function getDiscoveredPanelIds(
 
 function isSummarizeCard(card: SkillCard): boolean {
   return (
-    card.id === 'card_summarize' ||
+    SUMMARIZE_CARD_IDS.includes(card.id) ||
     (card.category === 'rapport_struct' && Boolean(card.canUseWithoutTarget))
   );
 }
@@ -86,7 +90,7 @@ function suggestPerspectiveNames(
   const ids = [...target.effectiveCardIds, ...(target.partialCardIds ?? [])];
   const names: string[] = [];
   for (const id of ids) {
-    if (id === excludeCardId || id === 'card_summarize') continue;
+    if (id === excludeCardId || SUMMARIZE_CARD_IDS.includes(id)) continue;
     const name =
       scenario.caseCards.find((c) => c.id === id)?.name ??
       COMMON_CARDS_BY_ID[id]?.name;
@@ -1013,10 +1017,9 @@ function resolveTargetedCardTurn(
   };
 }
 
-const CONCRETE_CARD_ID = 'card_concrete';
 const INTERROGATION_FATIGUE_PENALTY = -8;
 const INTERROGATION_FATIGUE_COACHING =
-  '【尋問疲れ注意】「数字・頻度を聞く」を2ターン連続で使うと相手が詰問されていると感じて信頼が下がります（信頼-8）。1回定量化したら、次は案件特化カードや「整理・合意形成」で切り口を変えよう！';
+  '【尋問疲れ注意】「数字を聞く」系カードを2ターン連続で使うと相手が詰問されていると感じて信頼が下がります（信頼-8）。1回定量化したら、次は案件特化カードや「整理・合意形成」で切り口を変えよう！';
 
 /** 「数字・頻度を聞く」を2ターン連続で使った場合の尋問疲れペナルティを適用する */
 function applyInterrogationFatigue(
@@ -1024,7 +1027,10 @@ function applyInterrogationFatigue(
   card: SkillCard,
   outcome: HearingTurnOutcome
 ): HearingTurnOutcome {
-  if (card.id !== CONCRETE_CARD_ID || state.lastPlayedCardId !== CONCRETE_CARD_ID) {
+  if (
+    !VOLUME_CARD_IDS.includes(card.id) ||
+    state.lastPlayedCardId !== card.id
+  ) {
     return outcome;
   }
 
@@ -1040,7 +1046,7 @@ function applyInterrogationFatigue(
     clientReply: {
       ...outcome.clientReply,
       expression,
-      dialogue: `少し『数字・頻度を聞く』と立て続けに詰められていて尋問されている気分になりますが……${outcome.clientReply.dialogue}`,
+      dialogue: `少し『${card.shortName}』と立て続けに詰められていて尋問されている気分になりますが……${outcome.clientReply.dialogue}`,
     },
     trustDelta: outcome.trustDelta + INTERROGATION_FATIGUE_PENALTY,
     cutInText: cutIn ? `尋問疲れ…（信頼-8）／${cutIn}` : '尋問疲れ…（信頼-8）',

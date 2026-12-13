@@ -14,6 +14,7 @@ import {
   SCENARIOS_BY_ID,
   getScenarioCards,
   getScenarioCardsById,
+  getScenarioDeckCapacity,
   getUnlockedScenarioCards,
 } from '@/data';
 import {
@@ -399,7 +400,12 @@ function combinations<T>(items: T[], maxSize: number): T[][] {
   return out;
 }
 
-function planPlacement(scenario: CaseScenario, hearing: HearingSessionState, style: EndingStyle): ProposalPlacement {
+function planPlacement(
+  scenario: CaseScenario,
+  hearing: HearingSessionState,
+  style: EndingStyle,
+  level: number
+): ProposalPlacement {
   const chapters = scenario.proposalChapters;
   if (style === 'risky') {
     const placement: ProposalPlacement = {};
@@ -420,12 +426,20 @@ function planPlacement(scenario: CaseScenario, hearing: HearingSessionState, sty
     return placement;
   }
   let best: ProposalPlacement = {};
-  let bestKey = [-1, 0];
+  let bestKey = [-1, 0, -Infinity];
   const rec = (i: number, cur: ProposalPlacement): void => {
     if (i >= chapters.length) {
       const ev = evaluateProposal(scenario, cur, hearing.panelStates);
-      const key = [ev.totalProposalScore, -ev.riskyCount];
-      if (key[0]! > bestKey[0]! || (key[0] === bestKey[0] && key[1]! > bestKey[1]!)) {
+      // 総合点が上限100で同点のとき、炎上IFが少ない案を優先する（同点なら先に見つけた案）
+      const burnouts = finalize(scenario, hearing, level, ev, [], false).triggeredBurnouts.length;
+      const key = [ev.totalProposalScore, -ev.riskyCount, -burnouts];
+      const better =
+        key[0]! !== bestKey[0]!
+          ? key[0]! > bestKey[0]!
+          : key[1]! !== bestKey[1]!
+            ? key[1]! > bestKey[1]!
+            : key[2]! > bestKey[2]!;
+      if (better) {
         bestKey = key;
         best = { ...cur };
       }
@@ -524,7 +538,7 @@ function runEnding(
       violations.push({ code: 'dead_end', message: `提案章 ${ch.slotId} に選択肢がありません（進行不能）` });
     }
   }
-  const placement = planPlacement(scenario, hearing, style);
+  const placement = planPlacement(scenario, hearing, style, level);
   const proposalEvaluation = evaluateProposal(scenario, placement, hearing.panelStates);
   if (record) {
     events.push({
@@ -1265,7 +1279,7 @@ interface CaseSummary {
 async function runCase(scenario: CaseScenario, levelOverride?: number): Promise<{ summary: CaseSummary; transcripts: unknown }> {
   const level = clampLevel(levelOverride ?? scenario.recommendedLevel);
   const rule = LEVEL_RULES.find((r) => r.level === level) ?? LEVEL_RULES[LEVEL_RULES.length - 1]!;
-  const deck = buildBalancedDeckFromCards(getUnlockedScenarioCards(scenario, level), rule.deckCapacity);
+  const deck = buildBalancedDeckFromCards(getUnlockedScenarioCards(scenario, level), getScenarioDeckCapacity(scenario, rule.deckCapacity));
   const runs: PathRun[] = [];
   for (const pathId of PATH_IDS) {
     const { selector, extra } = await buildSelector(pathId, scenario, level, deck);

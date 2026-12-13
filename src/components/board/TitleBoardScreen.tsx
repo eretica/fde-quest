@@ -22,6 +22,7 @@ import {
 import { APP_META } from '@/config/appMeta';
 import {
   COMMON_CARDS,
+  COMMON_CARDS_V2,
   LEVEL_RULES,
   SCENARIOS,
   SKILL_CARDS,
@@ -112,7 +113,14 @@ export function TitleBoardScreen() {
         label: '共通基礎',
         badge: `${COMMON_CARDS.length}枚`,
         cards: COMMON_CARDS,
-        subtitle: 'すべての案件で使えるFDEの基本ヒアリングカード',
+        subtitle: 'CASE-02以降で使えるFDEの基本ヒアリングカード',
+      },
+      {
+        id: 'common_v2',
+        label: '共通5型',
+        badge: `${COMMON_CARDS_V2.length}枚`,
+        cards: COMMON_CARDS_V2,
+        subtitle: '場面（シチュエーションタグ）から選ぶ新体系の共通カード。CASE-01で先行導入',
       },
       ...SCENARIOS.map((sc) => ({
         id: sc.id,

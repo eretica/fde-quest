@@ -14,8 +14,11 @@ import {
   LEVEL_RULES,
   SCENARIOS,
   SKILL_CARDS,
+  SUMMARIZE_CARD_IDS,
+  VOLUME_CARD_IDS,
   getScenarioCards,
   getScenarioCardsById,
+  getScenarioDeckCapacity,
   getUnlockedScenarioCards,
   validateAllData,
 } from '@/data';
@@ -129,7 +132,7 @@ export interface ContentEvalReport {
     infiniteApDetails: string[];
     summarizeSpamGuarded: boolean;
     summarizeSpamDetails: string[];
-    /** card_concrete（数字・頻度を聞く）が effective/partial/bad/reactions のいずれにも未分類のターゲット */
+    /** card_concrete / card_volume（数字を聞く系）が effective/partial/bad/reactions のいずれにも未分類のターゲット */
     unhandledConcreteTargets: string[];
   };
   proposalAndGlossary: {
@@ -147,11 +150,12 @@ export interface ContentEvalReport {
   };
 }
 
-function getDeckCapacityForLevel(level: number): number {
+function getDeckCapacityForLevel(level: number, scenario?: CaseScenario): number {
   const rule =
     LEVEL_RULES.find((r) => r.level === level) ??
     LEVEL_RULES[LEVEL_RULES.length - 1];
-  return rule?.deckCapacity ?? 5;
+  const base = rule?.deckCapacity ?? 5;
+  return scenario ? getScenarioDeckCapacity(scenario, base) : base;
 }
 
 /** 探索で最良の割り込み回答（best）を選んで反映する */
@@ -210,7 +214,7 @@ export function buildOptimalDeckForScenario(
   scenario: CaseScenario,
   level: number
 ): string[] {
-  const capacity = getDeckCapacityForLevel(level);
+  const capacity = getDeckCapacityForLevel(level, scenario);
   const availableCards = getUnlockedScenarioCards(scenario, level);
   if (availableCards.length <= capacity) {
     return availableCards.map((c) => c.id);
@@ -269,7 +273,7 @@ async function findSolvableDeck(
     deck.reduce((sum, id) => sum + (weights.get(id) ?? 0), 0);
   const candidates = enumerateDeckCombos(
     available.map((c) => c.id),
-    getDeckCapacityForLevel(level)
+    getDeckCapacityForLevel(level, scenario)
   ).sort((a, b) => weightOf(b) - weightOf(a));
 
   for (const deck of candidates) {
@@ -387,7 +391,7 @@ function evaluateHearingSnapshot(
     schemaVersion: PROGRESS_SCHEMA_VERSION,
     level,
     exp: getExpForLevel(level),
-    deckCapacity: getDeckCapacityForLevel(level),
+    deckCapacity: getDeckCapacityForLevel(level, scenario),
     unlockedCardIds: unlockedCards.map((c) => c.id),
     deckCardIds: hearing.deckCardIds,
     stageDecks: { [scenario.id]: hearing.deckCardIds },
@@ -538,7 +542,7 @@ async function searchBestStageRun(
             if (panelState === 'unlocked') continue;
 
             const isSummarizeOnHinted =
-              cardId === 'card_summarize' && panelState === 'hinted';
+              SUMMARIZE_CARD_IDS.includes(cardId) && panelState === 'hinted';
             const isRelevant =
               isSummarizeOnHinted ||
               target.effectiveCardIds.includes(cardId) ||
@@ -691,7 +695,7 @@ async function runSoftlockChecks(): Promise<SoftlockCheckResult[]> {
       schemaVersion: PROGRESS_SCHEMA_VERSION,
       level: 1,
       exp: 0,
-      deckCapacity: getDeckCapacityForLevel(1),
+      deckCapacity: getDeckCapacityForLevel(1, scenario),
       unlockedCardIds: lv1Deck,
       deckCardIds: lv1Deck,
       stageDecks: { [scenario.id]: lv1Deck },
@@ -871,6 +875,12 @@ async function runCardBalanceEval(): Promise<{
     for (const p of scenario.panels) {
       allUnlockedPanels[p.id] = 'unlocked';
     }
+    const volumeCardIds = scenario.commonCardIds.filter((id) =>
+      VOLUME_CARD_IDS.includes(id)
+    );
+    const summarizeCardId = scenario.commonCardIds.find((id) =>
+      SUMMARIZE_CARD_IDS.includes(id)
+    );
     const baseState = {
       ...createInitialHearingState(
         scenario,
@@ -882,11 +892,13 @@ async function runCardBalanceEval(): Promise<{
 
     for (const st of scenario.statements) {
       for (const target of st.targets) {
-        const isConcreteHandled =
-          target.effectiveCardIds.includes('card_concrete') ||
-          Boolean(target.partialCardIds?.includes('card_concrete')) ||
-          Boolean(target.badCardIds?.includes('card_concrete')) ||
-          Boolean(target.reactions.card_concrete);
+        const isConcreteHandled = volumeCardIds.some(
+          (vid) =>
+            target.effectiveCardIds.includes(vid) ||
+            Boolean(target.partialCardIds?.includes(vid)) ||
+            Boolean(target.badCardIds?.includes(vid)) ||
+            Boolean(target.reactions[vid])
+        );
         if (!isConcreteHandled) {
           unhandledConcreteTargets.push(
             `${scenario.id}/${st.id}/${target.id}（「${target.phrase}」）`
@@ -915,14 +927,14 @@ async function runCardBalanceEval(): Promise<{
     }
 
     // 整理・合意形成開幕ぶっぱ（発見0件で全体サマリー）は必ずペナルティになること
-    if (cardsById.card_summarize) {
+    if (summarizeCardId && cardsById[summarizeCardId]) {
       const freshState = createInitialHearingState(
         scenario,
         scenarioCards.map((c) => c.id)
       );
       const openingSummary = await cardHearingEngine.resolveTurn(
         freshState,
-        { mode: 'card', cardId: 'card_summarize' },
+        { mode: 'card', cardId: summarizeCardId },
         scenario,
         cardsById
       );
@@ -1103,7 +1115,7 @@ async function checkQuestionChoiceBehavior(
         ).includes(target.panelId);
         // 整理・合意形成は chain 専用ターゲット（hinted 時のみ確定）なら hinted から試す
         const needsHintedSummarize =
-          cardId === 'card_summarize' &&
+          SUMMARIZE_CARD_IDS.includes(cardId) &&
           Boolean(target.chainReactions?.[cardId]) &&
           !target.reactions[cardId];
         panelStates[target.panelId] =

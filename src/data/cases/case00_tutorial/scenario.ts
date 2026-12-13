@@ -1,11 +1,11 @@
-import { COMMON_CARD_IDS } from '@/data/commonCards';
+import { COMMON_CARD_IDS_V2 } from '@/data/commonCards';
 import type { CaseScenario } from '@/types';
 import { CASE_00_CARDS } from './cards';
 
 /**
  * CASE-01（Stage 1・初心者向けチュートリアル案件）
  * 「社内FAQチャットボットを作りたい」— 優秀な情シスと学ぶFDEの基本4ステップ
- * - 担当者が協力的で自然な会話から要件を引き出せるため、Lv1初期6枚だけで全5パネル解放＆Sランク到達可能
+ * - 担当者が協力的で自然な会話から要件を引き出せるため、Lv1初期7枚（共通5型＋特化2）だけで全5パネル解放＆Sランク到達可能
  */
 export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
   id: 'case00_tutorial',
@@ -87,7 +87,8 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         '投資対効果（ROI）と期限を守る現実解を好む決裁者。根拠あるMVP提案なら即座に承認してくれる。',
     },
   ],
-  commonCardIds: [...COMMON_CARD_IDS],
+  commonCardIds: [...COMMON_CARD_IDS_V2],
+  minDeckCapacity: 7,
   caseCards: CASE_00_CARDS,
   maxAp: 8,
   initialTrust: 70,
@@ -223,34 +224,34 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           id: 'c0_t1',
           phrase: '同じような問い合わせ',
           panelId: 'c0_p_root',
-          effectiveCardIds: ['card_concrete', 'c00_team_workflow'],
-          partialCardIds: ['card_why_now'],
-          badCardIds: ['card_budget_deadline'],
+          effectiveCardIds: ['card_details', 'card_volume', 'c00_team_workflow'],
+          partialCardIds: ['card_goal'],
+          badCardIds: ['card_conditions'],
           questionChoices: {
-            card_concrete: [
+            card_volume: [
               {
-                id: 'c0_t1_card_concrete_best',
+                id: 'c0_t1_card_volume_best',
                 utterance:
-                  '『同じような問い合わせ』を直近1か月で数えると何件くらいで、多いものを上から挙げるとどんな内容になりますか？',
+                  '『同じような問い合わせ』は直近1か月で何件くらいあって、全体のうちどれくらいの割合を占めていますか？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：曖昧語『同じような』を拾って「件数」と「多い順の内訳」を同時に尋ねる、数値化の質問です。相手は数字で答えるだけでよく、答えやすさと情報量が両立します。',
+                  'プロの聞き方：曖昧語『同じような』を拾って「件数」と「全体に占める割合」を同時に尋ねる、数値化の質問です。相手は数字で答えるだけでよく、答えやすさと情報量が両立します。中身（どんな内容か）は「中身・具体例を聞く」で補うと、規模と中身が揃います。',
               },
               {
-                id: 'c0_t1_card_concrete_ok',
+                id: 'c0_t1_card_volume_ok',
                 utterance:
-                  '同じような問い合わせが多いとのことですが、特にどんな内容が多くて、どんな時期に増えるものなんですか？',
+                  '同じような問い合わせが多いとのことですが、どれくらい大変なものなんですか？ 時期によって増えたりもしますか？',
                 grade: 'ok',
                 dialogueOverride:
-                  'うーん、いろいろ来ますね。申請のやり方とか、つながらないとか…。ちゃんと数えたわけではないので、感覚的な話になってしまいますが。',
+                  'うーん、かなり大変ですね。いつも何かしら来ている感じで…。ちゃんと数えたわけではないので、感覚的な話になってしまいますが。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：内容は聞けましたが「どれくらいの量か」がなく、感覚的な答えで止まりました。「月に何件くらいで、多い順に挙げると？」と件数と順位を添えるとベストです。',
+                  '惜しい点：「大変さ」を聞いたため、感覚的な答えで止まりました。「月に何件で、全体のどれくらいの割合ですか？」と件数と割合を添えると、規模を数字で掴めます。',
               },
               {
-                id: 'c0_t1_card_concrete_bad',
+                id: 'c0_t1_card_volume_bad',
                 utterance:
                   'それって要するに、情シスの対応が追いついていないだけですよね？ 人が足りないなら、まず増員すれば解決する話では？',
                 grade: 'bad',
@@ -259,23 +260,34 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -12,
                 coachingFeedback:
-                  'NGの理由：数字を聞く前に原因を決めつけたため、相手には「担当者の努力不足」と責められたように響きました。まず件数と内訳という事実を聞き、原因の議論はその後にしましょう。',
+                  'NGの理由：数字を聞く前に原因を決めつけたため、相手には「担当者の努力不足」と責められたように響きました。まず件数と割合という事実を聞き、原因の議論はその後にしましょう。',
               },
             ],
           },
           reactions: {
-            card_concrete: {
+            card_details: {
               playerQuestion:
-                '『同じような問い合わせ』とのことですが、月に何件ほど発生していて、特に多いジャンルは何でしょうか？',
+                '最近あった『同じような問い合わせ』を1件、最初から順に教えていただけますか？ 多いものを挙げると、どんな内容でしょう？',
               dialogue:
-                'ちょうど先月集計していたんです！ 月120件ほど来ているうち、約7割が「経費精算・PC申請・VPN接続手順」の3つに集中しています。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量データ一発ゲット！',
+                'たとえば昨日は「経費精算の申請方法」をSlackで聞かれて、マニュアルのURLを貼って返しました。多いのは経費精算・PC申請・VPN接続の3つですね。ただ、月に何件あるかまでは数えていません。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                'ナイス初手！曖昧な「同じような問い合わせ」に「数字・頻度を聞く」を当て、件数（月120件）と内訳（7割が定型3ジャンル）を一発で引き出せました！',
+                '良い初手です！代表例と、多い3ジャンル（経費・PC・VPN）という「中身」が見えました。ただし件数・割合という規模はまだ不明です。「数字・工数を聞く」を重ねると確定できます（中身→数字でも、数字→中身でもOK）。',
+            },
+            card_volume: {
+              playerQuestion:
+                '『同じような問い合わせ』とのことですが、月に何件ほど発生していて、全体のうちどれくらいを占めていますか？',
+              dialogue:
+                '先月ちょうど数えたんですが、問い合わせは月120件ほどで、そのうち7割くらいが同じような質問の繰り返しです。ただ、具体的に何の質問が多いのかは、まだ整理できていなくて…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '良い初手です！月120件・7割という「規模」が掴めました。ただし何の質問が多いのか「中身」はまだ不明です。「中身・具体例を聞く」を重ねると確定できます（数字→中身でも、中身→数字でもOK）。',
             },
             c00_team_workflow: {
               playerQuestion:
@@ -290,7 +302,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 'お見事！日々の対応フローを辿ったことで、「月120件の7割が定型3ジャンル」という真のボトルネックを鮮やかに特定できました！',
             },
-            card_budget_deadline: {
+            card_conditions: {
               playerQuestion: 'その問い合わせの件ですが、ご予算と期限はどれくらいを想定されていますか？',
               dialogue:
                 'あ、予算や時期の話に飛びましたね…。すみません、今の話とは少し噛み合っていない気がして、ちょっと答えづらいです。',
@@ -298,19 +310,18 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「問い合わせの中身」を話している場面で予算・期限を聞いてしまい噛み合いませんでした。代わりに「数字・頻度を聞く」で件数とジャンルを聞こう！',
+                'ズレた原因：「問い合わせの中身」を話している場面で予算・期限を聞いてしまい噛み合いませんでした。まず「中身・具体例を聞く」か「数字・工数を聞く」で、何がどれくらい起きているかを掴もう！',
             },
-            card_why_now: {
+            card_goal: {
               playerQuestion:
                 '『同じような問い合わせ』を減らせたら、情シスとして最終的に何を実現したいのか、背景を教えていただけますか？',
               dialogue:
                 'そうですね…今は情シス2名で対応に追われて、本来やりたいセキュリティ強化に手が回っていないんです。問い合わせ対応の時間を減らして、そっちに回したいというのが一番の狙いですね。',
               expression: 'neutral',
-              trustDelta: 3,
-              revealTo: 'hinted',
+              trustDelta: 2,
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！本業に時間を回したいという狙いの匂いは掴めました。さらに確定させるには『数字・頻度を聞く』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！目的（本業に時間を回したい）は聞けました。ただ「同じような問い合わせ」自体の中身と規模は未確認です。目的の話は②「本来の業務」の発言で深掘りできるので、ここでは「中身・具体例」や「数字・工数」を先に当てよう！',
             },
             default_miss: {
               playerQuestion: '増えている問い合わせについて、別の観点から確認してもよろしいですか？',
@@ -320,7 +331,47 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「同じような問い合わせ」という量・中身が曖昧な言葉に別の視点を当ててしまいました。代わりに「数字・頻度を聞く」で定量内訳を聞くと一発で確定できます！',
+                'ズレた原因：「同じような問い合わせ」という中身・量が曖昧な言葉に別の視点を当ててしまいました。「中身・具体例を聞く」と「数字・工数を聞く」を組み合わせると、実態が確定します！',
+            },
+          },
+          chainReactions: {
+            card_volume: {
+              playerQuestion:
+                '先ほどの中身を踏まえて、月に何件ほどで、全体のどれくらいを占めていますか？',
+              dialogue:
+                'その3つ（経費精算・PC申請・VPN）が、月120件のうち約7割、84件ほどを占めています。まさに同じ質問の繰り返しですね。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '中身×数字で真因確定！',
+              coachingFeedback:
+                'ナイスチェイン！「中身」の次に「数字」を当てて、月120件の7割が定型3ジャンルという真因（P-01）を確定しました。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 4,
+                label: '中身×数字チェイン！',
+              },
+            },
+            card_details: {
+              playerQuestion:
+                '月120件の7割が同じ質問とのことですが、具体的にどんな内容が多いのか、最近の1件を教えていただけますか？',
+              dialogue:
+                '多いのは、経費精算の申請方法、PC申請の手順、VPNがつながらない、の3つです。昨日も経費精算のURLを貼って返したばかりで…月120件の7割、約84件がこの3ジャンルですね。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '数字×中身で真因確定！',
+              coachingFeedback:
+                'ナイスチェイン！「数字」の次に「中身」を当てて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました。順番を逆にしても同じ結果になります。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 4,
+                label: '数字×中身チェイン！',
+              },
             },
           },
         },
@@ -328,34 +379,44 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           id: 'c0_t2',
           phrase: '本来の業務に集中できない',
           panelId: 'c0_p_metric',
-          effectiveCardIds: ['card_why_now', 'card_concrete'],
+          effectiveCardIds: ['card_goal', 'card_volume'],
+          partialCardIds: ['card_details'],
           badCardIds: ['c00_folder_check'],
           reactions: {
-            card_why_now: {
+            card_volume: {
               playerQuestion:
-                '今このタイミングで解決したい背景として、本来注力したい業務や目標とする削減工数はどれくらいでしょう？',
+                '本来の業務が回らないとのことですが、問い合わせ対応に月どれくらいの時間が取られているんでしょうか？',
               dialogue:
-                '情シス2名で月40時間も定型対応に取られていまして…。ここを半分に減らして月20時間作れれば、後回しになっている社内セキュリティ強化を進められるんです。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真のKPIを確定！',
+                '定型の問い合わせ対応だけで、情シス2名で月40時間ほどかかっています。ただ、それを減らして何をしたいか、どこまで減ればいいのか、はまだ整理できていなくて…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '完璧です！「目的とゴールは？」で目的と事業インパクトを尋ねたことで、決裁者に響く定量KPI（月40時間→半減でセキュリティ本業確保）を引き出せました！',
+                '良い数値化です！「月40時間」という現状の大きさは掴めました。ただ、何のために減らすのか・どうなれば成功かは未確認です。「目的・成功条件を聞く」を重ねると、測れるKPIになります。',
             },
-            card_concrete: {
+            card_goal: {
               playerQuestion:
-                '本来の業務が回らないとのことですが、問い合わせ対応に月どれくらいの件数・時間が取られているんでしょうか？',
+                '今このタイミングで解決したい背景として、本来注力したい業務と、何がどうなれば成功と言えるかを教えていただけますか？',
               dialogue:
-                '定型の問い合わせ対応だけで、情シス2名で月40時間ほどかかっています。これを半減して月20時間浮かせられれば、後回しになっているセキュリティ改善に回せるので大成功ですね。',
-              expression: 'impressed',
-              trustDelta: 6,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '目標数値をロック！',
+                '後回しになっている社内セキュリティ強化に時間を回したいんです。定型対応が今の半分くらいになれば、成功と言えると思います。ただ、今どれだけ時間を取られているか、正確な数字はまだ出していないんですよね…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '良い定量質問！「問い合わせ対応に月40時間」という数字を引き出せたので、「半減すれば月20時間浮く」という測れるKPIをバッチリ確定できました！',
+                '良い確認です！守りたい成果（セキュリティ本業の時間）と成功の基準（半減）は聞けました。ただ、現状の工数という数字は未確認です。「数字・工数を聞く」を重ねるとKPIが確定します。「数字」は現状の大きさ、「目的」は守りたい成果、と役割が違います。',
+            },
+            card_details: {
+              playerQuestion:
+                '本来の業務というのは、具体的にどんな作業のことですか？ 最近、後回しになった例を教えてください。',
+              dialogue:
+                '先週は、定型の問い合わせ対応で半日つぶれてしまって、社内セキュリティ強化の作業が後回しになりました。そういうことが続いています。',
+              expression: 'neutral',
+              trustDelta: 2,
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然な確認です！困りごとの具体例（セキュリティ強化が後回し）は分かりました。ただ、時間の大きさも成功の基準もまだ数字になっていません。「数字・工数を聞く」と「目的・成功条件を聞く」で測れる形にしよう！',
             },
             c00_folder_check: {
               playerQuestion:
@@ -366,7 +427,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：目的・困りごとの発言に「フォルダ確認」を当ててしまいました。「本来の業務に集中できない」には「目的とゴールは？」で背景・KPIを聞くのが正攻法です！',
+                'ズレた原因：目的・困りごとの発言に「フォルダ・権限確認」を当ててしまいました。「本来の業務に集中できない」には、現状の大きさ（数字・工数）と守りたい成果（目的・成功条件）を確認するのが正攻法です！',
             },
             default_miss: {
               playerQuestion: '本来の業務について確認させてください。',
@@ -376,7 +437,47 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：背景・目標を掘る場面で別の視点を当ててしまいました。「目的とゴールは？」や「数字・頻度を聞く」を当てると定量KPI（P-02）が綺麗に解放されます！',
+                'ズレた原因：背景・目標を掘る場面で別の視点を当ててしまいました。「数字・工数を聞く」（現状の大きさ）と「目的・成功条件を聞く」（守りたい成果）を組み合わせると定量KPI（P-02）が解放されます！',
+            },
+          },
+          chainReactions: {
+            card_goal: {
+              playerQuestion:
+                '月40時間という現状を踏まえて、何がどうなれば成功と言えるのか、目指す姿を教えていただけますか？',
+              dialogue:
+                '情シス2名で月40時間かかっている定型対応を半分に減らして、月20時間を社内セキュリティ強化に回せれば、大成功です。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真のKPIを確定！',
+              coachingFeedback:
+                '完璧です！「数字」で現状（月40時間）を掴んだ上で「目的・成功条件」を聞き、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 4,
+                label: '数字×目的チェイン！',
+              },
+            },
+            card_volume: {
+              playerQuestion:
+                'セキュリティ強化に回したいとのことですが、今は定型の問い合わせ対応にどれくらいの時間が取られていますか？',
+              dialogue:
+                '定型対応だけで、情シス2名で月40時間です。これを半減して月20時間浮かせられれば、後回しのセキュリティ強化に回せます。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '目標数値をロック！',
+              coachingFeedback:
+                '良いチェイン！「目的・成功条件」で守りたい成果を掴んだ上で「数字・工数」を聞き、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 4,
+                label: '目的×数字チェイン！',
+              },
             },
           },
         },
@@ -395,8 +496,8 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '共有フォルダにまとめてあります',
           panelId: 'c0_p_data_mine',
           effectiveCardIds: ['c00_folder_check'],
-          partialCardIds: ['card_concrete'],
-          badCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_details', 'card_volume'],
+          badCardIds: ['card_conditions'],
           questionChoices: {
             c00_folder_check: [
               {
@@ -439,7 +540,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 'そのマニュアルがまとまっている共有フォルダですが、社内ドライブのどこにあって、他にどんなファイルが入っていますか？',
               dialogue:
-                'Google Driveの『全社共有_規程マニュアル』フォルダです。一緒に開いてみますね……あっ！！ 奥の階層に「人事評価基準」と「給与規程」のPDFが混ざっています！ このままRAGに繋いだら全社員がSlackで検索できてしまうので、公開OKなマニュアルだけの専用フォルダに分けて連携するのを必須要件にします！',
+                'Google Driveの『全社共有_規程マニュアル』フォルダで、閲覧権限は社員なら誰でも見られる設定です。一緒に開いてみますね……あっ！！ 奥の階層に「人事評価基準」と「給与規程」のPDFが混ざっています！ このままRAGに繋いだら全社員がSlackで検索できてしまうので、公開OKなマニュアルだけの専用フォルダに分けて連携するのを必須要件にします！',
               expression: 'sweating',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -449,7 +550,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 'ナイスデータ確認！一緒にフォルダを開いたことで、極秘PDF混在という最大の地雷（LM-01）を発見し、公開用フォルダ分離を必須要件として一手で確定できました。追加証言（④）も出現しています。新しい証言には、さっきとは別の壁が潜んでいるかもしれません。',
             },
-            card_budget_deadline: {
+            card_conditions: {
               playerQuestion: 'その共有フォルダを整備する予算と期限はどれくらいですか？',
               dialogue:
                 'うーん、フォルダ整備だけの予算や期限と聞かれるとピンとこなくて…。今は社内マニュアルの置き場の話をしていたところなんです。',
@@ -457,19 +558,31 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「共有フォルダ」の発言には予算ではなく「共有フォルダ・中身確認」を当てるのがFDEの基本！予算・期限は「来月の新入社員ラッシュまで」に当てよう。',
+                'ズレた原因：「共有フォルダ」の発言には予算ではなく「共有フォルダ・権限確認」を当てるのがFDEの基本！予算・期限は「来月の新入社員ラッシュまで」に当てよう。',
             },
-            card_concrete: {
+            card_details: {
               playerQuestion:
-                '『共有フォルダにまとめてある』とのことですが、どんなファイル形式で、何件くらい入っていますか？',
+                '『共有フォルダにまとめてある』とのことですが、どんな構成で、どんな種類のマニュアルが入っていますか？',
               dialogue:
-                'PDFとWordが中心で、ざっと100ファイルくらいですね。部署ごとにフォルダを分けて入れてあるんですが、奥の方までは最近ちゃんと見ていないかもしれません…。',
+                'Google Driveの『全社共有_規程マニュアル』フォルダで、部署ごとにフォルダを分けて、経費精算やPC・VPNの手順書などを入れています。ただ、奥の階層までは最近ちゃんと見ていないので、閲覧権限の設定も含めて、安全かどうかまでは言い切れません。',
               expression: 'neutral',
               trustDelta: 3,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！ファイルの形式と量感は見えてきました。さらに確定させるには『共有フォルダ・中身確認』や『整理・合意形成』へ繋ごう！',
+                '自然で良い確認です！置き場所と構成は見えました。ただ、混ざってはいけないファイルがないか・誰が見られる設定かは未確認です。「共有フォルダ・権限確認」で実物を一緒に開いて裏取りしよう！',
+            },
+            card_volume: {
+              playerQuestion:
+                '『共有フォルダにまとめてある』とのことですが、ファイルは何件くらい入っていますか？',
+              dialogue:
+                'PDFとWordが中心で、ざっと100ファイルくらいですね。更新日もバラバラで…。ただ、全部を見直したわけではないので、中に何が入っているかを正確には把握できていないかもしれません。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然で良い確認です！ファイル数の目安（約100件）は掴めました。ただ、見せてはいけないファイルが混ざっていないかは未確認です。「共有フォルダ・権限確認」で実物を点検して確定させよう！',
             },
             default_miss: {
               playerQuestion: '共有フォルダのマニュアルについて確認させてください。',
@@ -479,7 +592,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「共有フォルダ」などデータの話題には、案件特化の「共有フォルダ・中身確認」を当てて保管場所と混在ファイルを点検するのが鉄則です！',
+                'ズレた原因：「共有フォルダ」などデータの話題には、案件特化の「共有フォルダ・権限確認」を当てて保管場所と混在ファイルを点検するのが鉄則です！',
             },
           },
         },
@@ -487,24 +600,24 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           id: 'c0_t4',
           phrase: '来月の新入社員ラッシュまで',
           panelId: 'c0_p_budget',
-          effectiveCardIds: ['card_budget_deadline'],
-          partialCardIds: ['card_why_now', 'card_concrete'],
+          effectiveCardIds: ['card_conditions'],
+          partialCardIds: ['card_goal', 'card_volume', 'card_details'],
           badCardIds: ['c00_folder_check'],
           reactions: {
-            card_budget_deadline: {
+            card_conditions: {
               playerQuestion:
-                '来月の新入社員受け入れまで正確に何週間ありますか？ また、初期フェーズで使えるご予算上限も教えてください。',
+                '来月の新入社員受け入れまで正確に何週間ありますか？ また、初期フェーズの予算上限と、誰がいつ承認するのかも教えてください。',
               dialogue:
-                '新入社員15名の入社までちょうど残り4週間です。予算は部門決裁で即断できる上限150万円まで確保してあります。',
+                '新入社員15名の入社までちょうど残り4週間です。予算は部門決裁で即断できる上限150万円まで確保してあります。承認は青山本部長の部門決裁で完結します。',
               expression: 'impressed',
               trustDelta: 8,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '期限＆予算をロック！',
               coachingFeedback:
-                'バッチリ！「残り4週間・上限150万円」という明確な制約を押さえたことで、無理のないMVPスコープが描けるようになりました！',
+                'バッチリ！「残り4週間・上限150万円・本部長決裁」という明確な実行条件を押さえたことで、無理のないMVPスコープが描けるようになりました！',
             },
-            card_why_now: {
+            card_goal: {
               playerQuestion:
                 '来月の新入社員ラッシュまでに間に合わせたい理由を教えていただけますか？',
               dialogue:
@@ -514,7 +627,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '急ぐ背景は掴めました！具体的な残り週数と予算上限を確定するため、次は「予算と期限は？」を当てよう。',
+                '急ぐ背景は掴めました！具体的な残り週数と予算上限を確定するため、次は「予算・期限・承認を聞く」を当てよう。',
             },
             c00_folder_check: {
               playerQuestion: '新入社員ラッシュに向けて共有フォルダの中身を確認させてください。',
@@ -524,9 +637,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：スケジュール発言にフォルダ確認を当ててしまいました。期日やマイルストーンの話題には「予算と期限は？」を当てると1手で確定します！',
+                'ズレた原因：スケジュール発言にフォルダ確認を当ててしまいました。期日やマイルストーンの話題には「予算・期限・承認を聞く」を当てると1手で確定します！',
             },
-            card_concrete: {
+            card_volume: {
               playerQuestion:
                 '『来月の新入社員ラッシュ』とのことですが、来月のいつ頃に、何名くらい入社される予定ですか？',
               dialogue:
@@ -538,6 +651,17 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 '筋の良い確認です！入社時期と人数の目安は掴めました。さらに確定させるには『予算と期限』や『整理・合意形成』へ繋ごう！',
             },
+            card_details: {
+              playerQuestion:
+                '『来月の新入社員ラッシュ』では、入社直後にどんな問い合わせが来そうか、去年の例などを教えていただけますか？',
+              dialogue:
+                '去年は、入社初週にPCの貸与手順とアカウント発行、VPNの設定の質問が集中しました。今年も同じように来ると思います。',
+              expression: 'neutral',
+              trustDelta: 2,
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然な確認です！入社直後に質問が集中する場面は見えました。ただ、何週間あって予算・承認はどうなのかは未確認です。「予算・期限・承認を聞く」で実行条件を確定しよう！',
+            },
             default_miss: {
               playerQuestion: '新入社員ラッシュの時期について確認させてください。',
               dialogue:
@@ -546,11 +670,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：期日の話題にはストレートに「予算と期限は？」を当てると残り週数と予算上限を1手で確定できます！',
+                'ズレた原因：期日の話題にはストレートに「予算・期限・承認を聞く」を当てると残り週数と予算上限を1手で確定できます！',
             },
           },
           chainReactions: {
-            card_summarize: {
+            card_align: {
               playerQuestion:
                 '整理させてください。来月の新入社員15名の入社に合わせたいのは把握しましたが、具体的な残り週数と予算上限はまだ確認できていませんよね？',
               dialogue:
@@ -560,20 +684,20 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '時期の整理はOKですが、未確認の「予算上限・残り週数」は整理だけでは確定しません！次は「予算と期限は？」で具体的な数値制約を確定させよう！',
+                '時期の整理はOKですが、未確認の「予算上限・残り週数」は整理だけでは確定しません！次は「予算・期限・承認を聞く」で具体的な数値制約を確定させよう！',
             },
-            card_budget_deadline: {
+            card_conditions: {
               playerQuestion:
                 '新入社員15名の受け入れが急務とのことですので、正確な残り週数と初期フェーズの予算上限を確定させてください！',
               dialogue:
-                'ちょうど残り4週間、初期MVPの部門決裁予算は上限150万円まで確保してあります！ これでスコープの枠組みがはっきりしましたね！',
+                'ちょうど残り4週間、初期MVPの部門決裁予算は上限150万円まで確保してあります！ 承認も青山本部長の部門決裁で完結します。これでスコープの枠組みがはっきりしましたね！',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '制約確定チェイン！',
               coachingFeedback:
-                'ナイス2段階確認！背景の緊急度を押さえた上で「予算と期限は？」へ繋ぎ、残り4週間・上限150万円を確実にロックしました！',
+                'ナイス2段階確認！背景の緊急度を押さえた上で「予算・期限・承認を聞く」へ繋ぎ、残り4週間・上限150万円を確実にロックしました！',
               comboTrigger: {
                 group: 'constraint',
                 apRefund: 1,
@@ -598,23 +722,23 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '自動でアカウント発行や申請承認',
           panelId: 'c0_p_scope_fit',
           effectiveCardIds: ['c00_scope_check'],
-          partialCardIds: ['card_concrete', 'card_why_now'],
+          partialCardIds: ['card_volume', 'card_goal'],
           badCardIds: ['c00_folder_check'],
           highRiskSafeCondition: {
-            requiredHintedPanelIds: ['c0_p_root'],
+            requiredHintedPanelIds: ['c0_p_root', 'c0_p_budget'],
           },
           unsafeReactions: {
             c00_scope_check: {
               playerQuestion:
                 '自動アカウント発行や申請承認って本当に初回からやる必要ありますか？ 削るべきでは？',
               dialogue:
-                'うーん、たしかに少し欲張りすぎたかもしれませんが…そもそも今どんな問い合わせが多いのか見てから範囲を決めませんか？',
+                'うーん、たしかに少し欲張りすぎたかもしれませんが…そもそも今どんな問い合わせが多くて、期限や予算がどうなっているのかを見てから範囲を決めませんか？',
               expression: 'sweating',
               trustDelta: -12,
               feedbackTag: 'miss',
               cutInText: '根拠を先に掴もう！',
               coachingFeedback:
-                'ハイリスク技の大切な学び！「自動化範囲の線引き確認」は強力ですが、まず①の「同じような問い合わせ（P-01）」で業務根拠を掴んでから切ると安全に大成功します！',
+                'ハイリスク技の大切な学び！「初回の自動化範囲を線引き」は、削る根拠が要ります。①の「同じような問い合わせ（P-01）」で実態を掴み、②の「来月の新入社員ラッシュ」で期限・予算（C-01）を押さえてから切ると、安全に大成功します！',
             },
           },
           questionChoices: {
@@ -622,53 +746,53 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               {
                 id: 'c0_t5_c00_scope_check_best',
                 utterance:
-                  '来月の入社に間に合わせるなら、初回は自動承認やアカウント発行を後回しにして、根拠リンク付きの回答だけから始める形でも役に立ちそうですか？',
+                  '問い合わせの7割は定型3ジャンルで、期限は4週間・予算は150万円でしたよね。初回は、根拠リンク付きの回答は残して、自動アカウント発行と承認は対象外にしませんか？ その間の発行や承認は今まで通り情シスの手作業で運用して、問い合わせの傾向と運用が安定したら、フェーズ2で自動化を再検討する形でいかがでしょう？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：問い合わせ実態を根拠にして、「将来像は残しつつ初回だけ範囲を絞る」という段階分けで確認しています。決めるのは相手に委ね、納得感を持って線引きできる提案型の聞き方です。',
+                  'プロの聞き方：根拠（問い合わせの実態・期限・予算）を示したうえで、①残す価値（根拠リンク付き回答）、②初回の対象外（自動発行・承認）、③代替運用（当面は手作業）、④再検討条件（フェーズ2で安定後）をセットで提案しています。将来像を否定せず、決めるのは相手に委ねているので、納得感のある線引きになります。',
               },
               {
                 id: 'c0_t5_c00_scope_check_ok',
                 utterance:
-                  '自動で実行する部分は初回のリリースでは難しそうなので、できれば最初は外してもらえませんか？ お願いします。',
+                  '自動アカウント発行と承認は、初回は外しませんか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '難しいんですか…。確かに最初から全部は無理かもしれませんが、何を残して何を外すのか、もう少し一緒に考えさせてください。',
+                  '外す、ですか…。確かに最初から全部は無理かもしれませんが、なぜ外すのか、外した間は誰がどう対応するのかが見えないので、もう少し一緒に考えさせてください。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: -3,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：外す方向は合っていますが、根拠も代わりに何をやるかも示さず、お願いだけになりました。「問い合わせは定型が中心なので、まず根拠リンク付き回答から」と理由と代案を添えるとベストです。',
+                  '惜しい点：外す方向は合っていますが、理由（問い合わせの実態・期限）も、外した間の代替運用も、再検討の条件も示さず、「外しませんか？」だけになりました。相手には判断材料がなく、宿題を返されたように映ります。理由・代替運用・再検討条件を添えるとベストです。',
               },
               {
                 id: 'c0_t5_c00_scope_check_bad',
                 utterance:
-                  '自動アカウント発行はセキュリティ的に危ないので、承認の自動化も含めて全部やめましょう。',
+                  '自動アカウント発行はセキュリティ的に危ないので、承認の自動化も含めて、将来もやらない前提で全部やめましょう。',
                 grade: 'bad',
                 dialogueOverride:
-                  '全部やめる、ですか？ いきなり言われても…。こちらも将来的にやりたい理由があって話しているので、頭ごなしに否定されるのは困ります。',
+                  '全部やめる、ですか？ いきなり言われても…。こちらも将来的にやりたい理由があって話しているので、根拠もなく頭ごなしに否定されるのは困ります。',
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -13,
                 coachingFeedback:
-                  'NGの理由：相手の将来構想を一方的に否定し、結論を先に突きつけています。相手には「話を聞いてもらえていない」と映ります。「初回は絞り、将来は段階的に」と将来像を残した提案にしましょう。',
+                  'NGの理由：根拠を示さないまま、相手の将来構想を一方的に否定し、結論を先に突きつけています。相手には「話を聞いてもらえていない」と映ります。「初回は絞り、将来は条件が揃えば再検討」と将来像を残した提案にしましょう。',
               },
             ],
           },
           reactions: {
             c00_scope_check: {
               playerQuestion:
-                '問い合わせが定型的なマニュアル案内に集中していると分かりました。初回リリースでは自動承認やアカウント発行は外し、まずSlack上で『根拠リンク付き回答』に絞った方が安全＆確実では？',
+                '問い合わせの7割は定型のマニュアル案内で、期限は4週間・予算は150万円と分かりました。初回は根拠リンク付き回答を残し、自動承認とアカウント発行は初回の対象外に。その間は今まで通り手作業で運用し、安定したらフェーズ2で再検討する形が安全＆確実では？',
               dialogue:
-                'なるほど、その通りですね！ 自動実行まで入れると基幹の権限連携が必要になって、来月の入社に間に合わせるのは難しそうです。初回は「根拠リンク付き回答（参照専用）」に絞るのが一番現実的ですね！',
+                'なるほど、その通りですね！ 自動実行まで入れると基幹の権限連携が必要になって、来月の入社には間に合いません。初回は「根拠リンク付き回答（参照専用）」に絞って、発行や承認は当面これまで通り手作業。運用が安定したらフェーズ2で自動化を再検討する、という整理が一番現実的ですね！',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: 'スコープ見極め大成功！',
               coachingFeedback:
-                '素晴らしい！問い合わせ実態（P-01）を根拠にハイリスク技「自動化範囲の線引き確認」を鮮やかに成功させ、MVPの安全スコープを確定しました！',
+                '素晴らしい！問い合わせ実態（P-01）と期限・予算（C-01）を根拠に、残す価値・初回の対象外（Non-Goals）・代替運用・再検討条件をセットで合意し、MVPの安全スコープを確定しました！',
             },
-            card_concrete: {
+            card_volume: {
               playerQuestion:
                 '自動アカウント発行や申請承認は、今どれくらいの頻度・件数で発生していて、来月の初回リリースから自動化したい割合はどれくらいですか？',
               dialogue:
@@ -678,7 +802,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '良い切り分け！自動実行は初回必須ではないと分かりました。ここで業務根拠（P-01）を握って「自動化範囲の線引き確認」を切ると高報酬チェインで確定できます！',
+                '良い切り分け！自動実行は初回必須ではないと分かりました。ここで業務根拠（P-01）を握って「初回の自動化範囲を線引き」を切ると高報酬チェインで確定できます！',
             },
             c00_folder_check: {
               playerQuestion: '自動アカウント発行の件ですが、共有フォルダの中身を確認させてください。',
@@ -688,9 +812,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：機能スコープの話題にフォルダ確認を当ててしまいました。「自動化範囲の線引き確認」か「数字・頻度を聞く」で初回必須かどうかを切り分けよう！',
+                'ズレた原因：機能スコープの話題にフォルダ確認を当ててしまいました。「初回の自動化範囲を線引き」か「数字・工数を聞く」で初回必須かどうかを切り分けよう！',
             },
-            card_why_now: {
+            card_goal: {
               playerQuestion:
                 '『自動でアカウント発行や申請承認』まで入れたい、一番の狙いは何でしょうか？',
               dialogue:
@@ -700,7 +824,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！自動化は将来の理想という温度感が見えてきました。さらに確定させるには『自動化範囲の線引き確認』や『整理・合意形成』へ繋ごう！',
+                '筋の良い確認です！自動化は将来の理想という温度感が見えてきました。さらに確定させるには『初回の自動化範囲を線引き』や『整理・合意形成』へ繋ごう！',
             },
             default_miss: {
               playerQuestion: '自動アカウント発行や申請承認について確認させてください。',
@@ -710,22 +834,20 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：機能の盛りすぎを抑える場面です。問い合わせ根拠（P-01）を握った上で「自動化範囲の線引き確認」を切るか、「数字・頻度を聞く」→「整理・合意形成」で絞ろう！',
+                'ズレた原因：機能の盛りすぎを抑える場面です。問い合わせ根拠（P-01）を握った上で「初回の自動化範囲を線引き」を切るか、「数字・工数を聞く」→「整理・合意形成」で絞ろう！',
             },
           },
           chainReactions: {
-            card_summarize: {
+            card_align: {
               playerQuestion:
-                '整理させてください。将来像は残しつつ、初回は自動実行を外して『Slackで根拠リンク付き回答（参照専用）』に絞る方針で合意してよいでしょうか？',
+                '整理させてください。将来像は残しつつ、初回は自動実行を外して『Slackで根拠リンク付き回答（参照専用）』に絞る方向、という理解で合っていますか？',
               dialogue:
-                'はい、その方針で進めて大丈夫です。自動実行はフェーズ2以降に回して、まずは根拠リンク付き回答から小さく始めましょう。',
+                'ええ、方向性としてはその理解で合っています。ただ、外した間に発行や承認を誰がどう回すのか、いつ見直すのかは、まだ決まっていませんね。',
               expression: 'neutral',
-              trustDelta: 6,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '整理・合意形成でスコープ合意！',
+              trustDelta: 3,
+              feedbackTag: 'partial',
               coachingFeedback:
-                '輪郭（hinted）を「整理・合意形成」で安全に確定できました！なお、根拠（P-01）を握って「自動化範囲の線引き確認」をチェインさせるとさらに高い信頼とAP返却が狙えます！',
+                '方向性の整理はできましたが、合意を握るには「残す価値・初回の対象外・代替運用・再検討条件」が揃っている必要があります。整理だけでは確定しません。問い合わせ実態と期限・予算を根拠に「初回の自動化範囲を線引き」で、4点をセットで提案しよう！',
             },
             c00_scope_check: {
               playerQuestion:
@@ -764,23 +886,23 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '権限分離と承認だけで2週間',
           panelId: 'c0_p_scope_fit',
           effectiveCardIds: ['c00_scope_check'],
-          partialCardIds: ['card_budget_deadline', 'card_concrete'],
-          badCardIds: ['c00_folder_check', 'card_summarize'],
+          partialCardIds: ['card_conditions', 'card_volume'],
+          badCardIds: ['c00_folder_check', 'card_align'],
           highRiskSafeCondition: {
-            requiredHintedPanelIds: ['c0_p_root'],
+            requiredHintedPanelIds: ['c0_p_root', 'c0_p_budget'],
           },
           unsafeReactions: {
             c00_scope_check: {
               playerQuestion:
                 '分離に2週間かかるなら、初回の範囲はもっと削るべきではないですか？',
               dialogue:
-                'うーん、削る方向なのは分かるんですが……そもそも今どんな問い合わせが多いのかを見てから、何を残すか決めませんか？',
+                'うーん、削る方向なのは分かるんですが……そもそも今どんな問い合わせが多くて、期限や予算がどうなっているのかを見てから、何を残すか決めませんか？',
               expression: 'sweating',
               trustDelta: -12,
               feedbackTag: 'miss',
               cutInText: '根拠を先に掴もう！',
               coachingFeedback:
-                'ハイリスク技の大切な学び！「自動化範囲の線引き確認」は、問い合わせ実態（P-01）という根拠を握ってから切ると安全に決まります。まず①の「同じような問い合わせ」で何が多いのかを押さえましょう。',
+                'ハイリスク技の大切な学び！「初回の自動化範囲を線引き」は、問い合わせ実態（P-01）と期限・予算（C-01）という根拠を握ってから切ると安全に決まります。まず①の「同じような問い合わせ」と②の「来月の新入社員ラッシュ」を押さえましょう。',
             },
           },
           questionChoices: {
@@ -788,23 +910,23 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               {
                 id: 'c0_t6_c00_scope_check_best',
                 utterance:
-                  '分離と承認で2週間かかるなら、初回は参照専用の根拠リンク付き回答に絞り、自動実行は次のフェーズに回す形で、来月の入社には間に合いそうですか？',
+                  '分離と承認で2週間かかるなら、残りは約2週間ですよね。問い合わせの7割は定型3ジャンルなので、初回は根拠リンク付きの回答だけを残して、自動実行は対象外にしませんか？ 発行や承認は当面手作業で回して、人事部の承認と分離が済んで運用が安定したら、フェーズ2で再検討する形で、来月の入社には間に合いそうですか？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：2週間という制約を受け止めたうえで、「何を残し何を後回しにするか」を代案つきで確認しています。問い合わせ実態（定型が中心）を根拠にしているので、削る提案が否定ではなく現実的な線引きとして伝わります。',
+                  'プロの聞き方：2週間という制約を受け止めたうえで、①残す価値（根拠リンク付き回答）、②初回の対象外（自動実行）、③代替運用（当面は手作業）、④再検討条件（承認・分離が済み、運用が安定したらフェーズ2）をセットで確認しています。問い合わせ実態（定型が中心）を根拠にしているので、削る提案が否定ではなく現実的な線引きとして伝わります。',
               },
               {
                 id: 'c0_t6_c00_scope_check_ok',
                 utterance:
-                  '2週間も取られるなら、初回に入れる機能はかなり減らさないと厳しいですよね。何かできる範囲に絞りませんか？',
+                  '2週間も取られるなら、初回の自動実行は外しませんか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '確かに全部は無理そうですね……。ただ「何を残して何を外すか」まで見えていないので、もう少し具体的に考えさせてください。',
+                  '確かに全部は無理そうですね……。ただ、なぜ外すのか、外した間はどう回すのか、いつ見直すのかが見えていないので、もう少し具体的に考えさせてください。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：絞る方向は合っていますが、何を残して何を外すかの代案がなく、相手に宿題を返しただけになりました。「根拠リンク付き回答は残し、自動実行は後回し」と具体案を添えるとベストです。',
+                  '惜しい点：絞る方向は合っていますが、理由・代替運用・再検討条件がなく、「外しませんか？」だけになりました。相手に宿題を返しただけです。「根拠リンク付き回答は残し、自動実行は後回し。当面は手作業で、承認が済んだらフェーズ2で再検討」と具体案を添えるとベストです。',
               },
               {
                 id: 'c0_t6_c00_scope_check_bad',
@@ -816,7 +938,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -13,
                 coachingFeedback:
-                  'NGの理由：期限を守るために、必要な承認プロセスを飛ばす提案になっています。機密に関わる権限は、削って間に合わせるのではなく、範囲を絞って正規の手順で進めるのが鉄則です。',
+                  'NGの理由：期限を守るために、必要な承認プロセスを飛ばす提案になっています。根拠も示さず進め方を一方的に決めるのではなく、機密に関わる権限は、範囲を絞って正規の手順で進めるのが鉄則です。',
               },
             ],
           },
@@ -825,16 +947,16 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '権限分離と承認で2週間かかるなら、初回は参照専用の根拠リンク付き回答に絞り、自動実行は次のフェーズに回す方向でいかがでしょうか？',
               dialogue:
-                'なるほど、その線引きなら現実的ですね！ 分離の2週間を使いつつ、初回は根拠リンク付き回答（参照専用）に絞れば、来月の入社にも間に合いそうです。自動実行はフェーズ2に回しましょう！',
+                'なるほど、その線引きなら現実的ですね！ 分離の2週間を使いつつ、初回は根拠リンク付き回答（参照専用）に絞れば、来月の入社にも間に合いそうです。発行や承認は当面手作業で、分離と承認が済んで安定したらフェーズ2で自動実行を再検討しましょう！',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '2週間の壁を線引きで突破！',
               coachingFeedback:
-                '見事な切り返し！フォルダの話が終わった後に現れた「2週間かかる」という別の壁に、同じ確認を重ねず、問い合わせ実態（P-01）を根拠にした「自動化範囲の線引き確認」を当てて、初回MVPのスコープ（P-03）を確定できました。',
+                '見事な切り返し！フォルダの話が終わった後に現れた「2週間かかる」という別の壁に、同じ確認を重ねず、問い合わせ実態（P-01）を根拠にした「初回の自動化範囲を線引き」を当てて、初回MVPのスコープ（P-03）を確定できました。',
             },
-            card_budget_deadline: {
+            card_conditions: {
               playerQuestion:
                 '分離に2週間かかると、来月の入社までの残り期間や予算にどれくらい響きそうですか？',
               dialogue:
@@ -844,9 +966,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！分離で時間と予算が圧迫される状況は見えてきました。さらに確定させるには、問い合わせ実態を根拠に「自動化範囲の線引き確認」で、初回に何を残すかを決めよう！',
+                '筋の良い確認です！分離で時間と予算が圧迫される状況は見えてきました。さらに確定させるには、問い合わせ実態を根拠に「初回の自動化範囲を線引き」で、初回に何を残すかを決めよう！',
             },
-            card_concrete: {
+            card_volume: {
               playerQuestion:
                 '分離に2週間かかるとのことですが、その作業は何件のファイルが対象で、何がいちばん時間を取りそうですか？',
               dialogue:
@@ -857,6 +979,17 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               coachingFeedback:
                 '事実確認としては悪くありません。ただ、ボトルネックが承認と権限設定だとわかった今は、2週間をどう吸収するか、初回に何を残すかを決める段階です。',
+            },
+            card_details: {
+              playerQuestion:
+                '権限分離と承認に2週間かかるとのことですが、具体的にどんな手順で進めるのか、教えていただけますか？',
+              dialogue:
+                'まず人事部の中村さんに対象ファイルを確認してもらって、承認をもらってから、公開用フォルダに分けてアクセス権限を設定します。この承認待ちがいちばん読めないんです。',
+              expression: 'neutral',
+              trustDelta: 2,
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然な確認です！分離の手順と、承認待ちが読めないという不安は分かりました。次は、2週間を前提に初回に何を残すかを、根拠をもとに「初回の自動化範囲を線引き」で決める段階です。',
             },
             c00_folder_check: {
               playerQuestion:
@@ -869,7 +1002,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 'ズレた原因：フォルダの中身はもう確認済みで、新しい情報は出ません。同じカードを重ねるのではなく、次の壁（2週間という制約）に合ったカードで、初回に何を残すかを考えよう！',
             },
-            card_summarize: {
+            card_align: {
               playerQuestion:
                 'ここまでの内容を整理して、分離を前提に進める形で合意してよろしいでしょうか？',
               dialogue:
@@ -880,7 +1013,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 'ズレた原因：「整理・合意形成」は、論点が出そろってから使う締めの一手です。2週間をどう吸収するか、初回に何を残すかがまだ決まっていない段階でまとめると、早計に聞こえます。先に範囲や期限を詰めよう！',
             },
-            card_why_now: {
+            card_goal: {
               playerQuestion:
                 '分離を急ぐ背景や目的を、もう一度確認させてください。',
               dialogue:
@@ -899,7 +1032,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：2週間という制約に対して、範囲や期限を決める場面です。「自動化範囲の線引き確認」や「予算と期限は？」で、初回に何を残すかを確認しよう！',
+                'ズレた原因：2週間という制約に対して、範囲や期限を決める場面です。「初回の自動化範囲を線引き」や「予算・期限・承認を聞く」で、初回に何を残すかを確認しよう！',
             },
           },
           chainReactions: {
@@ -929,7 +1062,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
   ],
   globalCardActions: [
     {
-      cardId: 'card_summarize',
+      cardId: 'card_align',
       oncePerStage: true,
       reaction: {
         playerQuestion:

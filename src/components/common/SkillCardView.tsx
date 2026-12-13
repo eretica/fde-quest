@@ -177,6 +177,29 @@ const ICON_REGISTRY: Record<string, LucideIcon> = {
   Zap,
 };
 
+/** カード表面のシチュエーションタグ（「どんな場面で使うか」。発言側には出さない） */
+const SituationTagRow: React.FC<{ tags?: string[]; className?: string }> = ({
+  tags,
+  className = '',
+}) => {
+  if (!tags || tags.length === 0) return null;
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-1 ${className}`}
+      aria-label="シチュエーションタグ"
+    >
+      {tags.map((tag) => (
+        <span
+          key={tag}
+          className="inline-flex items-center rounded-md border border-ink/30 bg-board-bg px-1.5 py-0.5 text-[11px] font-bold text-ink-muted leading-none"
+        >
+          {tag}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 export function resolveCardIcon(iconName: string, category: CardCategory): LucideIcon {
   const exact = ICON_REGISTRY[iconName];
   if (exact) {
@@ -268,6 +291,8 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
           <p className="text-xs font-bold text-ink leading-snug break-words">
             <GlossaryText text={previewText} interactive={false} />
           </p>
+
+          <SituationTagRow tags={card.situationTags} />
 
           <div className="flex items-center gap-1 flex-wrap">
             {selected && (
@@ -389,6 +414,8 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
           <p className="text-xs md:text-[13px] font-bold text-ink leading-snug line-clamp-3">
             <GlossaryText text={previewText} interactive={false} />
           </p>
+
+          <SituationTagRow tags={card.situationTags} />
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {selected ? (
@@ -556,6 +583,8 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
           >
             {compact ? card.shortName || card.name : card.name}
           </h4>
+
+          <SituationTagRow tags={card.situationTags} className="mt-1" />
 
           {/* 何を確認するか（actionPreview） */}
           {card.actionPreview && (

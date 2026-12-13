@@ -12,6 +12,8 @@ import {
   SCENARIOS_BY_ID,
   SKILL_CARDS,
   SKILL_CARDS_BY_ID,
+  SUMMARIZE_CARD_IDS,
+  getScenarioDeckCapacity,
   getUnlockedScenarioCards,
 } from '@/data';
 import { buildBalancedDeckFromCards, getLevelInfo } from '@/engine';
@@ -90,10 +92,13 @@ function createSafeStorage(): StateStorage {
 function buildBalancedStageDeck(
   scenario: CaseScenario,
   level: number,
-  deckCapacity: number
+  baseDeckCapacity: number
 ): string[] {
   const unlockedForScenario = getUnlockedScenarioCards(scenario, level);
-  return buildBalancedDeckFromCards(unlockedForScenario, deckCapacity);
+  return buildBalancedDeckFromCards(
+    unlockedForScenario,
+    getScenarioDeckCapacity(scenario, baseDeckCapacity)
+  );
 }
 
 export type DeckPreset = 'balanced' | 'tech_data' | 'org_field';
@@ -115,9 +120,10 @@ const PRESET_CATEGORIES: Record<
 function buildPresetDeck(
   scenario: CaseScenario,
   level: number,
-  deckCapacity: number,
+  baseDeckCapacity: number,
   preset: Exclude<DeckPreset, 'balanced'>
 ): string[] {
+  const deckCapacity = getScenarioDeckCapacity(scenario, baseDeckCapacity);
   const available = getUnlockedScenarioCards(scenario, level);
   if (available.length <= deckCapacity) return available.map((c) => c.id);
 
@@ -157,7 +163,7 @@ function buildPresetDeck(
   for (const card of ranked) {
     if (selected.length >= Math.min(2, deckCapacity)) break;
     if (
-      card.id !== 'card_summarize' &&
+      !SUMMARIZE_CARD_IDS.includes(card.id) &&
       openingEffective.includes(card.id) &&
       !card.condition?.minTrust &&
       !card.condition?.minUnlockedPanels
@@ -234,10 +240,11 @@ function sanitizeStageDeck(
   scenarioId: string,
   rawDeck: string[] | undefined,
   level: number,
-  deckCapacity: number
+  baseDeckCapacity: number
 ): string[] {
   const scenario = SCENARIOS_BY_ID[scenarioId];
   if (!scenario) return [];
+  const deckCapacity = getScenarioDeckCapacity(scenario, baseDeckCapacity);
 
   const unlockedCards = getUnlockedScenarioCards(scenario, level);
   const allowedIds = new Set(unlockedCards.map((c) => c.id));
@@ -254,7 +261,9 @@ function sanitizeStageDeck(
     }
   }
 
-  return deduped.length > 0
+  // 参照できなくなったカード（共通カード体系の差し替え等）が混ざる旧セーブは編成し直す
+  const droppedAny = rawDeck.some((id) => !allowedIds.has(id));
+  return deduped.length > 0 && !droppedAny
     ? deduped
     : buildBalancedDeckFromCards(unlockedCards, deckCapacity);
 }
@@ -296,7 +305,8 @@ export const useProgressStore = create<ProgressStore>()(
         const scenario = SCENARIOS_BY_ID[scenarioId];
         if (!scenario) return;
 
-        const { level, deckCapacity, stageDecks } = get();
+        const { level, deckCapacity: baseDeckCapacity, stageDecks } = get();
+        const deckCapacity = getScenarioDeckCapacity(scenario, baseDeckCapacity);
         const allowedIds = new Set(
           getUnlockedScenarioCards(scenario, level).map((c) => c.id)
         );
@@ -319,7 +329,8 @@ export const useProgressStore = create<ProgressStore>()(
         const scenario = SCENARIOS_BY_ID[scenarioId];
         if (!scenario) return;
 
-        const { level, deckCapacity, stageDecks } = get();
+        const { level, deckCapacity: baseDeckCapacity, stageDecks } = get();
+        const deckCapacity = getScenarioDeckCapacity(scenario, baseDeckCapacity);
         const allowedIds = new Set(
           getUnlockedScenarioCards(scenario, level).map((c) => c.id)
         );
@@ -328,7 +339,7 @@ export const useProgressStore = create<ProgressStore>()(
         const currentDeck =
           stageDecks[scenarioId] !== undefined
             ? stageDecks[scenarioId].filter((id) => allowedIds.has(id))
-            : buildBalancedStageDeck(scenario, level, deckCapacity);
+            : buildBalancedStageDeck(scenario, level, baseDeckCapacity);
 
         const nextDeck = currentDeck.includes(cardId)
           ? currentDeck.filter((id) => id !== cardId)
@@ -542,9 +553,10 @@ export const useProgressStore = create<ProgressStore>()(
         const validUnlocked = persistedState.unlockedCardIds.filter((id) =>
           Boolean(SKILL_CARDS_BY_ID[id])
         );
+        // Lv1 初期解放カード（新規追加の共通カードを含む）は既存セーブにも必ず付与する
         const unlockedCardIds =
           validUnlocked.length > 0
-            ? validUnlocked
+            ? [...new Set([...validUnlocked, ...INITIAL_UNLOCKED_CARD_IDS])]
             : [...INITIAL_UNLOCKED_CARD_IDS];
         const unlockedSet = new Set(unlockedCardIds);
 

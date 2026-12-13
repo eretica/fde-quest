@@ -94,3 +94,15 @@ export function getUnlockedScenarioCards(
     (card) => card.unlockLevel <= playerLevel
   );
 }
+
+/**
+ * 案件ごとの実効デッキ枠。初期手札が Lv別 deckCapacity を超える案件（minDeckCapacity 指定あり）は
+ * その最低枠まで持ち込める。
+ */
+export function getScenarioDeckCapacity(
+  scenarioOrId: CaseScenario | string,
+  baseCapacity: number
+): number {
+  const scenario = resolveScenario(scenarioOrId);
+  return Math.max(baseCapacity, scenario?.minDeckCapacity ?? 0);
+}

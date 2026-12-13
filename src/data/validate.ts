@@ -46,6 +46,7 @@ const skillCardSchema = z.object({
   canUseWithoutTarget: z.boolean().optional(),
   defaultTrustDelta: z.number().optional(),
   comboGroup: z.string().optional(),
+  situationTags: z.array(z.string().min(1)).max(4).optional(),
   passiveBonus: z
     .enum(['highlight_ambiguous', 'trust_shield', 'combo_refund'])
     .optional(),
@@ -197,6 +198,7 @@ const scenarioSchema = z.object({
     )
     .min(1),
   commonCardIds: z.array(z.string().min(1)).min(1),
+  minDeckCapacity: z.number().int().positive().optional(),
   caseCards: z.array(skillCardSchema).min(1),
   maxAp: z.number().int().positive(),
   initialTrust: z.number().int().positive(),

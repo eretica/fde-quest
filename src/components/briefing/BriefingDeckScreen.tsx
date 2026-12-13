@@ -22,6 +22,7 @@ import {
 import {
   getScenarioCards,
   getScenarioCardsById,
+  getScenarioDeckCapacity,
   getUnlockedScenarioCards,
   SCENARIOS_BY_ID,
 } from '@/data';
@@ -103,7 +104,7 @@ export function BriefingDeckScreen() {
 
   const {
     level,
-    deckCapacity,
+    deckCapacity: baseDeckCapacity,
     stageDecks,
     getStageDeck,
     toggleStageDeckCard,
@@ -111,6 +112,9 @@ export function BriefingDeckScreen() {
   } = useProgressStore();
 
   const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+  const deckCapacity = scenario
+    ? getScenarioDeckCapacity(scenario, baseDeckCapacity)
+    : baseDeckCapacity;
 
   const allScenarioCards = useMemo(
     () => (scenario ? getScenarioCards(scenario) : []),

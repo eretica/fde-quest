@@ -1,11 +1,20 @@
 import type { SkillCard } from '@/types';
 import { SCENARIOS } from './cases';
-import { COMMON_CARDS } from './commonCards';
+import { ALL_COMMON_CARDS } from './commonCards';
 import { GLOSSARY_ENTRIES } from './glossary';
 import { LEVEL_RULES } from './levels';
 import { validateGameData, type DataValidationResult } from './validate';
 
-export { COMMON_CARDS, COMMON_CARDS_BY_ID, COMMON_CARD_IDS } from './commonCards';
+export {
+  ALL_COMMON_CARDS,
+  COMMON_CARDS,
+  COMMON_CARDS_BY_ID,
+  COMMON_CARDS_V2,
+  COMMON_CARD_IDS,
+  COMMON_CARD_IDS_V2,
+  SUMMARIZE_CARD_IDS,
+  VOLUME_CARD_IDS,
+} from './commonCards';
 export { GLOSSARY_ENTRIES } from './glossary';
 export { LEVEL_RULES } from './levels';
 export {
@@ -23,6 +32,7 @@ export {
   SCENARIOS_BY_ID,
   getScenarioCards,
   getScenarioCardsById,
+  getScenarioDeckCapacity,
   getUnlockedScenarioCards,
 } from './cases';
 export {
@@ -34,7 +44,7 @@ export { validateGameData, type DataValidationResult } from './validate';
 
 /** 全カード一覧（共通基礎カード + 全案件の特化カード） */
 export const SKILL_CARDS: SkillCard[] = [
-  ...COMMON_CARDS,
+  ...ALL_COMMON_CARDS,
   ...SCENARIOS.flatMap((scenario) => scenario.caseCards),
 ];
 
@@ -49,7 +59,7 @@ export const INITIAL_UNLOCKED_CARD_IDS: string[] = SKILL_CARDS.filter(
 export function validateAllData(): DataValidationResult {
   return validateGameData({
     cards: SKILL_CARDS,
-    commonCards: COMMON_CARDS,
+    commonCards: ALL_COMMON_CARDS,
     levelRules: LEVEL_RULES,
     scenarios: SCENARIOS,
     glossaryEntries: GLOSSARY_ENTRIES,
