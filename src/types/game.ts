@@ -13,6 +13,8 @@ export type GamePhase =
   | 'briefing'
   | 'hearing'
   | 'proposal'
+  | 'nemawashi'
+  | 'executive_boss'
   | 'objection'
   | 'result'
   | 'live_meeting';

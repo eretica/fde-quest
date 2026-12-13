@@ -132,3 +132,48 @@ describe('useGameStore: 手札常時オープン・ひらめき・聞き方3択�
     expect(useGameStore.getState().result?.abortedReason).toBe('trust_depleted');
   });
 });
+
+describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawashi あり案件のみ）', () => {
+  it('case01 は proceedToProposal で nemawashi → executive_boss → 3問完了でサマリー＆進捗反映', () => {
+    startCase01();
+    useGameStore.getState().proceedToProposal();
+    let state = useGameStore.getState();
+    expect(state.phase).toBe('nemawashi');
+    expect(state.nemawashi).not.toBeNull();
+
+    state.proceedToExecutiveBoss();
+    expect(useGameStore.getState().phase).toBe('executive_boss');
+
+    const config = SCENARIOS_BY_ID[SCENARIO_ID]!.nemawashi!;
+    const expBefore = useProgressStore.getState().exp;
+    for (const q of config.executiveQuestions) {
+      const res = useGameStore.getState().submitExecutiveAnswer(q.id, q.policies[0]!.id, []);
+      expect(res).not.toBeNull();
+    }
+    state = useGameStore.getState();
+    expect(state.nemawashiSummary).not.toBeNull();
+    expect(state.result?.scenarioId).toBe(SCENARIO_ID);
+    expect(useProgressStore.getState().exp).toBeGreaterThan(expBefore);
+    // 回答済み質問への再送は無視される
+    const q1 = config.executiveQuestions[0]!;
+    expect(useGameStore.getState().submitExecutiveAnswer(q1.id, q1.policies[0]!.id, [])).toBeNull();
+
+    state.returnToTitle();
+    expect(useGameStore.getState().nemawashi).toBeNull();
+    expect(useGameStore.getState().nemawashiSummary).toBeNull();
+  });
+
+  it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {
+    useProgressStore.getState().resetProgress();
+    const id = 'case00_tutorial';
+    const game = useGameStore.getState();
+    game.returnToTitle();
+    game.selectScenario(id);
+    useGameStore.getState().startHearing(useProgressStore.getState().getStageDeck(id));
+    useGameStore.getState().proceedToProposal();
+    const state = useGameStore.getState();
+    expect(SCENARIOS_BY_ID[id]!.nemawashi).toBeUndefined();
+    expect(state.phase).toBe('proposal');
+    expect(state.nemawashi).toBeNull();
+  });
+});

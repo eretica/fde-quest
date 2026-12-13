@@ -12,6 +12,8 @@ import { HearingScreen } from '@/components/hearing/HearingScreen';
 import { LiveMeetingScreen } from '@/components/live/LiveMeetingScreen';
 import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen';
 import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
+import { NemawashiScreen } from '@/components/nemawashi/NemawashiScreen';
+import { ExecutiveBossScreen } from '@/components/nemawashi/ExecutiveBossScreen';
 import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
 import { ResultScreen } from '@/components/result/ResultScreen';
 import { SoundRoomScreen } from '@/components/sound/SoundRoomScreen';
@@ -237,6 +239,7 @@ export default function App() {
     (phase === 'briefing' ||
       phase === 'hearing' ||
       phase === 'proposal' ||
+      phase === 'nemawashi' ||
       phase === 'live_meeting');
 
   const renderPhaseScreen = () => {
@@ -253,6 +256,10 @@ export default function App() {
         );
       case 'proposal':
         return <ProposalBuilderScreen />;
+      case 'nemawashi':
+        return <NemawashiScreen />;
+      case 'executive_boss':
+        return <ExecutiveBossScreen />;
       case 'objection':
         return <ObjectionBattleScreen />;
       case 'result':

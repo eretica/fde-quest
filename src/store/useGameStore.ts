@@ -10,17 +10,29 @@ import {
   aiHearingEngine,
   applyHearingOutcome,
   cardHearingEngine,
+  answerExecutiveQuestion,
+  buildNemawashiFinalSummary,
   createInitialHearingState,
+  createInitialNemawashiState,
   evaluateFinalResult,
   evaluateObjection,
   evaluateProposal,
+  getLevelInfo,
+  recoverPanelInNemawashi,
   resolveInterruptChoice as resolveInterruptChoiceInEngine,
+  visitStakeholder,
 } from '@/engine';
 import type {
+  EvaluationResult,
+  ExecutiveAnswerResult,
   GameSessionState,
   HearingInput,
   HearingTurnOutcome,
   InterruptResult,
+  NemawashiActionResult,
+  NemawashiFinalSummary,
+  NemawashiRank,
+  NemawashiSessionState,
   ObjectionTurnResult,
   ProposalPlacement,
   ProposalSlotId,
@@ -29,7 +41,20 @@ import { useProgressStore } from './useProgressStore';
 
 const DEFAULT_LIVE_MEETING_ID = 'meeting00_hr_onboarding';
 
-const INITIAL_SESSION_STATE: GameSessionState = {
+const NEMAWASHI_RANK_EXP_MULTIPLIER: Record<NemawashiRank, number> = {
+  S: 1.4,
+  A: 1.15,
+  B: 1.0,
+  C: 0.75,
+  F: 0.55,
+};
+
+const INITIAL_SESSION_STATE: GameSessionState & {
+  nemawashi: NemawashiSessionState | null;
+  nemawashiSummary: NemawashiFinalSummary | null;
+} = {
+  nemawashi: null,
+  nemawashiSummary: null,
   phase: 'title',
   selectedScenarioId: null,
   selectedLiveMeetingId: null,
@@ -45,6 +70,9 @@ export interface GameStoreState extends GameSessionState {
   lastOutcome: HearingTurnOutcome | null;
   isResolvingTurn: boolean;
   hearingAdapterMode: 'card' | 'ai_voice';
+  /** 根回し＆社長ボス戦のセッション（scenario.nemawashi がある案件のみ） */
+  nemawashi: NemawashiSessionState | null;
+  nemawashiSummary: NemawashiFinalSummary | null;
 }
 
 export interface GameStoreActions {
@@ -69,6 +97,18 @@ export interface GameStoreActions {
   /** 突発ムチャぶり割り込みへの回答（信頼0なら打ち切り） */
   resolveInterruptChoice: (choiceId: string) => InterruptResult | null;
   proceedToProposal: () => void;
+  visitNemawashiStakeholder: (
+    stakeholderId: string,
+    approachId: string,
+    selectedPanelIds: string[]
+  ) => NemawashiActionResult | null;
+  recoverNemawashiPanel: (stakeholderId: string) => NemawashiActionResult | null;
+  proceedToExecutiveBoss: () => void;
+  submitExecutiveAnswer: (
+    questionId: string,
+    policyId: string,
+    selectedEvidenceIds: string[]
+  ) => ExecutiveAnswerResult | null;
   setProposalSlot: (slotId: ProposalSlotId, optionId: string | null) => void;
   submitProposal: () => void;
   submitObjection: (selectedPanelIds: string[]) => ObjectionTurnResult | null;
@@ -140,6 +180,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       objectionIndex: 0,
       objectionResults: [],
       result: null,
+      nemawashi: null,
+      nemawashiSummary: null,
       lastOutcome: null,
       isResolvingTurn: false,
     });
@@ -164,6 +206,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       objectionIndex: 0,
       objectionResults: [],
       result: null,
+      nemawashi: null,
+      nemawashiSummary: null,
       lastOutcome: null,
       isResolvingTurn: false,
     });
@@ -288,10 +332,135 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   proceedToProposal: () => {
     const { hearing } = get();
     if (!hearing) return;
+    const { selectedScenarioId } = get();
+    const scenario = selectedScenarioId
+      ? SCENARIOS_BY_ID[selectedScenarioId]
+      : undefined;
+    if (scenario?.nemawashi) {
+      set({
+        phase: 'nemawashi',
+        nemawashi: createInitialNemawashiState(scenario, hearing.panelStates),
+        nemawashiSummary: null,
+        lastOutcome: null,
+      });
+      return;
+    }
     set({
       phase: 'proposal',
       lastOutcome: null,
     });
+  },
+
+  visitNemawashiStakeholder: (stakeholderId, approachId, selectedPanelIds) => {
+    const { selectedScenarioId, nemawashi } = get();
+    if (!selectedScenarioId || !nemawashi) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario?.nemawashi) return null;
+    const action = visitStakeholder(
+      nemawashi,
+      stakeholderId,
+      approachId,
+      selectedPanelIds,
+      scenario
+    );
+    set({ nemawashi: action.state });
+    return action;
+  },
+
+  recoverNemawashiPanel: (stakeholderId) => {
+    const { selectedScenarioId, nemawashi } = get();
+    if (!selectedScenarioId || !nemawashi) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario?.nemawashi) return null;
+    const action = recoverPanelInNemawashi(nemawashi, stakeholderId, scenario);
+    set({ nemawashi: action.state });
+    return action;
+  },
+
+  proceedToExecutiveBoss: () => {
+    if (!get().nemawashi) return;
+    set({ phase: 'executive_boss' });
+  },
+
+  submitExecutiveAnswer: (questionId, policyId, selectedEvidenceIds) => {
+    const { selectedScenarioId, nemawashi, hearing } = get();
+    if (!selectedScenarioId || !nemawashi || !hearing) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const config = scenario?.nemawashi;
+    if (!scenario || !config) return null;
+    if (nemawashi.executiveResults.some((r) => r.questionId === questionId)) {
+      return null;
+    }
+
+    const output = answerExecutiveQuestion(
+      nemawashi,
+      questionId,
+      policyId,
+      selectedEvidenceIds,
+      scenario
+    );
+
+    if (output.state.executiveResults.length < config.executiveQuestions.length) {
+      set({ nemawashi: output.state });
+      return output.result;
+    }
+
+    // 3問完了 → 最終サマリー＆進捗反映（EvaluationResult 互換）
+    const summary = buildNemawashiFinalSummary(output.state, scenario, hearing);
+    const progress = useProgressStore.getState();
+    const prevLevelInfo = getLevelInfo(progress.exp, LEVEL_RULES);
+    const multiplier = NEMAWASHI_RANK_EXP_MULTIPLIER[summary.rank];
+    const expGained = Math.max(
+      1,
+      Math.round(scenario.baseExpReward * 0.45),
+      Math.round(scenario.baseExpReward * multiplier)
+    );
+    const newLevelInfo = getLevelInfo(progress.exp + expGained, LEVEL_RULES);
+    const owned = new Set(progress.unlockedCardIds);
+    const newlyUnlockedCardIds = getScenarioCards(scenario)
+      .filter((c) => c.unlockLevel <= newLevelInfo.level && !owned.has(c.id))
+      .map((c) => c.id);
+    const unlockedPanelIds = scenario.panels
+      .filter((p) => output.state.panelStates[p.id] === 'unlocked')
+      .map((p) => p.id);
+    const discovery = Math.round(
+      (unlockedPanelIds.length / Math.max(scenario.panels.length, 1)) * 100
+    );
+    const evalResult: EvaluationResult = {
+      scenarioId: scenario.id,
+      rank: summary.rank,
+      totalScore: summary.score,
+      cleared: summary.rank !== 'F',
+      axes: {
+        discovery,
+        landmineAvoidance: Math.round(
+          (summary.alliedCount / Math.max(config.stakeholders.length, 1)) * 100
+        ),
+        proposalQuality: summary.score,
+        persuasion: Math.round(
+          output.state.executiveResults.reduce((sum, r) => sum + r.score, 0) /
+            Math.max(config.executiveQuestions.length, 1)
+        ),
+      },
+      unlockedPanelIds,
+      missedLandmineIds: [],
+      triggeredBurnouts: [],
+      proposalEvaluation: evaluateProposal(scenario, {}, output.state.panelStates),
+      objectionResults: [],
+      expGained,
+      previousLevel: prevLevelInfo.level,
+      newLevel: newLevelInfo.level,
+      newlyUnlockedCardIds,
+      previousDeckCapacity: prevLevelInfo.currentRule.deckCapacity,
+      newDeckCapacity: newLevelInfo.currentRule.deckCapacity,
+    };
+    progress.applyEvaluationResult(evalResult);
+    set({
+      nemawashi: output.state,
+      nemawashiSummary: summary,
+      result: evalResult,
+    });
+    return output.result;
   },
 
   setProposalSlot: (slotId, optionId) => {
