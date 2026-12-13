@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDEクエスト — 誰から味方にする？ 決裁者攻略バトル（モック）</title>
+<style>
+:root{
+  --ink:#1b1b1b; --paper:#fffdf5; --yellow:#ffe45e; --green:#6fd08c; --red:#ff7a6b; --blue:#8ecbff; --pink:#ffb3d1; --orange:#ffb35c;
+  --sans:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+  --hand:"Yomogi","Klee One","Hiragino Maru Gothic ProN","Comic Sans MS",var(--sans);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:var(--sans);color:var(--ink);overflow:hidden;
+  background:
+    radial-gradient(circle at 1px 1px,rgba(0,0,0,.09) 1px,transparent 1.4px) 0 0/22px 22px,
+    #fbf6e8;
+}
+button{font-family:inherit;color:inherit;cursor:pointer}
+#app{height:100dvh;display:grid;grid-template-rows:46px minmax(0,1.25fr) minmax(0,1fr) auto;gap:8px;padding:8px 12px 10px}
+
+/* ===== top bar ===== */
+.bar{display:flex;align-items:center;gap:12px;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:0 10px;box-shadow:3px 3px 0 var(--ink);min-width:0}
+.bar .title{font-weight:900;font-size:15px;white-space:nowrap}
+.bar .title b{background:var(--yellow);border:2px solid var(--ink);border-radius:8px;padding:1px 8px;margin-left:4px}
+.bar .promises{flex:1;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;justify-content:center}
+.bar .promises .lbl{font-size:11px;font-weight:800;white-space:nowrap}
+.bar .none{font-size:12px;color:#777}
+.pnote{font-family:var(--hand);font-size:12px;font-weight:700;background:var(--yellow);border:2px solid var(--ink);padding:1px 7px;border-radius:3px;white-space:nowrap;transform:rotate(-1.2deg);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.pnote:nth-child(odd){background:var(--pink);transform:rotate(1.2deg)}
+.toggle{border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:800;font-size:12px;padding:4px 12px;box-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.toggle:hover{background:var(--yellow)}
+.toggle:active{transform:translate(2px,2px);box-shadow:none}
+.toggle.leak{background:var(--orange)}
+
+/* ===== stakeholders ===== */
+.people{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:0}
+.card{position:relative;min-height:0;display:flex;flex-direction:column;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:8px 12px 8px;box-shadow:4px 4px 0 var(--ink);text-align:left;transition:transform .12s,background .15s}
+.card:hover:not(:disabled){transform:translate(-1px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.card.sel{background:var(--yellow)}
+.card.ally{border-color:#1a7f3c;box-shadow:4px 4px 0 #1a7f3c}
+.card.ally:not(.sel){background:#e6f9ea}
+.card.survey:not(.sel){background:#fff3cf}
+.card:disabled{cursor:default}
+.card .head{display:flex;align-items:center;gap:10px}
+.card .face{font-size:38px;line-height:1;transition:transform .3s}
+.card.ally .face{animation:hop .6s}
+.card .name{font-weight:900;font-size:16px}
+.card .mood{display:inline-block;font-size:11px;font-weight:800;border:2px solid var(--ink);border-radius:999px;padding:0 8px;background:#fff;margin-top:2px}
+.card.ally .mood{background:var(--green)}
+.card.survey .mood{background:var(--yellow)}
+.badge{position:absolute;top:-10px;right:10px;font-size:12px;font-weight:900;border:3px solid var(--ink);border-radius:999px;padding:1px 10px;background:var(--green);transform:rotate(3deg);animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.badge.sv{background:var(--yellow)}
+.say{flex:1;min-height:0;margin-top:8px;display:flex;align-items:center;font-size:14px;font-weight:700;line-height:1.45;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:6px 10px;position:relative;overflow:hidden}
+.say::before{content:"";position:absolute;left:22px;top:-9px;width:14px;height:14px;background:#fff;border-left:2px solid var(--ink);border-top:2px solid var(--ink);transform:rotate(45deg)}
+.card.hit .say{animation:shake .4s}
+.card.bounce .say{animation:shake .4s;background:#ffe9e5}
+.support{position:absolute;left:8px;right:8px;top:-16px;z-index:5;background:var(--yellow);border:3px solid var(--ink);border-radius:14px;padding:5px 10px;font-size:13px;font-weight:900;box-shadow:3px 3px 0 var(--ink);animation:fly .45s cubic-bezier(.3,1.5,.5,1)}
+.support::after{content:"";position:absolute;left:30px;bottom:-11px;width:16px;height:16px;background:var(--yellow);border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
+.support small{display:block;font-size:10px;opacity:.7}
+
+/* ===== action panel ===== */
+.panel{min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.box{min-height:0;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:8px 12px;box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column}
+.box h3{margin:0 0 6px;font-size:13px;font-weight:900}
+.box h3 span{font-weight:700;color:#666;font-size:11px;margin-left:6px}
+.hint{margin:auto;font-size:15px;font-weight:900;color:#555}
+.pols{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.pol{flex:1;min-height:0;text-align:left;font-size:13.5px;font-weight:800;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:4px 12px;box-shadow:2px 2px 0 var(--ink);transition:.1s}
+.pol:hover{background:#fff6c4}
+.pol.on{background:var(--blue);transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.pol.on::before{content:"✔ "}
+.slots{display:flex;gap:8px;flex:1;min-height:0}
+.slot{flex:1;border:3px dashed #888;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--hand);font-size:13px;font-weight:700;padding:4px;color:#888;background:rgba(255,255,255,.6);cursor:pointer}
+.slot.full{border:3px solid var(--ink);color:var(--ink);background:var(--yellow);transform:rotate(-1deg)}
+.slot.full:nth-child(2){background:var(--pink);transform:rotate(1deg)}
+.speak{margin-top:8px;border:3px solid var(--ink);border-radius:14px;background:var(--orange);font-size:18px;font-weight:900;padding:8px;box-shadow:4px 4px 0 var(--ink);transition:.1s}
+.speak:hover:not(:disabled){background:#ffc27f;transform:translate(-1px,-1px)}
+.speak:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.speak:disabled{background:#ddd;color:#888;box-shadow:2px 2px 0 #999;border-color:#888;cursor:not-allowed}
+
+/* ===== facts ===== */
+.facts{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:4px 2px 2px}
+.fact{position:relative;min-height:62px;font-family:var(--hand);font-size:13.5px;font-weight:800;line-height:1.35;text-align:center;border:2px solid var(--ink);border-radius:3px;padding:8px 8px 6px;box-shadow:3px 4px 0 rgba(0,0,0,.35);background:var(--yellow);transition:.12s;display:flex;align-items:center;justify-content:center}
+.fact:nth-child(2n){background:var(--pink)}
+.fact:nth-child(3n){background:var(--blue)}
+.fact:nth-child(4n){background:#c9f0a8}
+.fact:nth-child(1){transform:rotate(-1.5deg)}
+.fact:nth-child(2){transform:rotate(1deg)}
+.fact:nth-child(3){transform:rotate(-.8deg)}
+.fact:nth-child(4){transform:rotate(1.4deg)}
+.fact:nth-child(5){transform:rotate(-1.1deg)}
+.fact:nth-child(6){transform:rotate(.9deg)}
+.fact::before{content:"";position:absolute;top:-7px;left:50%;width:34px;height:12px;margin-left:-17px;background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.25);transform:rotate(-2deg)}
+.fact:hover:not(.locked){transform:translateY(-4px) rotate(0)}
+.fact.picked{outline:4px solid var(--ink);outline-offset:1px;transform:translateY(-5px) rotate(0)}
+.fact.picked::after{content:"✔";position:absolute;top:-8px;right:-6px;background:var(--ink);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;line-height:20px;font-family:var(--sans)}
+.fact.locked{background:#d4d4d4 !important;color:#777;border-style:dashed;cursor:not-allowed;filter:grayscale(1)}
+.fact.nope{animation:shake .35s}
+
+/* ===== cut-in / result ===== */
+#cutin{position:fixed;left:0;right:0;top:36%;z-index:30;pointer-events:none;display:none;justify-content:center}
+#cutin.show{display:flex}
+#cutin span{font-size:clamp(34px,6vw,64px);font-weight:900;padding:6px 40px;border:5px solid var(--ink);background:var(--yellow);box-shadow:8px 8px 0 var(--ink);transform:skew(-8deg) rotate(-2deg);animation:cut .95s ease-out forwards}
+#cutin.bad span{background:#ffd1ca;font-size:clamp(24px,4vw,40px);animation:cutbad .9s ease-out forwards}
+#cutin.sv span{background:#cfe9ff}
+#result{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(30,25,10,.55)}
+#result.show{display:flex}
+.rcard{width:min(640px,92vw);max-height:92dvh;overflow:auto;background:var(--paper);border:4px solid var(--ink);border-radius:20px;padding:16px 22px;box-shadow:8px 8px 0 var(--ink);animation:pop .45s cubic-bezier(.3,1.5,.5,1)}
+.rcard h2{margin:0 0 6px;font-size:28px;padding:2px 14px;border:3px solid var(--ink);border-radius:12px;display:inline-block;transform:rotate(-1deg)}
+.rcard.ok h2{background:var(--green)}
+.rcard.mid h2{background:var(--yellow)}
+.rcard.ng h2{background:var(--red)}
+.rcard .sum{font-size:15px;font-weight:800;margin:8px 0}
+.rcard ul{margin:6px 0;padding-left:20px;font-size:13.5px;font-weight:700;line-height:1.7}
+.rcard .next{margin:8px 0;padding:8px 12px;background:#fff;border:2px dashed var(--ink);border-radius:10px;font-weight:900;font-size:14px}
+.retry{margin-top:8px;border:3px solid var(--ink);border-radius:14px;background:var(--orange);font-size:16px;font-weight:900;padding:8px 22px;box-shadow:4px 4px 0 var(--ink)}
+.retry:hover{background:#ffc27f}
+.rpromises{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px) scale(1.2)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes fly{0%{transform:translateY(24px) scale(.6);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes cut{0%{transform:translateX(-120%) skew(-8deg)}18%{transform:translateX(0) skew(-8deg) rotate(-2deg) scale(1.15)}30%{transform:skew(-8deg) rotate(-2deg) scale(1)}80%{opacity:1}100%{opacity:0;transform:skew(-8deg) rotate(-2deg) scale(1.1)}}
+@keyframes cutbad{0%{transform:scale(.6) skew(-8deg);opacity:0}15%{opacity:1;transform:scale(1.05) skew(-8deg)}30%{transform:translateX(-8px) skew(-8deg)}45%{transform:translateX(8px) skew(-8deg)}100%{opacity:0}}
+
+@media (max-width:900px),(max-height:620px){
+  body{overflow:auto}
+  #app{height:auto;min-height:100dvh;grid-template-rows:auto}
+  .people,.panel{grid-template-columns:1fr}
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .bar{flex-wrap:wrap;padding:6px 10px;height:auto}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="title">🏛️ 決裁会議 — 残り発言 <b id="left">3 / 3</b></div>
+    <div class="promises" id="promises"></div>
+    <button class="toggle" id="mode" type="button"></button>
+  </div>
+  <div class="people" id="people"></div>
+  <div class="panel">
+    <div class="box" id="policyBox"></div>
+    <div class="box" id="evBox"></div>
+  </div>
+  <div class="facts" id="facts"></div>
+</div>
+<div id="cutin"><span></span></div>
+<div id="result"></div>
+
+<script>
+/* ============================================================
+ * Core（DOM非依存）：決裁会議の判定ロジック
+ * ============================================================ */
+const FACTS = [
+  { id: 1, text: '検索と原価確認に週8時間' },
+  { id: 2, text: '回答の遅さで月5件失注' },
+  { id: 3, text: '古い資料は画像PDF・手書き中心' },
+  { id: 4, text: '予算300万円・期限5週間' },
+  { id: 5, text: '現場は新しい入力増を強く警戒' },
+  { id: 6, text: '金額計算は1桁ミスで赤字リスク' },
+];
+const LEAK_FACT = 3;
+
+const PEOPLE = {
+  boss: { name: '社長', icon: '🧑‍💼', moods: ['🤨', '様子見'], ally: ['✨', '承認！'], bad: '😕', sv: ['🙂', '調査なら…'],
+          concern: '対象を絞って検索を助けるだけ。それで投資する価値は？' },
+  it:   { name: '情シス', icon: '🧑‍💻', moods: ['😐', '警戒'], ally: ['✨', '協力！'], bad: '😟', sv: ['🙂', '調査なら…'],
+          concern: '過去10年分を5週間で整えるのは厳しいですよ' },
+  vet:  { name: '現場ベテラン', icon: '👷', moods: ['😠', '反発'], ally: ['✨', '味方！'], bad: '😤', sv: ['🙂', '様子見'],
+          concern: 'どうせ入力画面が増えて現場が回らなくなるだけだろ！' },
+};
+const ORDER = ['boss', 'it', 'vet'];
+
+const POLICIES = {
+  boss: [
+    { id: 'boss.auto',   text: '金額計算まで全自動化して工数を大幅削減する' },
+    { id: 'boss.search', text: '回答を遅らせている検索工程から改善し、当日回答率を測る' },
+    { id: 'boss.survey', text: 'まずはデータ調査フェーズから着手する' },
+  ],
+  it: [
+    { id: 'it.all10',   text: '過去10年分から代表案件をAIに読ませる' },
+    { id: 'it.recent2', text: '直近2年のExcelに絞って試行する' },
+    { id: 'it.survey',  text: 'まず実データの形式調査までを承認してもらう' },
+  ],
+  vet: [
+    { id: 'vet.excel',   text: '現行Excel入力のまま検索だけ支援する' },
+    { id: 'vet.newui',   text: '新しい入力画面に統一してデータ精度を上げる' },
+    { id: 'vet.hearing', text: 'まずは現場ヒアリングからやり直す' },
+  ],
+};
+
+const PROMISE_TEXT = {
+  'boss.search': '検索工程の改善＋当日回答率を測る',
+  'boss.survey': 'データ調査フェーズから着手',
+  'it.recent2':  '直近2年のExcelに絞って試行',
+  'it.survey':   '実データの形式調査を先にやる',
+  'vet.excel':   '現行Excel入力は変えない',
+};
+
+// 味方済みメンバーの援護射撃：SUPPORT[援護する人][説得される相手]
+const SUPPORT = {
+  vet:  { it: '古い案件は当面こっちで探すよ', boss: 'うちで使って時間測ります！' },
+  it:   { vet: '現行Excelのまま読めるよう、取り込みはうちで準備する', boss: '形式さえ分かれば5週間で組めます' },
+  boss: { it: '予算は私が持つ。無理のない範囲で進めてくれ', vet: '現場の入力が増えない前提で承認する' },
+};
+
+const has = (ev, id) => ev.indexOf(id) >= 0;
+
+/** 1回の発言を判定する。st: { allies:[who], promises:[policyId], mode } */
+function judge(who, pid, ev, st) {
+  const supporters = st.allies.filter(a => a !== who);
+  const hit = (line, extra) => Object.assign({ kind: 'ally', line, short: '', relaxed: false }, extra);
+  const miss = (line, short) => ({ kind: 'bounce', line, short: short || line });
+  const sv = (line) => ({ kind: 'survey', line, short: '' });
+
+  // key必須＋secondaryは援護があれば免除
+  const keyed = (keyOk, secOk, lines) => {
+    if (!keyOk) return miss(lines.noKey, lines.noKeyShort);
+    if (secOk) return hit(lines.ok);
+    if (supporters.length) return hit(lines.okSupported, { relaxed: true });
+    return miss(lines.noSec, lines.noSecShort);
+  };
+
+  if (who === 'boss') {
+    if (pid === 'boss.auto') {
+      if (has(st.promises, 'it.recent2')) return miss('さっき情シスと「直近2年に絞る」と握ったよな？ 全自動化は話が違わないか？', '「直近2年に絞る」と握った後に全自動化を提案し矛盾');
+      if (has(st.promises, 'vet.excel')) return miss('現場には「入力は変えない」と約束したんだろ？ 全自動化は運用が変わるぞ。矛盾してないか？', '「入力は変えない」の約束と全自動化が矛盾');
+      if (has(ev, 6)) return miss('1桁ミスで赤字になると分かってて、全自動にするのか？ 責任は誰が取る？', '全自動化は金額ミスのリスクと逆行');
+      return miss('「大幅削減」と言われても根拠が薄い。全自動で失敗したら誰が責任を取る？', '全自動化は根拠が薄く投資判断できない');
+    }
+    if (pid === 'boss.search') {
+      const secOk = has(ev, 1) || has(ev, 4);
+      if (!has(ev, 2) && (has(ev, 3) || has(ev, 5)) && !secOk) return miss('現場の事情は分かった。だが投資判断の材料が足りないな。', '現場事情だけで投資判断の材料（失注など）がなかった');
+      return keyed(has(ev, 2), secOk, {
+        ok: '失注が月5件、しかも原因は検索待ち…。なるほど、当日回答率を測るなら投資する価値はある。承認だ！',
+        okSupported: '失注の話は響いた。それに、現場も動くと言ってるなら決まりだ。承認する！',
+        noKey: '方針は悪くない。ただ、何の損失を減らす投資なのか数字が見えないな。',
+        noKeyShort: '「何の損失を減らすか」（失注など）の数字が示せなかった',
+        noSec: '失注は痛いな。だが費用対効果の裏付けがもう1つ欲しい。工数か予算の話は？',
+        noSecShort: '失注は伝わったが、工数や予算の裏付けがもう1つ足りなかった',
+      });
+    }
+    if (has(ev, 3) || has(ev, 4)) return sv('調査から、か。それなら小さく始められるな。まず調査着手は認めよう。');
+    return miss('調査の目的が見えない。なぜ今それをやる必要がある？', '調査の目的を裏付ける事実がなかった');
+  }
+
+  if (who === 'it') {
+    if (pid === 'it.all10') {
+      return miss(has(ev, 4) ? '予算300万・5週間で10年分？ その条件だと無理ですよ。画像PDFの文字起こしだけで終わります。'
+                             : '過去10年分を5週間で整えるのは厳しい、と言いましたよね？', '10年分は期限・予算に収まらず厳しいまま');
+    }
+    if (pid === 'it.recent2') {
+      const secOk = has(ev, 4);
+      if (!has(ev, 3) && (has(ev, 1) || has(ev, 2)) ) return miss('効果の話は分かりました。でもデータ側の事情が見えない。なぜ直近2年なんです？', '効果の話ばかりで「なぜ直近2年か」のデータ側の根拠がなかった');
+      return keyed(has(ev, 3), secOk, {
+        ok: '古い資料は画像PDFや手書き…なら直近2年のExcelに絞るのは筋が通ります。5週間なら現実的。協力します！',
+        okSupported: '古い資料が厳しいのは確かです。現場も協力してくれるなら…直近2年で進めましょう。協力します！',
+        noKey: 'なぜ直近2年なんです？ 古い資料に何があるか把握できていないなら、絞る根拠がありません。',
+        noKeyShort: '「なぜ直近2年に絞るか」（古い資料の実態）を示せなかった',
+        noSec: '絞る理由は分かりました。ただ予算と期限の枠に収まる見通しは？',
+        noSecShort: '絞る理由は伝わったが、予算・期限の枠に収まる見通しがなかった',
+      });
+    }
+    if (has(ev, 3) || has(ev, 4)) return sv('形式調査までなら…いいでしょう。実データを見てから判断しましょう。調査は着手します。');
+    return miss('調査だけと言われても、何を知りたいのか根拠が欲しいです。', '形式調査の目的を裏付ける事実がなかった');
+  }
+
+  // vet
+  if (has(ev, 2) && !has(ev, 5)) return miss('売上の話は分かった。で、俺たちの仕事は増えるのか？', '売上（失注）の話だけで「現場の仕事は増えるのか」に答えていない');
+  if (pid === 'vet.newui') return miss(has(ev, 5) ? '入力増が嫌だって知ってて、それを言うのか！ 結局入力が増えるだけじゃないか！' : '新しい入力画面？ 結局入力が増えるだけじゃないか！', '新入力画面は現場の最大の不安に逆行');
+  if (pid === 'vet.hearing') return miss('ヒアリングなら散々受けた。今度は何が変わるんだ？', 'ヒアリングのやり直しは現場の疲弊を招くだけ');
+  const secOk = has(ev, 1);
+  return keyed(has(ev, 5), secOk, {
+    ok: '入力は今のままで、探す時間だけ減るのか？ 週8時間も探してたのは確かだ…それなら味方になる！',
+    okSupported: '入力が変わらないなら…。みんなが動くなら、俺も味方になる！',
+    noKey: '具体的に、俺たちの何が楽になるんだ？ 入力が増えないって保証はあるのか？',
+    noKeyShort: '「入力は増えない」「何が楽になるか」を示せなかった',
+    noSec: '入力が増えないのは分かった。でも、本当に楽になるのか？ 何時間くらいだ？',
+    noSecShort: '入力不安には応えたが、「何時間楽になるか」の裏付けがなかった',
+  });
+}
+
+function createGame(mode) {
+  const g = {
+    mode,                    // 'full' | 'leak'
+    left: 3,
+    status: { boss: 'none', it: 'none', vet: 'none' },
+    lastMiss: {},            // who -> 刺さらなかった理由
+    promises: [],            // [{id, who}]
+    log: [],
+    over: false,
+    result: null,
+  };
+  g.allies = () => ORDER.filter(w => g.status[w] === 'ally');
+  g.isLocked = (fid) => g.mode === 'leak' && fid === LEAK_FACT;
+  g.speak = (who, pid, ev) => {
+    if (g.over || g.left <= 0 || g.status[who] === 'ally') return null;
+    const evs = ev.filter(f => !g.isLocked(f)).slice(0, 2);
+    const supporters = g.allies().filter(a => a !== who);
+    const r = judge(who, pid, evs, { allies: g.allies(), promises: g.promises.map(p => p.id), mode: g.mode });
+    g.left -= 1;
+    r.who = who;
+    r.supports = supporters.map(a => ({ who: a, line: SUPPORT[a][who] }));
+    if (r.kind === 'bounce') g.lastMiss[who] = r.short;
+    else { g.status[who] = r.kind; delete g.lastMiss[who]; }
+    if (r.kind !== 'bounce' && PROMISE_TEXT[pid]) g.promises.push({ id: pid, who });
+    g.log.push({ who, pid, kind: r.kind, relaxed: r.relaxed, supports: r.supports });
+    const done = ORDER.every(w => g.status[w] !== 'none');
+    if (done || g.left <= 0) { g.over = true; g.result = summarize(g); }
+    return r;
+  };
+  return g;
+}
+
+function summarize(g) {
+  const n = w => PEOPLE[w].name;
+  const allAlly = ORDER.every(w => g.status[w] === 'ally');
+  const allDone = ORDER.every(w => g.status[w] !== 'none');
+  const wins = g.log.filter(e => e.kind !== 'bounce');
+  const order = wins.map(e => n(e.who)).join(' → ');
+  const sup = wins.filter(e => e.supports.length).map(e =>
+    e.supports.map(s => `${n(s.who)}の「${s.line}」`).join('と') + (e.relaxed ? `が${n(e.who)}の決め手に` : `が${n(e.who)}を後押し`));
+  const supText = sup.length ? '援護：' + sup.join('／') : '援護射撃なし（全員、自力で説得）';
+  const promises = g.promises.map(p => `${n(p.who)}：${PROMISE_TEXT[p.id]}`);
+  if (allAlly) {
+    return { tier: 'ok', title: '🎉 試行開始 承認！', summary: `順番：${order}。${supText}`, promises, next: '3人全員が味方に！ 絞った対象で、すぐ試行を始められます。', misses: [] };
+  }
+  if (allDone) {
+    return { tier: 'mid', title: '🟡 データ調査着手 合意', summary: `順番：${order}。${supText}`, promises,
+      next: '次は実ファイルの形式と年代別件数を確認しよう！', misses: [] };
+  }
+  const misses = ORDER.filter(w => g.status[w] === 'none').map(w =>
+    `${n(w)}：${g.lastMiss[w] || '話す機会がなかった'}`);
+  return { tier: 'ng', title: '🔴 保留（持ち帰り）', summary: `説得できたのは ${wins.length ? order : 'なし'}。${supText}`, promises,
+    next: '持ち帰って根拠を集め直そう。刺さらなかった理由を下に示します。', misses };
+}
+
+if (typeof globalThis !== 'undefined') globalThis.__CORE = { FACTS, PEOPLE, POLICIES, ORDER, judge, createGame, summarize };
+
+/* ============================================================
+ * UI
+ * ============================================================ */
+if (typeof document !== 'undefined') (function () {
+  const $ = id => document.getElementById(id);
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  let game, mode = 'full', sel = null, polSel = null, evSel = [], busy = false, say = {}, flash = {};
+  let perm = {};
+
+  function reset() {
+    game = createGame(mode);
+    sel = null; polSel = null; evSel = []; busy = false; say = {}; flash = {};
+    ORDER.forEach(w => { perm[w] = POLICIES[w].map((_, i) => i).sort(() => Math.random() - 0.5); });
+    $('result').className = ''; $('result').textContent = '';
+    render();
+  }
+
+  function renderBar() {
+    $('left').textContent = `${game.left} / 3`;
+    const p = $('promises'); p.textContent = '';
+    p.appendChild(h('span', 'lbl', '会議で決まった約束'));
+    if (!game.promises.length) p.appendChild(h('span', 'none', 'まだありません'));
+    game.promises.forEach(x => p.appendChild(h('span', 'pnote', `${PEOPLE[x.who].name}：${PROMISE_TEXT[x.id]}`)));
+    const m = $('mode');
+    m.textContent = mode === 'full' ? '手札: 全6枚' : '手札: 1枚漏れ(データ形式なし)';
+    m.className = 'toggle' + (mode === 'leak' ? ' leak' : '');
+  }
+
+  function renderPeople() {
+    const box = $('people'); box.textContent = '';
+    ORDER.forEach(w => {
+      const P = PEOPLE[w], st = game.status[w];
+      const c = h('button', 'card' + (sel === w ? ' sel' : '') + (st === 'ally' ? ' ally' : '') + (st === 'survey' ? ' survey' : '') + (flash[w] ? ' ' + flash[w] : ''));
+      c.type = 'button'; c.dataset.who = w; c.disabled = busy || game.over || st === 'ally';
+      let face = P.moods[0], mood = P.moods[1];
+      if (st === 'ally') { face = P.ally[0]; mood = P.ally[1]; }
+      else if (st === 'survey') { face = P.sv[0]; mood = P.sv[1]; }
+      else if (game.lastMiss[w]) { face = P.bad; }
+      const head = h('div', 'head');
+      head.appendChild(h('div', 'face', face));
+      const nm = h('div'); nm.appendChild(h('div', 'name', `${P.icon} ${P.name}`)); nm.appendChild(h('span', 'mood', mood));
+      head.appendChild(nm);
+      c.appendChild(head);
+      if (st === 'ally') c.appendChild(h('span', 'badge', '🤝 味方'));
+      if (st === 'survey') c.appendChild(h('span', 'badge sv', '🔍 調査は合意'));
+      c.appendChild(h('div', 'say', say[w] || `「${P.concern}」`));
+      c.addEventListener('click', () => { sel = w; polSel = null; renderAll(); });
+      box.appendChild(c);
+    });
+  }
+
+  function renderPolicy() {
+    const b = $('policyBox'); b.textContent = '';
+    if (!sel) { b.appendChild(h('div', 'hint', '👆 まず話す相手を選ぼう')); return; }
+    const hd = h('h3', null, `${PEOPLE[sel].name}に伝える方針`); hd.appendChild(h('span', null, '1つ選ぶ'));
+    b.appendChild(hd);
+    const list = h('div', 'pols');
+    perm[sel].forEach(i => {
+      const p = POLICIES[sel][i];
+      const btn = h('button', 'pol' + (polSel === p.id ? ' on' : ''), p.text);
+      btn.type = 'button'; btn.disabled = busy;
+      btn.addEventListener('click', () => { polSel = p.id; renderAll(); });
+      list.appendChild(btn);
+    });
+    b.appendChild(list);
+  }
+
+  function renderEv() {
+    const b = $('evBox'); b.textContent = '';
+    const hd = h('h3', null, '添える根拠'); hd.appendChild(h('span', null, '下の付箋をクリック（最大2枚）'));
+    b.appendChild(hd);
+    const slots = h('div', 'slots');
+    for (let i = 0; i < 2; i++) {
+      const f = FACTS.find(x => x.id === evSel[i]);
+      const s = h('div', 'slot' + (f ? ' full' : ''), f ? f.text : '（空き）');
+      if (f) s.addEventListener('click', () => { evSel = evSel.filter(x => x !== f.id); renderAll(); });
+      slots.appendChild(s);
+    }
+    b.appendChild(slots);
+    const sp = h('button', 'speak', '🗣️ 話す！'); sp.type = 'button'; sp.id = 'speakBtn';
+    sp.disabled = busy || game.over || !sel || !polSel;
+    sp.addEventListener('click', doSpeak);
+    b.appendChild(sp);
+  }
+
+  function renderFacts() {
+    const box = $('facts'); box.textContent = '';
+    FACTS.forEach(f => {
+      const locked = game.isLocked(f.id);
+      const e = h('button', 'fact' + (locked ? ' locked' : '') + (evSel.indexOf(f.id) >= 0 ? ' picked' : ''), locked ? '🔒 未発掘' : f.text);
+      e.type = 'button'; e.dataset.fact = f.id;
+      e.addEventListener('click', () => {
+        if (busy || game.over) return;
+        if (locked) { e.classList.remove('nope'); void e.offsetWidth; e.classList.add('nope'); return; }
+        if (evSel.indexOf(f.id) >= 0) evSel = evSel.filter(x => x !== f.id);
+        else evSel = evSel.concat(f.id).slice(-2);
+        renderAll();
+      });
+      box.appendChild(e);
+    });
+  }
+
+  function renderAll() { renderBar(); renderPeople(); renderPolicy(); renderEv(); renderFacts(); }
+  function render() { renderAll(); }
+
+  function cutin(text, cls) {
+    const c = $('cutin'); c.className = ''; void c.offsetWidth;
+    c.firstElementChild.textContent = text; c.className = 'show ' + cls;
+    setTimeout(() => { c.className = ''; }, 1000);
+  }
+
+  function showSupports(r) {
+    r.supports.forEach((s, i) => {
+      setTimeout(() => {
+        const card = document.querySelector(`.card[data-who="${s.who}"]`);
+        if (!card) return;
+        const b = h('div', 'support', `「${s.line}」`);
+        b.appendChild(h('small', null, `${PEOPLE[s.who].name}の援護射撃！`));
+        card.appendChild(b);
+        setTimeout(() => b.remove(), 2800);
+      }, 120 + i * 350);
+    });
+  }
+
+  function doSpeak() {
+    if (busy || !sel || !polSel) return;
+    const who = sel;
+    const r = game.speak(who, polSel, evSel.slice());
+    if (!r) return;
+    busy = true;
+    say[who] = `「${r.line}」`;
+    flash = {}; flash[who] = r.kind === 'bounce' ? 'bounce' : 'hit';
+    polSel = null; evSel = [];
+    if (r.kind !== 'bounce') sel = null;
+    renderAll();
+    showSupports(r);
+    if (r.kind === 'ally') cutin('⚡ 刺さった！', '');
+    else if (r.kind === 'survey') cutin('🔍 調査着手なら合意！', 'sv');
+    else cutin('💦 跳ね返された…', 'bad');
+    setTimeout(() => {
+      busy = false; flash = {};
+      if (game.over) showResult(); else renderAll();
+    }, game.over ? 1900 : 900);
+  }
+
+  function showResult() {
+    renderAll();
+    const R = game.result, root = $('result');
+    root.textContent = '';
+    const card = h('div', 'rcard ' + R.tier);
+    card.appendChild(h('h2', null, R.title));
+    card.appendChild(h('div', 'sum', R.summary));
+    if (R.promises.length) {
+      card.appendChild(h('div', null, '会議で決まった約束'));
+      const pr = h('div', 'rpromises'); R.promises.forEach(t => pr.appendChild(h('span', 'pnote', t))); card.appendChild(pr);
+    }
+    if (R.misses.length) { const ul = h('ul'); R.misses.forEach(t => ul.appendChild(h('li', null, t))); card.appendChild(ul); }
+    card.appendChild(h('div', 'next', R.next));
+    const rb = h('button', 'retry', '🔁 もう一度試す'); rb.type = 'button'; rb.id = 'retryBtn';
+    rb.addEventListener('click', reset);
+    card.appendChild(rb);
+    root.appendChild(card);
+    root.className = 'show';
+  }
+
+  $('mode').addEventListener('click', () => { mode = mode === 'full' ? 'leak' : 'full'; reset(); });
+  reset();
+})();
+</script>
+</body>
+</html>
