@@ -155,25 +155,40 @@ export function TitleBoardScreen() {
 
   return (
     <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* 独立モード：AIライブ商談ルーム専用バナー */}
-      <section>
+      {/* モード切替ヘッダー：カードモード / AI実戦モード */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            sfx.playClick();
+            document.getElementById('case-board')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="btn-pop text-left rounded-2xl border-2 border-ink bg-sticky-yellow text-ink px-5 py-4 shadow-pop space-y-1"
+          aria-current="page"
+        >
+          <div className="text-base sm:text-lg font-black">🃏 カードモード（全8案件・基礎＆戦略）</div>
+          <p className="text-xs sm:text-sm font-bold text-ink/80">
+            デフォルト。案件を選んでカードでヒアリング・提案を組み立てる基本の遊び方。
+          </p>
+        </button>
         <button
           type="button"
           onClick={() => {
             sfx.playClick();
             startLiveMeeting('meeting00_hr_onboarding');
           }}
-          className="btn-pop w-full text-left rounded-2xl border-2 border-ink bg-ink text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-pop"
+          className="btn-pop text-left rounded-2xl border-2 border-ink bg-ink text-white px-5 py-4 shadow-pop space-y-1"
         >
-          <div className="space-y-1 min-w-0">
-            <div className="text-base sm:text-xl font-black text-sticky-yellow">
-              🎙️ NEW: AIライブ商談ルーム（独立体験・口頭合意型）
-            </div>
-            <p className="text-xs sm:text-sm font-bold text-white/85">
-              カードなし。クライアントの「ポロッと一言」を拾い、資料を指差しながら話し、最後は口頭で合意をまとめる。
-            </p>
+          <div className="text-base sm:text-lg font-black text-sticky-yellow">
+            🎙️ AI実戦モード（ライブ商談ルーム）
           </div>
-          <span className="shrink-0 px-4 py-2 rounded-xl bg-sticky-yellow text-ink font-black text-sm border-2 border-ink">
+          <p className="text-xs sm:text-sm font-bold text-white/85">
+            カードなし。クライアントの「ポロッと一言」を拾い、資料を指差しながら話し、最後は口頭で合意をまとめる。
+          </p>
+          <p className="text-[11px] sm:text-xs font-bold text-sticky-mint">
+            GitHub Pages 公開時は 🌐 ブラウザ内蔵AI（Chrome・無料）、ローカル実行時は ⚡ AIサーバー連携 に対応
+          </p>
+          <span className="inline-block mt-1 px-3 py-1 rounded-xl bg-sticky-yellow text-ink font-black text-xs border-2 border-ink">
             商談ルームへ入る →
           </span>
         </button>
@@ -344,7 +359,7 @@ export function TitleBoardScreen() {
       </section>
 
       {/* 案件選択ボード（5案件グリッド） */}
-      <section className="space-y-4">
+      <section id="case-board" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sticky-yellow border-2 border-ink shadow-pop-sm flex items-center justify-center">

@@ -17,13 +17,16 @@ import { getLiveMeetingScenario } from '@/data';
 import {
   buildLiveMeetingReview,
   checkAiServerHealth,
+  checkBrowserAiAvailability,
   buildHabitRephrases,
   createInitialLiveMeetingState,
   detectPhraseHabits,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
+  type AiConnectionMode,
   type AiServerHealth,
+  type BrowserAiAvailability,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -51,6 +54,95 @@ const LITERACY_LABEL: Record<TechLiteracy, string> = {
   medium: 'IT用語: 基本は通じる',
   high: 'IT用語: そのままでOK',
 };
+
+const BROWSER_AI_FLAGS = [
+  { flag: 'chrome://flags/#prompt-api-for-gemini-nano', value: 'Enabled' },
+  { flag: 'chrome://flags/#optimization-guide-on-device-model', value: 'Enabled BypassPerfRequirement' },
+] as const;
+
+function BrowserAiGuideModal({
+  status,
+  detail,
+  onClose,
+  onUseDemo,
+}: {
+  status: BrowserAiAvailability;
+  detail: string;
+  onClose: () => void;
+  onUseDemo: () => void;
+}) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (text: string) => {
+    sfx.playClick();
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(text);
+        window.setTimeout(() => setCopied(null), 1500);
+      })
+      .catch(() => undefined);
+  };
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="ブラウザ内蔵AI 有効化ガイダンス"
+    >
+      <div className="card-pop bg-board-surface max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-lg font-black text-ink">🌐 ブラウザ内蔵AI 有効化ガイダンス</h2>
+          <button type="button" onClick={onClose} aria-label="閉じる" className="btn-pop p-1 rounded-lg bg-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="text-xs font-bold text-ink-muted">
+          現在の状態: <span className="text-ink">{status}</span> — {detail}
+        </p>
+        <ol className="space-y-3 text-sm font-bold text-ink list-none">
+          <li>① デスクトップ版 Google Chrome の最新版で開く</li>
+          <li className="space-y-2">
+            <div>② 以下のフラグを有効にして Chrome を再起動</div>
+            {BROWSER_AI_FLAGS.map((f) => (
+              <div key={f.flag} className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-ink bg-white px-2 py-1.5">
+                <code className="text-[11px] break-all flex-1 min-w-0">{f.flag}</code>
+                <span className="text-[11px]">→ {f.value}</span>
+                <button
+                  type="button"
+                  onClick={() => copy(f.flag)}
+                  className="btn-pop px-2 py-0.5 rounded-lg bg-sticky-yellow text-[11px] font-black"
+                >
+                  {copied === f.flag ? '✅ コピー済み' : '📋 コピー'}
+                </button>
+              </div>
+            ))}
+            <p className="text-[11px] text-ink-muted font-medium">
+              ※ chrome:// URL はリンクとして開けないため、コピーしてアドレスバーに貼り付けてください。
+            </p>
+          </li>
+          <li>
+            ③ もっと高精度で遊ぶなら：リポジトリをクローンして <code>npm run play:stable</code>（⚡ AIサーバー連携）
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                onUseDemo();
+              }}
+              className="btn-pop px-3 py-2 rounded-xl bg-sticky-yellow font-black text-sm"
+            >
+              ④ まずはこのまま 🧪 デモ応答（AIなし）で試す
+            </button>
+          </li>
+        </ol>
+      </div>
+    </motion.div>
+  );
+}
 
 interface Exchange {
   id: string;
@@ -485,7 +577,13 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
   const [timerKey, setTimerKey] = useState(0);
   const [pending, setPending] = useState<{ text: string; cited: string | null; recap: boolean } | null>(null);
-  const [forceOffline, setForceOffline] = useState(false);
+  const [connectionMode, setConnectionMode] = useState<AiConnectionMode>('demo');
+  const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
+    status: 'unavailable',
+    detail: '確認中…',
+  });
+  const [guideOpen, setGuideOpen] = useState(false);
+  const modeChosenRef = useRef(false);
   const [fellBack, setFellBack] = useState(false);
   const tts = useSpeechSynthesis();
   const [showHints, setShowHints] = useState<boolean>(readShowHints);
@@ -504,13 +602,23 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   meetingRef.current = meeting;
   const silenceStreakRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const forceOfflineRef = useRef(forceOffline);
-  forceOfflineRef.current = forceOffline;
+  const connectionModeRef = useRef(connectionMode);
+  connectionModeRef.current = connectionMode;
 
+  // 初期モード自動選択: サーバーオンライン → server / オフライン+ブラウザ内蔵AI可 → browser_ai / どちらも不可 → demo
   useEffect(() => {
     let active = true;
-    checkAiServerHealth().then((h) => {
-      if (active) setServerHealth(h);
+    Promise.all([checkAiServerHealth(), checkBrowserAiAvailability()]).then(([h, b]) => {
+      if (!active) return;
+      setServerHealth(h);
+      setBrowserAi(b);
+      if (modeChosenRef.current) return;
+      if (h.online) setConnectionMode('server');
+      else if (b.status === 'available') setConnectionMode('browser_ai');
+      else {
+        setConnectionMode('demo');
+        setGuideOpen(true);
+      }
     });
     return () => {
       active = false;
@@ -585,9 +693,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       const out = await runLiveMeetingSilence({
         scenario,
         state: current,
-        forceOffline: forceOfflineRef.current,
+        connectionMode: connectionModeRef.current,
       });
-      if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
+      setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
       silenceStreakRef.current += 1;
       setPrevTrust(current.trust);
       setMeeting(out.state);
@@ -640,9 +748,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           state: before,
           recapText: text,
           inputMode,
-          forceOffline: forceOfflineRef.current,
+          connectionMode: connectionModeRef.current,
         });
-        if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
+        setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
         speakClient(out.result.clientReply, out.expression, out.state.trust);
         setPrevTrust(before.trust);
         setMeeting(out.state);
@@ -683,9 +791,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         utterance: text,
         inputMode,
         citedMaterialLine: citation,
-        forceOffline: forceOfflineRef.current,
+        connectionMode: connectionModeRef.current,
       });
-      if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
+      setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
       speakClient(out.clientDialogue, out.expression, out.state.trust);
       setPrevTrust(before.trust);
       setMeeting(out.state);
@@ -811,7 +919,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const canSend = (draft.trim() || interimTranscript.trim()) && !busy && !(mode === 'talk' && atTurnLimit);
   const trustLow = meeting.trust <= 30;
   const playerUtterances = meeting.events.filter((e) => e.kind === 'turn').map((e) => e.utterance);
-  const llmMode = !forceOffline;
 
   return (
     <div className="relative flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
@@ -868,45 +975,57 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-ink text-xs font-extrabold ${
               serverHealth.online ? 'bg-sticky-mint text-ink' : 'bg-sticky-coral/60 text-ink'
             }`}
-            title={serverHealth.online ? 'ローカルLLMで演技中' : '未起動でも決定論オフラインで動作します（npm run dev:ai）'}
+            title={serverHealth.online ? 'AIサーバーに接続できます' : 'AIサーバー未起動（npm run play:stable で起動）'}
           >
             {serverHealth.online ? (
               <>
                 <Wifi className="w-3.5 h-3.5 text-accent-success" />
-                ローカルLLM接続中{serverHealth.engine ? ` (${serverHealth.engine})` : ''}
+                AIサーバー稼働中{serverHealth.engine ? ` (${serverHealth.engine})` : ''}
               </>
             ) : (
               <>
                 <WifiOff className="w-3.5 h-3.5 text-accent-danger" />
-                オフライン体験
+                AIサーバー未起動
               </>
             )}
           </span>
           <div className="inline-flex rounded-xl border-2 border-ink overflow-hidden text-xs font-black">
-            <button
-              type="button"
-              aria-pressed={llmMode}
-              onClick={() => {
-                sfx.playClick();
-                setForceOffline(false);
-              }}
-              className={`px-2.5 py-1 ${llmMode ? 'bg-sticky-mint text-ink' : 'bg-white text-ink-muted'}`}
-            >
-              🤖 ローカルLLM
-            </button>
-            <button
-              type="button"
-              aria-pressed={!llmMode}
-              onClick={() => {
-                sfx.playClick();
-                setForceOffline(true);
-                setFellBack(false);
-              }}
-              className={`px-2.5 py-1 border-l-2 border-ink ${!llmMode ? 'bg-sticky-yellow text-ink' : 'bg-white text-ink-muted'}`}
-            >
-              ⚡ オフライン決定論
-            </button>
+            {(
+              [
+                { id: 'server', label: '⚡ AIサーバー連携', on: 'bg-sticky-mint' },
+                { id: 'browser_ai', label: '🌐 ブラウザ内蔵AI', on: 'bg-sticky-sky' },
+                { id: 'demo', label: '🧪 デモ応答（AIなし）', on: 'bg-sticky-yellow' },
+              ] as const
+            ).map((m, i) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={connectionMode === m.id}
+                onClick={() => {
+                  sfx.playClick();
+                  modeChosenRef.current = true;
+                  setConnectionMode(m.id);
+                  setFellBack(false);
+                  if (m.id === 'browser_ai' && browserAi.status !== 'available') setGuideOpen(true);
+                }}
+                className={`px-2.5 py-1 ${i > 0 ? 'border-l-2 border-ink' : ''} ${
+                  connectionMode === m.id ? `${m.on} text-ink` : 'bg-white text-ink-muted'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setGuideOpen(true);
+            }}
+            className="btn-pop px-2.5 py-1 rounded-xl bg-white font-black text-xs text-ink"
+          >
+            ❓ ガイド
+          </button>
           <button
             type="button"
             disabled={!tts.supported}
@@ -985,12 +1104,34 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         </div>
       </div>
 
-      {llmMode && fellBack && (
+      {fellBack && (
         <div className="shrink-0 px-4 py-1 bg-sticky-coral/40 border-b border-ink/40 text-[11px] font-bold text-ink">
-          ローカルLLM未接続のためオフライン決定論で応答しました（<code>npm run dev:ai</code> または{' '}
-          <code>npm run play:stable</code> で接続）
+          {connectionMode === 'server' ? (
+            <>
+              AIサーバー未接続のためデモ応答で返しました（<code>npm run play:stable</code> で起動
+              {browserAi.status === 'available' ? '、または「🌐 ブラウザ内蔵AI」に切替' : ''}）
+            </>
+          ) : (
+            'ブラウザ内蔵AIの生成に失敗したためデモ応答で返しました'
+          )}
         </div>
       )}
+
+      <AnimatePresence>
+        {guideOpen && (
+          <BrowserAiGuideModal
+            status={browserAi.status}
+            detail={browserAi.detail}
+            onClose={() => setGuideOpen(false)}
+            onUseDemo={() => {
+              modeChosenRef.current = true;
+              setConnectionMode('demo');
+              setFellBack(false);
+              setGuideOpen(false);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {review ? (
         <ReviewView review={review} scenario={scenario} onRetry={handleRetry} onTitle={handleToTitle} />

@@ -17,6 +17,7 @@ import {
   evaluateOralRecap,
   handleSilenceTrigger,
 } from './liveMeetingDirector';
+import { generateLiveMeetingReplyWithBrowserAi } from './browserAiClient';
 
 /**
  * 『AIライブ商談ルーム』クライアント通信アダプタ。
@@ -24,6 +25,9 @@ import {
  */
 
 const REQUEST_TIMEOUT_MS = 60_000;
+
+/** server=⚡AIサーバー連携 / browser_ai=🌐ブラウザ内蔵AI / demo=🧪デモ応答（AIなし） */
+export type AiConnectionMode = 'server' | 'browser_ai' | 'demo';
 
 export interface LiveMeetingTurnOutput {
   state: LiveMeetingState;
@@ -196,10 +200,12 @@ export async function runLiveMeetingTurn(params: {
   utterance: string;
   inputMode: 'voice' | 'free_text';
   citedMaterialLine?: CitedMaterialLine | null;
-  /** true ならサーバーを叩かず決定論エンジンのみで応答 */
-  forceOffline?: boolean;
+  /** 接続モード（既定 server）。server 以外はサーバーを叩かない */
+  connectionMode?: AiConnectionMode;
 }): Promise<LiveMeetingTurnOutput> {
-  const { scenario, state, utterance, inputMode, citedMaterialLine, forceOffline } = params;
+  const { scenario, state, utterance, inputMode, citedMaterialLine } = params;
+  const connectionMode = params.connectionMode ?? 'server';
+  const forceOffline = connectionMode !== 'server';
   const offlineClassification = classifyUtteranceOffline(
     utterance,
     state,
@@ -265,6 +271,35 @@ export async function runLiveMeetingTurn(params: {
     classification,
     advanced.firedSlips.map((s) => s.text)
   );
+
+  if (connectionMode === 'browser_ai') {
+    // 状態・許可事実は決定論 Director が確定済み。ブラウザ内蔵AIは言い回しのみ担当
+    const generated = await generateLiveMeetingReplyWithBrowserAi({
+      scenario,
+      state: advanced.state,
+      classification,
+      utterance,
+      allowedFacts: advanced.allowedFacts,
+    });
+    const text = generated?.clientDialogue.trim();
+    if (generated && text) {
+      const slipTexts = advanced.firedSlips.map((s) => s.text);
+      const needsSlip = slipTexts.filter((t) => !text.includes(t.slice(0, 8)));
+      return {
+        state: advanced.state,
+        event: advanced.event,
+        classification,
+        speakerId: scenario.persona.id,
+        clientDialogue: needsSlip.length > 0 ? `${text}\n${needsSlip.join(' ')}` : text,
+        expression: toExpression(generated.expression, offline.expression),
+        mentorWhisper: generated.mentorWhisper
+          ? sanitizeWhisper(generated.mentorWhisper, offlineWhisper)
+          : offlineWhisper,
+        source: 'llm',
+        engine: 'browser-ai',
+      };
+    }
+  }
   return {
     state: advanced.state,
     event: advanced.event,
@@ -280,9 +315,10 @@ export async function runLiveMeetingTurn(params: {
 export async function runLiveMeetingSilence(params: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
-  forceOffline?: boolean;
+  connectionMode?: AiConnectionMode;
 }): Promise<LiveMeetingSilenceOutput> {
-  const { scenario, state, forceOffline } = params;
+  const { scenario, state } = params;
+  const forceOffline = (params.connectionMode ?? 'server') !== 'server';
   // 状態遷移は常に決定論 Director が正本。サーバー結果は同一ロジックだが、失敗時も同じ結果になる
   const local = handleSilenceTrigger(state, scenario);
   const { state: nextState, ...result } = local;
@@ -309,9 +345,10 @@ export async function runLiveMeetingRecap(params: {
   state: LiveMeetingState;
   recapText: string;
   inputMode: 'voice' | 'free_text';
-  forceOffline?: boolean;
+  connectionMode?: AiConnectionMode;
 }): Promise<LiveMeetingRecapOutput> {
-  const { scenario, state, recapText, inputMode, forceOffline } = params;
+  const { scenario, state, recapText, inputMode } = params;
+  const forceOffline = (params.connectionMode ?? 'server') !== 'server';
 
   interface ServerRecapResult {
     coveredTopicIds?: string[];

@@ -68,11 +68,17 @@ export {
   type HabitRephrase,
 } from './phraseHabit';
 export {
+  checkBrowserAiAvailability,
+  generateLiveMeetingReplyWithBrowserAi,
+  type BrowserAiAvailability,
+} from './browserAiClient';
+export {
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,
   buildOfflineClientDialogue,
   buildOfflineMentorWhisper,
+  type AiConnectionMode,
   type LiveMeetingTurnOutput,
   type LiveMeetingSilenceOutput,
   type LiveMeetingRecapOutput,
