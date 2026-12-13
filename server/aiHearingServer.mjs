@@ -11,8 +11,9 @@
  */
 
 import http from 'node:http';
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
 const PORT = Number(process.env.AI_HEARING_PORT || 8787);
@@ -56,6 +57,53 @@ function findCodexBin() {
     if (existsSync(bin)) return bin;
   }
   return null;
+}
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const LOG_DIR_REL = '.ai-reports/ai-hearing-logs';
+const LOG_DIR = join(REPO_ROOT, LOG_DIR_REL);
+
+function localDateStamp(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 1ターン＝1行のJSONLを追記する。失敗しても本処理は落とさない。 */
+function appendTurnLog(body, outcome) {
+  try {
+    mkdirSync(LOG_DIR, { recursive: true });
+    const scenarioId =
+      String(body?.scenario?.id || 'unknown').replace(/[^A-Za-z0-9_-]/g, '_') ||
+      'unknown';
+    const rawUtterance = String(body?.utterance || '').trim();
+    const state = body?.state || {};
+    const entry = {
+      timestamp: new Date().toISOString(),
+      scenarioId,
+      turn: state.turn ?? null,
+      inputMode: body?.inputMode ?? null,
+      targetSpeakerId: body?.targetSpeakerId ?? null,
+      rawUtterance,
+      normalizedUtterance: normalizeVoiceUtterance(rawUtterance),
+      trustBefore: state.trust ?? null,
+      remainingApBefore: state.remainingAp ?? null,
+      panelStatesBefore: state.panelStates ?? null,
+      ok: outcome.ok,
+      engine: outcome.engine ?? null,
+      latencyMs: outcome.latencyMs,
+      result: outcome.result ?? null,
+      error: outcome.error ?? null,
+    };
+    appendFileSync(
+      join(LOG_DIR, `${localDateStamp()}_${scenarioId}.jsonl`),
+      `${JSON.stringify(entry)}\n`,
+      'utf8'
+    );
+  } catch (logErr) {
+    console.warn(
+      `[ai-hearing-server] log write failed: ${logErr instanceof Error ? logErr.message : logErr}`
+    );
+  }
 }
 
 const CLAUDE_BIN = findClaudeBin();
@@ -416,6 +464,7 @@ const server = http.createServer(async (req, res) => {
         claudeAvailable: Boolean(CLAUDE_BIN),
         codexAvailable: Boolean(CODEX_BIN),
         port: PORT,
+        logDir: LOG_DIR_REL,
       },
       req
     );
@@ -424,8 +473,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/ai-hearing/turn') {
     const startedAt = Date.now();
+    let body = null;
     try {
-      const body = await readJsonBody(req);
+      body = await readJsonBody(req);
       const utterance = String(body?.utterance || '').trim();
       if (!utterance) {
         sendJson(res, 400, { ok: false, error: 'utterance is required' }, req);
@@ -434,6 +484,12 @@ const server = http.createServer(async (req, res) => {
 
       const prompt = buildStrictHearingPrompt(body);
       const { engine, parsed } = await callLocalLlm(prompt, body?.engine);
+      appendTurnLog(body, {
+        ok: true,
+        engine,
+        latencyMs: Date.now() - startedAt,
+        result: parsed,
+      });
       sendJson(
         res,
         200,
@@ -446,6 +502,13 @@ const server = http.createServer(async (req, res) => {
         req
       );
     } catch (err) {
+      if (body) {
+        appendTurnLog(body, {
+          ok: false,
+          latencyMs: Date.now() - startedAt,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       sendJson(
         res,
         502,

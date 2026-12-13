@@ -137,6 +137,7 @@ export function AiVoiceHearingScreen() {
   const [justUpdatedPanelId, setJustUpdatedPanelId] = useState<string | null>(
     null
   );
+  const [logCopied, setLogCopied] = useState(false);
   const pendingTrustDepletedRef = useRef(false);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -152,6 +153,59 @@ export function AiVoiceHearingScreen() {
       active = false;
     };
   }, []);
+
+  // 対話ログ（Markdown）をクリップボードへコピー
+  const handleCopyLog = useCallback(async () => {
+    if (!scenario || !hearing || hearing.logs.length === 0) return;
+    const nameOf = (id: string) =>
+      scenario.characters.find((c) => c.id === id)?.name ?? id;
+    const panelLines = scenario.panels.map(
+      (p) => `- ${p.title} (${p.id}): ${hearing.panelStates[p.id] ?? 'locked'}`
+    );
+    const turnBlocks = hearing.logs.map((log) => {
+      const meta = lastAiMeta[log.id];
+      const lines = [
+        `### Turn ${log.turn}（${log.mode}）`,
+        `- **FDE**: ${log.playerQuestion || log.actionLabel}`,
+        `- **${nameOf(log.speakerId)}**: ${log.dialogue}`,
+        `- trustDelta: ${log.trustDelta >= 0 ? '+' : ''}${log.trustDelta} / feedback: ${log.feedbackTag}`,
+        `- パネル更新: ${
+          log.revealedPanelIds.length > 0
+            ? log.revealedPanelIds.join(', ')
+            : 'なし'
+        }`,
+        `- コーチング: ${log.coachingFeedback || 'なし'}`,
+      ];
+      if (meta?.goodPoints.length) {
+        lines.push(`- 良かった点: ${meta.goodPoints.join(' / ')}`);
+      }
+      if (meta?.missingPoints.length) {
+        lines.push(`- 次の深掘り: ${meta.missingPoints.join(' / ')}`);
+      }
+      if (meta?.strictnessNote) {
+        lines.push(`- 厳格判定: ${meta.strictnessNote}`);
+      }
+      return lines.join('\n');
+    });
+    const text = [
+      `# AIヒアリング対話ログ: ${scenario.id}`,
+      '',
+      `信頼度: ${hearing.trust}/${hearing.maxTrust} / 残りAP: ${hearing.remainingAp}/${hearing.maxAp}`,
+      '',
+      '## 現在のパネル状態',
+      ...panelLines,
+      '',
+      '## 会話',
+      ...turnBlocks.flatMap((b) => [b, '']),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setLogCopied(true);
+      window.setTimeout(() => setLogCopied(false), 1500);
+    } catch {
+      // クリップボード不可環境では何もしない
+    }
+  }, [scenario, hearing, lastAiMeta]);
 
   // 初期ターゲット話者を設定
   useEffect(() => {
@@ -466,6 +520,16 @@ export function AiVoiceHearingScreen() {
             compact
             hideTrust
           />
+          {hearing.logs.length > 0 && (
+            <button
+              type="button"
+              onClick={handleCopyLog}
+              className="btn-pop px-2.5 py-1.5 rounded-xl bg-white font-black text-xs text-ink inline-flex items-center gap-1"
+              title="対話ログをMarkdownでクリップボードへコピー"
+            >
+              <span>{logCopied ? 'コピー済！' : '📋 ログコピー'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
