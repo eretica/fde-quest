@@ -256,7 +256,7 @@ const VAGUE_PATTERNS: RegExp[] = [
   /^(教えてください|聞かせてください|どうですか|何ですか|よろしく)[？?。!！]*$/,
 ];
 
-function extractKeywords(text: string): string[] {
+function extractKeywords(text: string, keepGeneric = false): string[] {
   const matches =
     text.match(/[一-龥々ァ-ヶー]{2,}|[A-Za-z0-9_+-]{2,}/g) ?? [];
   const stopWords = new Set([
@@ -283,18 +283,119 @@ function extractKeywords(text: string): string[] {
     'それ',
     'あれ',
   ]);
+  const functionWords = new Set(['について', 'こと', 'ため', 'これ', 'それ', 'あれ']);
+  const excluded = keepGeneric ? functionWords : stopWords;
   return Array.from(
-    new Set(matches.filter((w) => w.length >= 2 && !stopWords.has(w)))
+    new Set(matches.filter((w) => w.length >= 2 && !excluded.has(w)))
   );
 }
 
-function isUtteranceTooVague(utterance: string): boolean {
-  const clean = utterance.trim();
-  if (clean.length < 9) return true;
+const JP_CHAR = '[\\u3040-\\u30ff\\u3400-\\u9fff々ー、。，．！？]';
+const JP_SPACE_RE = new RegExp(`(${JP_CHAR})[ \\t\\u3000]+(?=${JP_CHAR})`, 'g');
+
+const VOICE_MISHEARD_FIXES: Array<[RegExp, string]> = [
+  [/[上常乗]シス/g, '情シス'],
+  [/見つもり/g, '見積もり'],
+];
+
+/**
+ * 音声認識（Web Speech API）特有のノイズを軽量に補正する。
+ * - 日本語文字間の不要な半角スペースを除去（`本来 の 業務` → `本来の業務`）
+ * - 典型的な同音異義語の誤変換を補正（`上シス` → `情シス` 等）
+ */
+export function normalizeVoiceUtterance(text: string): string {
+  let out = text.trim();
+  // 連続する1文字トークン（「の 業務」等）でも取りこぼさないよう収束するまで繰り返す
+  for (let i = 0; i < 4; i += 1) {
+    const next = out.replace(JP_SPACE_RE, '$1');
+    if (next === out) break;
+    out = next;
+  }
+  for (const [re, to] of VOICE_MISHEARD_FIXES) {
+    out = out.replace(re, to);
+  }
+  return out;
+}
+
+/** 業務フロー・対象を示す文脈語。含まれていれば丸投げ扱いにしない */
+const FLOW_CONTEXT_WORDS = [
+  '本来',
+  '業務',
+  '流れ',
+  '手順',
+  '普段',
+  '困って',
+  '担当',
+  '情シス',
+  '問い合わせ',
+  '問合せ',
+  '運用',
+  '件数',
+  '頻度',
+  '予算',
+  '期限',
+  'マニュアル',
+  'フォルダ',
+  'Slack',
+  '部署',
+  '部門',
+  '社員',
+  '現場',
+  '承認',
+  '申請',
+];
+
+function hasContextWord(text: string): boolean {
+  return FLOW_CONTEXT_WORDS.some((w) => text.includes(w));
+}
+
+function isUtteranceTooVague(normalized: string): boolean {
+  const clean = normalized.trim();
+  if (clean.length < 8) return true;
+  if (hasContextWord(clean)) return false;
   if (VAGUE_PATTERNS.some((re) => re.test(clean)) && clean.length < 24) {
     return true;
   }
   return false;
+}
+
+/**
+ * 自然な業務フロー質問（冒頭発言・事前資料の語句を拾った導入質問）に対し、
+ * 最初の関連する未解放パネルを選ぶ。該当しなければ null。
+ */
+function pickFlowQuestionPanel(
+  state: HearingSessionState,
+  normalized: string,
+  scenario: CaseScenario
+): RequirementPanel | null {
+  const visibleStatements = scenario.statements.filter(
+    (s) => s.initiallyVisible || state.visibleStatementIds.includes(s.id)
+  );
+
+  const orderedPanelIds: string[] = [];
+  let statementHit = false;
+  for (const st of visibleStatements) {
+    const phraseHit = st.targets.filter((t) => normalized.includes(t.phrase));
+    const keywordHit = extractKeywords(st.text, true).some((kw) =>
+      normalized.includes(kw)
+    );
+    if (phraseHit.length > 0 || keywordHit) {
+      statementHit = true;
+      for (const t of phraseHit) orderedPanelIds.push(t.panelId);
+      for (const t of st.targets) orderedPanelIds.push(t.panelId);
+    }
+  }
+
+  if (!statementHit && !hasContextWord(normalized)) return null;
+
+  for (const p of scenario.panels) orderedPanelIds.push(p.id);
+  const panelsById = new Map(scenario.panels.map((p) => [p.id, p]));
+  for (const id of orderedPanelIds) {
+    if ((state.panelStates[id] ?? 'locked') === 'locked') {
+      return panelsById.get(id) ?? null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -313,8 +414,9 @@ export function resolveAiTurnFallback(
     scenario.characters[0]?.id ||
     '';
   const clean = utterance.trim();
+  const normalized = normalizeVoiceUtterance(clean);
 
-  if (isUtteranceTooVague(clean)) {
+  if (isUtteranceTooVague(normalized)) {
     return sanitizeAiTurnResponse(
       {
         speakerId: fallbackSpeakerId,
@@ -343,7 +445,7 @@ export function resolveAiTurnFallback(
     );
   }
 
-  const utteranceLower = clean.toLowerCase();
+  const utteranceLower = normalized.toLowerCase();
   const candidates: Array<{
     panel: RequirementPanel;
     score: number;
@@ -435,6 +537,40 @@ export function resolveAiTurnFallback(
         goodPoints: ['重要な論点の周辺にアプローチできた'],
         missingPoints: [
           '見えた手がかりに対して「具体的にどうなっているか・制約は何か」をもう1段深掘りする',
+        ],
+      },
+      state,
+      scenario,
+      clean,
+      fallbackSpeakerId,
+      { source: 'offline', engine: 'offline-strict-fallback' }
+    );
+  }
+
+  const flowPanel = pickFlowQuestionPanel(state, normalized, scenario);
+  if (flowPanel) {
+    return sanitizeAiTurnResponse(
+      {
+        speakerId: fallbackSpeakerId,
+        dialogue: `ありがとうございます。今の業務の流れだと、実は「${flowPanel.fogTitle}」のあたりで日々ちょっと困っているんです。ただ、細かい数字までは整理しきれていなくて……どこから詳しくお話ししましょうか？`,
+        expression: 'neutral',
+        trustDelta: 3,
+        feedbackTag: 'partial',
+        cutInText: '手がかりを掴んだ！',
+        panelUpdates: [
+          {
+            panelId: flowPanel.id,
+            nextState: 'hinted',
+            evidenceQuote: flowPanel.hintText,
+            confidence: 0.6,
+          },
+        ],
+        coachingFeedback:
+          '良い切り口で業務の流れを掴めました！次は具体的な件数や頻度・内訳に踏み込むと核心が確定します。',
+        goodPoints: ['冒頭発言の語句を拾って、業務の流れ・困りごとを丁寧に尋ねられた'],
+        missingPoints: [
+          '件数・頻度・内訳など、数字で言える具体情報を1点聞く',
+          '誰が・どの手順で対応しているかの制約を確認する',
         ],
       },
       state,

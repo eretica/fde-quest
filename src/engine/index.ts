@@ -27,6 +27,7 @@ export {
   checkAiServerHealth,
   sanitizeAiTurnResponse,
   resolveAiTurnFallback,
+  normalizeVoiceUtterance,
   type AiServerHealth,
   type RawAiTurnResult,
 } from './aiHearingEngine';

@@ -111,8 +111,22 @@ function readJsonBody(req) {
   });
 }
 
+function normalizeVoiceUtterance(text) {
+  const jp = '[\\u3040-\\u30ff\\u3400-\\u9fff々ー、。，．！？]';
+  const re = new RegExp(`(${jp})[ \\t\\u3000]+(?=${jp})`, 'g');
+  let out = String(text || '').trim();
+  for (let i = 0; i < 4; i += 1) {
+    const next = out.replace(re, '$1');
+    if (next === out) break;
+    out = next;
+  }
+  return out.replace(/[上常乗]シス/g, '情シス').replace(/見つもり/g, '見積もり');
+}
+
 function buildStrictHearingPrompt(payload) {
-  const { scenario, state, utterance, inputMode, targetSpeakerId } = payload;
+  const { scenario, state, inputMode, targetSpeakerId } = payload;
+  const rawUtterance = String(payload.utterance || '').trim();
+  const utterance = normalizeVoiceUtterance(rawUtterance);
   const characters = Array.isArray(scenario?.characters) ? scenario.characters : [];
   const targetChar =
     characters.find((c) => c.id === targetSpeakerId) ||
@@ -169,9 +183,16 @@ function buildStrictHearingPrompt(payload) {
 以下の案件設定・ペルソナ・パネル解放基準に基づき、プレイヤー（FDE）の${inputMode === 'voice' ? '音声発話' : 'テキスト発話'}に対して応答し、必ず指定JSONのみを返してください。
 
 # 絶対遵守ルール（厳格トレーニング基準）
-1. **甘い解釈・勝手な補完を厳禁する**:
-   - 「具体的に教えてください」「課題は何ですか？」「詳しく聞かせてください」「どうしたいですか？」のような漠然・丸投げ・抽象的な質問には、絶対に親切に核心を補完して答えてはいけません。
-   - その場合は「具体的とおっしゃいますと、どの業務のどのあたりでしょう？」「ざっくりしすぎていて何からお答えすれば…」のようにリアルに聞き返し、\`panelUpdates: []\`、\`feedbackTag: "miss"\`（または軽微な探りなら \`"partial"\`）、\`trustDelta\` は \`-8\` 〜 \`-3\` にしてください。
+0. **音声認識ノイズは揚げ足を取らず、案件文脈から意図を汲む**:
+   - Web Speech API 由来の日本語文字間の半角スペース（例: \`本来 の 業務\`）、フィラー、同音異義語の誤変換（例: \`情シス\`→\`上シス\`、\`見積もり\`→\`見つもり\`）は入力ノイズです。誤字・不自然な区切り・言い淀みを理由に聞き返したり減点したりせず、案件文脈（冒頭発言・事前資料）から正しい意図を補って解釈してください。
+1. **「本当に弾くべき丸投げ」と「自然な導入・業務フロー質問」を明確に分ける**:
+   - ❌ **厳格に弾く**（\`feedbackTag: "miss"\`、\`trustDelta\` は \`-6\` 〜 \`-4\`、\`panelUpdates: []\`）:
+     - 文脈・対象がゼロの丸投げ（「具体的に教えてください」「課題は何ですか？」「詳しく聞かせてください」「どうしたいですか？」だけの短文）。この場合は核心を補完して答えず、「具体的とおっしゃいますと、どの業務のどのあたりでしょう？」のようにリアルに聞き返す。
+     - 根拠のない決めつけ、攻撃的・尋問口調、現場文脈を無視した専門用語・ソリューションの押し付け。
+   - ✅ **誠実に応答して前進させる**（\`feedbackTag: "partial"\` または \`"critical"\`、\`trustDelta\` は \`+2\` 〜 \`+8\`、該当パネルを \`hinted\` または \`unlocked\`）:
+     - 冒頭発言や事前資料の語句（例:「本来の業務」「情シス」「問い合わせ」）を拾って、業務の流れ・困りごと・背景を丁寧に尋ねる質問。これは丸投げではなく自然な導入質問です。
+     - クライアントは「今の業務の流れや困っている感触」を自分の言葉でリアルに話し、手がかり（\`hinted\`）を開示して、次のターンで数値・頻度・内訳・制約へ深掘りできる会話の足場を作ること（\`forbiddenSpoiler\` に抵触しない範囲で）。
+     - 1回の発話で数値まで聞けていなくても、「どの業務・誰の困りごと」に焦点が当たっていれば、関連する未解放パネルを \`hinted\` にし、\`coachingFeedback\` で「良い切り口で業務の流れを掴めました！次は具体的な件数や頻度・内訳に踏み込むと核心が確定します」のような納得感のある前向きなガイドを返すこと。
 2. **\`forbiddenSpoiler\` の厳守**:
    - プレイヤーが具体的に切り込んでいない未解放パネルの核心事実・地雷・制約を、クライアントから先回りしてペラペラ喋ってはいけません。
 3. **パネル解放は \`aiCriteria\` に厳密に従う**:
@@ -212,7 +233,7 @@ ${panelGuide}
 ${recentLogs}
 
 # プレイヤー（FDE）の今回の発話
-「${utterance}」
+「${utterance}」${utterance !== rawUtterance ? `\n（音声認識の生テキスト: 「${rawUtterance}」／スペース除去・誤変換補正済みの上記を解釈すること）` : ''}
 
 # 出力フォーマット（純粋なJSONのみ。Markdownの\`\`\`json等は絶対に付けないこと）
 {

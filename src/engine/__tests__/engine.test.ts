@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
+import { CASE_00_TUTORIAL_SCENARIO } from '@/data/cases/case00_tutorial/scenario';
 import { planInterrupt } from '../cardHearingEngine';
 import {
   applyHearingOutcome,
@@ -15,6 +16,7 @@ import {
   getSRankBlockers,
   isProposalOptionUnlocked,
   normalizeDialogueBody,
+  normalizeVoiceUtterance,
   resolveAiTurnFallback,
   resolveInterruptChoice,
   sanitizeAiTurnResponse,
@@ -1925,5 +1927,40 @@ describe('aiHearingEngine deterministic guards & fallback', () => {
     expect(concrete.panelUpdates.length).toBeGreaterThan(0);
     expect(concrete.panelUpdates[0]?.panelId).toBe('p_data_mine');
     expect(concrete.trustDelta).toBeGreaterThan(0);
+  });
+
+  it('normalizeVoiceUtterance removes JP inter-char spaces and fixes common mishearings', () => {
+    expect(normalizeVoiceUtterance('本来 の 業務 って いう の を 知り たい')).toBe(
+      '本来の業務っていうのを知りたい'
+    );
+    expect(normalizeVoiceUtterance('上シスと常シスの話')).toBe('情シスと情シスの話');
+    expect(normalizeVoiceUtterance('Slack bot を 使う')).toBe('Slack bot を使う');
+  });
+
+  describe('音声ノイズ耐性（case00_tutorial 実発話）', () => {
+    const S = CASE_00_TUTORIAL_SCENARIO;
+    const speaker = 'c0_it_lead';
+    const realUtterances = [
+      '本来 の 業務 って いう の を 知り たい ん です けど も 詳しく どう いう 流れ で 行っ てる か を 伺っ て も いい です か',
+      '失礼しました上シスが本来の業務という部分でいて今回困っている内容のことについて具体的にお話を伺いたいです',
+    ];
+
+    it.each(realUtterances)('自然な導入・業務フロー質問は miss にせず前進させる: %s', (u) => {
+      const state = createInitialHearingState(S, ['probe_detail']);
+      const out = resolveAiTurnFallback(state, u, S, speaker);
+      expect(out.feedbackTag).not.toBe('miss');
+      expect(out.trustDelta).toBeGreaterThanOrEqual(0);
+      expect(out.panelUpdates.length).toBeGreaterThan(0);
+    });
+
+    it('文脈ゼロの丸投げは引き続き厳格に弾く', () => {
+      const state = createInitialHearingState(S, ['probe_detail']);
+      for (const u of ['具体的に教えてください', '具体的に 教え て ください', '課題は何ですか？']) {
+        const out = resolveAiTurnFallback(state, u, S, speaker);
+        expect(out.feedbackTag).toBe('miss');
+        expect(out.trustDelta).toBeLessThan(0);
+        expect(out.panelUpdates).toHaveLength(0);
+      }
+    });
   });
 });
