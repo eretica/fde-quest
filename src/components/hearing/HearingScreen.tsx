@@ -692,7 +692,7 @@ export function HearingScreen() {
   const isNoPlayableCards = !isTrustZero && !isApEmpty && !hasAnyPlayableCard;
 
   return (
-    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-5 py-2 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-2">
+    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-5 py-2 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-1.5">
       {/* インタラクティブ3ビート応答モーダル（ユーザーが確認ボタンを押すまで閉じない！） */}
       <CardThrowOverlay
         card={throwingCard}
@@ -921,7 +921,7 @@ export function HearingScreen() {
       </div>
 
       {/* 中段：PC 3カラム固定領域（左：証言 / 真ん中：会話タイムライン / 右：ホワイトボード） */}
-      <div className="flex-1 lg:min-h-[340px] grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div className="lg:flex-1 lg:min-h-[300px] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2.5">
         {/* 左カラム（4列）：クライアント証言トピック一覧 */}
         <section
           className={`lg:col-span-4 flex flex-col lg:min-h-0 ${
@@ -1408,9 +1408,9 @@ export function HearingScreen() {
       <section
         ref={handTrayRef}
         data-hand-tray="true"
-        className="relative shrink-0 card-pop-sm bg-board-manila px-3 py-2 space-y-1.5"
+        className="relative shrink-0 card-pop-sm bg-board-manila px-2.5 py-1.5 space-y-1"
       >
-        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1.5 min-h-[40px]">
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1 min-h-[36px]">
           <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
             {previewCard ? (
               <>
@@ -1569,7 +1569,7 @@ export function HearingScreen() {
         </div>
 
         {/* 横スクロール完全廃止：6枚〜10枚すべて一覧で目に入るグリッド表示 */}
-        <div className={`grid gap-2 pt-1 ${cardGridColsClass}`}>
+        <div className={`grid gap-1.5 ${cardGridColsClass}`}>
           <AnimatePresence mode="popLayout" initial={false}>
           {deckCards.map((card) => {
             const check = cardHearingEngine.canPlayCard?.(hearing, card, scenario) ?? {

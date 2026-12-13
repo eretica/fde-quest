@@ -459,7 +459,7 @@ export function NemawashiScreen() {
         <motion.div
           key={id}
           layout
-          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-3 flex flex-col gap-2 text-slate-600 min-h-[168px]"
+          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-2.5 flex flex-col gap-1.5 text-slate-600 min-h-[132px]"
           aria-label="未獲得カード"
         >
           <div className="inline-flex items-center gap-1 self-start text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-300 text-slate-800">
@@ -516,7 +516,7 @@ export function NemawashiScreen() {
           sfx.playClick();
           setCardId((cur) => (cur === id ? null : id));
         }}
-        className={`relative text-left rounded-2xl border-[3px] p-3 min-h-[168px] flex flex-col gap-2 ${base} ${
+        className={`relative text-left rounded-2xl border-[3px] p-2.5 min-h-[132px] flex flex-col gap-1.5 ${base} ${
           on
             ? 'ring-4 ring-ink shadow-[6px_8px_0_#1F2430]'
             : 'shadow-[4px_4px_0_#1F2430] hover:-translate-y-1 hover:shadow-[5px_6px_0_#1F2430]'
@@ -541,11 +541,11 @@ export function NemawashiScreen() {
   ];
 
   return (
-    <div className="relative mx-auto w-full max-w-[1400px] p-3 sm:p-5 flex flex-col gap-4 lg:h-full lg:overflow-y-auto">
+    <div className="relative mx-auto w-full max-w-[1400px] p-2 sm:p-3 flex flex-col gap-2 lg:h-full lg:overflow-y-auto">
       {/* ===== 会議メンバーバー ===== */}
       <section
         aria-label="会議テーブル"
-        className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.35fr] shrink-0"
+        className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.35fr] shrink-0"
       >
         {config.stakeholders.map((s) => {
           const ch = characterOf(s.characterId);
@@ -561,9 +561,9 @@ export function NemawashiScreen() {
               key={s.id}
               type="button"
               onClick={() => selectTarget(s.id)}
-              className={`text-left rounded-2xl border-[3px] border-ink p-3 flex flex-col gap-2 transition-all ${
+              className={`text-left rounded-2xl border-[3px] border-ink px-3 py-2 flex flex-col gap-1.5 transition-all ${
                 on
-                  ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-1 shadow-[5px_6px_0_#1F2430]'
+                  ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-0.5 shadow-[4px_4px_0_#1F2430]'
                   : 'bg-white hover:bg-board-subtle shadow-[3px_3px_0_#1F2430]'
               }`}
             >
@@ -578,11 +578,11 @@ export function NemawashiScreen() {
                 {badge.label}
               </span>
               {stance !== 'ally' ? (
-                <span className="text-[11px] font-bold leading-snug rounded-lg bg-amber-50 border border-amber-400 px-2 py-1.5">
+                <span className="text-[11px] font-bold leading-snug rounded-lg bg-amber-50 border border-amber-400 px-2 py-1">
                   味方にすると：🤝 お墨付き獲得（{s.meeting.allyBenefit}）＆本人の『{theme}』追及で援護！
                 </span>
               ) : (
-                <span className="text-[11px] font-bold leading-snug rounded-lg bg-emerald-50 border border-emerald-500 px-2 py-1.5">
+                <span className="text-[11px] font-bold leading-snug rounded-lg bg-emerald-50 border border-emerald-500 px-2 py-1">
                   『{theme}』の追及でお墨付きカードを切ろう
                 </span>
               )}
@@ -592,9 +592,9 @@ export function NemawashiScreen() {
 
         {executive && (
           <div
-            className={`rounded-2xl border-[3px] border-ink p-3 flex flex-col gap-2 sm:col-span-2 lg:col-span-1 ${
+            className={`rounded-2xl border-[3px] border-ink px-3 py-2 flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1 ${
               isExecutive
-                ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-1 shadow-[5px_6px_0_#1F2430]'
+                ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-0.5 shadow-[4px_4px_0_#1F2430]'
                 : 'bg-white shadow-[3px_3px_0_#1F2430]'
             }`}
           >
@@ -662,14 +662,14 @@ export function NemawashiScreen() {
       {/* ===== STEPガイド ===== */}
       <section
         aria-label="遊び方ガイド"
-        className="shrink-0 rounded-2xl border-[3px] border-ink bg-ink text-white px-3 py-2.5 grid gap-2 sm:grid-cols-3"
+        className="shrink-0 rounded-2xl border-[3px] border-ink bg-ink text-white px-2.5 py-1.5 grid gap-2 sm:grid-cols-3"
       >
         {STEPS.map((st) => {
           const now = !stageClosed && stepNow === st.n;
           return (
             <div
               key={st.n}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 border-2 ${
+              className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1 border-2 ${
                 now
                   ? 'bg-sticky-yellow text-ink border-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.5)]'
                   : 'bg-white/10 border-white/20 text-white/80'
@@ -678,7 +678,7 @@ export function NemawashiScreen() {
               <span className={`text-xs font-black px-2 py-0.5 rounded-full ${now ? 'bg-ink text-white' : 'bg-white/20'}`}>
                 {st.title}
               </span>
-              <span className="text-sm font-black leading-snug">{st.body}</span>
+              <span className="text-xs sm:text-sm font-black leading-snug">{st.body}</span>
             </div>
           );
         })}
@@ -687,14 +687,14 @@ export function NemawashiScreen() {
       {/* ===== 対話ステージ ===== */}
       <section
         aria-label="対話ステージ"
-        className="rounded-3xl border-[3px] border-ink bg-white p-4 sm:p-5 grid gap-4 lg:grid-cols-[260px_1fr] shrink-0 shadow-[5px_5px_0_#1F2430]"
+        className="rounded-3xl border-[3px] border-ink bg-white p-3 grid gap-3 lg:grid-cols-[180px_1fr] lg:flex-1 lg:min-h-[220px] lg:overflow-y-auto shadow-[4px_4px_0_#1F2430]"
       >
         <div className="flex lg:flex-col items-center gap-3 lg:justify-start">
           <motion.div
             key={shakeKey}
             animate={shakeKey > 0 ? { x: [0, -10, 10, -8, 8, -3, 0] } : { x: 0 }}
             transition={{ duration: 0.45 }}
-            className="shrink-0 scale-100 lg:scale-125 lg:my-6"
+            className="shrink-0 scale-100 lg:scale-110 lg:my-3"
           >
             <CharacterAvatar
               character={activeCharacter}
@@ -714,7 +714,7 @@ export function NemawashiScreen() {
         </div>
 
         <div className="flex flex-col gap-3 min-w-0">
-          <div className="relative rounded-2xl border-[3px] border-ink bg-sticky-yellow/40 px-4 py-4 text-lg sm:text-xl font-bold leading-[2.1] shadow-[3px_3px_0_#1F2430]">
+          <div className="relative rounded-2xl border-[3px] border-ink bg-sticky-yellow/40 px-3.5 py-2.5 text-base sm:text-lg font-bold leading-[1.9] shadow-[3px_3px_0_#1F2430]">
             「
             {renderStatement(
               meeting.statement,
@@ -730,7 +730,7 @@ export function NemawashiScreen() {
           </div>
 
           {log.length > 0 && (
-            <div className="flex flex-col gap-2 max-h-60 overflow-y-auto pr-1" aria-live="polite">
+            <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1" aria-live="polite">
               {log.map((e) => (
                 <motion.div
                   key={e.id}
@@ -812,7 +812,7 @@ export function NemawashiScreen() {
 
       {/* ===== 証拠カード（厳選） ===== */}
       <section aria-label="証拠カード" className="shrink-0">
-        <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
+        <div className="flex flex-wrap items-end justify-between gap-2 mb-1">
           <div>
             <div className="text-base font-black">
               🃏 いまの相手に使えそうな証拠カード（手札{cardIds.length}枚から厳選）
@@ -826,7 +826,7 @@ export function NemawashiScreen() {
             予備の1手：残り{nemawashi.spareActionsLeft}回
           </div>
         </div>
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           <AnimatePresence>{candidates.map((cand) => renderCandidate(cand))}</AnimatePresence>
         </div>
 
@@ -851,9 +851,9 @@ export function NemawashiScreen() {
       {/* ===== 使用前プレビュー帯 ===== */}
       <section
         aria-label="使用前プレビュー"
-        className="rounded-2xl border-[3px] border-ink bg-sky-50 px-4 py-3 flex flex-wrap items-center gap-3 shrink-0 shadow-[3px_3px_0_#1F2430]"
+        className="rounded-2xl border-[3px] border-ink bg-sky-50 px-3 py-1.5 flex flex-wrap items-center gap-3 shrink-0 shadow-[3px_3px_0_#1F2430]"
       >
-        <div className="flex-1 min-w-[240px] text-sm sm:text-base font-bold whitespace-normal break-words">
+        <div className="flex-1 min-w-[240px] text-sm font-bold leading-snug whitespace-normal break-words">
           {selectedHook && selectedFace ? (
             <>
               <div className="text-xs font-black text-ink/70">狙う語句：{selectedHook.text}</div>
@@ -871,14 +871,14 @@ export function NemawashiScreen() {
           type="button"
           disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
           onClick={handlePlay}
-          className="btn-pop px-6 py-3 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
+          className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
         >
           🗣️ ぶつける！
         </button>
       </section>
 
       {/* ===== 最終決裁 ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="text-xs sm:text-sm font-bold">
           決裁者の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
           {!allResolved && '（未決着のまま仰ぐと不利になります）'}
@@ -887,7 +887,7 @@ export function NemawashiScreen() {
           type="button"
           disabled={busy}
           onClick={handleFinish}
-          className={`btn-pop px-6 py-2.5 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
+          className={`btn-pop px-5 py-1.5 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
             allResolved ? 'bg-accent-success text-white animate-pulse' : 'bg-white'
           }`}
         >
