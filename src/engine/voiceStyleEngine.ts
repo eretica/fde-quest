@@ -12,7 +12,11 @@ export interface VoiceStyleInput {
   /** 0〜100 */
   trust: number;
   speechStyle?: SpeechStylePreset;
+  /** 読み上げ速度の倍率（デフォルト 1.25） */
+  speedMultiplier?: number;
 }
+
+export const DEFAULT_SPEED_MULTIPLIER = 1.25;
 
 export interface VoiceStyle {
   pitch: number;
@@ -26,7 +30,7 @@ export interface VoiceStyle {
 /** プロバイダごとの安全範囲（Web Speech API 基準。voicevox は speedScale/pitchScale 相当へ変換して使う） */
 export const VOICE_STYLE_LIMITS = {
   pitch: { min: 0.5, max: 2 },
-  rate: { min: 0.7, max: 1.5 },
+  rate: { min: 0.85, max: 1.85 },
   volume: { min: 0.6, max: 1 },
   pauseMs: { min: 0, max: 800 },
 } as const;
@@ -63,9 +67,9 @@ export function computeVoiceStyle(input: VoiceStyleInput): VoiceStyle {
   const preset = PRESET_DELTA[input.speechStyle ?? 'standard'];
   const expr = EXPRESSION_DELTA[input.expression ?? 'neutral'];
 
-  // キャラごとの基準値: pitch 0.9〜1.3 / rate 0.95〜1.05
+  // キャラごとの基準値: pitch 0.9〜1.3 / rate 1.0〜1.1（のんびりしすぎないよう standard は 1.05 前後）
   let pitch = 0.9 + seedUnit(seed) * 0.4;
-  let rate = 0.95 + seedUnit(`${seed}:rate`) * 0.1;
+  let rate = 1.0 + seedUnit(`${seed}:rate`) * 0.1;
   let volume = 1;
   let pauseMs = 250;
   let label: string;
@@ -89,6 +93,9 @@ export function computeVoiceStyle(input: VoiceStyleInput): VoiceStyle {
   rate += preset.rate + expr.rate;
   volume += expr.volume;
   pauseMs += preset.pauseMs;
+
+  const speed = Number.isFinite(input.speedMultiplier) ? (input.speedMultiplier as number) : DEFAULT_SPEED_MULTIPLIER;
+  rate *= speed;
 
   return {
     pitch: round2(clamp(pitch, VOICE_STYLE_LIMITS.pitch.min, VOICE_STYLE_LIMITS.pitch.max)),

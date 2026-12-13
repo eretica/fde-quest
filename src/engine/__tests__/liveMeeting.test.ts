@@ -261,7 +261,7 @@ describe('言い回しクセ検知', () => {
 });
 
 describe('computeVoiceStyle', () => {
-  const base = { avatarSeed: 'seed-a', speechStyle: 'standard' as const };
+  const base = { avatarSeed: 'seed-a', speechStyle: 'standard' as const, speedMultiplier: 1 };
 
   it('同一入力では常に同一結果（決定論）', () => {
     const a = computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 });
@@ -283,6 +283,17 @@ describe('computeVoiceStyle', () => {
     expect(hi.pitch - mid.pitch).toBeCloseTo(0.05, 2);
   });
 
+  it('speedMultiplier が rate に反映される（デフォルト 1.25）', () => {
+    const x1 = computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 });
+    const def = computeVoiceStyle({ avatarSeed: 'seed-a', speechStyle: 'standard', expression: 'neutral', trust: 50 });
+    const x15 = computeVoiceStyle({ ...base, speedMultiplier: 1.5, expression: 'neutral', trust: 50 });
+    expect(x1.rate).toBeGreaterThanOrEqual(1);
+    expect(def.rate).toBeCloseTo(x1.rate * 1.25, 1);
+    expect(x15.rate).toBeGreaterThan(def.rate);
+    expect(computeVoiceStyle({ ...base, speedMultiplier: 99, trust: 50 }).rate).toBe(1.85);
+    expect(computeVoiceStyle({ ...base, speedMultiplier: 0.1, trust: 50 }).rate).toBe(0.85);
+  });
+
   it('範囲外の入力でも安全範囲にクランプされる', () => {
     for (const trust of [-50, 0, 100, 999, NaN]) {
       for (const expression of ['neutral', 'impressed', 'guarded', 'sweating', 'angry'] as const) {
@@ -290,8 +301,8 @@ describe('computeVoiceStyle', () => {
           const v = computeVoiceStyle({ avatarSeed: 'x', expression, trust, speechStyle });
           expect(v.pitch).toBeGreaterThanOrEqual(0.5);
           expect(v.pitch).toBeLessThanOrEqual(2);
-          expect(v.rate).toBeGreaterThanOrEqual(0.7);
-          expect(v.rate).toBeLessThanOrEqual(1.5);
+          expect(v.rate).toBeGreaterThanOrEqual(0.85);
+          expect(v.rate).toBeLessThanOrEqual(1.85);
           expect(v.volume).toBeGreaterThanOrEqual(0.6);
           expect(v.volume).toBeLessThanOrEqual(1);
           expect(v.pauseMs).toBeGreaterThanOrEqual(0);

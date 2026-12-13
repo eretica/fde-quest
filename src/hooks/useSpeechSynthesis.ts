@@ -9,6 +9,8 @@ export interface SpeakOptions {
   /** 現在の信頼度 0〜100 */
   trust?: number;
   speechStyle?: SpeechStylePreset;
+  /** 読み上げ速度倍率（未指定ならフック設定値） */
+  speedMultiplier?: number;
 }
 
 /** キャラ（seed）・感情・信頼度から pitch / rate / volume を決める（純関数） */
@@ -18,6 +20,7 @@ export function resolveVoiceParams(opts: SpeakOptions): { pitch: number; rate: n
     expression: opts.expression,
     trust: opts.trust ?? 50,
     speechStyle: opts.speechStyle,
+    speedMultiplier: opts.speedMultiplier,
   });
   return { pitch, rate, volume };
 }
@@ -27,12 +30,14 @@ const isSupported = () =>
   'speechSynthesis' in window &&
   typeof SpeechSynthesisUtterance !== 'undefined';
 
-export function useSpeechSynthesis() {
+export function useSpeechSynthesis(speedMultiplier?: number) {
   const supported = isSupported();
   const [enabled, setEnabled] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+  const speedRef = useRef(speedMultiplier);
+  speedRef.current = speedMultiplier;
 
   const cancel = useCallback(() => {
     if (!isSupported()) return;
@@ -48,7 +53,7 @@ export function useSpeechSynthesis() {
     synth.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'ja-JP';
-    const { pitch, rate, volume } = resolveVoiceParams(opts);
+    const { pitch, rate, volume } = resolveVoiceParams({ speedMultiplier: speedRef.current, ...opts });
     u.pitch = pitch;
     u.rate = rate;
     u.volume = volume;

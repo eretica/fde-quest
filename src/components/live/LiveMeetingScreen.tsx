@@ -182,13 +182,41 @@ function MaterialsPane({
   cited: CitedMaterialLine | null;
   onCite: (line: CitedMaterialLine) => void;
 }) {
+  const p = scenario.persona;
   return (
-    <div className="flex flex-col lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
-      <div className="shrink-0 px-3.5 py-2.5 bg-board-manila border-b-2 border-ink font-black text-sm text-ink">
-        📂 事前共有資料
-        <span className="ml-1.5 text-[11px] font-bold text-ink-muted">行をクリックで引用</span>
-      </div>
+    <div className="flex flex-col lg:h-full lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
       <div className="flex-1 lg:min-h-0 overflow-y-auto p-3 space-y-3">
+        <section className="rounded-xl border-2 border-ink bg-sticky-yellow/40 p-2.5 space-y-1.5">
+          <div className="text-sm font-black text-ink">📌 商談の前提・ゴール</div>
+          <dl className="space-y-1 text-xs font-bold text-ink/90 leading-snug">
+            <div>
+              <dt className="text-[11px] font-black text-ink-muted">顧客企業</dt>
+              <dd>{scenario.companyName}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-black text-ink-muted">相手</dt>
+              <dd>
+                {p.name}（{p.title}）／ {LITERACY_LABEL[p.techLiteracy]}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-black text-ink-muted">本日の商談ゴール</dt>
+              <dd>
+                {scenario.closing.requiredTopics.length > 0
+                  ? `最後に「${scenario.closing.requiredTopics.map((t) => t.label).join('」「')}」を口頭でまとめて合意する`
+                  : '課題を引き出し、口頭で合意をまとめる'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-black text-ink-muted">初期状況</dt>
+              <dd>{scenario.summary}</dd>
+            </div>
+          </dl>
+        </section>
+        <div className="font-black text-sm text-ink">
+          📄 事前共有資料
+          <span className="ml-1.5 text-[11px] font-bold text-ink-muted">（行クリックで会話に引用）</span>
+        </div>
         {scenario.materials.map((m) => (
           <div key={m.id} className="rounded-xl border-2 border-ink/30 bg-white p-2.5 space-y-1.5">
             <div className="text-xs font-black text-ink">{m.title}</div>
@@ -320,6 +348,17 @@ function HabitCheck({ playerUtterances }: { playerUtterances: string[] }) {
 }
 
 const HINTS_STORAGE_KEY = 'fde-quest-live-show-hints';
+const TTS_SPEED_STORAGE_KEY = 'fde-quest-live-tts-speed';
+const TTS_SPEEDS = [1, 1.25, 1.5] as const;
+
+function readTtsSpeed(): number {
+  try {
+    const v = Number(window.localStorage.getItem(TTS_SPEED_STORAGE_KEY));
+    return (TTS_SPEEDS as readonly number[]).includes(v) ? v : 1.25;
+  } catch {
+    return 1.25;
+  }
+}
 
 function readShowHints(): boolean {
   try {
@@ -561,7 +600,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [prevTrust, setPrevTrust] = useState<number>(scenario.initialTrust);
   const [whisper, setWhisper] = useState<MentorWhisper | null>(null);
   const [whisperUnread, setWhisperUnread] = useState(false);
-  const [rightTab, setRightTab] = useState<'board' | 'whisper'>('board');
+  const [whisperOpen, setWhisperOpen] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(false);
   const [highlightIds, setHighlightIds] = useState<string[]>([]);
   const [cutIn, setCutIn] = useState<CutIn | null>(null);
   const [cited, setCited] = useState<CitedMaterialLine | null>(null);
@@ -585,7 +625,19 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const modeChosenRef = useRef(false);
   const [fellBack, setFellBack] = useState(false);
-  const tts = useSpeechSynthesis();
+  const [ttsSpeed, setTtsSpeed] = useState<number>(readTtsSpeed);
+  const tts = useSpeechSynthesis(ttsSpeed);
+  const cycleTtsSpeed = useCallback(() => {
+    setTtsSpeed((cur) => {
+      const next = TTS_SPEEDS[(TTS_SPEEDS.indexOf(cur as (typeof TTS_SPEEDS)[number]) + 1) % TTS_SPEEDS.length] ?? 1.25;
+      try {
+        window.localStorage.setItem(TTS_SPEED_STORAGE_KEY, String(next));
+      } catch {
+        /* localStorage 不可でもセッション内では切替可能 */
+      }
+      return next;
+    });
+  }, []);
   const [showHints, setShowHints] = useState<boolean>(readShowHints);
   const toggleHints = useCallback(() => {
     setShowHints((v) => {
@@ -662,6 +714,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setWhisper(w);
     setWhisperUnread(true);
   }, []);
+  useEffect(() => {
+    if (whisperOpen) setWhisperUnread(false);
+  }, [whisperOpen, whisper]);
 
   // ---- 沈黙タイマー ---------------------------------------------------------
   const latest = exchanges[exchanges.length - 1];
@@ -883,7 +938,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     ]);
     setWhisper(null);
     setWhisperUnread(false);
-    setRightTab('board');
+    setWhisperOpen(false);
     setHighlightIds([]);
     setCited(null);
     setDraft('');
@@ -1036,7 +1091,20 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             title={tts.supported ? undefined : 'このブラウザは音声読み上げ非対応です'}
             className="btn-pop px-2.5 py-1 rounded-xl bg-white font-black text-xs text-ink disabled:opacity-40"
           >
-            🔊 音声読み上げ {tts.supported && tts.enabled ? 'ON' : 'OFF'}
+            🔊 音声 {tts.supported && tts.enabled ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            disabled={!tts.supported}
+            onClick={() => {
+              sfx.playClick();
+              cycleTtsSpeed();
+            }}
+            title="読み上げ速度（クリックで 1.0x → 1.25x → 1.5x）"
+            aria-label={`読み上げ速度 ${ttsSpeed}倍`}
+            className="btn-pop px-2.5 py-1 rounded-xl bg-white font-black text-xs text-ink font-mono disabled:opacity-40"
+          >
+            {ttsSpeed.toFixed(ttsSpeed === 1.25 ? 2 : 1)}x
           </button>
           {tts.speaking && (
             <button
@@ -1072,7 +1140,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               onClick={() => {
                 sfx.playClick();
                 setMode('recap');
-                setRightTab('board');
               }}
               className="btn-pop px-3 py-1.5 rounded-xl bg-sticky-yellow font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5 disabled:opacity-40"
               title={meeting.turn < 1 ? '少し話を聞いてから締めましょう' : undefined}
@@ -1137,13 +1204,26 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         <ReviewView review={review} scenario={scenario} onRetry={handleRetry} onTitle={handleToTitle} />
       ) : (
         <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 sm:p-4 max-w-[1680px] w-full mx-auto">
-          {/* 左ペイン：事前共有資料 */}
-          <div className="lg:col-span-3 flex flex-col lg:min-h-0">
-            <MaterialsPane scenario={scenario} cited={cited} onCite={handleCite} />
+          {/* 左ペイン：前提・事前共有資料 */}
+          <div className="lg:col-span-3 flex flex-col lg:min-h-0 gap-2">
+            <button
+              type="button"
+              aria-expanded={leftOpen}
+              onClick={() => {
+                sfx.playClick();
+                setLeftOpen((v) => !v);
+              }}
+              className="lg:hidden btn-pop px-3 py-2 rounded-xl bg-board-manila font-black text-sm text-ink"
+            >
+              📌 前提・事前資料を{leftOpen ? '閉じる' : '開く'}
+            </button>
+            <div className={`${leftOpen ? 'flex' : 'hidden'} lg:flex flex-col lg:flex-1 lg:min-h-0 max-h-[60vh] lg:max-h-none`}>
+              <MaterialsPane scenario={scenario} cited={cited} onCite={handleCite} />
+            </div>
           </div>
 
           {/* 中央ペイン：今の一往復 */}
-          <div className="lg:col-span-6 flex flex-col lg:min-h-0 gap-2.5">
+          <div className="lg:col-span-5 flex flex-col lg:min-h-0 gap-2.5">
             {/* クライアントヘッダー */}
             <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card p-3 flex items-center gap-3">
               <CharacterAvatar character={character} expression={latest?.expression ?? 'neutral'} size="lg" speaking={busy} />
@@ -1350,6 +1430,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   disabled={busy}
                   onClick={() => {
                     sfx.playClick();
+                    cancelTts();
                     toggleListening();
                   }}
                   title={speechSupported ? (listening ? '音声入力を停止' : 'マイクで話しかける') : 'このブラウザは音声認識非対応です'}
@@ -1398,50 +1479,42 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
           </div>
 
-          {/* 右ペイン：ホワイトボード / メンター囁き */}
-          <div className="lg:col-span-3 flex flex-col lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
-            <div className="shrink-0 flex border-b-2 border-ink bg-board-manila">
+          {/* 右ペイン：ホワイトボード常時表示 ＋ メンター囁きアコーディオン */}
+          <div className="lg:col-span-4 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
+            <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink inline-flex items-center gap-1.5">
+              <ClipboardList className="w-4 h-4" />
+              📋 ライブホワイトボード
+            </div>
+            <div data-whiteboard-target="true" className="flex-1 min-h-0 overflow-y-auto p-3">
+              <WhiteboardPane scenario={scenario} state={meeting} highlightIds={highlightIds} />
+            </div>
+            <div className="shrink-0 border-t-2 border-ink flex flex-col min-h-0">
               <button
                 type="button"
+                aria-expanded={whisperOpen}
                 onClick={() => {
                   sfx.playClick();
-                  setRightTab('board');
-                }}
-                className={`flex-1 px-2.5 py-2 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1 ${
-                  rightTab === 'board' ? 'bg-board-surface text-ink' : 'text-ink-muted hover:bg-white/50'
-                }`}
-              >
-                <ClipboardList className="w-4 h-4" />
-                📋 ライブホワイトボード
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.playClick();
-                  setRightTab('whisper');
+                  setWhisperOpen((v) => !v);
                   setWhisperUnread(false);
                 }}
-                className={`relative flex-1 px-2.5 py-2 text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1 border-l-2 border-ink ${
-                  rightTab === 'whisper' ? 'bg-board-surface text-ink' : 'text-ink-muted hover:bg-white/50'
-                }`}
+                className="relative shrink-0 w-full px-3 py-2 bg-board-manila hover:bg-white/60 text-sm font-black text-ink inline-flex items-center gap-1.5"
               >
                 <Lightbulb className="w-4 h-4" />
-                💡 メンター囁き
-                {whisperUnread && rightTab !== 'whisper' && (
-                  <span className="absolute top-1.5 right-2 h-2.5 w-2.5 rounded-full bg-accent-danger border border-white" />
+                💡 メンター囁き（印象・言い換え・クセ補正・ヒント）
+                <span className="ml-auto text-xs">{whisperOpen ? '▼' : '▲'}</span>
+                {whisperUnread && !whisperOpen && (
+                  <span className="absolute top-1.5 right-7 h-2.5 w-2.5 rounded-full bg-accent-danger border border-white" />
                 )}
               </button>
-            </div>
-            <div data-whiteboard-target="true" className="flex-1 lg:min-h-0 overflow-y-auto p-3">
-              {rightTab === 'board' ? (
-                <WhiteboardPane scenario={scenario} state={meeting} highlightIds={highlightIds} />
-              ) : (
-                <WhisperPane
-                  whisper={whisper}
-                  playerUtterances={playerUtterances}
-                  showHints={showHints}
-                  onToggleHints={toggleHints}
-                />
+              {whisperOpen && (
+                <div className="max-h-[44%] lg:max-h-[44vh] overflow-y-auto p-3 border-t-2 border-ink/30">
+                  <WhisperPane
+                    whisper={whisper}
+                    playerUtterances={playerUtterances}
+                    showHints={showHints}
+                    onToggleHints={toggleHints}
+                  />
+                </div>
               )}
             </div>
           </div>
