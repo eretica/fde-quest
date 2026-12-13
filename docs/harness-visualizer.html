@@ -51,28 +51,58 @@ button.chip.on{background:var(--c);color:#06101f}
 .stepinfo b{color:var(--agy);font-family:var(--mono)}
 .prog{height:4px;background:#0a1226}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--agy),var(--codex),var(--claude));transition:width .5s}
-.flowbox{padding:14px 10px 6px;overflow-x:auto}
+.flowbox{padding:10px 10px 6px;overflow-x:auto}
 svg.flow{width:100%;min-width:1100px;height:auto;display:block}
+.pathbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:#0c1430}
+.pathbar .pl{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:.08em}
+.ptog{all:unset;cursor:pointer;padding:6px 13px;border-radius:999px;border:1px solid var(--line);color:var(--mut);font-size:12.5px;font-weight:600;box-sizing:border-box;background:#0a1226}
+.ptog:hover{border-color:var(--agy);color:var(--txt)}
+.ptog:focus-visible{outline:2px solid var(--agy)}
+.ptog.on{background:linear-gradient(90deg,#0ea5e9,#7c3aed);border-color:transparent;color:#fff}
+.pathdesc{padding:8px 16px 0;color:var(--mut);font-size:12.5px}
+.elegend{display:flex;gap:16px;flex-wrap:wrap;padding:8px 16px 0;font-size:11.5px;color:var(--mut)}
+.elegend .sw{display:inline-block;width:26px;height:0;border-top:3px solid var(--c);vertical-align:middle;margin-right:5px}
+.elegend .sw.d{border-top-style:dashed}
+.timeline{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px 12px;border-top:1px solid var(--line)}
+.tl{all:unset;cursor:pointer;font-size:11.5px;padding:3px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mut);background:#0a1226;box-sizing:border-box;white-space:nowrap}
+.tl:hover{color:#fff}
+.tl:focus-visible{outline:2px solid var(--agy)}
+.tl.past{color:#a7b6dd}
+.tl.v-fail{border-color:#f87171;color:#fca5a5}
+.tl.v-warn{border-color:#fb923c;color:#fdba74}
+.tl.on{background:#1d2a55;color:#fff;box-shadow:0 0 0 1px var(--agy),0 0 14px -4px var(--agy)}
 .node{cursor:pointer}
-.node rect.bg{fill:#101a33;stroke:var(--line);stroke-width:1.5;transition:.25s}
-.node:hover rect.bg{stroke:#4b5f99}
-.node.done rect.bg{fill:#0f2230;stroke:#2c6b66}
-.node.active rect.bg{fill:#14224a;stroke:var(--c,#38bdf8);stroke-width:2.5;filter:drop-shadow(0 0 10px var(--c,#38bdf8))}
-.node.dim{opacity:.22}
-.node.hl rect.bg{stroke:var(--c);stroke-width:2}
-.node.branch rect.bg{stroke-dasharray:6 4}
+.node .bg{fill:#101a33;stroke:var(--line);stroke-width:1.5;transition:.25s}
+.node.gate .bg{fill:#17142f;stroke:#4c4a86}
+.node:hover .bg{stroke:#4b5f99}
+.node.done .bg{fill:#0f2230;stroke:#2c6b66}
+.node.thru .bg{stroke:#34d399;stroke-width:2.2}
+.node.active .bg{fill:#14224a;stroke:var(--c,#38bdf8);stroke-width:2.8;filter:drop-shadow(0 0 10px var(--c,#38bdf8))}
+.node.sel .bg{stroke:#fff;stroke-width:2.2;stroke-dasharray:5 3}
+.node.off{opacity:.45}
+.node.dim{opacity:.2}
+.node.hl .bg{stroke:var(--c);stroke-width:2}
 .node text{fill:var(--txt);font-family:var(--sans)}
-.node .num{font-family:var(--mono);font-size:11px;fill:var(--mut)}
-.node .ttl{font-size:13px;font-weight:700}
-.node .sub{font-size:10.5px;fill:var(--mut)}
+.node .num{font-family:var(--mono);font-size:9.5px;fill:var(--mut);letter-spacing:.06em}
+.node .ttl{font-size:12.5px;font-weight:700}
+.node .sub{font-size:9.5px;fill:var(--mut)}
 .node:focus{outline:none}
-.node:focus-visible rect.bg{stroke:#fff}
-.edge{stroke:#2b3b66;stroke-width:2.5;fill:none}
-.edge.done{stroke:#2c6b66}
-.edge.active{stroke:#38bdf8;stroke-dasharray:5 6;animation:dash .7s linear infinite}
+.node:focus-visible .bg{stroke:#fff}
+.edge{fill:none;stroke:var(--ec);stroke-width:2.2;opacity:.5}
+.edge.dash{stroke-dasharray:7 5}
+.edge.off{opacity:.14}
+.edge.trav{opacity:.95}
+.edge.active{opacity:1;stroke-width:3.6;stroke-dasharray:6 6;animation:dash .7s linear infinite;filter:drop-shadow(0 0 5px var(--ec))}
 .edge.paused{animation-play-state:paused}
-@keyframes dash{to{stroke-dashoffset:-11}}
-.pulse{fill:#fff;filter:drop-shadow(0 0 5px #38bdf8)}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.elab{font-size:10.5px;font-weight:700;fill:var(--ec);paint-order:stroke;stroke:#0f172a;stroke-width:4px;stroke-linejoin:round;font-family:var(--sans)}
+.elab.off{opacity:.25}
+.lane{font-size:11px;fill:var(--dim);font-weight:700;font-family:var(--sans)}
+.note{font-size:10.5px;font-weight:700;font-family:var(--sans)}
+.pulse{fill:#fff}
+.vb{border-left:4px solid var(--vc);background:rgba(255,255,255,.04);border-radius:8px;padding:8px 12px;margin:2px 0 6px;color:var(--vc)}
+.reason{border:1px solid var(--vc);border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.03)}
+.loopcnt{margin-top:8px;font-size:12px;color:#fca5a5;font-weight:700}
 .inspector{display:grid;grid-template-columns:1.1fr 1fr;gap:0;margin-top:0}
 .insp-l,.insp-r{padding:18px 20px}
 .insp-l{border-right:1px solid var(--line)}
@@ -128,13 +158,13 @@ footer{margin-top:40px;color:var(--dim);font-size:12px;text-align:center}
 <div class="wrap">
 <header>
   <h1><span>FDEクエスト</span> — AI開発ハーネス＆アーキテクチャ可視化</h1>
-  <p>品質保証パイプライン・3モデルの役割分担・各ファイルの責務を、ステップ実行で確認するダッシュボード。実コードと食い違う場合は必ず実コードが正。</p>
+  <p>品質保証パイプライン・3モデルの役割分担・各ファイルの責務を、ステップ実行（分岐ゲート・差し戻しループ再生つき）で確認するダッシュボード。実コードと食い違う場合は必ず実コードが正。</p>
   <div class="models" id="models"></div>
   <div class="legend">凡例：<span class="chip" style="--c:var(--det)">決定論スクリプト（コスト0）</span><span>バッジをクリックすると、そのモデルの担当ステップを強調します（再クリックで解除）。</span></div>
 </header>
 
 <section class="sec">
-  <div class="sec-h"><h2>インタラクティブ・ハーネスフロー</h2><small>ノードをクリックで任意のステップへ</small></div>
+  <div class="sec-h"><h2>インタラクティブ・ハーネスフロー（分岐ゲート＆フィードバックループ）</h2><small>ひし形＝判定ゲート／赤・橙・水色の曲線＝戻りループ。ノードやタイムラインをクリックで任意のステップへ</small></div>
   <div class="card">
     <div class="ctrl">
       <div class="tabs" id="scTabs" role="tablist"></div>
@@ -147,8 +177,19 @@ footer{margin-top:40px;color:var(--dim);font-size:12px;text-align:center}
       </label>
       <div class="stepinfo" id="stepInfo"></div>
     </div>
+    <div class="pathbar"><span class="pl">再生パス</span><div id="pathTabs" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
+    <div class="pathdesc" id="pathDesc"></div>
+    <div class="elegend">
+      <span><i class="sw" style="--c:#34d399"></i>PASS / 正常進行</span>
+      <span><i class="sw d" style="--c:#f87171"></i>FAIL 差し戻し（赤）</span>
+      <span><i class="sw" style="--c:#f87171"></i>自己改善・厳格却下ループ（赤）</span>
+      <span><i class="sw d" style="--c:#fb923c"></i>警告・戻り／分岐NO（橙）</span>
+      <span><i class="sw" style="--c:#38bdf8"></i>次ターンループ（水色）</span>
+      <span>◇ 判定ゲート ／ ● 光の粒＝現在の移動</span>
+    </div>
     <div class="prog"><i id="prog"></i></div>
-    <div class="flowbox"><svg class="flow" id="flow" viewBox="0 0 1400 170" role="img" aria-label="ハーネスフロー図"></svg></div>
+    <div class="flowbox"><svg class="flow" id="flow" viewBox="0 0 1400 520" role="img" aria-label="ハーネスフロー図（分岐ゲートと戻りループ）"></svg></div>
+    <div class="timeline" id="timeline" aria-label="再生パスのステップ一覧"></div>
     <div class="inspector" id="inspector"></div>
   </div>
 </section>
@@ -473,136 +514,319 @@ addFile('src/components/hearing/QuestionChoiceModal.tsx','ui',['agy','claude'],
  '型・ビルドは verify、バランスは EVAL-6。',
  ['npm run dev'], ['src/engine/cardHearingEngine.ts','src/components/hearing/HearingScreen.tsx']);
 
-/* --- フロー --- */
+/* --- フロー（グラフ構造：ノード＋分岐ゲート＋戻りループ曲線） --- */
+const EC = { main:'#6b82c4', pass:'#34d399', fail:'#f87171', warn:'#fb923c', loop:'#38bdf8' };
+const GW = 80, GH = 55; /* 判定ゲート（ひし形）の半幅・半高 */
+
 const SCENARIOS = {
 dev: {
   label:'案件・機能開発ハーネス',
-  steps:[
-   { lines:['設計・ADR','参照'], models:['agy'], mname:'AGY',
+  vb:'0 0 1400 520',
+  lanes:[ {x:20,y:104,t:'▶ メインライン（左→右）'}, {x:20,y:500,t:'▼ 修復レーン：差し戻し先（赤・橙の曲線の行き先）'} ],
+  notes:[ {x:870,y:112,t:'合格: 全軸>=3 かつ P0=0',c:'#38bdf8'}, {x:1080,y:98,t:'SHA-256変化時のみ発火',c:'#fbbf24'}, {x:1080,y:111,t:'通常は --check-hash-only で通過',c:'#93a1c6'} ],
+  nodes:{
+   design:{ type:'box', cx:80, cy:180, w:120, h:84, tag:'DESIGN', lines:['設計・ADR','参照'], short:'設計', models:['agy'], mname:'AGY',
      title:'設計・ADR参照',
      why:'過去に合意した設計判断を覆す事故と、全ADR一括ロードによるコンテキスト浪費を防ぐ。変更対象パスに該当するADRだけを索引から選び、指示書(.md)に落とす。',
      cmds:['cat docs/HANDOFF.md','cat docs/adr/INDEX.md','cat .agents/skills/fde-case-authoring/SKILL.md'],
      checks:['HANDOFF冒頭の更新日時を確認し、実コードと食い違えば実コードを正とする','ADRは変更対象パスに一致するものだけ読む','案件制作・調整ならSKILL.mdを先に読む','実装指示書（Markdown）を作成'],
      files:['AGENTS.md','docs/HANDOFF.md','docs/adr/INDEX.md','.agents/skills/fde-case-authoring/SKILL.md','docs/AI_DEV_WORKFLOW.md'] },
-   { lines:['実装委譲','(Claude Code)'], models:['claude'], mname:'Claude Code',
-     title:'実装委譲（ローカル契約Claude Code）',
-     why:'AGYのクォータを消費せず、大量日本語シナリオ執筆や横断リファクタを契約済みのローカルCLIへ任せる。AGY内のサードパーティClaude枠は使わない（ADR-0001）。',
+   impl:{ type:'box', cx:250, cy:180, w:120, h:84, tag:'IMPLEMENT', lines:['実装・案件','データ編集'], short:'実装', models:['claude','agy'], mname:'Claude Code / AGY',
+     title:'実装・案件データ編集（ローカル契約Claude Code / AGY）',
+     why:'AGYのクォータを消費せず、大量日本語シナリオ執筆や横断リファクタを契約済みのローカルCLIへ任せる。AGY内のサードパーティClaude枠は使わない（ADR-0001）。ゲートで差し戻された修正も最終的にはここへ戻る。',
      cmds:['./scripts/run-claude-task.sh --task <指示書.md> --mode edit'],
      checks:['/opt/homebrew/bin/claude を使用している','案件データは src/data/cases/<id>/{cards,scenario,index}.ts で自己完結','変更範囲が指示書の範囲に収まっている'],
      files:['scripts/run-claude-task.sh','docs/adr/0001-local-cli-delegation.md','src/data/cases/*','docs/CONTENT_AUTHORING_RULES.md'] },
-   { lines:['決定論5段階','Verify'], models:['det'], mname:'決定論',
-     title:'決定論5段階Verify',
+   verify:{ type:'gate', cx:450, cy:180, tag:'GATE ①', lines:['Verify','5段階ゲート'], short:'Verify', models:['det'], mname:'決定論',
+     title:'判定ゲート① Verify 5段階ゲート（npm run verify）',
      why:'構造欠落・型エラー・テスト失敗・データ不整合・ビルド失敗をコスト0で機械的に止める。案件・エンジン変更後は必ず実行。ただし意味品質までは保証しない。',
      cmds:['npm run verify'],
      checks:['[1/5] 案件ディレクトリ構造（cards/scenario/index と cases/index.ts 登録）','[2/5] TypeScript厳格型チェック（npm run typecheck）','[3/5] 全ユニットテスト（npm run test）','[4/5] 実エンジン駆動EVAL（npm run eval）','[5/5] Vite本番ビルド（npm run build）'],
-     gate:'合格条件: 5/5 PASS（いずれか失敗で即終了）',
+     gate:'合格ライン: 5/5 PASS（いずれか失敗で即終了 → ❌FAILは「実装」へ差し戻し）',
      files:['scripts/verify-content.sh','src/data/__tests__/eval.test.ts','src/data/eval.ts','src/data/cases/*'] },
-   { lines:['ロジック監査','(Codex)'], models:['codex'], mname:'Codex',
-     title:'ロジック・抜け道監査（Codex）',
+   codex:{ type:'gate', cx:660, cy:180, tag:'GATE ②', lines:['Codex','厳格監査'], short:'Codex監査', models:['codex'], mname:'Codex',
+     title:'判定ゲート② Codex 厳格監査（codex-review.sh）',
      why:'聞く順番・タイミング条件・状態遷移のエッジケースやぬるゲー抜け道は決定論テストで拾いきれないため、Codexに実エンジンと照合させて推論レビューする。新案件・大型変更時は3層統合パイプラインも使う。',
      cmds:['./scripts/codex-review.sh --case <caseId>','./scripts/ai-pipeline.sh --case <caseId>'],
      checks:['聞く順番とタイミング条件の抜け','状態遷移のエッジケース','ダメパターンの設計強度','ぬるゲー抜け道の有無'],
+     gate:'合格ライン: 重大指摘なし（⚠重大指摘ありは「実装」へ差し戻し）',
      files:['scripts/codex-review.sh','scripts/run-codex-task.sh','scripts/ai-pipeline.sh','src/engine/cardHearingEngine.ts'] },
-   { lines:['5軸意味EVAL','(Judge)'], models:['codex','claude'], mname:'Codex+Claude',
-     title:'5軸意味EVAL（eval:llm）',
-     why:'verifyが通っても会話の自然さ・前提整合・コーチング・提案の中立性は保証されない。LLM Judgeがルーブリックで採点し、意味品質をゲートする。',
+   eval:{ type:'gate', cx:870, cy:180, tag:'GATE ③', lines:['5軸','意味EVAL'], short:'5軸EVAL', models:['codex','claude'], mname:'Codex + Claude Judge',
+     title:'判定ゲート③ 5軸意味EVAL（npm run eval:llm）',
+     why:'verifyが通っても会話の自然さ・前提整合・コーチング・提案の中立性は保証されない。LLM Judgeがルーブリックで採点し、意味品質をゲートする。不合格なら自己改善ループへ。',
      cmds:['npm run eval:llm -- --case <caseId>','npm run eval:llm -- --engine claude --min-score 4','npm run eval:llm -- --dry-run --case <caseId>'],
      checks:['premise_consistency（事前共有資料と発言前提の整合）','card_dialogue_fit（カード・質問・返答・パネル解放の噛み合い）','antipattern_coaching（ダメ手の「なぜダメか＆次の一手」）','proposal_objection_coherence（ヒアリング↔提案↔反論↔炎上IFの因果）','pacing_and_depth（聞く順番・ぬるゲー抜け道のなさ）'],
-     gate:'合格ライン: 全軸>=3 かつ P0=0（Claude=自然さ・コーチング視点 / Codex=論理・因果・抜け道視点）',
+     gate:'合格ライン: 全軸 >= 3 かつ P0 = 0（Claude=自然さ・コーチング視点 / Codex=論理・因果・抜け道視点）',
      files:['scripts/llm-eval.sh','.agents/skills/fde-case-authoring/SKILL.md','docs/CONTENT_AUTHORING_RULES.md','src/data/cases/*'] },
-   { lines:['自己改善','ループ'], models:['claude','codex'], mname:'Claude+Codex',
-     title:'自己改善ループ',
-     why:'Judgeが指摘したP0・低スコア軸を修正し、verify→eval:llm を再実行する。FAILのまま次工程へ進む事故を防ぐ。',
+   fix:{ type:'box', cx:650, cy:430, w:170, h:84, tag:'SELF-IMPROVE', lines:['自己改善修正','(Claude Code)'], short:'自己改善', models:['claude'], mname:'Claude Code',
+     title:'自己改善修正（Claude Code）',
+     why:'Judgeが指摘したP0・低スコア軸を修正し、Verify → Codex監査 → 5軸EVAL を再実行する。FAILのまま次工程へ進む事故を防ぐ。',
      cmds:['./scripts/run-claude-task.sh --task <修正指示.md> --mode edit','npm run verify','npm run eval:llm -- --case <caseId>'],
-     checks:['P0指摘を最優先で修正','修正後にverifyが5/5 PASS','eval:llmが全軸>=3かつP0=0','直らない場合は設計（ADR）に戻る'],
-     gate:'ループ終了条件: verify 5/5 PASS かつ eval:llm PASS',
+     checks:['P0指摘を最優先で修正','修正後にVerifyが5/5 PASS','5軸EVALが全軸>=3かつP0=0','直らない場合は設計（ADR）に戻る'],
+     gate:'ループ終了条件: Verify 5/5 PASS かつ 5軸EVAL PASS',
      files:['scripts/run-claude-task.sh','scripts/verify-content.sh','scripts/llm-eval.sh','docs/adr/INDEX.md'] },
-   { lines:['eval:calibrate','校正・ハッシュ監視'], models:['codex','claude'], mname:'Codex+Claude',
-     title:'校正＆ハッシュ監視（eval:calibrate）',
-     why:'Judge・EVALプロンプト・SKILLを変えると採点基準が変わる。ゴールデンセットで「Goodを通しBadを落とせるか」を確認し、SHA-256の変更を検知する。baseline.jsonは自動上書き禁止。',
+   cal:{ type:'gate', cx:1080, cy:180, tag:'GATE ④', lines:['校正','ゲート'], short:'校正', models:['codex','claude'], mname:'Codex + Claude / 決定論',
+     title:'判定ゲート④ 校正ゲート（npm run eval:calibrate）',
+     why:'Judge・EVALプロンプト・SKILLを変えると採点基準が変わる。ゴールデンセットで「Goodを通しBadを落とせるか」を確認し、SHA-256の変更を検知する。通常（監視ファイル不変）は --check-hash-only のコスト0で素通りする。',
      cmds:['npm run eval:calibrate -- --check-hash-only','npm run eval:calibrate -- --engine claude --runs 1','npm run eval:calibrate -- --engine both --runs 3 --accept'],
-     checks:['good_baselineがPASS、bad_*が期待軸でFAIL','FALSE_POSITIVE / FALSE_NEGATIVE / MISDETECTED / INFRA_ERROR / UNSTABLE が無い','--accept は全合格時のみ（baseline.jsonを更新）','--check-hash-onlyはコスト0'],
-     gate:'合格条件: 校正全合格（ハッシュ一致または --accept で更新）',
+     checks:['発火条件: SKILL.md / llm-eval.sh / evals/calibration/** のSHA-256が変化した時のみ','good_baselineがPASS、bad_*が期待軸でFAIL（4/4）','FALSE_POSITIVE / FALSE_NEGATIVE / MISDETECTED / INFRA_ERROR / UNSTABLE が無い','--accept は全合格時のみ（baseline.jsonを更新）'],
+     gate:'合格ライン: ハッシュ一致で通過、または 4/4合格 → --accept（4/4未達は Judgeプロンプト/ルール調整へ戻る）',
      files:['scripts/eval-calibrate.sh','evals/baseline.json','evals/calibration/*','scripts/llm-eval.sh'] },
-   { lines:['HANDOFF更新','＆ Gitコミット'], models:['agy'], mname:'AGY',
-     title:'HANDOFF更新＆Gitコミット',
+   trig:{ type:'box', cx:920, cy:430, w:150, h:84, tag:'TRIGGER', lines:['SKILL.md / Judge','変更（監視対象）'], short:'Judge変更', models:['claude','codex'], mname:'Claude Code / Codex',
+     title:'SKILL.md / llm-eval.sh / evals/calibration/** の変更',
+     why:'Judgeの採点基準に関わるファイルを変えると、過去のbaselineと比較できなくなる。変更は校正ゲートの発火条件になる。',
+     cmds:['npm run eval:calibrate -- --check-hash-only'],
+     checks:['監視対象: SKILL.md / scripts/llm-eval.sh / evals/calibration/**','変更後は必ず校正を回す','evals/baseline.json は自動上書き禁止'],
+     files:['.agents/skills/fde-case-authoring/SKILL.md','scripts/llm-eval.sh','evals/calibration/*','evals/baseline.json'] },
+   jadj:{ type:'box', cx:1135, cy:430, w:150, h:84, tag:'ADJUST', lines:['Judgeプロンプト','/ルール調整'], short:'Judge調整', models:['claude'], mname:'Claude Code',
+     title:'Judgeプロンプト / ルール調整',
+     why:'校正で4/4に届かなかったフィクスチャ（FALSE_POSITIVE / FALSE_NEGATIVE など）を手掛かりに、Judgeのプロンプト・ルールを直して再校正する。',
+     cmds:['./scripts/run-claude-task.sh --task <調整指示.md> --mode edit','npm run eval:calibrate -- --engine claude --runs 1'],
+     checks:['落ちたフィクスチャの欠陥軸と判定結果を確認','調整は1回ごとに --engine claude --runs 1 でコストを抑えて再校正','最終確認のみ --engine both --runs 3'],
+     files:['scripts/llm-eval.sh','.agents/skills/fde-case-authoring/SKILL.md','evals/calibration/*','scripts/eval-calibrate.sh'] },
+   accept:{ type:'box', cx:1310, cy:430, w:130, h:84, tag:'ACCEPT', lines:['--accept で','baseline更新'], short:'--accept', models:['det'], mname:'決定論（全合格時のみ）',
+     title:'--accept で evals/baseline.json を更新',
+     why:'校正が全合格した時だけ、監視ファイルのSHA-256を baseline.json に記録する。これ以外の経路で baseline.json を書き換えない。',
+     cmds:['npm run eval:calibrate -- --engine both --runs 3 --accept'],
+     checks:['4/4合格が前提','baseline.json は自動上書き禁止（--accept 以外で触らない）','calibrated: true と日付・engine・runs が記録される'],
+     gate:'前提: 4/4合格（未達なら --accept を実行しない）',
+     files:['evals/baseline.json','scripts/eval-calibrate.sh'] },
+   hand:{ type:'box', cx:1300, cy:180, w:130, h:84, tag:'HANDOFF', lines:['HANDOFF更新','＆ Gitコミット'], short:'HANDOFF', models:['agy'], mname:'AGY',
+     title:'HANDOFF更新＆ローカルGitコミット',
      why:'次のセッションが古い前提で動く事故を防ぐ。大きな区切りで要約を60行以内に更新し、判断が割れた設計変更のみADRに追記する。',
      cmds:['git status','git add -A && git commit'],
      checks:['docs/HANDOFF.md を60行以内で最新化（更新日時も更新）','重要な設計変更のみ docs/adr/ に追記しINDEXの表も更新','.ai-reports/ はコミット対象外','baseline.json は --accept 以外で書き換えない'],
      files:['docs/HANDOFF.md','docs/adr/INDEX.md','AGENTS.md'] }
+  },
+  edges:{
+   d_i:{ k:'main', d:'M140 180 L190 180' },
+   i_v:{ k:'main', d:'M310 180 L370 180' },
+   v_fail:{ k:'fail', back:true, dash:true, d:'M440 128 C440 72 270 72 270 136', lab:{t:'❌ FAIL',x:355,y:80}, tip:'型/テスト/EVAL/ビルド失敗 → 実装へ差し戻し' },
+   v_pass:{ k:'pass', d:'M530 180 L580 180', lab:{t:'PASS',x:555,y:170} },
+   c_warn:{ k:'warn', back:true, dash:true, d:'M660 125 C660 8 230 8 230 136', lab:{t:'⚠ 重大指摘あり',x:445,y:30}, tip:'Codex重大指摘 → 実装へ差し戻し' },
+   c_ok:{ k:'pass', d:'M740 180 L790 180', lab:{t:'OK',x:765,y:170} },
+   e_fail:{ k:'fail', back:true, d:'M850 228 C830 330 740 330 720 388', lab:{t:['🚨 スコア不足(<3)','または P0>0'],x:838,y:296,a:'start'}, tip:'自己改善ループ：自己改善修正を経由してVerifyへ戻る' },
+   fix_v:{ k:'fail', back:true, d:'M590 388 C560 330 470 330 452 236', lab:{t:['修正後','Verify再走'],x:508,y:342,a:'end'}, tip:'自己改善修正 → Verify へ' },
+   e_pass:{ k:'pass', d:'M950 180 L1000 180', lab:{t:'PASS',x:975,y:170} },
+   skip:{ k:'pass', d:'M1160 180 L1235 180', lab:{t:'ハッシュ不変',x:1198,y:170}, tip:'--check-hash-only で通過（コスト0）' },
+   t_cal:{ k:'main', d:'M995 405 C1030 380 1030 300 1042 208', tip:'監視ファイル変更 → 校正ゲート発火' },
+   cal_adj:{ k:'warn', back:true, d:'M1090 236 C1092 300 1110 340 1120 388', lab:{t:['❌ 4/4','未達'],x:1110,y:300,a:'start'}, tip:'4/4未達 → Judgeプロンプト/ルール調整へ戻る' },
+   adj_cal:{ k:'warn', back:true, d:'M1170 388 C1170 320 1140 270 1118 208', lab:{t:['再校正'],x:1182,y:300,a:'start'}, tip:'調整後に再校正' },
+   cal_acc:{ k:'pass', d:'M1150 187 C1230 240 1290 300 1290 388', lab:{t:['✅ 4/4合格'],x:1262,y:296,a:'start'} },
+   acc_h:{ k:'pass', d:'M1335 388 C1335 330 1335 280 1335 224', lab:{t:['更新済'],x:1343,y:300,a:'start'} }
+  },
+  paths:[
+   { id:'normal', label:'✅ 正常パス', desc:'全ゲートを一発通過する理想形。監視ファイル不変のため校正はハッシュ確認のみでスキップ。',
+     steps:[
+      { n:'design', ev:{v:'info', t:'ADR・HANDOFFを確認', r:'変更対象パスに該当するADRだけを読み、実装指示書を作る。'} },
+      { n:'impl', via:['d_i'], ev:{v:'info', t:'指示書に従って実装', r:'ローカル契約のClaude Codeへ委譲して案件データを編集する。'} },
+      { n:'verify', via:['i_v'], ev:{v:'pass', t:'✅ PASS 5/5', r:'構造・型・テスト・EVAL・ビルドが一発で通過。'} },
+      { n:'codex', via:['v_pass'], ev:{v:'pass', t:'✅ OK 重大指摘なし', r:'ロジック・抜け道に重大な指摘なし。'} },
+      { n:'eval', via:['c_ok'], ev:{v:'pass', t:'✅ PASS（全軸>=3 かつ P0=0）', r:'全軸が合格ライン以上でP0が0件。意味品質のゲートを通過。'} },
+      { n:'cal', via:['e_pass'], ev:{v:'pass', t:'✅ ハッシュ不変 → スキップ通過', r:'SKILL.md / llm-eval.sh / evals/calibration/** のSHA-256が baseline と一致。--check-hash-only（コスト0）で通過。'} },
+      { n:'hand', via:['skip'], ev:{v:'pass', t:'HANDOFF更新＆コミット', r:'60行以内に最新化してローカルGitへコミット。'} }
+     ] },
+   { id:'loop', label:'🔁 失敗・スコア不足ループ体験（おすすめ）', desc:'型エラーでVerify FAIL → 実装へ差し戻し、5軸EVALで P0=2 → 自己改善ループを回してから通過する、実際に起きた構造そのままの周回。',
+     steps:[
+      { n:'design', ev:{v:'info', t:'ADR・HANDOFFを確認', r:'ここから開始。変更対象に該当するADRだけ読む。'} },
+      { n:'impl', via:['d_i'], ev:{v:'info', t:'実装（1周目）', r:'案件データを編集。この時点では型エラーが混入している想定。'} },
+      { n:'verify', via:['i_v'], ev:{v:'fail', t:'❌ FAIL: 型エラー', r:'[2/5] typecheck で型エラーを検知 → verify は即終了。FAILのまま次工程へ進めないため、赤い戻りループで「実装」へ差し戻し。'} },
+      { n:'impl', via:['v_fail'], ev:{v:'fail', t:'↩ 赤い戻り曲線で実装へ差し戻し', r:'型エラー箇所を修正する。原因: 型エラー検知（Verify FAIL）。'} },
+      { n:'verify', via:['i_v'], ev:{v:'pass', t:'✅ PASS 5/5', r:'型エラー修正後に再実行して 5/5 PASS。'} },
+      { n:'codex', via:['v_pass'], ev:{v:'pass', t:'✅ OK 重大指摘なし', r:'Codex厳格監査でロジック・抜け道に重大指摘なし。'} },
+      { n:'eval', via:['c_ok'], ev:{v:'fail', t:'🚨 FAIL: 18/25, P0=2', r:'P0=2 が残存し、合格ライン（全軸>=3 かつ P0=0）を満たさない。verifyが通っても意味品質は保証されないため、赤い自己改善ループへ。（スコアは例）'} },
+      { n:'fix', via:['e_fail'], ev:{v:'fail', t:'↩ 赤い自己改善ループを逆流 → Claude修正', r:'今ループした理由: P0=2 残存。Judgeが指摘したP0を最優先で修正する。'} },
+      { n:'verify', via:['fix_v'], ev:{v:'pass', t:'✅ Verify再通過 5/5', r:'修正がデータ整合・型・テスト・ビルドを壊していないことを再確認。'} },
+      { n:'eval', via:['v_pass','c_ok'], thru:['codex'], ev:{v:'pass', t:'✅ PASS: 21/25, P0=0（再採点）', r:'Codex監査を通過して再採点。P0=0・全軸>=3となり意味品質ゲートを通過。（スコアは例）'} },
+      { n:'cal', via:['e_pass'], ev:{v:'pass', t:'✅ 校正ハッシュ確認（不変）', r:'今回の変更は案件データのみで監視ファイルは不変。--check-hash-only でスキップ通過。'} },
+      { n:'hand', via:['skip'], ev:{v:'pass', t:'HANDOFF更新＆コミット', r:'3周分の経緯を要約して最新化し、ローカルGitへコミット。'} }
+     ] },
+   { id:'calib', label:'🧪 Judge校正ループ体験', desc:'SKILL.md / Judge を変更 → ハッシュ変化で校正ゲート発火 → 3/4で未達 → プロンプト調整 → 4/4合格 → --accept。',
+     steps:[
+      { n:'trig', ev:{v:'info', t:'SKILL.md / Judge を変更', r:'監視対象ファイルを編集した。このままでは過去のbaselineと採点基準が一致しない。'} },
+      { n:'cal', via:['t_cal'], ev:{v:'warn', t:'⚠ 校正ハッシュ変化を検知', r:'SHA-256 が baseline.json と不一致 → --check-hash-only では通れず、フル校正が必要。'} },
+      { n:'cal', ev:{v:'fail', t:'❌ eval:calibrate 3/4', r:'4フィクスチャのうち1つが期待軸で判定できていない（例: FALSE_NEGATIVE）。4/4未達のため --accept は禁止。'} },
+      { n:'jadj', via:['cal_adj'], ev:{v:'warn', t:'↩ 橙の戻り曲線でプロンプト調整', r:'今ループした理由: 4/4未達（3/4）。落ちたフィクスチャの欠陥軸を手掛かりにJudgeを調整する。'} },
+      { n:'cal', via:['adj_cal'], ev:{v:'pass', t:'✅ eval:calibrate 4/4', r:'再校正で 4/4 合格。good_baselineがPASS、bad_*が期待軸でFAIL。'} },
+      { n:'accept', via:['cal_acc'], ev:{v:'pass', t:'--accept で baseline.json 更新', r:'全合格時のみ SHA-256 を記録。自動上書きではなく明示的な --accept のみ。'} },
+      { n:'hand', via:['acc_h'], ev:{v:'pass', t:'HANDOFF更新＆コミット', r:'Judge変更と校正結果をHANDOFFに記録し、ローカルGitへコミット。'} }
+     ] }
   ]
 },
 ai: {
   label:'Phase 2 AI×音声モード 実行フロー',
-  steps:[
-   { lines:['音声/テキスト','入力'], models:['agy'], mname:'ブラウザ',
-     title:'ブラウザ音声(Web Speech API) / テキスト入力',
+  vb:'0 -50 1400 660',
+  lanes:[ {x:330,y:50,t:'▲ 上ルート：ローカルAIサーバー稼働（npm run dev:ai）'}, {x:470,y:404,t:'▼ 下ルート：オフライン（GitHub Pages等）'} ],
+  notes:[],
+  nodes:{
+   in:{ type:'box', cx:80, cy:290, w:120, h:84, tag:'INPUT', lines:['音声 / テキスト','発話'], short:'発話', models:['agy'], mname:'ブラウザ',
+     title:'ブラウザ音声(Web Speech API) / テキスト発話',
      why:'プレイヤーの発話をテキスト化してAIクライアントへ渡す入口。音声非対応ブラウザでもテキスト入力で遊べるように縮退を維持する。',
      cmds:['npm run dev:ai'],
      checks:['音声認識結果がテキストとして取得される','音声未対応でもテキスト入力で進行できる'],
      files:['src/components/hearing/AiVoiceHearingScreen.tsx','src/hooks/useSpeechRecognition.ts','scripts/dev-ai.sh'] },
-   { lines:['Viteプロキシ','/api/ai-hearing'], models:['det'], mname:'Vite',
+   srv:{ type:'gate', cx:255, cy:290, tag:'GATE', lines:['ローカルAI','サーバー稼働？'], short:'AI稼働？', models:['det'], mname:'決定論（ヘルスチェック）',
+     title:'分岐ゲート: ローカルAIサーバー稼働？',
+     why:'/api/ai-hearing/health のヘルスチェック結果で経路を分岐する。稼働中ならLLM経路、未稼働・タイムアウト・不正応答（GitHub Pages等）ならオフライン厳格判定へ。どちらでもゲームは止まらない。',
+     cmds:['npm run dev:ai','curl http://127.0.0.1:8787/api/ai-hearing/health'],
+     checks:['YES: health成功 → Viteプロキシ → ブリッジ → LLM CLI','NO: health失敗・タイムアウト → resolveAiTurnFallback','どちらの経路も sanitizeAiTurnResponse 相当のガードを通る'],
+     gate:'YES = 上ルート（LLM） / NO = 下ルート（オフライン厳格判定）',
+     files:['src/engine/aiHearingEngine.ts','scripts/dev-ai.sh','vite.config.ts'] },
+   vite:{ type:'box', cx:380, cy:110, w:100, h:84, tag:'PROXY', lines:['Vite','プロキシ'], short:'Vite', models:['det'], mname:'Vite',
      title:'Viteプロキシ /api/ai-hearing',
      why:'ブラウザからは同一オリジンのAPIとして見せ、ローカルのブリッジサーバー(127.0.0.1:8787)へ中継する。',
      cmds:['curl http://127.0.0.1:8787/api/ai-hearing/health'],
      checks:['proxy先が 127.0.0.1:8787 とサーバーのポートで一致','/api/ai-hearing/health でヘルス確認（checkAiServerHealth）'],
      files:['vite.config.ts','src/engine/aiHearingEngine.ts'] },
-   { lines:['aiHearingServer','.mjs'], models:['claude','codex'], mname:'Node',
+   server:{ type:'box', cx:520, cy:110, w:120, h:84, tag:'BRIDGE', lines:['aiHearing','Server.mjs'], short:'ブリッジ', models:['claude','codex'], mname:'Node（localhost限定CORS）',
      title:'server/aiHearingServer.mjs（localhost限定CORS＋厳格プロンプト）',
      why:'LLM CLIを安全に呼ぶ小さなブリッジ。127.0.0.1にバインドし、localhost系Originのみ許可。ペルソナ憑依と厳格なPanelAiCriteria判定を指示するプロンプトを組み立てる。',
      cmds:['npm run server:ai','AI_HEARING_ENGINE=codex node server/aiHearingServer.mjs'],
      checks:['GET /api/ai-hearing/health / POST /api/ai-hearing/turn','CORSは localhost / 127.0.0.1 のOriginのみ','タイムアウト既定45秒（AI_HEARING_TIMEOUT_MS）'],
      files:['server/aiHearingServer.mjs','scripts/dev-ai.sh','vite.config.ts'] },
-   { lines:['ローカルCLI','Claude / Codex'], models:['claude','codex'], mname:'Claude(Sonnet)/Codex',
-     title:'ローカルClaude / Codex CLI 実行',
+   cli:{ type:'box', cx:650, cy:110, w:110, h:84, tag:'LLM CLI', lines:['Claude Sonnet','/ Codex CLI'], short:'LLM CLI', models:['claude','codex'], mname:'Claude(Sonnet) / Codex',
+     title:'ローカル Claude Sonnet / Codex CLI 実行',
      why:'契約済みのローカルCLIでクライアント役の応答とパネル判定を生成する。既定は Claude（--model sonnet）、環境変数でCodexに切替可能。',
      cmds:['claude -p --model sonnet --output-format text','codex exec --skip-git-repo-check -'],
      checks:['既定エンジンはclaude（AI_HEARING_ENGINE=codexで切替）','codexはasdf実体を探索して実行','出力は生JSONとして次段のサニタイズへ'],
      files:['server/aiHearingServer.mjs','scripts/run-claude-task.sh','scripts/run-codex-task.sh'] },
-   { lines:['sanitizeAiTurn','Response'], models:['det'], mname:'決定論ガード',
-     title:'sanitizeAiTurnResponse 決定論ガード',
+   san:{ type:'box', cx:785, cy:110, w:120, h:84, tag:'GUARD', lines:['sanitizeAiTurn','Response'], short:'サニタイズ', models:['det'], mname:'決定論ガード',
+     title:'sanitizeAiTurnResponse（決定論ガード）',
      why:'LLMは暴走し得るため、出力をそのままゲーム状態に反映しない。クランプ・降格防止・実在ID検証で必ず矯正する。',
      cmds:['npm run test'],
      checks:['存在しない panelId を除外（実在ID検証）','既に unlocked のパネルへの更新・降格更新を拒否','1ターンの更新は最大2枚','trustDelta を [-18, +14] にクランプ','不正な speakerId / expression / feedbackTag を正規化'],
      gate:'LLM出力は必ずこのガードを通過してからゲーム状態へ反映',
      files:['src/engine/aiHearingEngine.ts','src/engine/__tests__/engine.test.ts'] },
-   { lines:['オフライン','厳格フォールバック'], models:['det'], mname:'決定論',
-     title:'サーバー未起動時: オフライン厳格フォールバック（分岐）',
-     why:'AIサーバー未起動・タイムアウト・不正応答でもゲームを止めない。決定論ルールで厳格に応答し、同じサニタイズを通す（engine: offline-strict-fallback）。',
+   fb:{ type:'box', cx:560, cy:450, w:200, h:76, tag:'OFFLINE', lines:['resolveAiTurnFallback','(オフライン厳格判定)'], short:'オフライン判定', models:['det'], mname:'決定論',
+     title:'resolveAiTurnFallback（オフライン厳格判定）',
+     why:'AIサーバー未起動・タイムアウト・不正応答でもゲームを止めない。決定論ルールで厳格に応答し、同じサニタイズを通す（engine: offline-strict-fallback）。GitHub Pages公開時はこの経路になる。',
      cmds:['npm run dev'],
      checks:['ヘルスチェック失敗時にオフラインへ切替','resolveAiTurnFallback が決定論で応答','sanitizeAiTurnResponse を同様に通す'],
      files:['src/engine/aiHearingEngine.ts','src/components/hearing/AiVoiceHearingScreen.tsx'] },
-   { lines:['提案書ビルダー','・反論バトル'], models:['det'], mname:'決定論',
-     title:'提案書ビルダー・反論バトルへ合流',
-     why:'ヒアリング結果（解放パネル）は通常モードと同じ状態に合流する。根拠なしの提案は空論ペナルティ、反論は根拠パネルで判定。',
+   amb:{ type:'gate', cx:900, cy:290, tag:'GATE', lines:['曖昧質問 /','解放条件判定'], short:'条件判定', models:['det'], mname:'決定論（PanelAiCriteria）',
+     title:'判定ゲート: 曖昧質問 / 解放条件判定',
+     why:'LLMまたはオフライン判定の結果を、パネルの解放条件（PanelAiCriteria）に照らして厳格に判定する。「いい感じに」「全部教えて」のような丸投げ質問ではパネルを解放しない。',
      cmds:['npm run test'],
-     checks:['根拠パネル未発掘で最良案を選ぶと得点×0.4（UNBACKED_SCORE_RATE）','反論は必要根拠数と mustInclude で判定'],
-     files:['src/components/proposal/ProposalBuilderScreen.tsx','src/engine/proposalEvaluator.ts','src/components/objection/ObjectionBattleScreen.tsx','src/engine/objectionEngine.ts'] },
-   { lines:['リザルト','（戦略サマリー）'], models:['det'], mname:'決定論',
+     checks:['曖昧・丸投げ → 厳格聞き返し（信頼減・パネル更新0）','具体質問で条件達成 → パネル昇格（hinted / unlocked）','trustDelta は [-18, +14] にクランプ'],
+     gate:'合格ライン: 質問が具体的で、対象パネルの解放条件を満たすこと',
+     files:['src/engine/aiHearingEngine.ts','src/components/hearing/AiVoiceHearingScreen.tsx','src/engine/__tests__/engine.test.ts'] },
+   rej:{ type:'box', cx:190, cy:480, w:150, h:84, tag:'REJECT', lines:['厳格聞き返し','信頼減・更新0'], short:'聞き返し', models:['det'], mname:'決定論',
+     title:'厳格聞き返し（信頼減・パネル更新0）',
+     why:'丸投げ質問を甘く通すと、答えを引き出す体験が壊れる。クライアントが聞き返して信頼を下げ、パネルは1枚も動かさず、プレイヤーに次の発話で再挑戦させる。',
+     cmds:['npm run test'],
+     checks:['パネル更新は0枚','信頼度が下がる（trustDelta は下限 -18 にクランプ）','次の発話へ再挑戦できる（入力に戻る）'],
+     files:['src/engine/aiHearingEngine.ts','src/components/hearing/AiVoiceHearingScreen.tsx'] },
+   promo:{ type:'box', cx:1100, cy:290, w:120, h:84, tag:'PROMOTE', lines:['パネル昇格','＋ドーパミン着弾'], short:'パネル昇格', models:['det','agy'], mname:'決定論 / UI演出',
+     title:'パネル昇格（hinted / unlocked）＋ドーパミン着弾',
+     why:'具体質問で条件を達成したパネルを昇格させ、演出で手応えを返す。ヒアリング結果は通常モードと同じ状態に合流する。',
+     cmds:['npm run test'],
+     checks:['サニタイズ済みの更新のみ反映（降格なし・最大2枚）','昇格したパネルが提案書・反論の根拠になる'],
+     files:['src/engine/aiHearingEngine.ts','src/components/hearing/AiVoiceHearingScreen.tsx'] },
+   ap:{ type:'gate', cx:1100, cy:110, hw:70, hh:48, tag:'GATE', lines:['AP残？'], short:'AP残？', models:['det'], mname:'決定論',
+     title:'分岐ゲート: AP残あり？',
+     why:'行動ポイント（AP）が残っていれば次ターンの発話へ戻り、使い切った（ヒアリング完了）なら提案書ビルダーへ進む。',
+     cmds:['npm run test'],
+     checks:['AP残あり → 次の発話へループ','AP残0／完了 → 提案書ビルダーへ'],
+     gate:'AP残あり = ヒアリング継続 / 完了 = 提案フェーズへ',
+     files:['src/engine/aiHearingEngine.ts','src/components/hearing/AiVoiceHearingScreen.tsx'] },
+   build:{ type:'box', cx:1290, cy:110, w:120, h:84, tag:'PROPOSAL', lines:['提案書ビルダー','(未発掘40%減衰)'], short:'提案書', models:['det'], mname:'決定論',
+     title:'提案書ビルダー（未発掘は説得力40%減衰）',
+     why:'ヒアリング結果（解放パネル）は通常モードと同じ状態に合流する。根拠パネル未取得の選択肢は説得力を40%に減衰させ、空論を防ぐ。',
+     cmds:['npm run test'],
+     checks:['根拠パネル未発掘で最良案を選ぶと得点×0.4（UNBACKED_SCORE_RATE）','シナジー判定は厳格'],
+     files:['src/components/proposal/ProposalBuilderScreen.tsx','src/engine/proposalEvaluator.ts'] },
+   obj:{ type:'box', cx:1290, cy:290, w:120, h:84, tag:'OBJECTION', lines:['反論バトル'], short:'反論バトル', models:['det'], mname:'決定論',
+     title:'反論バトル',
+     why:'決裁者の反論に、ヒアリングで得た根拠パネルで答える。根拠なしでは通らない。',
+     cmds:['npm run test'],
+     checks:['反論は必要根拠数と mustInclude で判定'],
+     files:['src/components/objection/ObjectionBattleScreen.tsx','src/engine/objectionEngine.ts'] },
+   res:{ type:'box', cx:1290, cy:470, w:120, h:84, tag:'RESULT', lines:['リザルト','（戦略サマリー）'], short:'リザルト', models:['det'], mname:'決定論',
      title:'リザルト',
      why:'結果を集約し、振り返り戦略サマリー、ランクスタンプ、レベルアップを表示して1周を完結させる。',
      cmds:['npm run dev'],
      checks:['buildDebriefReport で振り返りを生成','ランクスタンプ→LevelUpModal'],
      files:['src/components/result/ResultScreen.tsx','src/engine/debriefAnalyzer.ts'] }
+  },
+  edges:{
+   in_srv:{ k:'main', d:'M140 290 L175 290' },
+   srv_yes:{ k:'pass', d:'M300 266 C320 200 300 110 330 110', lab:{t:'YES: npm run dev:ai',x:318,y:196,a:'start'} },
+   v_s:{ k:'main', d:'M430 110 L460 110' },
+   s_c:{ k:'main', d:'M580 110 L595 110' },
+   c_san:{ k:'main', d:'M705 110 L725 110' },
+   san_amb:{ k:'main', d:'M805 152 C810 210 895 175 900 233' },
+   srv_no:{ k:'warn', dash:true, d:'M300 314 C340 440 400 450 460 450', lab:{t:['NO: オフライン','(GitHub Pages等)'],x:322,y:470,a:'start'} },
+   fb_amb:{ k:'main', d:'M660 450 C770 450 830 380 862 320', lab:{t:'合流',x:790,y:422} },
+   amb_rej:{ k:'fail', back:true, d:'M900 347 C900 600 300 600 266 492', lab:{t:'🚫 曖昧・丸投げ → 厳格聞き返し',x:595,y:548}, tip:'曖昧・丸投げ：信頼減・パネル更新0' },
+   rej_in:{ k:'fail', back:true, d:'M120 478 C60 470 70 400 90 334', lab:{t:'再挑戦',x:100,y:392,a:'start'}, tip:'次の発話へ再挑戦' },
+   amb_ok:{ k:'pass', d:'M980 290 L1040 290', lab:{t:'✨ 達成',x:1010,y:279} },
+   promo_ap:{ k:'pass', d:'M1100 248 L1100 160' },
+   ap_loop:{ k:'loop', back:true, d:'M1100 62 C1100 -45 80 -45 80 246', lab:{t:'🔁 AP残あり → 次ターンの発話へ',x:590,y:-8}, tip:'AP残あり：次ターンへループ' },
+   ap_done:{ k:'pass', d:'M1170 110 L1230 110', lab:{t:'完了',x:1200,y:100} },
+   b_o:{ k:'main', d:'M1290 152 L1290 248' },
+   o_r:{ k:'main', d:'M1290 332 L1290 428' }
+  },
+  paths:[
+   { id:'local', label:'🎙️ ローカルLLM＋曖昧質問リトライ体験（デフォルト）', desc:'丸投げ質問が厳格に却下され、言い直した具体質問でパネルが解放されて提案書へ進む。',
+     steps:[
+      { n:'in', ev:{v:'info', t:'曖昧な発話: 「いい感じに教えてください」', r:'音声(Web Speech API)またはテキストで丸投げの質問を入力する。'} },
+      { n:'srv', via:['in_srv'], ev:{v:'pass', t:'✅ YES: ローカルAIサーバー稼働中', r:'npm run dev:ai で起動済み。health 成功 → LLM経路（上ルート）へ。'} },
+      { n:'vite', via:['srv_yes'], ev:{v:'info', t:'Viteプロキシで中継', r:'/api/ai-hearing を 127.0.0.1:8787 へ中継。'} },
+      { n:'server', via:['v_s'], ev:{v:'info', t:'localhost限定CORS＋厳格プロンプト', r:'ペルソナ憑依と厳格なPanelAiCriteria判定を指示。'} },
+      { n:'cli', via:['s_c'], ev:{v:'info', t:'Claude Sonnet / Codex CLI が応答生成', r:'既定は Claude（--model sonnet）。生JSONを返す。'} },
+      { n:'san', via:['c_san'], ev:{v:'pass', t:'sanitizeAiTurnResponse で矯正', r:'実在ID検証・降格防止・trustDeltaクランプ。LLM出力は必ずここを通る。'} },
+      { n:'amb', via:['san_amb'], ev:{v:'fail', t:'🚫 曖昧・丸投げと判定', r:'今ループする理由: 質問が抽象的で、どのパネルの解放条件も満たさない。'} },
+      { n:'rej', via:['amb_rej'], ev:{v:'fail', t:'↩ 赤い曲線: 厳格聞き返し', r:'信頼を下げ、パネル更新0。クライアントが具体的な質問を促す。'} },
+      { n:'in', via:['rej_in'], ev:{v:'info', t:'次の発話へ再挑戦: 「先月の欠品件数と原因を教えてください」', r:'数字・頻度・原因を具体的に聞き直す。'} },
+      { n:'srv', via:['in_srv'], ev:{v:'pass', t:'✅ YES（再送）', r:'同じ経路でリクエストを送信。'} },
+      { n:'san', via:['srv_yes','v_s','s_c','c_san'], thru:['vite','server','cli'], ev:{v:'pass', t:'プロキシ → ブリッジ → CLI → サニタイズを通過', r:'LLMが具体質問に応答し、サニタイズ済みの更新だけが残る。'} },
+      { n:'amb', via:['san_amb'], ev:{v:'pass', t:'✨ 具体質問で条件達成', r:'解放条件を満たした。パネルが昇格できる。'} },
+      { n:'promo', via:['amb_ok'], ev:{v:'pass', t:'パネル昇格(hinted/unlocked)＋ドーパミン着弾', r:'根拠パネルが解放され、提案書・反論の根拠になる。'} },
+      { n:'ap', via:['promo_ap'], ev:{v:'info', t:'AP残0 → ヒアリング完了', r:'APを使い切った。次ターンへループせず提案フェーズへ。'} },
+      { n:'build', via:['ap_done'], ev:{v:'info', t:'提案書ビルダー（未発掘40%減衰）', r:'根拠パネル未取得の選択肢は説得力×0.4。'} },
+      { n:'obj', via:['b_o'], ev:{v:'info', t:'反論バトル', r:'解放した根拠パネルで決裁者の反論に答える。'} },
+      { n:'res', via:['o_r'], ev:{v:'pass', t:'リザルト', r:'戦略サマリー・ランクスタンプ・レベルアップで1周完結。'} }
+     ] },
+   { id:'offline', label:'🌐 オフラインフォールバック体験（GitHub Pages時）', desc:'AIサーバーが無い環境でも、決定論の厳格判定でゲームが止まらず最後まで進む。AP残ありの次ターンループも体験できる。',
+     steps:[
+      { n:'in', ev:{v:'info', t:'具体質問: 「先月の欠品件数を教えてください」', r:'GitHub Pages等で公開された環境。ローカルAIサーバーは存在しない。'} },
+      { n:'srv', via:['in_srv'], ev:{v:'warn', t:'❌ NO: サーバー未稼働', r:'health失敗・タイムアウト。オフライン厳格判定の経路（下ルート）へ分岐。'} },
+      { n:'fb', via:['srv_no'], ev:{v:'info', t:'resolveAiTurnFallback で決定論応答', r:'engine: offline-strict-fallback。サニタイズを同様に通す。'} },
+      { n:'amb', via:['fb_amb'], ev:{v:'pass', t:'✨ 具体質問で条件達成', r:'キーワード・具体性の決定論ルールで解放条件を満たした。'} },
+      { n:'promo', via:['amb_ok'], ev:{v:'pass', t:'パネル昇格＋ドーパミン着弾', r:'パネルが昇格。'} },
+      { n:'ap', via:['promo_ap'], ev:{v:'loop', t:'AP残あり → 次ターンへ', r:'まだAPが残っているため、ヒアリングを続ける。'} },
+      { n:'in', via:['ap_loop'], ev:{v:'loop', t:'🔁 次ターンの発話へループ', r:'AP残ありの青いループ曲線で入力へ戻る。'} },
+      { n:'srv', via:['in_srv'], ev:{v:'warn', t:'❌ NO（今回もオフライン）', r:'同じくオフライン経路へ。'} },
+      { n:'fb', via:['srv_no'], ev:{v:'info', t:'オフライン厳格判定（2ターン目）', r:'決定論で応答。'} },
+      { n:'amb', via:['fb_amb'], ev:{v:'pass', t:'✨ 条件達成', r:'2枚目のパネルも解放。'} },
+      { n:'promo', via:['amb_ok'], ev:{v:'pass', t:'パネル昇格', r:'解放済みパネルが増える。'} },
+      { n:'ap', via:['promo_ap'], ev:{v:'info', t:'AP残0 → 完了', r:'ヒアリング完了。'} },
+      { n:'build', via:['ap_done'], ev:{v:'info', t:'提案書ビルダー（未発掘40%減衰）', r:'未発掘の選択肢は説得力×0.4。'} },
+      { n:'obj', via:['b_o'], ev:{v:'info', t:'反論バトル', r:'解放した根拠パネルで反論に答える。'} },
+      { n:'res', via:['o_r'], ev:{v:'pass', t:'リザルト', r:'オフラインでも1周完結。'} }
+     ] }
   ]
 }};
 
 /* ========== 状態 ========== */
-const S = { sc:'dev', i:0, playing:false, timer:null, model:null, cat:'all', q:'' };
+const S = { sc:'dev', pid:{ dev:'loop', ai:'local' }, i:0, sel:null, playing:false, timer:null, model:null, cat:'all', q:'' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const steps = () => SCENARIOS[S.sc].steps;
+const curSc = () => SCENARIOS[S.sc];
+const curPath = () => curSc().paths.find(p=>p.id===S.pid[S.sc]);
+const pst = () => curPath().steps;
+const VERD = { pass:['#34d399','合格'], fail:['#f87171','不合格・差し戻し'], warn:['#fb923c','警告・戻り'], info:['#38bdf8','通過'], loop:['#38bdf8','ループ'] };
 
 function modelChip(k){ const m=MODELS[k]; return `<span class="chip" style="--c:${m.color}">${esc(m.short)}</span>`; }
 
 /* ========== モデルバッジ ========== */
 function renderModels(){
   const counts = {};
-  Object.values(SCENARIOS).forEach(sc=>sc.steps.forEach(st=>st.models.forEach(m=>{counts[m]=(counts[m]||0)+1;})));
+  Object.values(SCENARIOS).forEach(sc=>Object.values(sc.nodes).forEach(nd=>nd.models.forEach(m=>{counts[m]=(counts[m]||0)+1;})));
   $('models').innerHTML = ['agy','claude','codex'].map(k=>{
     const m=MODELS[k];
     return `<button class="mbadge ${S.model===k?'on':''}" style="--c:${m.color}" data-m="${k}" aria-pressed="${S.model===k}">
-      <span class="cnt">担当 ${counts[k]||0} ステップ</span><div class="tag">${k.toUpperCase()}</div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`;
+      <span class="cnt">担当 ${counts[k]||0} ノード</span><div class="tag">${k.toUpperCase()}</div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></button>`;
   }).join('');
   $('models').querySelectorAll('.mbadge').forEach(b=>b.onclick=()=>{
     S.model = S.model===b.dataset.m ? null : b.dataset.m;
@@ -610,66 +834,131 @@ function renderModels(){
   });
 }
 
-/* ========== フロー描画 ========== */
-const NW=130, NH=118, NY=26, VW=1400;
-function nodeX(i,n){ const gap=(VW-n*NW)/(n-1); return i*(NW+gap); }
+/* ========== タブ・パス切替 ========== */
 function renderTabs(){
   $('scTabs').innerHTML = Object.keys(SCENARIOS).map(k=>`<button class="tab ${S.sc===k?'on':''}" role="tab" aria-selected="${S.sc===k}" data-s="${k}">${esc(SCENARIOS[k].label)}</button>`).join('');
-  $('scTabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ if(S.sc===b.dataset.s) return; pause(); S.sc=b.dataset.s; S.i=0; renderTabs(); renderFlow(); renderInspector(); });
+  $('scTabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ if(S.sc===b.dataset.s) return; pause(); S.sc=b.dataset.s; S.i=0; S.sel=null; renderTabs(); renderPaths(); update(); });
 }
-function edgePath(i,n){ const x1=nodeX(i,n)+NW, x2=nodeX(i+1,n), y=NY+NH/2; return {d:`M${x1} ${y} L${x2} ${y}`,x1,x2,y}; }
-function renderFlow(){
-  const st = steps(), n = st.length, svg = $('flow');
-  let h = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5f99"/></marker></defs>`;
-  for(let i=0;i<n-1;i++){
-    const e = edgePath(i,n);
-    const cls = i < S.i-1 ? 'done' : (i === S.i-1 ? 'active' : '');
-    h += `<path class="edge ${cls} ${S.playing?'':'paused'}" d="${e.d}" marker-end="url(#ah)"/>`;
+function renderPaths(){
+  const sc=curSc();
+  $('pathTabs').innerHTML = sc.paths.map(p=>`<button class="ptog ${S.pid[S.sc]===p.id?'on':''}" data-p="${p.id}" aria-pressed="${S.pid[S.sc]===p.id}">${esc(p.label)}</button>`).join('');
+  $('pathTabs').querySelectorAll('.ptog').forEach(b=>b.onclick=()=>{ if(S.pid[S.sc]===b.dataset.p) return; pause(); S.pid[S.sc]=b.dataset.p; S.i=0; S.sel=null; renderPaths(); update(); });
+  $('pathDesc').textContent = curPath().desc;
+}
+
+/* ========== フロー描画 ========== */
+const prefersReduced = () => typeof window!=='undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function joinPaths(sc, ids){ return ids.map((id,k)=>k ? sc.edges[id].d.replace(/^M/,'L') : sc.edges[id].d).join(' '); }
+function nodeShape(nd){
+  if(nd.type==='gate'){
+    const hw=nd.hw||GW, hh=nd.hh||GH;
+    return `<polygon class="bg" points="${nd.cx},${nd.cy-hh} ${nd.cx+hw},${nd.cy} ${nd.cx},${nd.cy+hh} ${nd.cx-hw},${nd.cy}"/>`;
   }
-  st.forEach((s,i)=>{
-    const x=nodeX(i,n), mk=s.models[0], col=MODELS[mk].color;
-    const cls=['node', i===S.i?'active':'', i<S.i?'done':'', /分岐/.test(s.title)?'branch':'']
-      .concat(S.model ? (s.models.includes(S.model)?'hl':'dim') : []).join(' ');
-    const dots = s.models.map((m,j)=>`<circle cx="${x+NW-14-j*14}" cy="${NY+14}" r="5" fill="${MODELS[m].color}"/>`).join('');
-    h += `<g class="${cls}" style="--c:${col}" data-i="${i}" tabindex="0" role="button" aria-label="Step ${i+1}: ${esc(s.title)}">
-      <rect class="bg" x="${x}" y="${NY}" width="${NW}" height="${NH}" rx="14"/>
-      <text class="num" x="${x+12}" y="${NY+19}">STEP ${i+1}${i<S.i?' ✓':''}</text>${dots}
-      <text class="ttl" x="${x+NW/2}" y="${NY+58}" text-anchor="middle">${esc(s.lines[0])}</text>
-      <text class="ttl" x="${x+NW/2}" y="${NY+76}" text-anchor="middle">${esc(s.lines[1]||'')}</text>
-      <text class="sub" x="${x+NW/2}" y="${NY+103}" text-anchor="middle">${esc(s.mname)}</text></g>`;
+  return `<rect class="bg" x="${nd.cx-nd.w/2}" y="${nd.cy-nd.h/2}" width="${nd.w}" height="${nd.h}" rx="14"/>`;
+}
+function nodeText(nd){
+  const mk=nd.models[0], cx=nd.cx, cy=nd.cy;
+  const dots = nd.models.map((m,j)=>`<circle cx="${nd.type==='gate'?cx+10+j*13-((nd.models.length-1)*6.5):cx+nd.w/2-12-j*13}" cy="${nd.type==='gate'?cy+(nd.hh||GH)-9:cy-nd.h/2+13}" r="4.5" fill="${MODELS[m].color}"/>`).join('');
+  if(nd.type==='gate'){
+    const two = nd.lines.length>1;
+    return `<text class="num" x="${cx}" y="${cy-(nd.hh||GH)+(two?30:24)}" text-anchor="middle">${esc(nd.tag)}</text>
+      <text class="ttl" x="${cx}" y="${cy+(two?3:5)}" text-anchor="middle">${esc(nd.lines[0])}</text>
+      ${two?`<text class="ttl" x="${cx}" y="${cy+19}" text-anchor="middle">${esc(nd.lines[1])}</text>`:''}${dots}`;
+  }
+  const two = nd.lines.length>1, y0 = cy-(two?2:-4);
+  return `<text class="num" x="${cx-nd.w/2+10}" y="${cy-nd.h/2+17}">${esc(nd.tag)}</text>${dots}
+    <text class="ttl" x="${cx}" y="${y0}" text-anchor="middle">${esc(nd.lines[0])}</text>
+    ${two?`<text class="ttl" x="${cx}" y="${y0+16}" text-anchor="middle">${esc(nd.lines[1])}</text>`:''}
+    <text class="sub" x="${cx}" y="${cy+nd.h/2-9}" text-anchor="middle">${esc(nd.mname.length>Math.floor(nd.w/6.4)?nd.mname.slice(0,Math.floor(nd.w/6.4)-1)+'…':nd.mname)}</text>`;
+}
+function edgeLabel(e, off){
+  if(!e.lab) return '';
+  const lines = Array.isArray(e.lab.t) ? e.lab.t : [e.lab.t];
+  return `<text class="elab ${off?'off':''}" style="--ec:${EC[e.k]}" x="${e.lab.x}" y="${e.lab.y}" text-anchor="${e.lab.a||'middle'}">${lines.map((t,k)=>`<tspan x="${e.lab.x}" dy="${k?12:0}">${esc(t)}</tspan>`).join('')}</text>`;
+}
+function renderFlow(){
+  const sc=curSc(), st=pst(), cur=st[S.i], svg=$('flow');
+  svg.setAttribute('viewBox', sc.vb);
+  const visited=new Set(), trav=new Set(), usedE=new Set(), usedN=new Set();
+  st.forEach((x,k)=>{
+    usedN.add(x.n); (x.thru||[]).forEach(t=>usedN.add(t)); (x.via||[]).forEach(e=>usedE.add(e));
+    if(k<=S.i){ visited.add(x.n); (x.thru||[]).forEach(t=>visited.add(t)); }
+    if(k<S.i) (x.via||[]).forEach(e=>trav.add(e));
   });
-  if(S.playing && S.i>0){
-    const e = edgePath(S.i-1,n);
-    h += `<circle class="pulse" r="5"><animateMotion dur="1.1s" repeatCount="indefinite" path="${e.d}"/></circle>`;
-    h += `<circle class="pulse" r="3.5" opacity=".7"><animateMotion dur="1.1s" begin="0.55s" repeatCount="indefinite" path="${e.d}"/></circle>`;
+  const act=new Set(cur.via||[]), thru=new Set(cur.thru||[]);
+  let h = `<defs>${Object.keys(EC).map(k=>`<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${EC[k]}"/></marker>`).join('')}</defs>`;
+  sc.lanes.forEach(l=>{ h += `<text class="lane" x="${l.x}" y="${l.y}">${esc(l.t)}</text>`; });
+  sc.notes.forEach(n=>{ h += `<text class="note" x="${n.x}" y="${n.y}" text-anchor="middle" style="fill:${n.c}">${esc(n.t)}</text>`; });
+  const eids = Object.keys(sc.edges);
+  eids.forEach(id=>{
+    const e=sc.edges[id], off=!usedE.has(id);
+    const cls=['edge', e.dash?'dash':'', off?'off':'', trav.has(id)?'trav':'', act.has(id)?'active':'', S.playing?'':'paused'].join(' ');
+    h += `<path class="${cls}" style="--ec:${EC[e.k]}" d="${e.d}" marker-end="url(#ah-${e.k})"><title>${esc(e.tip||(e.lab?[].concat(e.lab.t).join(' '):''))}</title></path>`;
+  });
+  Object.keys(sc.nodes).forEach(id=>{
+    const nd=sc.nodes[id], col=MODELS[nd.models[0]].color;
+    const cls=['node', nd.type==='gate'?'gate':'', id===cur.n?'active':'', visited.has(id)&&id!==cur.n?'done':'', thru.has(id)?'thru':'', S.sel===id?'sel':'', usedN.has(id)?'':'off']
+      .concat(S.model ? (nd.models.includes(S.model)?'hl':'dim') : []).join(' ');
+    h += `<g class="${cls}" style="--c:${col}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(nd.title)}"><title>${esc(nd.title)}</title>${nodeShape(nd)}${nodeText(nd)}</g>`;
+  });
+  eids.forEach(id=>{ h += edgeLabel(sc.edges[id], !usedE.has(id)); });
+  if(cur.via && cur.via.length && !prefersReduced()){
+    const d=joinPaths(sc, cur.via), col=EC[sc.edges[cur.via[0]].k], dur=Math.max(1.3, 1.0*cur.via.length);
+    h += `<circle class="pulse" r="6" fill="${col}" style="filter:drop-shadow(0 0 6px ${col})"><animateMotion dur="${dur}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    h += `<circle class="pulse" r="4" fill="${col}" opacity=".6"><animateMotion dur="${dur}s" begin="${(dur/2).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
   }
   svg.innerHTML = h;
   svg.querySelectorAll('.node').forEach(g=>{
-    const go=()=>{ pause(); S.i=Number(g.dataset.i); update(); };
+    const go=()=>{ pause(); selectNode(g.dataset.id); };
     g.onclick=go; g.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go(); } };
   });
-  const total = n;
-  $('stepInfo').innerHTML = `Step <b>${S.i+1} / ${total}</b>: ${esc(st[S.i].title.replace(/（.*$/,''))}`;
+  renderTimeline();
+  const total=st.length, ev=cur.ev||{};
+  $('stepInfo').innerHTML = `Step <b>${S.i+1} / ${total}</b>: ${esc(ev.t||sc.nodes[cur.n].short)}`;
   $('prog').style.width = ((S.i+1)/total*100)+'%';
   $('bPlay').textContent = S.playing ? '⏸ 一時停止' : '▶ 再生';
   $('bPrev').disabled = S.i===0; $('bNext').disabled = S.i===total-1;
   $('bPrev').style.opacity = S.i===0?.45:1; $('bNext').style.opacity = S.i===total-1?.45:1;
 }
+function renderTimeline(){
+  const sc=curSc(), st=pst();
+  $('timeline').innerHTML = st.map((s,k)=>{
+    const v=(s.ev&&s.ev.v)||'info', back=(s.via||[]).some(e=>sc.edges[e].back);
+    const mark = v==='fail'?'❌':v==='warn'?'⚠':v==='pass'?'✅':v==='loop'?'🔁':'';
+    return `<button class="tl v-${v} ${k===S.i?'on':''} ${k<S.i?'past':''}" data-k="${k}" title="${esc((s.ev&&s.ev.t)||'')}">${k+1}. ${back?'↩ ':''}${esc(sc.nodes[s.n].short)} ${mark}</button>`;
+  }).join('');
+  $('timeline').querySelectorAll('.tl').forEach(b=>b.onclick=()=>{ pause(); setStep(Number(b.dataset.k)); });
+}
+function selectNode(id){
+  const st=pst(); let k=st.findIndex((s,idx)=>idx>S.i && s.n===id);
+  if(k<0) k=st.findIndex(s=>s.n===id);
+  if(k>=0){ setStep(k); return; }
+  S.sel=id; update();
+}
+function setStep(k){ S.i=Math.max(0,Math.min(pst().length-1,k)); S.sel=null; update(); }
+
+/* ========== インスペクター ========== */
 function renderInspector(){
-  const s = steps()[S.i];
-  const fl = s.files.map(p=>`<button class="flink" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  const sc=curSc(), P=curPath(), cur=P.steps[S.i], id=S.sel||cur.n, nd=sc.nodes[id], ev=S.sel?null:cur.ev;
+  const back = P.steps.slice(0,S.i+1).filter(s=>s.ev&&(s.ev.v==='fail'||s.ev.v==='warn')&&(s.via||[]).some(e=>sc.edges[e].back)).length;
+  const fl = nd.files.map(p=>`<button class="flink" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  const vc = ev ? VERD[ev.v][0] : '#93a1c6';
+  const banner = ev
+    ? `<div class="vb" style="--vc:${vc}"><b>${esc(ev.t)}</b></div><div class="lbl" style="margin-top:6px">🔍 今なぜこうなったか</div><p class="reason" style="--vc:${vc}">${esc(ev.r)}</p>${back?`<div class="loopcnt">差し戻し累計 ${back} 回</div>`:''}`
+    : `<div class="vb" style="--vc:#93a1c6"><b>プレビュー：このパスでは通過しないノードです</b></div>`;
   $('inspector').innerHTML = `
   <div class="insp-l">
-    <div class="insp-top">${s.models.map(modelChip).join('')}<span class="chip" style="--c:#93a1c6">Step ${S.i+1}</span></div>
-    <h3>${esc(s.title)}</h3>
-    <div class="lbl">なぜこのステップがあるのか</div><p>${esc(s.why)}</p>
-    <div class="lbl">実行コマンド</div>
-    ${s.cmds.map(c=>`<div class="cmd"><code>${esc(c)}</code><button data-c="${esc(c)}">コピー</button></div>`).join('')}
+    <div class="insp-top">${nd.models.map(modelChip).join('')}<span class="chip" style="--c:#93a1c6">担当: ${esc(nd.mname)}</span><span class="chip" style="--c:#93a1c6">${esc(nd.type==='gate'?'判定ゲート':'処理ノード')}</span></div>
+    <h3>${esc(nd.title)}</h3>
+    ${banner}
+    <div class="lbl">なぜこのノードがあるのか</div><p>${esc(nd.why)}</p>
+    <div class="lbl">実行コマンド（コピー可）</div>
+    ${nd.cmds.map(c=>`<div class="cmd"><code>${esc(c)}</code><button data-c="${esc(c)}">コピー</button></div>`).join('')}
   </div>
   <div class="insp-r">
-    <div class="lbl" style="margin-top:0">チェック項目・合格条件</div>
-    <ul class="chk">${s.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
-    ${s.gate?`<div class="gate"><b>GATE</b> ${esc(s.gate)}</div>`:''}
+    ${nd.gate?`<div class="lbl" style="margin-top:0">合格ライン</div><div class="gate"><b>GATE</b> ${esc(nd.gate)}</div>`:''}
+    <div class="lbl" ${nd.gate?'':'style="margin-top:0"'}>チェック項目</div>
+    <ul class="chk">${nd.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
     <div class="lbl">関連ファイル（クリックで詳細）</div>
     <div class="filelinks">${fl}</div>
   </div>`;
@@ -681,17 +970,17 @@ function update(){ renderFlow(); renderInspector(); }
 /* ========== 再生制御 ========== */
 function play(){
   if(S.playing) return;
-  if(S.i>=steps().length-1) S.i=0;
-  S.playing=true; renderFlow(); renderInspector();
+  if(S.i>=pst().length-1){ S.i=0; S.sel=null; }
+  S.playing=true; update();
   S.timer=setInterval(()=>{
-    if(S.i<steps().length-1){ S.i++; update(); }
-    if(S.i>=steps().length-1) pause();
+    if(S.i<pst().length-1){ S.i++; S.sel=null; update(); }
+    if(S.i>=pst().length-1) pause();
   }, Number($('speed').value));
 }
 function pause(){ S.playing=false; if(S.timer){ clearInterval(S.timer); S.timer=null; } renderFlow(); }
-function next(){ pause(); if(S.i<steps().length-1){ S.i++; } update(); }
-function prev(){ pause(); if(S.i>0){ S.i--; } update(); }
-function reset(){ pause(); S.i=0; update(); }
+function next(){ pause(); setStep(S.i+1); }
+function prev(){ pause(); setStep(S.i-1); }
+function reset(){ pause(); setStep(0); }
 
 /* ========== コピー・トースト ========== */
 let toastT=null;
@@ -753,7 +1042,7 @@ function closeModal(){
 
 /* ========== 初期化 ========== */
 function init(){
-  renderModels(); renderTabs(); renderCats(); renderGrid(); update();
+  renderModels(); renderTabs(); renderPaths(); renderCats(); renderGrid(); update();
   $('bPlay').onclick=()=>S.playing?pause():play();
   $('bNext').onclick=next; $('bPrev').onclick=prev; $('bReset').onclick=reset;
   $('speed').onchange=()=>{ if(S.playing){ pause(); play(); } };
@@ -767,7 +1056,7 @@ function init(){
   });
 }
 if(typeof document!=='undefined' && typeof window!=='undefined'){ init(); }
-if(typeof module!=='undefined'){ module.exports={F,SCENARIOS,CATS,MODELS}; }
+if(typeof module!=='undefined'){ module.exports={F,SCENARIOS,CATS,MODELS,S}; }
 </script>
 </body>
 </html>
