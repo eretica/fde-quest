@@ -489,6 +489,94 @@ function lmBadRequest(message) {
   return Object.assign(new Error(message), { status: 400 });
 }
 
+// --- チュートリアル難易度（Director の isTutorialScenario / relaxClassificationForTutorial のミラー） ---
+const LM_TUTORIAL_IDS = ['case00_tutorial', 'meeting00_hr_onboarding'];
+const LM_TUTORIAL_NAV_REPLY =
+  'そうですね、順番に整理していきましょう。まずは問い合わせの中身か、導入時期のどちらから整理しましょうか？';
+const LM_TUTORIAL_HOOKS = {
+  'F-01': 'そういえば、毎月どんな問い合わせが来ているのかも、一度見ていただきたいです。',
+  'LN-01': 'あと、私自身の働き方の面でも、少し気になっていることがあるんです。',
+  'C-01': 'そういえば、マニュアルの共有フォルダの方も一度見ていただきたいんです。',
+  'LM-01': 'あと、そのフォルダの中身についても、念のため一緒に確認させてください。',
+  'C-02': '導入の進め方については、来週の情シスとの打ち合わせでも相談したいと思っています。',
+};
+const LM_WHOLESALE_RE =
+  /(全部|ぜんぶ|すべて|全て|丸ごと|一通り).{0,8}(教え|話し|聞かせ|出し)|要件.{0,6}(まとめ|整理|出し|教え)|(まとめて|ざっと).{0,6}(教え|ください)/;
+const LM_BROAD_CUES = [
+  {
+    cues: ['問い合わせ', '質問', '困って', '困りごと', '悩み', '本業', '課題', '影響', '忙し'],
+    intents: ['ask_workflow'],
+  },
+  {
+    cues: ['フォルダ', '中身', 'マニュアル', '置き場', '規程', '規定', 'ドキュメント', '資料の場所'],
+    intents: ['check_constraint'],
+    factTerms: ['フォルダ', '規程', '資料', 'ドキュメント'],
+  },
+  {
+    cues: ['予算', '期限', '納期', '時期', 'スケジュール', 'いつまで', 'いつ頃', 'いつごろ'],
+    intents: ['check_constraint', 'ask_stakeholder'],
+    factTerms: ['導入', '承認', '情シス', '同席', '審査'],
+  },
+];
+const LM_TUTORIAL_BLOCKING = ['use_heavy_jargon', 'overpromise', 'premature_solution'];
+
+function lmIsTutorial(scenario) {
+  return LM_TUTORIAL_IDS.includes(scenario?.id) || scenario?.difficulty === 1;
+}
+
+/** 大枠・素直な質問を拾いやすくする。完全な丸投げだけは vague_open にして優しく案内する */
+function lmRelaxForTutorial(scenario, state, classification) {
+  if (!lmIsTutorial(scenario)) return classification;
+  if (classification.intents.some((i) => LM_TUTORIAL_BLOCKING.includes(i))) return classification;
+  const hay = lmNorm(classification.utterance);
+  if (
+    LM_WHOLESALE_RE.test(String(classification.utterance).normalize('NFKC')) &&
+    classification.matchedFactIds.length === 0 &&
+    !classification.probedSlipId
+  ) {
+    return { ...classification, intents: ['vague_open'], matchedFactIds: [] };
+  }
+  const intents = new Set(classification.intents.filter((i) => i !== 'vague_open'));
+  const matched = new Set(classification.matchedFactIds);
+  const revealed = new Set(state?.revealedFactIds || []);
+  const trust = state?.trust ?? scenario.initialTrust ?? 50;
+  const hit = (text, terms) => terms.some((t) => text.includes(lmNorm(t)));
+  let broadHit = false;
+  for (const g of LM_BROAD_CUES) {
+    if (!hit(hay, g.cues)) continue;
+    broadHit = true;
+    g.intents.forEach((i) => intents.add(i));
+    for (const fact of g.factTerms ? scenario.facts : []) {
+      if (hit(lmNorm((fact.keywords || []).join(' ')), g.factTerms)) matched.add(fact.id);
+    }
+  }
+  const answerable = (f) =>
+    !revealed.has(f.id) &&
+    (f.requiresFactIds || []).every((id) => revealed.has(id)) &&
+    trust >= (f.minTrust || 0);
+  if (broadHit && !scenario.facts.some((f) => matched.has(f.id) && answerable(f))) {
+    const target = scenario.facts.find(
+      (f) => answerable(f) && f.revealIntents.some((i) => intents.has(i))
+    );
+    if (target) matched.add(target.id);
+  }
+  if (!broadHit && intents.size === 0 && classification.intents.includes('vague_open')) {
+    return classification;
+  }
+  return { ...classification, intents: [...intents], matchedFactIds: [...matched] };
+}
+
+/** 会話が止まりそうなときに添える次の話題フック（今ターン確定後の開示状況から決める） */
+function lmTutorialHook(scenario, allowedFactIds) {
+  if (!lmIsTutorial(scenario)) return null;
+  const revealed = new Set(allowedFactIds);
+  const next = scenario.facts.find(
+    (f) => !revealed.has(f.id) && (f.requiresFactIds || []).every((id) => revealed.has(id))
+  );
+  if (!next) return null;
+  return LM_TUTORIAL_HOOKS[next.id] || `そういえば、${next.fogHint}のお話もしたいと思っていました。`;
+}
+
 function lmSanitizeClassification(raw, scenario, utterance) {
   const factIds = new Set(scenario.facts.map((f) => f.id));
   const slipIds = new Set(scenario.slips.map((s) => s.id));
@@ -611,7 +699,8 @@ ${cited}
 - 音声認識ノイズ（文字間スペース・誤変換）は補正して解釈する。
 - use_heavy_jargon は、専門用語を説明なしで並べた場合のみ。説明付きなら translate_jargon。
 - overpromise は「〜します」「必ず」等の断言のみ。「お約束できません」「確認してから」は含めない。
-
+${lmIsTutorial(scenario) ? `- 【チュートリアル】判定は寛容に。「どんな問い合わせが多い？」「本業で困っていることは？」「フォルダの中身は？」「予算や期限は？」のような素直で大枠の質問でも、近い意図（ask_workflow / check_constraint / ask_stakeholder など）と該当しそうな事実IDを積極的に付ける。vague_open は「全部教えて」「要件をまとめて」のような完全な丸投げのみ。
+` : ''}
 # プレイヤーの発話
 「${utterance}」
 
@@ -633,6 +722,7 @@ function lmBuildActingPrompt(body, scenario, utterance, classification, resolved
         .map((r) => `- ${String(r).slice(0, 120)}`)
         .join('\n')
     : '';
+  const tutorialHook = lmTutorialHook(scenario, resolved.allowedFactIds);
   const materials = (scenario.materials || [])
     .map((m) => `■${m.title}\n${m.lines.map((l) => `  - ${l.text}`).join('\n')}`)
     .join('\n');
@@ -650,7 +740,13 @@ function lmBuildActingPrompt(body, scenario, utterance, classification, resolved
 - 【専門用語への反応指針】${p.jargonReactionStyle}
   → 今回の発話で相手が使った専門用語: ${classification.jargonTerms.join(', ') || 'なし'} / 状況: ${resolved.landmineFired ? '専門用語の連発や早計な約束により、戸惑い・警戒している' : '通常'}
 
-# 絶対ルール（情報の境界）
+${lmIsTutorial(scenario) ? `# チュートリアル設定（優秀・協力的な担当者）
+- あなたは整理上手で優秀な担当者。聞かれたことには要点よく、許可された事実の範囲で数字・背景を添えて答える。
+- 少し大枠・素直な質問（「どんな問い合わせが多い？」「本業で困っていることは？」「予算や期限は？」）にも、許可された事実の範囲で前向きに答える。
+- 「全部教えて」「要件をまとめて」のような丸投げでも怒らない。優しく「${LM_TUTORIAL_NAV_REPLY}」と案内する。
+${tutorialHook ? `- 会話が止まらないよう、返答の最後に次の話題フックを自然に1つ添える（ほぼそのまま）: 「${tutorialHook}」` : '- 話題フックは今回は不要。'}
+
+` : ''}# 絶対ルール（情報の境界）
 1. 返答で語ってよい事実は、下の「開示許可済みの事実」だけです。ここに無い内容（数字・制約・本音・機密の存在など）を推測・示唆・先回りして話してはいけません。
 2. 聞かれていないことは話さない。質問に直接答える範囲で、2〜4文の自然な話し言葉にする。
 3. 「事実」「パネル」「開示」「ゲーム」などメタ表現は禁止。
@@ -784,6 +880,9 @@ async function handleLiveMeetingTurn(body) {
     classification = lmSanitizeClassification(out.parsed, scenario, utterance);
   }
 
+  // ②-0 チュートリアルなら判定を緩和（素直な大枠の質問を拾い、丸投げは優しく案内）
+  classification = lmRelaxForTutorial(scenario, state, classification);
+
   // ② 決定論ルールで許可事実を確定
   const resolved = lmResolveAllowed(scenario, state, classification);
   const allowedFacts = scenario.facts.filter((f) => resolved.allowedFactIds.includes(f.id));
@@ -815,6 +914,14 @@ async function handleLiveMeetingTurn(body) {
     delete whisper.focusHint;
   }
   if (!dialogue) dialogue = LM_SAFE_REPLY;
+  // チュートリアルの丸投げは、LLMの出来に関わらず決定論の優しい案内を返す
+  if (
+    lmIsTutorial(scenario) &&
+    classification.intents.length === 1 &&
+    classification.intents[0] === 'vague_open'
+  ) {
+    dialogue = LM_TUTORIAL_NAV_REPLY;
+  }
 
   return {
     engine,

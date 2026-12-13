@@ -12,6 +12,10 @@ import {
   createInitialLiveMeetingState,
   evaluateOralRecap,
   handleSilenceTrigger,
+  buildTutorialHook,
+  isTutorialScenario,
+  relaxClassificationForTutorial,
+  TUTORIAL_NAVIGATION_REPLY,
 } from '../liveMeetingDirector';
 import { computeVoiceStyle } from '../voiceStyleEngine';
 import { buildHabitRephrases, detectPhraseHabits } from '../phraseHabit';
@@ -309,5 +313,70 @@ describe('computeVoiceStyle', () => {
         }
       }
     }
+  });
+});
+
+describe('liveMeeting Director: チュートリアル難易度（優秀・協力的な担当者）', () => {
+  it('入門シナリオ / case00_tutorial / difficulty 1 はチュートリアル扱い', () => {
+    expect(isTutorialScenario(SCENARIO)).toBe(true);
+    expect(isTutorialScenario({ ...SCENARIO, id: 'case00_tutorial' })).toBe(true);
+    expect(isTutorialScenario({ ...SCENARIO, id: 'x', difficulty: 1 } as typeof SCENARIO)).toBe(true);
+    expect(isTutorialScenario({ ...SCENARIO, id: 'other' })).toBe(false);
+  });
+
+  it.each([
+    '本業で困っていることは何ですか？',
+    'どんな問い合わせが多いですか？',
+  ])('素直な大枠の質問「%s」でも F-01 が開示される', (q) => {
+    const r = say(createInitialLiveMeetingState(SCENARIO), q);
+    expect(r.event.revealedFactIds).toContain('F-01');
+  });
+
+  it('「フォルダの中身はどうなってますか？」で C-01 が開示される', () => {
+    const r = say(createInitialLiveMeetingState(SCENARIO), 'フォルダの中身はどうなってますか？');
+    expect(r.event.revealedFactIds).toContain('C-01');
+  });
+
+  it('「予算や期限は？」で情シス確認（C-02）に触れられる', () => {
+    const r = say(createInitialLiveMeetingState(SCENARIO), '予算や期限はどう考えていますか？');
+    expect(r.event.revealedFactIds).toContain('C-02');
+  });
+
+  it('非チュートリアルでは同じ大枠質問を緩和しない', () => {
+    const strict = { ...SCENARIO, id: 'strict_case' };
+    const state = createInitialLiveMeetingState(strict);
+    const cls = classifyUtteranceOffline('予算や期限はどう考えていますか？', state, strict);
+    expect(relaxClassificationForTutorial(cls, state, strict)).toBe(cls);
+  });
+
+  it('丸投げ（全部教えて）は怒らず、信頼度を下げず何も開示しない', () => {
+    const state = createInitialLiveMeetingState(SCENARIO);
+    const r = say(state, 'この案件の要件を全部まとめて教えてください');
+    expect(r.event.intents).toEqual(['vague_open']);
+    expect(r.event.trustDelta).toBe(0);
+    expect(r.event.revealedFactIds).toEqual([]);
+    expect(TUTORIAL_NAVIGATION_REPLY).toContain('問い合わせの中身か、導入時期のどちらから整理しましょうか？');
+  });
+
+  it('専門用語の連発は緩和されず地雷判定が維持される', () => {
+    const state = createInitialLiveMeetingState(SCENARIO);
+    const r = say(state, 'RAGとAPIで問い合わせの困りごとを自動化しましょう');
+    expect(r.event.landmineIds).toContain('landmine_jargon');
+  });
+
+  it('次の話題フックは未開示事実の中身を含まず、開示が進むと次の話題に移る', () => {
+    const state = createInitialLiveMeetingState(SCENARIO);
+    expect(buildTutorialHook(state, SCENARIO)).toContain('問い合わせ');
+    const next = say(state, 'どんな問い合わせが多いですか？').state;
+    const hook = buildTutorialHook(next, SCENARIO);
+    expect(hook).toBeTruthy();
+    expect(hook).not.toContain('120件');
+    expect(buildTutorialHook(state, { ...SCENARIO, id: 'other' })).toBeNull();
+  });
+
+  it('同じ入力なら決定論的に同じ結果になる', () => {
+    const a = say(createInitialLiveMeetingState(SCENARIO), '本業で困っていることは？');
+    const b = say(createInitialLiveMeetingState(SCENARIO), '本業で困っていることは？');
+    expect(a).toEqual(b);
   });
 });

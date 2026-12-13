@@ -79,6 +79,151 @@ const hitCount = (haystack: string, terms: readonly string[]) =>
   terms.filter((t) => includesTerm(haystack, t)).length;
 
 // ---------------------------------------------------------------------------
+// チュートリアル難易度（優秀・協力的な担当者）
+// ---------------------------------------------------------------------------
+
+/** チュートリアル扱いにする案件ID（独立版ライブ商談の入門シナリオを含む） */
+const TUTORIAL_SCENARIO_IDS: readonly string[] = ['case00_tutorial', 'meeting00_hr_onboarding'];
+
+/** チュートリアル難易度か（case00_tutorial / 入門シナリオ / difficulty === 1） */
+export function isTutorialScenario(scenario: LiveMeetingScenario): boolean {
+  const difficulty = (scenario as { difficulty?: number }).difficulty;
+  return TUTORIAL_SCENARIO_IDS.includes(scenario.id) || difficulty === 1;
+}
+
+/** 丸投げ（「全部教えて」「要件をまとめて」等）への、優しいナビゲート返答 */
+export const TUTORIAL_NAVIGATION_REPLY =
+  'そうですね、順番に整理していきましょう。まずは問い合わせの中身か、導入時期のどちらから整理しましょうか？';
+
+/** 初心者向けの話題ガイド（左ペイン用） */
+export const TUTORIAL_TOPIC_GUIDE =
+  '💡 まずはこんな話題から聞いてみるとスムーズです（例：問い合わせの中身／本業への影響／マニュアルの置き場所／予算と期限）';
+
+/** 事実ごとの「次の話題フック」（未開示事実の中身は含めず、話題の入口だけ示す） */
+const TUTORIAL_HOOK_BY_FACT: Record<string, string> = {
+  'F-01': 'そういえば、毎月どんな問い合わせが来ているのかも、一度見ていただきたいです。',
+  'LN-01': 'あと、私自身の働き方の面でも、少し気になっていることがあるんです。',
+  'C-01': 'そういえば、マニュアルの共有フォルダの方も一度見ていただきたいんです。',
+  'LM-01': 'あと、そのフォルダの中身についても、念のため一緒に確認させてください。',
+  'C-02': '導入の進め方については、来週の情シスとの打ち合わせでも相談したいと思っています。',
+};
+
+const WHOLESALE_PATTERN =
+  /(全部|ぜんぶ|すべて|全て|丸ごと|一通り).{0,8}(教え|話し|聞かせ|出し)|要件.{0,6}(まとめ|整理|出し|教え)|(まとめて|ざっと).{0,6}(教え|ください)/;
+
+/** 大枠・素直な質問を拾う手がかり（intents と、開示対象にしたい事実キーワード） */
+const TUTORIAL_BROAD_CUES: Array<{
+  cues: string[];
+  intents: MeetingIntent[];
+  factTerms?: string[];
+}> = [
+  {
+    cues: ['問い合わせ', '質問', '困って', '困りごと', '悩み', '本業', '課題', '影響', '忙し'],
+    intents: ['ask_workflow'],
+  },
+  {
+    cues: ['フォルダ', '中身', 'マニュアル', '置き場', '規程', '規定', 'ドキュメント', '資料の場所'],
+    intents: ['check_constraint'],
+    factTerms: ['フォルダ', '規程', '資料', 'ドキュメント'],
+  },
+  {
+    cues: ['予算', '期限', '納期', '時期', 'スケジュール', 'いつまで', 'いつ頃', 'いつごろ'],
+    intents: ['check_constraint', 'ask_stakeholder'],
+    factTerms: ['導入', '承認', '情シス', '同席', '審査'],
+  },
+];
+
+const TUTORIAL_BLOCKING_INTENTS: readonly MeetingIntent[] = [
+  'use_heavy_jargon',
+  'overpromise',
+  'premature_solution',
+];
+
+function isFactEligible(
+  fact: MeetingFact,
+  revealed: ReadonlySet<string>,
+  trust: number
+): boolean {
+  if (revealed.has(fact.id)) return false;
+  if ((fact.requiresFactIds ?? []).some((id) => !revealed.has(id))) return false;
+  return trust >= (fact.minTrust ?? 0);
+}
+
+/**
+ * チュートリアル用の判定緩和。素直な大枠の質問でも intents / matchedFactIds を補い、
+ * 完全な丸投げだけは vague_open（信頼度ペナルティなし）に寄せる。
+ * 専門用語の連発・早計な約束がある発話は緩和しない（地雷の判定を壊さない）。
+ */
+export function relaxClassificationForTutorial(
+  classification: UtteranceClassification,
+  state: LiveMeetingState,
+  scenario: LiveMeetingScenario
+): UtteranceClassification {
+  if (!isTutorialScenario(scenario)) return classification;
+  if (classification.intents.some((i) => TUTORIAL_BLOCKING_INTENTS.includes(i))) {
+    return classification;
+  }
+  const hay = normalizeForMatch(classification.utterance);
+
+  if (
+    WHOLESALE_PATTERN.test(classification.utterance.normalize('NFKC')) &&
+    classification.matchedFactIds.length === 0 &&
+    !classification.probedSlipId
+  ) {
+    return { ...classification, intents: ['vague_open'], matchedFactIds: [] };
+  }
+
+  const intents = new Set<MeetingIntent>(classification.intents.filter((i) => i !== 'vague_open'));
+  const matched = new Set(classification.matchedFactIds);
+  const revealed = new Set(state.revealedFactIds);
+  let broadHit = false;
+  for (const group of TUTORIAL_BROAD_CUES) {
+    if (hitCount(hay, group.cues) === 0) continue;
+    broadHit = true;
+    group.intents.forEach((i) => intents.add(i));
+    if (group.factTerms) {
+      for (const fact of scenario.facts) {
+        if (hitCount(normalizeForMatch((fact.keywords ?? []).join(' ')), group.factTerms) > 0) {
+          matched.add(fact.id);
+        }
+      }
+    }
+  }
+  const hasAnswerable = scenario.facts.some(
+    (f) => matched.has(f.id) && isFactEligible(f, revealed, state.trust)
+  );
+  if (broadHit && !hasAnswerable) {
+    // 大枠の質問: 今答えられる事実のうち、意図が合う先頭の1件を拾う
+    const target = scenario.facts.find(
+      (f) =>
+        isFactEligible(f, revealed, state.trust) &&
+        f.revealIntents.some((i) => intents.has(i))
+    );
+    if (target) matched.add(target.id);
+  }
+  if (!broadHit && intents.size === 0 && classification.intents.includes('vague_open')) {
+    return classification;
+  }
+  return { ...classification, intents: Array.from(intents), matchedFactIds: Array.from(matched) };
+}
+
+/** 会話が止まりそうなときに添える「次の話題フック」。添える話題が無ければ null */
+export function buildTutorialHook(
+  state: LiveMeetingState,
+  scenario: LiveMeetingScenario
+): string | null {
+  if (!isTutorialScenario(scenario)) return null;
+  const revealed = new Set(state.revealedFactIds);
+  const next = scenario.facts.find(
+    (f) =>
+      !revealed.has(f.id) &&
+      (f.requiresFactIds ?? []).every((id) => revealed.has(id))
+  );
+  if (!next) return null;
+  return TUTORIAL_HOOK_BY_FACT[next.id] ?? `そういえば、${next.fogHint}のお話もしたいと思っていました。`;
+}
+
+// ---------------------------------------------------------------------------
 // 初期状態
 // ---------------------------------------------------------------------------
 
@@ -288,9 +433,11 @@ function canRevealFact(
 
 export function advanceMeetingTurn(
   state: LiveMeetingState,
-  classification: UtteranceClassification,
+  rawClassification: UtteranceClassification,
   scenario: LiveMeetingScenario
 ): AdvanceTurnResult {
+  const tutorial = isTutorialScenario(scenario);
+  const classification = relaxClassificationForTutorial(rawClassification, state, scenario);
   const turn = state.turn + 1;
   const trustBefore = state.trust;
   const intents = uniq(classification.intents);
@@ -374,7 +521,10 @@ export function advanceMeetingTurn(
 
   // 5. 信頼度（意図ベースの基本変動は、正の側のみ上限あり）
   let base = 0;
-  for (const i of intents) base += INTENT_TRUST_DELTA[i];
+  for (const i of intents) {
+    // チュートリアルでは丸投げでも相手は怒らない（ペナルティなしで案内する）
+    base += tutorial && i === 'vague_open' ? 0 : INTENT_TRUST_DELTA[i];
+  }
   delta += Math.min(base, MAX_POSITIVE_BASE_DELTA);
   const trustAfter = clamp(trustBefore + delta, 0, 100);
 

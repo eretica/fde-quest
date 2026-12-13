@@ -6,6 +6,12 @@ import type {
   MentorWhisper,
   UtteranceClassification,
 } from '@/types';
+import {
+  buildTutorialHook,
+  isTutorialScenario,
+  relaxClassificationForTutorial,
+  TUTORIAL_NAVIGATION_REPLY,
+} from './liveMeetingDirector';
 
 /**
  * Chrome ブラウザ内蔵AI（Gemini Nano / Prompt API）ラッパー。
@@ -105,17 +111,25 @@ function buildSystemPrompt(scenario: LiveMeetingScenario): string {
     '【厳守】',
     '- 「開示してよい事実」に書かれていること以外の具体的な内部情報・数字は絶対に話さない。',
     '- 日本語で2〜3文、自然な話し言葉で返答する。説明口調やメタ発言は禁止。',
+    ...(isTutorialScenario(scenario)
+      ? [
+          '【チュートリアル設定】あなたは整理上手で優秀、とても協力的な担当者。聞かれたことには要点よく数字・背景を添えて答える。',
+          '- 「話題フック」が指定されていれば、返答の最後に自然な一言としてそのまま添える（開示許可のない内容は足さない）。',
+        ]
+      : []),
     '- 出力は JSON のみ: {"clientDialogue":"...","expression":"neutral|guarded|sweating|impressed|angry"}',
   ].join('\n');
 }
 
 function buildUserPrompt(params: {
+  scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   classification: UtteranceClassification;
   utterance: string;
   allowedFacts: AllowedFact[];
 }): string {
-  const { state, classification, utterance, allowedFacts } = params;
+  const { scenario, state, classification, utterance, allowedFacts } = params;
+  const hook = buildTutorialHook(state, scenario);
   const facts =
     allowedFacts.length > 0
       ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n')
@@ -125,6 +139,7 @@ function buildUserPrompt(params: {
     `相手（コンサル）の意図: ${classification.intents.join(', ') || 'なし'}`,
     '開示してよい事実:',
     facts,
+    ...(hook ? ['', `話題フック（返答の最後に自然に添える）: 「${hook}」`] : []),
     '',
     `コンサルの発言: 「${utterance}」`,
     '',
@@ -176,6 +191,15 @@ export async function generateLiveMeetingReplyWithBrowserAi(params: {
   utterance: string;
   allowedFacts: AllowedFact[];
 }): Promise<{ clientDialogue: string; expression?: Expression; mentorWhisper?: MentorWhisper } | null> {
+  // チュートリアルの丸投げ質問は、モデルを呼ばず決定論の優しいナビゲートで返す
+  const relaxed = relaxClassificationForTutorial(params.classification, params.state, params.scenario);
+  if (
+    isTutorialScenario(params.scenario) &&
+    relaxed.intents.length === 1 &&
+    relaxed.intents[0] === 'vague_open'
+  ) {
+    return { clientDialogue: TUTORIAL_NAVIGATION_REPLY, expression: 'neutral' };
+  }
   const api = getLanguageModelApi();
   if (!api) return null;
   let session: LanguageModelSession | null = null;
