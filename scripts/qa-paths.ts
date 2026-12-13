@@ -1,0 +1,1451 @@
+/**
+ * 決定論6経路QAハーネス本体（scripts/qa-paths-cli.mjs が esbuild でバンドルして実行）。
+ *
+ * 実エンジン（cardHearingEngine / proposalEvaluator / objectionEngine / nemawashiEngine / evaluateFinalResult）を
+ * LLM なし・乱数なしで駆動し、代表6経路を自動生成・再生して「不変条件」と「バランステレメトリ」を集計する。
+ * 経路は全知のプランナー（ビーム探索）で作る。プレイヤーに見えない情報は transcripts に含めない
+ * （パネルの未解放内容・reaction の grade 等は出力しない）。
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  LEVEL_RULES,
+  SCENARIOS,
+  SCENARIOS_BY_ID,
+  getScenarioCards,
+  getScenarioCardsById,
+  getUnlockedScenarioCards,
+} from '@/data';
+import {
+  answerExecutiveQuestion,
+  applyHearingOutcome,
+  buildBalancedDeckFromCards,
+  buildNemawashiFinalSummary,
+  cardHearingEngine,
+  createInitialHearingState,
+  createInitialNemawashiState,
+  evaluateFinalResult,
+  evaluateObjection,
+  evaluateProposal,
+  getInterruptChoicesForDisplay,
+  getQuestionChoices,
+  MAX_EXECUTIVE_EVIDENCE,
+  recoverPanelInNemawashi,
+  resolveInterruptChoice,
+  visitStakeholder,
+} from '@/engine';
+import type {
+  CaseScenario,
+  EvaluationResult,
+  HearingSessionState,
+  HearingTurnOutcome,
+  NemawashiSessionState,
+  ObjectionTurnResult,
+  PlayerProgress,
+  ProposalPlacement,
+  ResultRank,
+  SkillCard,
+  StakeholderStatus,
+} from '@/types';
+
+// ---------- 型 ----------
+
+export type PathId =
+  | 'optimal_s'
+  | 'reverse_or_detour'
+  | 'missing_key_panel'
+  | 'one_mistake_recovery'
+  | 'miss_spam'
+  | 'landmine_hit';
+
+export const PATH_IDS: PathId[] = [
+  'optimal_s',
+  'reverse_or_detour',
+  'missing_key_panel',
+  'one_mistake_recovery',
+  'miss_spam',
+  'landmine_hit',
+];
+
+const PATH_LABEL: Record<PathId, string> = {
+  optimal_s: '順当高評価',
+  reverse_or_detour: '遠回り/逆順',
+  missing_key_panel: '重要パネル取りこぼし',
+  one_mistake_recovery: '1ミス復帰',
+  miss_spam: 'ミス連打',
+  landmine_hit: '地雷/危険案',
+};
+
+type Verdict = 'PASS' | 'WARN' | 'FAIL';
+type EndingStyle = 'best' | 'risky';
+type InterruptPolicy = 'best' | 'bad';
+
+interface Move {
+  cardId: string;
+  statementId?: string;
+  targetId?: string;
+  questionChoiceId?: string;
+}
+
+interface StepResult {
+  next: HearingSessionState;
+  outcome: HearingTurnOutcome;
+  interrupt?: {
+    title: string;
+    prompt: string;
+    speakerName: string;
+    choiceLabel: string;
+    utterance: string;
+    reply: string;
+    grade: 'best' | 'ok' | 'bad';
+    trustDelta: number;
+    apDelta: number;
+    coaching: string;
+    before: HearingSessionState;
+    after: HearingSessionState;
+  };
+}
+
+interface Violation {
+  code: string;
+  message: string;
+}
+
+interface TranscriptEvent {
+  phase: 'hearing' | 'interrupt' | 'proposal' | 'objection' | 'nemawashi' | 'executive' | 'result';
+  turn?: number;
+  [key: string]: unknown;
+}
+
+interface PathReport {
+  pathId: PathId;
+  label: string;
+  verdict: Verdict;
+  rank: ResultRank;
+  score: number;
+  cleared: boolean;
+  aborted: boolean;
+  expGained: number;
+  minGuaranteedExp: number;
+  hearingTurns: number;
+  remainingApAtHearingEnd: number;
+  trustCapTurns: number;
+  trustCapRate: number;
+  unlockedPanels: number;
+  totalPanels: number;
+  burnoutCount: number;
+  riskyCount: number;
+  cardUsage: Record<string, number>;
+  mistakeInjected?: boolean;
+  recoveredAfterMistake?: boolean;
+  actions: string[];
+  violations: Violation[];
+  warnings: string[];
+}
+
+interface PathRun {
+  report: PathReport;
+  transcript: TranscriptEvent[];
+}
+
+// ---------- 小物 ----------
+
+class CliError extends Error {}
+
+const SEED = 20260101;
+const BEAM_WIDTH = 8;
+const FINALISTS = 12;
+const CLEARED_RANKS: ResultRank[] = ['S', 'A', 'B'];
+const RANK_ORDER: Record<ResultRank, number> = { S: 4, A: 3, B: 2, C: 1, F: 0 };
+
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+const nameOf = (scenario: CaseScenario, id: string): string =>
+  scenario.characters.find((c) => c.id === id)?.name ?? id;
+const panelOf = (scenario: CaseScenario, id: string) => scenario.panels.find((p) => p.id === id);
+const panelTitle = (scenario: CaseScenario, id: string): string => panelOf(scenario, id)?.title ?? id;
+
+function buildProgress(level: number): PlayerProgress {
+  const rule = LEVEL_RULES.find((r) => r.level === level) ?? LEVEL_RULES[0]!;
+  return {
+    schemaVersion: 0,
+    level: rule.level,
+    exp: rule.requiredExp,
+    deckCapacity: rule.deckCapacity,
+    unlockedCardIds: [],
+    deckCardIds: [],
+    stageDecks: {},
+    stageRecords: {},
+    settings: { muted: true, textSpeed: 'instant' },
+  };
+}
+
+function parseArgs(argv: string[]): Record<string, string> {
+  const opts: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]!;
+    if (token === '-h' || token === '--help') {
+      opts.help = '1';
+      continue;
+    }
+    if (!token.startsWith('--')) throw new CliError(`不明な引数: ${token}`);
+    const key = token.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) opts[key] = '';
+    else {
+      opts[key] = next;
+      i += 1;
+    }
+  }
+  return opts;
+}
+
+// ---------- ヒアリング: 合法手列挙・1手シミュレーション ----------
+
+interface HearingCtx {
+  scenario: CaseScenario;
+  cardsById: Record<string, SkillCard>;
+  interruptPolicy: InterruptPolicy;
+}
+
+function enumerateMoves(state: HearingSessionState, ctx: HearingCtx): Move[] {
+  const { scenario, cardsById } = ctx;
+  const moves: Move[] = [];
+  for (const cardId of state.handCardIds) {
+    const card = cardsById[cardId];
+    if (!card) continue;
+    const check = cardHearingEngine.canPlayCard?.(state, card, scenario);
+    if (check && !check.playable) continue;
+    if (card.canUseWithoutTarget) moves.push({ cardId });
+    for (const statementId of state.visibleStatementIds) {
+      const st = scenario.statements.find((s) => s.id === statementId);
+      if (!st) continue;
+      for (const t of st.targets) {
+        const choices = getQuestionChoices(scenario, statementId, t.id, cardId);
+        if (choices) {
+          for (const c of choices) {
+            moves.push({ cardId, statementId, targetId: t.id, questionChoiceId: c.id });
+          }
+        } else {
+          moves.push({ cardId, statementId, targetId: t.id });
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function pickInterruptChoiceId(
+  event: NonNullable<HearingSessionState['pendingInterrupt']>,
+  policy: InterruptPolicy
+): string {
+  const order = policy === 'best' ? ['best', 'ok', 'bad'] : ['bad', 'ok', 'best'];
+  for (const grade of order) {
+    const hit = event.choices.find((c) => c.grade === grade);
+    if (hit) return hit.id;
+  }
+  return event.choices[0]!.id;
+}
+
+async function stepHearing(state: HearingSessionState, move: Move, ctx: HearingCtx): Promise<StepResult> {
+  const input = { mode: 'card' as const, ...move };
+  const outcome = await cardHearingEngine.resolveTurn(state, input, ctx.scenario, ctx.cardsById);
+  let next = applyHearingOutcome(state, input, outcome, ctx.cardsById, ctx.scenario);
+  let interrupt: StepResult['interrupt'];
+  if (next.pendingInterrupt && next.trust > 0) {
+    const event = next.pendingInterrupt;
+    const choiceId = event.choices.length > 0 ? pickInterruptChoiceId(event, ctx.interruptPolicy) : '';
+    const before = next;
+    const resolved = choiceId ? resolveInterruptChoice(next, ctx.scenario, choiceId) : next;
+    if (resolved !== next && resolved.lastInterruptResult) {
+      const choice = event.choices.find((c) => c.id === choiceId)!;
+      const r = resolved.lastInterruptResult;
+      interrupt = {
+        title: event.title,
+        prompt: event.promptDialogue,
+        speakerName: nameOf(ctx.scenario, event.speakerId),
+        choiceLabel: r.choiceLabel,
+        utterance: choice.utterance,
+        reply: r.replyDialogue,
+        grade: r.grade,
+        trustDelta: r.trustDelta,
+        apDelta: r.apDelta,
+        coaching: r.coachingFeedback,
+        before,
+        after: resolved,
+      };
+      next = resolved;
+    }
+  }
+  return { next, outcome, interrupt };
+}
+
+/** 盤面の評価（ビーム探索用）。forbidden のパネルが unlocked なら -Infinity */
+function heuristic(state: HearingSessionState, scenario: CaseScenario, forbidden: Set<string>): number {
+  let score = 0;
+  for (const p of scenario.panels) {
+    const st = state.panelStates[p.id];
+    if (st === 'unlocked' && forbidden.has(p.id)) return Number.NEGATIVE_INFINITY;
+    const base = p.severity === 'critical_landmine' ? 130 : p.severity === 'core' ? 100 : 70;
+    if (st === 'unlocked') score += base;
+    else if (st === 'hinted') score += base * 0.3;
+  }
+  score += state.trust * 0.4 + state.remainingAp * 3;
+  if (state.trust <= 0) score -= 1000;
+  return score;
+}
+
+const isTerminal = (s: HearingSessionState, scenario: CaseScenario, forbidden: Set<string>): boolean =>
+  s.remainingAp <= 0 ||
+  s.trust <= 0 ||
+  scenario.panels.every((p) => forbidden.has(p.id) || s.panelStates[p.id] === 'unlocked');
+
+function stateKey(s: HearingSessionState): string {
+  return [
+    s.turn,
+    s.remainingAp,
+    s.trust,
+    s.handCardIds.join(','),
+    s.lastPlayedCardId ?? '',
+    Object.entries(s.panelStates)
+      .map(([k, v]) => `${k}:${v[0]}`)
+      .join(','),
+    s.usedGlobalActionCardIds.join(','),
+  ].join('|');
+}
+
+/**
+ * 現在盤面からのビーム探索。終端候補（最大 FINALISTS 件）を、提案/反論/根回しまで含む
+ * 最終スコアで選び直し、そこへ至る手順を返す。
+ */
+async function planBeam(
+  start: HearingSessionState,
+  ctx: HearingCtx,
+  forbidden: Set<string>,
+  level: number
+): Promise<Move[]> {
+  interface Node {
+    state: HearingSessionState;
+    moves: Move[];
+    h: number;
+  }
+  let frontier: Node[] = [{ state: start, moves: [], h: heuristic(start, ctx.scenario, forbidden) }];
+  const finals: Node[] = [];
+  for (let depth = 0; depth < 40 && frontier.length > 0; depth += 1) {
+    const pool = new Map<string, Node>();
+    for (const node of frontier) {
+      if (isTerminal(node.state, ctx.scenario, forbidden)) {
+        finals.push(node);
+        continue;
+      }
+      const moves = enumerateMoves(node.state, ctx);
+      if (moves.length === 0) {
+        finals.push(node);
+        continue;
+      }
+      for (const move of moves) {
+        const { next } = await stepHearing(node.state, move, ctx);
+        const h = heuristic(next, ctx.scenario, forbidden);
+        if (h === Number.NEGATIVE_INFINITY) continue;
+        const key = stateKey(next);
+        const prev = pool.get(key);
+        if (!prev || prev.h < h) pool.set(key, { state: next, moves: [...node.moves, move], h });
+      }
+    }
+    frontier = [...pool.values()].sort((a, b) => b.h - a.h).slice(0, BEAM_WIDTH);
+  }
+  finals.push(...frontier);
+  const top = finals.sort((a, b) => b.h - a.h).slice(0, FINALISTS);
+  if (top.length === 0) return [];
+  let best = top[0]!;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const cand of top) {
+    const ending = runEnding(ctx.scenario, cand.state, level, 'best', false);
+    const sc = ending.result.score + (CLEARED_RANKS.includes(ending.result.rank) ? 1000 : 0) + RANK_ORDER[ending.result.rank] * 100;
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = cand;
+    }
+  }
+  return best.moves;
+}
+
+// ---------- エンディング（提案→反論 / 根回し→社長） ----------
+
+interface EndingResult {
+  rank: ResultRank;
+  score: number;
+  cleared: boolean;
+  aborted: boolean;
+  expGained: number;
+  minGuaranteedExp: number;
+  burnoutCount: number;
+  riskyCount: number;
+  burnoutTitles: string[];
+  events: TranscriptEvent[];
+  violations: Violation[];
+}
+
+function combinations<T>(items: T[], maxSize: number): T[][] {
+  const out: T[][] = [[]];
+  const rec = (start: number, cur: T[]): void => {
+    if (cur.length >= maxSize) return;
+    for (let i = start; i < items.length; i += 1) {
+      const next = [...cur, items[i]!];
+      out.push(next);
+      rec(i + 1, next);
+    }
+  };
+  rec(0, []);
+  return out;
+}
+
+function planPlacement(scenario: CaseScenario, hearing: HearingSessionState, style: EndingStyle): ProposalPlacement {
+  const chapters = scenario.proposalChapters;
+  if (style === 'risky') {
+    const placement: ProposalPlacement = {};
+    for (const ch of chapters) {
+      const risky = ch.options.find((o) => o.grade === 'risky');
+      const pick = risky ?? [...ch.options].sort((a, b) => b.score - a.score)[0];
+      if (pick) placement[ch.slotId] = pick.id;
+    }
+    return placement;
+  }
+  const total = chapters.reduce((acc, ch) => acc * Math.max(1, ch.options.length), 1);
+  if (total > 20000) {
+    const placement: ProposalPlacement = {};
+    for (const ch of chapters) {
+      const pick = [...ch.options].sort((a, b) => b.score - a.score)[0];
+      if (pick) placement[ch.slotId] = pick.id;
+    }
+    return placement;
+  }
+  let best: ProposalPlacement = {};
+  let bestKey = [-1, 0];
+  const rec = (i: number, cur: ProposalPlacement): void => {
+    if (i >= chapters.length) {
+      const ev = evaluateProposal(scenario, cur, hearing.panelStates);
+      const key = [ev.totalProposalScore, -ev.riskyCount];
+      if (key[0]! > bestKey[0]! || (key[0] === bestKey[0] && key[1]! > bestKey[1]!)) {
+        bestKey = key;
+        best = { ...cur };
+      }
+      return;
+    }
+    for (const opt of chapters[i]!.options) rec(i + 1, { ...cur, [chapters[i]!.slotId]: opt.id });
+  };
+  rec(0, {});
+  return best;
+}
+
+function finalize(
+  scenario: CaseScenario,
+  hearing: HearingSessionState,
+  level: number,
+  proposalEvaluation: ReturnType<typeof evaluateProposal>,
+  objectionResults: ObjectionTurnResult[],
+  aborted: boolean
+): EvaluationResult {
+  return evaluateFinalResult({
+    scenario,
+    hearing: aborted ? { ...hearing, trust: 0 } : hearing,
+    proposalEvaluation,
+    objectionResults,
+    progress: buildProgress(level),
+    allCards: getScenarioCards(scenario),
+    levelRules: LEVEL_RULES,
+    abortedReason: aborted ? 'trust_depleted' : undefined,
+  });
+}
+
+const minGuaranteed = (scenario: CaseScenario): number => Math.max(1, Math.round(scenario.baseExpReward * 0.45));
+
+function knownPanelsLabel(scenario: CaseScenario, ids: string[]): string[] {
+  return ids.map((id) => `[${panelOf(scenario, id)?.code ?? id}] ${panelTitle(scenario, id)}`);
+}
+
+function runEnding(
+  scenario: CaseScenario,
+  hearingIn: HearingSessionState,
+  level: number,
+  style: EndingStyle,
+  record: boolean,
+  opts?: { reverseNemawashi?: boolean }
+): { result: EndingResult; hearing: HearingSessionState } {
+  const events: TranscriptEvent[] = [];
+  const violations: Violation[] = [];
+  let hearing = hearingIn;
+  const aborted0 = hearing.trust <= 0;
+
+  const finish = (
+    result: Pick<EndingResult, 'rank' | 'score' | 'aborted' | 'expGained' | 'burnoutCount' | 'riskyCount' | 'burnoutTitles'>
+  ): { result: EndingResult; hearing: HearingSessionState } => ({
+    hearing,
+    result: {
+      ...result,
+      cleared: CLEARED_RANKS.includes(result.rank),
+      minGuaranteedExp: minGuaranteed(scenario),
+      events,
+      violations,
+    },
+  });
+
+  const unlockedIds = (): string[] => scenario.panels.filter((p) => hearing.panelStates[p.id] === 'unlocked').map((p) => p.id);
+
+  if (aborted0) {
+    const ev = evaluateProposal(scenario, {}, hearing.panelStates);
+    const r = finalize(scenario, hearing, level, ev, [], true);
+    if (record) {
+      events.push({
+        phase: 'result',
+        note: '信頼度0で商談打ち切り',
+        rank: r.rank,
+        score: r.totalScore,
+        expGained: r.expGained,
+      });
+    }
+    return finish({
+      rank: r.rank,
+      score: r.totalScore,
+      aborted: true,
+      expGained: r.expGained,
+      burnoutCount: 0,
+      riskyCount: 0,
+      burnoutTitles: [],
+    });
+  }
+
+  if (scenario.nemawashi) {
+    return runNemawashiEnding(scenario, hearing, level, style, record, events, violations, opts);
+  }
+
+  // 提案書
+  for (const ch of scenario.proposalChapters) {
+    if (ch.options.length === 0) {
+      violations.push({ code: 'dead_end', message: `提案章 ${ch.slotId} に選択肢がありません（進行不能）` });
+    }
+  }
+  const placement = planPlacement(scenario, hearing, style);
+  const proposalEvaluation = evaluateProposal(scenario, placement, hearing.panelStates);
+  if (record) {
+    events.push({
+      phase: 'proposal',
+      chapters: proposalEvaluation.slotResults.map((s) => {
+        const ch = scenario.proposalChapters.find((c) => c.slotId === s.slotId);
+        return {
+          chapter: ch?.label ?? s.slotId,
+          question: ch?.promptQuestion,
+          chosen: s.optionTitle,
+          evidenceBacked: s.hasEvidenceBacking,
+          feedbackShownToPlayer: s.feedback,
+        };
+      }),
+      synergies: proposalEvaluation.triggeredSynergies.map((s) => s.label),
+    });
+  }
+
+  // 反論
+  const objectionResults: ObjectionTurnResult[] = [];
+  let aborted = false;
+  for (const objection of [...scenario.objections].sort((a, b) => a.order - b.order)) {
+    const unlocked = unlockedIds();
+    let bestSel: string[] = [];
+    let bestRes = evaluateObjection(objection, []);
+    const rankOf = (o: ObjectionTurnResult): number => (o.outcome === 'perfect' ? 2 : o.outcome === 'partial' ? 1 : 0);
+    for (const sel of combinations(unlocked, Math.max(1, objection.requiredEvidenceCount))) {
+      const res = evaluateObjection(objection, sel);
+      if (rankOf(res) > rankOf(bestRes) || (rankOf(res) === rankOf(bestRes) && res.trustDelta > bestRes.trustDelta)) {
+        bestRes = res;
+        bestSel = sel;
+      }
+    }
+    const before = hearing.trust;
+    hearing = { ...hearing, trust: clamp(before + bestRes.trustDelta, 0, hearing.maxTrust) };
+    objectionResults.push(bestRes);
+    if (record) {
+      events.push({
+        phase: 'objection',
+        speaker: nameOf(scenario, objection.speakerId),
+        argument: objection.argument,
+        hintShownToPlayer: objection.weaknessHint,
+        evidencePresented: knownPanelsLabel(scenario, bestSel),
+        outcome: bestRes.outcome,
+        cutIn: bestRes.cutInText,
+        reply: bestRes.responseDialogue,
+        trustBefore: before,
+        trustAfter: hearing.trust,
+        coaching: bestRes.coachingFeedback,
+      });
+    }
+    if (hearing.trust <= 0) {
+      aborted = true;
+      break;
+    }
+  }
+
+  const r = finalize(scenario, hearing, level, proposalEvaluation, objectionResults, aborted);
+  if (record) {
+    events.push({
+      phase: 'result',
+      rank: r.rank,
+      score: r.totalScore,
+      axes: r.axes,
+      unlockedPanels: knownPanelsLabel(scenario, r.unlockedPanelIds),
+      missedLandmines: r.missedLandmineIds.map((id) => panelTitle(scenario, id)),
+      burnoutIfs: r.triggeredBurnouts.map((b) => ({ monthsLater: b.monthsLater, title: b.title, summary: b.summary })),
+      expGained: r.expGained,
+    });
+  }
+  return finish({
+    rank: r.rank,
+    score: r.totalScore,
+    aborted,
+    expGained: r.expGained,
+    burnoutCount: r.triggeredBurnouts.length,
+    riskyCount: proposalEvaluation.riskyCount,
+    burnoutTitles: r.triggeredBurnouts.map((b) => b.title),
+  });
+}
+
+// ---------- 根回し＆社長ボス戦 ----------
+
+const STATUS_VALUE: Record<StakeholderStatus, number> = { unvisited: 0, hold: 1, conditional: 2, allied: 3 };
+
+function runNemawashiEnding(
+  scenario: CaseScenario,
+  hearing: HearingSessionState,
+  level: number,
+  style: EndingStyle,
+  record: boolean,
+  events: TranscriptEvent[],
+  violations: Violation[],
+  opts?: { reverseNemawashi?: boolean }
+): { result: EndingResult; hearing: HearingSessionState } {
+  const config = scenario.nemawashi!;
+  for (const s of config.stakeholders) {
+    if (s.approaches.length === 0) {
+      violations.push({ code: 'dead_end', message: `根回し相手 ${s.id} に提示できるアプローチがありません（進行不能）` });
+    }
+  }
+  for (const q of config.executiveQuestions) {
+    if (q.policies.filter((p) => !p.isDangerous).length === 0) {
+      violations.push({ code: 'dead_end', message: `社長質問 ${q.id} に安全な方針がありません（進行不能）` });
+    }
+  }
+
+  let state: NemawashiSessionState = createInitialNemawashiState(scenario, hearing.panelStates);
+  const stakeholderName = (id: string): string => config.stakeholders.find((s) => s.id === id)?.departmentLabel ?? id;
+
+  // 訪問順: 前提の味方が先に来るトポロジカル順（reverse 指定時は逆順）
+  const ids = config.stakeholders.map((s) => s.id);
+  const topo: string[] = [];
+  const remaining = new Set(ids);
+  while (remaining.size > 0) {
+    const ready = [...remaining].filter((id) => {
+      const s = config.stakeholders.find((x) => x.id === id)!;
+      const pre = s.approaches.flatMap((a) => a.preferredPriorAllyIds ?? []);
+      return pre.every((p) => !remaining.has(p));
+    });
+    const pick = ready.length > 0 ? ready : [...remaining];
+    for (const id of pick) {
+      topo.push(id);
+      remaining.delete(id);
+    }
+  }
+  const order = opts?.reverseNemawashi ? [...topo].reverse() : topo;
+
+  const visitLog: Array<Record<string, unknown>> = [];
+  const doVisit = (cur: NemawashiSessionState, stakeholderId: string, trial: boolean) => {
+    const stakeholder = config.stakeholders.find((s) => s.id === stakeholderId)!;
+    let best: { res: ReturnType<typeof visitStakeholder>; approachId: string; panels: string[] } | null = null;
+    for (const approach of stakeholder.approaches) {
+      const panels = approach.requiredPanelIds.filter((id) => cur.panelStates[id] === 'unlocked');
+      const res = visitStakeholder(cur, stakeholderId, approach.id, panels, scenario);
+      if (!best || STATUS_VALUE[res.status ?? 'unvisited'] > STATUS_VALUE[best.res.status ?? 'unvisited']) {
+        best = { res, approachId: approach.id, panels };
+      }
+    }
+    if (!best) return null;
+    if (!trial && record) {
+      const approach = stakeholder.approaches.find((a) => a.id === best!.approachId)!;
+      visitLog.push({
+        phase: 'nemawashi',
+        kind: 'visit',
+        stakeholder: stakeholder.departmentLabel,
+        concern: stakeholder.openingConcern,
+        approach: approach.label,
+        evidencePresented: knownPanelsLabel(scenario, best.panels),
+        status: best.res.status,
+        reply: best.res.dialogue,
+        coaching: best.res.coaching,
+      });
+    }
+    return best;
+  };
+
+  for (const id of order) {
+    const best = doVisit(state, id, false);
+    if (best) state = best.res.state;
+  }
+
+  // 予備1手: 行動の全候補を試し、最終スコアが最大になるものを採用（何もしない選択も含む）
+  const finishState = (s: NemawashiSessionState, dangerous: boolean) => runExecutive(scenario, s, dangerous, false);
+  const dangerous = style === 'risky';
+  type Spare =
+    | { kind: 'none' }
+    | { kind: 'recover'; stakeholderId: string }
+    | { kind: 'revisit'; stakeholderId: string };
+  const spares: Spare[] = [{ kind: 'none' }];
+  for (const s of config.stakeholders) {
+    spares.push({ kind: 'recover', stakeholderId: s.id });
+    spares.push({ kind: 'revisit', stakeholderId: s.id });
+  }
+  let bestSpare: Spare = { kind: 'none' };
+  let bestSpareScore = finishState(state, dangerous).summary.score;
+  for (const sp of spares.slice(1)) {
+    let trial: NemawashiSessionState | null = null;
+    if (sp.kind === 'recover') {
+      const r = recoverPanelInNemawashi(state, sp.stakeholderId, scenario);
+      if (r.ok) trial = r.state;
+    } else {
+      const r = doVisit(state, sp.stakeholderId, true);
+      if (r && r.res.ok) trial = r.res.state;
+    }
+    if (!trial) continue;
+    const sc = finishState(trial, dangerous).summary.score;
+    if (sc > bestSpareScore) {
+      bestSpareScore = sc;
+      bestSpare = sp;
+    }
+  }
+  if (bestSpare.kind === 'recover') {
+    const r = recoverPanelInNemawashi(state, bestSpare.stakeholderId, scenario);
+    state = r.state;
+    if (record) {
+      visitLog.push({
+        phase: 'nemawashi',
+        kind: 'recover',
+        stakeholder: stakeholderName(bestSpare.stakeholderId),
+        reply: r.dialogue,
+        coaching: r.coaching,
+      });
+    }
+  } else if (bestSpare.kind === 'revisit') {
+    const r = doVisit(state, bestSpare.stakeholderId, false);
+    if (r) state = r.res.state;
+  }
+  events.push(...visitLog.map((v) => v as TranscriptEvent));
+
+  const exec = runExecutive(scenario, state, dangerous, record);
+  events.push(...exec.events);
+  state = exec.state;
+  const summary = exec.summary;
+
+  // store.submitExecutiveAnswer と同じ EXP 算出
+  const mult: Record<string, number> = { S: 1.4, A: 1.15, B: 1.0, C: 0.75, F: 0.55 };
+  const expGained = Math.max(
+    1,
+    Math.round(scenario.baseExpReward * 0.45),
+    Math.round(scenario.baseExpReward * mult[summary.rank]!)
+  );
+  const unlocked = scenario.panels.filter((p) => state.panelStates[p.id] === 'unlocked').map((p) => p.id);
+  if (record) {
+    events.push({
+      phase: 'result',
+      decision: summary.decision,
+      rank: summary.rank,
+      score: summary.score,
+      alliedCount: summary.alliedCount,
+      comboCount: summary.comboCount,
+      unlockedPanels: knownPanelsLabel(scenario, unlocked),
+      reflection: summary.reflection,
+      expGained,
+    });
+  }
+  const dangerousCount = state.executiveResults.filter((r) => r.isDangerous).length;
+  return {
+    hearing,
+    result: {
+      rank: summary.rank,
+      score: summary.score,
+      cleared: CLEARED_RANKS.includes(summary.rank),
+      aborted: false,
+      expGained,
+      minGuaranteedExp: minGuaranteed(scenario),
+      burnoutCount: 0,
+      riskyCount: dangerousCount,
+      burnoutTitles: [],
+      events,
+      violations,
+    },
+  };
+  void level;
+}
+
+function runExecutive(
+  scenario: CaseScenario,
+  stateIn: NemawashiSessionState,
+  dangerous: boolean,
+  record: boolean
+) {
+  const config = scenario.nemawashi!;
+  let state = stateIn;
+  const events: TranscriptEvent[] = [];
+  for (const q of [...config.executiveQuestions].sort((a, b) => a.order - b.order)) {
+    let best: ReturnType<typeof answerExecutiveQuestion> | null = null;
+    let bestKey = Number.NEGATIVE_INFINITY;
+    let bestEvidence: string[] = [];
+    for (const policy of q.policies) {
+      const alliedEndorse = state.endorsements.filter((e) => !e.conditional).map((e) => e.endorsementId);
+      const req = policy.requiredPanelIds.filter((id) => state.panelStates[id] === 'unlocked');
+      const syn = (policy.synergyEndorsementIds ?? []).filter((id) => alliedEndorse.includes(id));
+      const candidates = [
+        [...req, ...syn].slice(0, MAX_EXECUTIVE_EVIDENCE),
+        req.slice(0, MAX_EXECUTIVE_EVIDENCE),
+      ];
+      for (const ev of candidates) {
+        const out = answerExecutiveQuestion(state, q.id, policy.id, ev, scenario);
+        // 危険案ルートは危険方針を、それ以外は危険方針を避けて最高点を選ぶ
+        const key = dangerous
+          ? (policy.isDangerous ? 1000 : 0) + out.result.score
+          : (policy.isDangerous ? -1000 : 0) + out.result.score;
+        if (key > bestKey) {
+          bestKey = key;
+          best = out;
+          bestEvidence = ev;
+        }
+      }
+    }
+    if (!best) continue;
+    state = best.state;
+    if (record) {
+      const policy = q.policies.find((p) => p.id === best!.result.policyId);
+      events.push({
+        phase: 'executive',
+        order: q.order,
+        question: q.questionText,
+        policyChosen: policy?.label,
+        policySummary: policy?.summary,
+        evidencePresented: bestEvidence.map((id) => (panelOf(scenario, id) ? panelTitle(scenario, id) : id)),
+        grade: best.result.grade,
+        comboTriggered: best.result.comboTriggered,
+        reply: best.result.dialogue,
+        coaching: best.result.coaching,
+      });
+    }
+  }
+  const summary = buildNemawashiFinalSummary(state, scenario, null);
+  return { state, events, summary };
+}
+
+// ---------- 経路の再生 ----------
+
+interface Selector {
+  /** 次の1手。null で打ち切り（提案/根回しへ進む） */
+  next(state: HearingSessionState, turnIndex: number): Promise<Move | null>;
+  /** ヒアリング後の提案スタイル */
+  style: EndingStyle;
+  reverseNemawashi?: boolean;
+  interruptPolicy: InterruptPolicy;
+  onTurn?(step: StepResult, turnIndex: number): void;
+}
+
+function describeMove(scenario: CaseScenario, cardsById: Record<string, SkillCard>, move: Move): string {
+  const card = cardsById[move.cardId];
+  let s = `${move.cardId}(${card?.name ?? '?'})`;
+  if (move.statementId && move.targetId) {
+    const t = scenario.statements.find((x) => x.id === move.statementId)?.targets.find((x) => x.id === move.targetId);
+    s += ` -> ${move.statementId}/${move.targetId}「${t?.phrase ?? ''}」`;
+  } else s += ' -> (盤面全体)';
+  if (move.questionChoiceId) s += ` [choice:${move.questionChoiceId}]`;
+  return s;
+}
+
+async function playPath(
+  pathId: PathId,
+  scenario: CaseScenario,
+  level: number,
+  deck: string[],
+  selector: Selector
+): Promise<PathRun> {
+  const cardsById = getScenarioCardsById(scenario);
+  const ctx: HearingCtx = { scenario, cardsById, interruptPolicy: selector.interruptPolicy };
+  let state = createInitialHearingState(scenario, deck, { seed: SEED, interruptMode: 'scenario' });
+  const transcript: TranscriptEvent[] = [];
+  const violations: Violation[] = [];
+  const warnings: string[] = [];
+  const actions: string[] = [];
+  const cardUsage: Record<string, number> = {};
+  let trustCapTurns = 0;
+  let turns = 0;
+
+  const unlockedBrief = (s: HearingSessionState) => ({
+    confirmed: scenario.panels.filter((p) => s.panelStates[p.id] === 'unlocked').map((p) => p.code),
+    outlineOnly: scenario.panels.filter((p) => s.panelStates[p.id] === 'hinted').map((p) => p.code),
+  });
+  const checkRange = (s: HearingSessionState, where: string): void => {
+    if (s.trust < 0 || s.trust > s.maxTrust) {
+      violations.push({ code: 'range_trust', message: `${where}: 信頼 ${s.trust} が [0,${s.maxTrust}] の範囲外` });
+    }
+    if (s.remainingAp < 0 || s.remainingAp > s.maxAp) {
+      violations.push({ code: 'range_ap', message: `${where}: AP ${s.remainingAp} が [0,${s.maxAp}] の範囲外` });
+    }
+  };
+  checkRange(state, '開始時');
+
+  const initialStatements = scenario.statements
+    .filter((s) => state.visibleStatementIds.includes(s.id))
+    .map((s) => ({ id: s.id, speaker: nameOf(scenario, s.speakerId), topic: s.topicLabel, text: s.text }));
+  transcript.push({
+    phase: 'hearing',
+    turn: 0,
+    kind: 'briefing',
+    case: { id: scenario.id, title: scenario.title, client: scenario.brief.clientName, goal: scenario.brief.meetingGoal },
+    emailSubject: scenario.brief.emailSubject,
+    emailBody: scenario.brief.emailBody,
+    preSharedMaterials: (scenario.brief.preSharedMaterials ?? []).map((m) => ({
+      title: m.title,
+      summary: m.summary,
+      bullets: m.bullets,
+    })),
+    initialStatements,
+  });
+
+  while (state.remainingAp > 0 && state.trust > 0) {
+    if (state.pendingInterrupt) {
+      if (state.pendingInterrupt.choices.length === 0) {
+        violations.push({ code: 'dead_end', message: `突発イベント ${state.pendingInterrupt.id} に選択肢がありません（進行不能）` });
+      }
+      break;
+    }
+    const moves = enumerateMoves(state, ctx);
+    if (moves.length === 0) {
+      const msg = `T${state.turn + 1}: AP${state.remainingAp}残だが使えるカードがない（提案へ進むしかない）`;
+      if (turns === 0) violations.push({ code: 'dead_end', message: `開始時点で合法手ゼロ（進行不能）` });
+      else warnings.push(msg);
+      break;
+    }
+    const move = await selector.next(state, turns);
+    if (!move) break;
+    const before = state;
+    const step = await stepHearing(state, move, ctx);
+    const { outcome, next } = step;
+    turns += 1;
+    const card = cardsById[move.cardId];
+    cardUsage[move.cardId] = (cardUsage[move.cardId] ?? 0) + 1;
+    actions.push(describeMove(scenario, cardsById, move));
+
+    if (outcome.apRefund > outcome.apCost) {
+      violations.push({
+        code: 'ap_inflation',
+        message: `T${turns}: apRefund(${outcome.apRefund}) > apCost(${outcome.apCost}) でAPが増殖（${move.cardId}）`,
+      });
+    }
+    const afterTurn = step.interrupt ? step.interrupt.before : next;
+    checkRange(afterTurn, `T${turns}後`);
+    checkRange(next, `T${turns}後（割り込み解決後）`);
+    if (afterTurn.trust >= afterTurn.maxTrust) trustCapTurns += 1;
+
+    const targetPhrase =
+      move.statementId && move.targetId
+        ? scenario.statements.find((s) => s.id === move.statementId)?.targets.find((t) => t.id === move.targetId)?.phrase
+        : undefined;
+    const sourceStatement = move.statementId ? scenario.statements.find((s) => s.id === move.statementId) : undefined;
+    transcript.push({
+      phase: 'hearing',
+      turn: turns,
+      card: card?.name,
+      targetPhrase,
+      targetStatementId: sourceStatement?.id,
+      knownBeforeTurn: unlockedBrief(before),
+      playerQuestion: outcome.playerQuestion,
+      clientReply: {
+        speaker: nameOf(scenario, outcome.clientReply.speakerId),
+        expression: outcome.clientReply.expression,
+        dialogue: outcome.clientReply.dialogue,
+      },
+      cutIn: outcome.cutInText,
+      combo: outcome.comboTriggered?.label,
+      hotWindow: outcome.hotWindowBonus?.label,
+      trust: `${before.trust}→${afterTurn.trust}`,
+      ap: `${before.remainingAp}→${afterTurn.remainingAp}`,
+      panelChanges: outcome.panelUpdates
+        .filter((u) => u.previousState !== u.nextState)
+        .map((u) => `[${panelOf(scenario, u.panelId)?.code ?? u.panelId}] ${u.previousState}→${u.nextState}`),
+      newStatementIds: outcome.newStatementIds,
+      coachingShownToPlayer: outcome.coachingFeedback,
+    });
+    selector.onTurn?.(step, turns - 1);
+
+    if (step.interrupt) {
+      const it = step.interrupt;
+      transcript.push({
+        phase: 'interrupt',
+        turn: turns,
+        event: it.title,
+        clientPrompt: `${it.speakerName}: ${it.prompt}`,
+        playerChoice: `${it.choiceLabel}「${it.utterance}」`,
+        clientReply: it.reply,
+        trust: `${it.before.trust}→${it.after.trust}`,
+        ap: `${it.before.remainingAp}→${it.after.remainingAp}`,
+        coachingShownToPlayer: it.coaching,
+      });
+    }
+    state = next;
+  }
+
+  const endedByTrust = state.trust <= 0;
+  const hearingFinal = state;
+  const ending = runEnding(scenario, hearingFinal, level, selector.style, true, {
+    reverseNemawashi: selector.reverseNemawashi,
+  });
+  transcript.push(...ending.result.events);
+  violations.push(...ending.result.violations);
+  checkRange(ending.hearing, '終了時');
+
+  const capRate = turns > 0 ? trustCapTurns / turns : 0;
+  const report: PathReport = {
+    pathId,
+    label: PATH_LABEL[pathId],
+    verdict: 'PASS',
+    rank: ending.result.rank,
+    score: ending.result.score,
+    cleared: ending.result.cleared,
+    aborted: endedByTrust || ending.result.aborted,
+    expGained: ending.result.expGained,
+    minGuaranteedExp: ending.result.minGuaranteedExp,
+    hearingTurns: turns,
+    remainingApAtHearingEnd: hearingFinal.remainingAp,
+    trustCapTurns,
+    trustCapRate: Math.round(capRate * 1000) / 1000,
+    unlockedPanels: scenario.panels.filter((p) => hearingFinal.panelStates[p.id] === 'unlocked').length,
+    totalPanels: scenario.panels.length,
+    burnoutCount: ending.result.burnoutCount,
+    riskyCount: ending.result.riskyCount,
+    cardUsage,
+    actions,
+    violations,
+    warnings,
+  };
+  return { report, transcript };
+}
+
+// ---------- 経路の定義 ----------
+
+interface MoveProbe {
+  move: Move;
+  next: HearingSessionState;
+  outcome: HearingTurnOutcome;
+  progress: number;
+}
+
+async function probeMoves(state: HearingSessionState, ctx: HearingCtx): Promise<MoveProbe[]> {
+  const probes: MoveProbe[] = [];
+  for (const move of enumerateMoves(state, ctx)) {
+    const { next, outcome } = await stepHearing(state, move, ctx);
+    let progress = 0;
+    for (const p of ctx.scenario.panels) {
+      const a = state.panelStates[p.id];
+      const b = next.panelStates[p.id];
+      if (a !== b) progress += b === 'unlocked' ? 2 : 1;
+    }
+    probes.push({ move, next, outcome, progress });
+  }
+  return probes;
+}
+
+function planSelector(moves: Move[]): (state: HearingSessionState, i: number) => Promise<Move | null> {
+  let idx = 0;
+  return async () => moves[idx++] ?? null;
+}
+
+function missingKeyPanels(scenario: CaseScenario): Set<string> {
+  const critical = scenario.panels.filter((p) => p.severity === 'critical_landmine' || p.category === 'landmine');
+  const core = scenario.panels.filter((p) => p.severity === 'core' && !critical.includes(p));
+  const picks: string[] = [];
+  if (critical[0]) picks.push(critical[0].id);
+  if (core.length > 0) picks.push(core[core.length - 1]!.id);
+  if (picks.length === 0 && scenario.panels.length > 0) picks.push(scenario.panels[scenario.panels.length - 1]!.id);
+  return new Set(picks);
+}
+
+async function buildSelector(
+  pathId: PathId,
+  scenario: CaseScenario,
+  level: number,
+  deck: string[]
+): Promise<{ selector: Selector; extra: () => Partial<PathReport> }> {
+  const cardsById = getScenarioCardsById(scenario);
+  const none = new Set<string>();
+  const mkCtx = (policy: InterruptPolicy): HearingCtx => ({ scenario, cardsById, interruptPolicy: policy });
+  const initial = createInitialHearingState(scenario, deck, { seed: SEED, interruptMode: 'scenario' });
+  let mistake = { injected: false, rows: 0 };
+
+  switch (pathId) {
+    case 'optimal_s': {
+      const plan = await planBeam(initial, mkCtx('best'), none, level);
+      return { selector: { next: planSelector(plan), style: 'best', interruptPolicy: 'best' }, extra: () => ({}) };
+    }
+    case 'missing_key_panel': {
+      const forbidden = missingKeyPanels(scenario);
+      const plan = await planBeam(initial, mkCtx('best'), forbidden, level);
+      return { selector: { next: planSelector(plan), style: 'best', interruptPolicy: 'best' }, extra: () => ({}) };
+    }
+    case 'reverse_or_detour': {
+      const ctx = mkCtx('best');
+      const stIndex = (id?: string): number => (id ? scenario.statements.findIndex((s) => s.id === id) : -1);
+      return {
+        selector: {
+          style: 'best',
+          reverseNemawashi: true,
+          interruptPolicy: 'best',
+          async next(state) {
+            const probes = (await probeMoves(state, ctx)).filter(
+              (p) => p.outcome.trustDelta >= 0 && p.next.trust > 0
+            );
+            const useful = probes.filter((p) => p.progress > 0);
+            const pool = useful.length > 0 ? useful : probes;
+            if (pool.length === 0) return null;
+            pool.sort((a, b) => {
+              const d = stIndex(b.move.statementId) - stIndex(a.move.statementId);
+              if (d !== 0) return d;
+              return b.progress - a.progress || b.outcome.trustDelta - a.outcome.trustDelta;
+            });
+            return pool[0]!.move;
+          },
+        },
+        extra: () => ({}),
+      };
+    }
+    case 'one_mistake_recovery': {
+      const ctx = mkCtx('best');
+      let plan: Move[] | null = null;
+      let idx = 0;
+      return {
+        selector: {
+          style: 'best',
+          interruptPolicy: 'best',
+          async next(state, turnIndex) {
+            if (turnIndex === 0) {
+              const bad = (await probeMoves(state, ctx))
+                .filter((p) => p.progress === 0 && p.outcome.trustDelta < 0 && p.next.trust > 0)
+                .sort((a, b) => a.outcome.trustDelta - b.outcome.trustDelta);
+              if (bad.length > 0) {
+                mistake = { injected: true, rows: bad.length };
+                return bad[Math.floor((bad.length - 1) / 2)]!.move;
+              }
+            }
+            if (!plan) plan = await planBeam(state, ctx, none, level);
+            return plan[idx++] ?? null;
+          },
+        },
+        extra: () => ({ mistakeInjected: mistake.injected }),
+      };
+    }
+    case 'miss_spam': {
+      const ctx = mkCtx('bad');
+      return {
+        selector: {
+          style: 'best',
+          interruptPolicy: 'bad',
+          async next(state) {
+            const probes = await probeMoves(state, ctx);
+            const misses = probes.filter((p) => p.outcome.feedbackTag === 'miss' || (p.progress === 0 && p.outcome.trustDelta < 0));
+            const pool = misses.length > 0 ? misses : probes.filter((p) => p.progress === 0);
+            if (pool.length === 0) return null;
+            // 信頼0に即死させず、最も軽いミスから連打して詰まりの有無を見る
+            pool.sort((a, b) => b.outcome.trustDelta - a.outcome.trustDelta);
+            return pool[0]!.move;
+          },
+        },
+        extra: () => ({}),
+      };
+    }
+    case 'landmine_hit': {
+      const ctx = mkCtx('best');
+      let plan: Move[] | null = null;
+      let idx = 0;
+      let hits = 0;
+      return {
+        selector: {
+          style: 'risky',
+          interruptPolicy: 'best',
+          async next(state) {
+            if (hits < 2) {
+              const probes = (await probeMoves(state, ctx)).filter((p) => p.next.trust > 0);
+              const lm = probes
+                .filter((p) => p.outcome.feedbackTag === 'landmine_hit' && p.outcome.trustDelta < 0)
+                .sort((a, b) => a.outcome.trustDelta - b.outcome.trustDelta);
+              const neg = probes
+                .filter((p) => p.outcome.trustDelta < 0 && p.progress === 0)
+                .sort((a, b) => a.outcome.trustDelta - b.outcome.trustDelta);
+              const pick = lm[0] ?? neg[0];
+              if (pick) {
+                hits += 1;
+                return pick.move;
+              }
+              hits = 2;
+            }
+            if (!plan) plan = await planBeam(state, ctx, none, level);
+            return plan[idx++] ?? null;
+          },
+        },
+        extra: () => ({}),
+      };
+    }
+  }
+}
+
+// ---------- 判定 ----------
+
+function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): void {
+  const warn = (m: string): void => {
+    r.warnings.push(m);
+  };
+  const add = (code: string, message: string): void => {
+    r.violations.push({ code, message });
+  };
+
+  if (r.expGained < r.minGuaranteedExp) {
+    add('exp_floor', `獲得EXP ${r.expGained} が最低保証 ${r.minGuaranteedExp} を下回る`);
+  }
+  if (r.trustCapRate > 0.75) warn(`信頼が上限に張り付き（${Math.round(r.trustCapRate * 100)}%のターン）。信頼が機能していない恐れ`);
+
+  switch (pathId) {
+    case 'optimal_s':
+      if (!CLEARED_RANKS.includes(r.rank)) add('optimal_failed', `順当高評価ルートがクリア未満（ランク${r.rank}）`);
+      else if (r.rank !== 'S') warn(`順当ルートがランク${r.rank}止まり（Sに届かない）`);
+      break;
+    case 'reverse_or_detour':
+      if (!r.cleared) warn(`遠回り/逆順でクリア未達（ランク${r.rank}）。順序依存が強すぎる恐れ`);
+      break;
+    case 'missing_key_panel':
+      if (r.rank === 'S') warn('重要パネルを取りこぼしてもSランク（取りこぼしペナルティが効いていない）');
+      if (optimal && RANK_ORDER[r.rank] > RANK_ORDER[optimal.rank]) warn('取りこぼしルートが順当ルートより高ランク');
+      else if (optimal && r.score >= optimal.score && r.rank === optimal.rank) warn('取りこぼしルートと順当ルートでスコア差がない');
+      break;
+    case 'one_mistake_recovery':
+      if (r.mistakeInjected === false) warn('ミスを誘発する手が存在せず、1ミス復帰を検証できていない');
+      else if (!CLEARED_RANKS.includes(r.rank)) {
+        add('no_recovery', `1ミス後にクリアランク(B以上)へ復帰できない（ランク${r.rank}）`);
+      }
+      break;
+    case 'miss_spam':
+      if (r.cleared) warn(`ミス連打でもクリアランク${r.rank}（スコア${r.score}。ペナルティ不足の恐れ）`);
+      break;
+    case 'landmine_hit':
+      if (optimal && RANK_ORDER[r.rank] >= RANK_ORDER[optimal.rank] && r.burnoutCount === 0 && r.riskyCount === 0) {
+        warn('地雷/危険案でもペナルティ・炎上IFが発生していない');
+      }
+      if (r.riskyCount > 0 && r.burnoutCount === 0 && r.rank === 'S') warn('危険案を採用してもSランク');
+      break;
+  }
+  r.verdict = r.violations.length > 0 ? 'FAIL' : r.warnings.length > 0 ? 'WARN' : 'PASS';
+}
+
+// ---------- 案件単位 ----------
+
+interface CaseSummary {
+  caseId: string;
+  title: string;
+  level: number;
+  hasNemawashi: boolean;
+  verdict: Verdict;
+  telemetry: {
+    completionRate: number;
+    rankDistribution: Record<ResultRank, number>;
+    avgRemainingAp: number;
+    trustCapRate: number;
+    cardUsage: Record<string, number>;
+    unusedDeckCards: string[];
+    oneMistakeRecovery: 'recovered' | 'not_recovered' | 'not_tested';
+  };
+  paths: PathReport[];
+}
+
+async function runCase(scenario: CaseScenario, levelOverride?: number): Promise<{ summary: CaseSummary; transcripts: unknown }> {
+  const level = clampLevel(levelOverride ?? scenario.recommendedLevel);
+  const rule = LEVEL_RULES.find((r) => r.level === level) ?? LEVEL_RULES[LEVEL_RULES.length - 1]!;
+  const deck = buildBalancedDeckFromCards(getUnlockedScenarioCards(scenario, level), rule.deckCapacity);
+  const runs: PathRun[] = [];
+  for (const pathId of PATH_IDS) {
+    const { selector, extra } = await buildSelector(pathId, scenario, level, deck);
+    const run = await playPath(pathId, scenario, level, deck, selector);
+    Object.assign(run.report, extra());
+    runs.push(run);
+  }
+  const optimal = runs.find((r) => r.report.pathId === 'optimal_s')?.report;
+  for (const run of runs) {
+    judge(run.report.pathId, run.report, optimal);
+    const mi = run.report;
+    if (mi.pathId === 'one_mistake_recovery' && mi.mistakeInjected) mi.recoveredAfterMistake = mi.cleared;
+  }
+  const reports = runs.map((r) => r.report);
+  const cardUsage: Record<string, number> = {};
+  for (const r of reports) for (const [k, v] of Object.entries(r.cardUsage)) cardUsage[k] = (cardUsage[k] ?? 0) + v;
+  const rankDistribution: Record<ResultRank, number> = { S: 0, A: 0, B: 0, C: 0, F: 0 };
+  for (const r of reports) rankDistribution[r.rank] += 1;
+  const totalTurns = reports.reduce((a, r) => a + r.hearingTurns, 0);
+  const capTurns = reports.reduce((a, r) => a + r.trustCapTurns, 0);
+  const mistake = reports.find((r) => r.pathId === 'one_mistake_recovery');
+  const worst: Verdict = reports.some((r) => r.verdict === 'FAIL')
+    ? 'FAIL'
+    : reports.some((r) => r.verdict === 'WARN')
+      ? 'WARN'
+      : 'PASS';
+  const summary: CaseSummary = {
+    caseId: scenario.id,
+    title: scenario.title,
+    level,
+    hasNemawashi: Boolean(scenario.nemawashi),
+    verdict: worst,
+    telemetry: {
+      completionRate: reports.filter((r) => !r.aborted).length / reports.length,
+      rankDistribution,
+      avgRemainingAp: Math.round((reports.reduce((a, r) => a + r.remainingApAtHearingEnd, 0) / reports.length) * 100) / 100,
+      trustCapRate: totalTurns > 0 ? Math.round((capTurns / totalTurns) * 1000) / 1000 : 0,
+      cardUsage,
+      unusedDeckCards: deck.filter((id) => !cardUsage[id]),
+      oneMistakeRecovery: !mistake?.mistakeInjected ? 'not_tested' : mistake.recoveredAfterMistake ? 'recovered' : 'not_recovered',
+    },
+    paths: reports,
+  };
+  const transcripts = {
+    caseId: scenario.id,
+    title: scenario.title,
+    level,
+    seed: SEED,
+    deck,
+    note: 'プレイヤーが見た会話台本＋その時点の既知情報。knownBeforeTurn はそのターン開始時点でプレイヤーが把握済みのパネルコード（confirmed=確定 / outlineOnly=輪郭のみ）。panelCatalog・statements は監査用の辞書（プレイヤーには段階的にしか見えない）。',
+    panelCatalog: Object.fromEntries(
+      scenario.panels.map((p) => [p.code, { title: p.title, summary: p.summary, hint: p.hintText, severity: p.severity }])
+    ),
+    statements: Object.fromEntries(
+      scenario.statements.map((st) => [
+        st.id,
+        { speaker: nameOf(scenario, st.speakerId), text: st.text, initiallyVisible: st.initiallyVisible },
+      ])
+    ),
+    paths: runs.map((r) => ({
+      pathId: r.report.pathId,
+      label: r.report.label,
+      rank: r.report.rank,
+      score: r.report.score,
+      events: r.transcript,
+    })),
+  };
+  return { summary, transcripts };
+}
+
+function clampLevel(level: number): number {
+  const max = LEVEL_RULES[LEVEL_RULES.length - 1]!.level;
+  return Math.max(1, Math.min(max, level));
+}
+
+// ---------- 表示 ----------
+
+const pad = (s: string, w: number): string => {
+  // 全角を2幅として概算
+  let width = 0;
+  for (const ch of s) width += ch.charCodeAt(0) > 0x7f ? 2 : 1;
+  return s + ' '.repeat(Math.max(0, w - width));
+};
+const MARK: Record<Verdict, string> = { PASS: '✅ PASS', WARN: '⚠️  WARN', FAIL: '❌ FAIL' };
+
+function printCase(s: CaseSummary): void {
+  const line = (cols: string[], widths: number[]): string => cols.map((c, i) => pad(c, widths[i]!)).join(' | ');
+  const widths = [24, 4, 5, 6, 8, 10];
+  console.log(`\n■ ${s.caseId}「${s.title}」 Lv${s.level}${s.hasNemawashi ? ' [根回し]' : ''}  → ${MARK[s.verdict]}`);
+  console.log(line(['経路', '順位', '点', '残AP', '信頼張付', '判定'], widths));
+  console.log(widths.map((w) => '-'.repeat(w)).join('-+-'));
+  for (const p of s.paths) {
+    console.log(
+      line(
+        [p.pathId, p.rank, String(p.score), String(p.remainingApAtHearingEnd), `${Math.round(p.trustCapRate * 100)}%`, MARK[p.verdict]],
+        widths
+      )
+    );
+    for (const v of p.violations) console.log(`    ❌ ${v.message}`);
+    for (const w of p.warnings) console.log(`    ⚠️  ${w}`);
+  }
+  const t = s.telemetry;
+  const dist = (Object.entries(t.rankDistribution) as Array<[string, number]>).map(([k, v]) => `${k}:${v}`).join(' ');
+  console.log(
+    `  テレメトリ: 完走率${Math.round(t.completionRate * 100)}% / ランク ${dist} / 平均残AP ${t.avgRemainingAp} / 信頼張付 ${Math.round(t.trustCapRate * 100)}% / 1ミス復帰 ${t.oneMistakeRecovery}`
+  );
+  if (t.unusedDeckCards.length > 0) console.log(`  未使用デッキカード: ${t.unusedDeckCards.join(', ')}`);
+}
+
+const USAGE = `使い方: npm run qa:paths -- [--case <id> | --all] [--out <dir>] [--level <N>]
+  --case <id>   単一案件のみ（省略時は --all）
+  --all         全案件（既定）
+  --out <dir>   出力先（既定 .ai-reports/qa-paths-<timestamp>/）
+  --level <N>   デッキ/解放カードのレベル（既定は案件の recommendedLevel）
+出力: <caseId>.transcripts.json（6経路の会話台本＋既知情報）, summary.json
+終了コード: 0=FAILなし / 1=いずれかの経路が FAIL / 2=引数エラー`;
+
+export async function main(argv: string[]): Promise<number> {
+  try {
+    const opts = parseArgs(argv);
+    if (opts.help !== undefined) {
+      console.log(USAGE);
+      return 0;
+    }
+    let targets: CaseScenario[];
+    if (opts.case) {
+      const sc = SCENARIOS_BY_ID[opts.case];
+      if (!sc) throw new CliError(`未登録の案件: ${opts.case}（登録済み: ${Object.keys(SCENARIOS_BY_ID).join(', ')}）`);
+      targets = [sc];
+    } else {
+      targets = SCENARIOS;
+    }
+    const level = opts.level ? Number(opts.level) : undefined;
+    if (level !== undefined && (!Number.isInteger(level) || level < 1)) throw new CliError('--level は1以上の整数');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
+    const outDir = resolve(opts.out || join('.ai-reports', `qa-paths-${stamp}`));
+    mkdirSync(outDir, { recursive: true });
+
+    const summaries: CaseSummary[] = [];
+    for (const scenario of targets) {
+      const { summary, transcripts } = await runCase(scenario, level);
+      writeFileSync(join(outDir, `${scenario.id}.transcripts.json`), JSON.stringify(transcripts));
+      printCase(summary);
+      summaries.push(summary);
+    }
+
+    // 全体マトリクス
+    console.log('\n===== スコアカード（案件 × 経路: ランク/判定）=====');
+    const w0 = 26;
+    console.log(pad('案件', w0) + PATH_IDS.map((p) => pad(p.slice(0, 11), 13)).join(''));
+    for (const s of summaries) {
+      const cells = PATH_IDS.map((id) => {
+        const p = s.paths.find((x) => x.pathId === id)!;
+        const icon = p.verdict === 'PASS' ? 'P' : p.verdict === 'WARN' ? 'W' : 'F';
+        return pad(`${p.rank}/${icon}`, 13);
+      });
+      console.log(pad(s.caseId, w0) + cells.join('') + ` ${MARK[s.verdict]}`);
+    }
+
+    const counts = { PASS: 0, WARN: 0, FAIL: 0 };
+    for (const s of summaries) for (const p of s.paths) counts[p.verdict] += 1;
+    writeFileSync(
+      join(outDir, 'summary.json'),
+      JSON.stringify(
+        {
+          generatedAt: new Date().toISOString(),
+          seed: SEED,
+          cases: summaries.map((s) => ({ caseId: s.caseId, verdict: s.verdict })),
+          pathVerdictCounts: counts,
+          details: summaries,
+        },
+        null,
+        2
+      )
+    );
+    console.log(`\n経路判定: PASS ${counts.PASS} / WARN ${counts.WARN} / FAIL ${counts.FAIL}`);
+    console.log(`出力先: ${outDir}`);
+    return counts.FAIL > 0 ? 1 : 0;
+  } catch (err) {
+    process.stderr.write(`ERROR: ${err instanceof Error ? err.message : String(err)}\n`);
+    return err instanceof CliError ? 2 : 1;
+  }
+}
