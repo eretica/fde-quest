@@ -50,3 +50,13 @@ export {
   buildAllowedFacts,
   type AdvanceTurnResult,
 } from './liveMeetingDirector';
+export {
+  runLiveMeetingTurn,
+  runLiveMeetingSilence,
+  runLiveMeetingRecap,
+  buildOfflineClientDialogue,
+  buildOfflineMentorWhisper,
+  type LiveMeetingTurnOutput,
+  type LiveMeetingSilenceOutput,
+  type LiveMeetingRecapOutput,
+} from './liveMeetingClient';

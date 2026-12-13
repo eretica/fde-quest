@@ -77,6 +77,7 @@ export function TitleBoardScreen() {
     resetProgress,
   } = useProgressStore();
   const selectScenario = useGameStore((s) => s.selectScenario);
+  const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
 
   const [showCodex, setShowCodex] = useState(false);
   // 図鑑のスコープタブ：'common'（共通基礎）または各案件ID
@@ -154,6 +155,30 @@ export function TitleBoardScreen() {
 
   return (
     <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      {/* 独立モード：AIライブ商談ルーム専用バナー */}
+      <section>
+        <button
+          type="button"
+          onClick={() => {
+            sfx.playClick();
+            startLiveMeeting('meeting00_hr_onboarding');
+          }}
+          className="btn-pop w-full text-left rounded-2xl border-2 border-ink bg-ink text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-pop"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="text-base sm:text-xl font-black text-sticky-yellow">
+              🎙️ NEW: AIライブ商談ルーム（独立体験・口頭合意型）
+            </div>
+            <p className="text-xs sm:text-sm font-bold text-white/85">
+              カードなし。クライアントの「ポロッと一言」を拾い、資料を指差しながら話し、最後は口頭で合意をまとめる。
+            </p>
+          </div>
+          <span className="shrink-0 px-4 py-2 rounded-xl bg-sticky-yellow text-ink font-black text-sm border-2 border-ink">
+            商談ルームへ入る →
+          </span>
+        </button>
+      </section>
+
       {/* ヒーロー＆FDEステータスボード */}
       <section className="card-pop bg-board-surface p-5 sm:p-7 relative overflow-hidden">
         <div

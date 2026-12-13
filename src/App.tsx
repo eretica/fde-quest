@@ -9,6 +9,7 @@ import { TopBar } from '@/components/common';
 import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
 import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
 import { HearingScreen } from '@/components/hearing/HearingScreen';
+import { LiveMeetingScreen } from '@/components/live/LiveMeetingScreen';
 import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen';
 import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
 import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
@@ -233,7 +234,10 @@ export default function App() {
 
   const isViewportLockedPhase =
     !showSoundRoom &&
-    (phase === 'briefing' || phase === 'hearing' || phase === 'proposal');
+    (phase === 'briefing' ||
+      phase === 'hearing' ||
+      phase === 'proposal' ||
+      phase === 'live_meeting');
 
   const renderPhaseScreen = () => {
     switch (phase) {
@@ -253,6 +257,8 @@ export default function App() {
         return <ObjectionBattleScreen />;
       case 'result':
         return <ResultScreen />;
+      case 'live_meeting':
+        return <LiveMeetingScreen />;
       default:
         return <TitleBoardScreen />;
     }

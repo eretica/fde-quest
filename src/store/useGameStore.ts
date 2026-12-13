@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   LEVEL_RULES,
+  getLiveMeetingScenario,
   SCENARIOS_BY_ID,
   getScenarioCards,
   getScenarioCardsById,
@@ -26,9 +27,12 @@ import type {
 } from '@/types';
 import { useProgressStore } from './useProgressStore';
 
+const DEFAULT_LIVE_MEETING_ID = 'meeting00_hr_onboarding';
+
 const INITIAL_SESSION_STATE: GameSessionState = {
   phase: 'title',
   selectedScenarioId: null,
+  selectedLiveMeetingId: null,
   hearing: null,
   proposalPlacement: {},
   proposalEvaluation: null,
@@ -45,6 +49,8 @@ export interface GameStoreState extends GameSessionState {
 
 export interface GameStoreActions {
   selectScenario: (scenarioId: string) => void;
+  /** 独立モード『AIライブ商談ルーム』を開始（カードモードとは状態を共有しない） */
+  startLiveMeeting: (meetingId?: string) => void;
   setHearingAdapterMode: (mode: 'card' | 'ai_voice') => void;
   startHearing: (deckCardIds: string[]) => void;
   startAiVoiceHearing: () => void;
@@ -86,6 +92,17 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...INITIAL_SESSION_STATE,
       phase: 'briefing',
       selectedScenarioId: scenarioId,
+      lastOutcome: null,
+      isResolvingTurn: false,
+    });
+  },
+
+  startLiveMeeting: (meetingId = DEFAULT_LIVE_MEETING_ID) => {
+    if (!getLiveMeetingScenario(meetingId)) return;
+    set({
+      ...INITIAL_SESSION_STATE,
+      phase: 'live_meeting',
+      selectedLiveMeetingId: meetingId,
       lastOutcome: null,
       isResolvingTurn: false,
     });

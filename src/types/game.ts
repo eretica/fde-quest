@@ -14,7 +14,8 @@ export type GamePhase =
   | 'hearing'
   | 'proposal'
   | 'objection'
-  | 'result';
+  | 'result'
+  | 'live_meeting';
 
 export type ResultRank = 'S' | 'A' | 'B' | 'C' | 'F';
 
@@ -176,6 +177,8 @@ export interface HearingSessionState {
 export interface GameSessionState {
   phase: GamePhase;
   selectedScenarioId: string | null;
+  /** 独立モード『AIライブ商談ルーム』で選択中の商談ID */
+  selectedLiveMeetingId: string | null;
   hearing: HearingSessionState | null;
   proposalPlacement: ProposalPlacement;
   proposalEvaluation: ProposalEvaluation | null;

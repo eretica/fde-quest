@@ -25,6 +25,11 @@ export {
   getScenarioCardsById,
   getUnlockedScenarioCards,
 } from './cases';
+export {
+  LIVE_MEETING_SCENARIOS,
+  MEETING_00_HR_ONBOARDING,
+  getLiveMeetingScenario,
+} from './liveMeetings';
 export { validateGameData, type DataValidationResult } from './validate';
 
 /** 全カード一覧（共通基礎カード + 全案件の特化カード） */
