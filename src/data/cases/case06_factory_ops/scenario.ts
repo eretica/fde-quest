@@ -1,0 +1,1959 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_06_CARDS } from './cards';
+
+/**
+ * CASE-07（上級）
+ * 「全ラインにIoTとAIで、予知保全も生産計画も全自動に」— 制御系の壁と、本当の稼働ロスを見抜け
+ */
+export const CASE_06_SCENARIO: CaseScenario = {
+  id: 'case06_factory_ops',
+  stageNumber: 7,
+  title: '「全ラインにIoTとAIで、予知保全も生産計画も全自動に」',
+  subtitle: '止まるのは故障だけじゃない？ レガシー制御の壁と稼働ロスの真因を見抜け！',
+  difficulty: 3,
+  recommendedLevel: 3,
+  brief: {
+    caseCode: 'CASE-07',
+    clientName: '東海プレシジョン工業株式会社（従業員620名）',
+    industry: '精密部品製造（切削・プレス）',
+    senderName: '早見 恭平',
+    senderTitle: '生産技術・スマート工場推進室長',
+    emailSubject: '【ご相談】主力工場のスマートファクトリー化（予知保全＋生産計画の自動化）について',
+    emailBody:
+      'お世話になっております。東海プレシジョン工業 生産技術・スマート工場推進室の早見です。主力工場では、突発停止による納期遅延と段取りロスが年々重くなっています。そこで、全ラインにIoTセンサーとAIを入れ、故障の予知保全と生産スケジューリングを自動で最適化する構想を進めたいと考えております。構想スライドと製造課の稼働メモを共有いたしますので、一度現場の皆さんと一緒にお話しさせてください。',
+    budgetHint: '未定（来年度の設備投資枠で調整中）',
+    deadlineHint: '3ヶ月で形にしたい（詳細は未定）',
+    meetingGoal:
+      '「全自動」の掛け声の裏にある本当の稼働ロスと、制御系・データ・予算の現実を掘り起こし、3ヶ月で勝てる現実的MVPを提案せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c6_pre_slide_smart',
+        title: 'スマートファクトリー化構想スライド（抜粋）',
+        docType: 'slide',
+        summary:
+          '早見室長が役員向けに作成した構想スライドの抜粋。目指す姿は書かれているが、対象設備の条件や数値の根拠は記載されていない。',
+        bullets: [
+          '全ラインにIoTセンサーとAIを導入し、故障の予知保全を実現する',
+          '予知保全と連動して、生産スケジューリングも自動で最適化する',
+          '突発停止をゼロに近づけ、納期遅延を一掃する',
+          '来年度の設備投資枠での確保を目指し、3ヶ月でまず形にする',
+        ],
+      },
+      {
+        id: 'c6_pre_memo_ops',
+        title: '製造課 月次稼働メモ（大塚工場長より）',
+        docType: 'memo',
+        summary:
+          '大塚工場長が月次の稼働会議向けにまとめた、現場の状況メモ。',
+        bullets: [
+          '第3ラインは、ここ数ヶ月も月次の稼働率が目標に届いていない',
+          '急な特注の割り込みが増え、現場は毎日バタバタしている',
+          '突発停止の件数や内訳の詳細は、このメモでは未集計',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c6_hayami',
+      name: '早見 恭平',
+      title: '生産技術・スマート工場推進室長',
+      role: 'sponsor',
+      avatarSeed: 'hayami-smart-factory',
+      accentColor: '#7c3aed',
+      personality:
+        '納期遅延と段取りロスを何とかしたい一心で、全自動の理想像を熱く語る。現場や設備の細かい事情には疎く、突っ込まれると理想論に戻りがち。',
+    },
+    {
+      id: 'c6_otsuka',
+      name: '大塚 剛',
+      title: '製造ライン工場長',
+      role: 'field',
+      avatarSeed: 'otsuka-line-manager',
+      accentColor: '#0d9488',
+      personality:
+        '現場の実態を誰よりも熟知した叩き上げ。室長の前では遠慮がちだが、具体的に聞かれると率直に答える。誤報でラインを止める損失を強く警戒している。',
+    },
+    {
+      id: 'c6_kajiwara',
+      name: '梶原 誠',
+      title: '工場設備・制御（OT/情シス）課長',
+      role: 'it',
+      avatarSeed: 'kajiwara-ot-manager',
+      accentColor: '#0284c7',
+      personality:
+        '制御安全に厳格な現実主義者。過去に外部接続の話で痛い目に遭っており、問われれば事実を淡々と答えるが、制御系に触れる提案には一切妥協しない。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_06_CARDS,
+  maxAp: 10,
+  initialTrust: 50,
+  maxTrust: 100,
+  baseExpReward: 220,
+  panels: [
+    {
+      id: 'c6_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '稼働率を落としている本当の要因',
+      hintText: '突発故障の話ばかりだが、朝の計画まわりで毎日何かに時間を取られているらしい…',
+      title:
+        '真因：稼働を落とす最大要因は故障より、特注割り込み後の段取り計画の作り直し（毎日2時間）と第3ラインのチョコ停（1日14回）',
+      summary:
+        '稼働率を落としている最大の要因は突発故障だけではない。急な特注の割り込みや金型の段取り替えの順番を、ベテラン班長がホワイトボードとExcelで毎日2時間かけて作り直していること、そしてボトルネックの第3ラインでチョコ停が1日14回ほど集中していることが大きい。',
+      proposalExcerpt:
+        '真因：段取り計画の作り直し（毎日2時間）と第3ラインのチョコ停（1日14回）が稼働ロスの主因',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '稼働ロスの最大要因が、突発故障ではなく、特注割り込み後の段取り計画の作り直し（班長がホワイトボードとExcelで毎日2時間）と、第3ラインに集中するチョコ停（1日14回）だと数字つきで確認した。',
+        hintCriteria:
+          '停止やロスの内訳（故障・チョコ停・段取り・計画の組み直し）や、突発停止の中身を質問した。',
+        forbiddenSpoiler:
+          '早見室長は自分から「計画の作り直し」や「チョコ停」とは言わず、「突発停止をなくしたい」と答える。大塚工場長は、停止の内訳や段取りの決め方を具体的に聞かれて初めて実態を話す。',
+        sampleGoodQuestions: [
+          '止まっている時間の内訳を、故障・ちょっとした停止・段取り替え・計画の組み直しに分けるとどうなりますか？',
+          '急な特注が入ったとき、段取りの順番は誰がどう決めて、毎日どのくらい時間がかかっていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c6_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '稼働の改善を測る物差し',
+      hintText: '稼働率が目標に届かないらしいが、どこまで上がれば成功かは決まっていなさそう…',
+      title:
+        '成功指標：第3ラインの稼働率68%→75%、チョコ停1日14回→7回、計画の作り直し毎日2時間→30分',
+      summary:
+        '第3ラインの稼働率は現状68%で、目標は75%。チョコ停を1日14回から7回へ、段取り計画の作り直しを毎日2時間から30分へ減らせれば、稼働の改善を数字で確認できる。',
+      proposalExcerpt:
+        '検証KPI：第3ライン稼働率68%→75%、チョコ停14回→7回/日、計画作り直し2時間→30分',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '第3ラインの稼働率が現状68%で、目標が75%であり、あわせてチョコ停を1日14回から7回、計画の作り直しを毎日2時間から30分にする指標を具体数値で確認した。',
+        hintCriteria: '稼働率が上がらない現状や、現場が感じている負担の背景を質問した。',
+        forbiddenSpoiler:
+          '「68%→75%」「14回→7回」「2時間→30分」といった具体数値は、現状値や目標値を聞かれるまで大塚工場長は出さない。',
+        sampleGoodQuestions: [
+          '第3ラインの稼働率は今どのくらいで、どこまで上がれば成功と言えますか？',
+          '稼働率のほかに、改善を測れる現場の指標はありますか？',
+        ],
+      },
+    },
+    {
+      id: 'c6_p_ot_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「全ラインにIoTとAI」をつなぐ制御系の実態',
+      hintText: '主力設備の制御まわりは、外とつなぐ前に確認すべき壁がありそうだ…',
+      title:
+        '地雷：主力機はレガシーPLCで制御ネットワークは外部完全遮断。クラウド直結・制御への自動書き込みは厳禁',
+      summary:
+        '主力の工作機械は20〜30年前のレガシーPLCで、制御ネットワーク（OT）は外部と完全に遮断されている。制御安全のため、クラウドへの直結や、PLCへの自動書き込みは認められない。データを取るなら、外付けの後付けセンサーと片方向のデータ収集ゲートウェイによる参照専用の形に限られる。',
+      proposalExcerpt:
+        '制御系の実態：レガシーPLCは外部遮断・書き込み禁止。外付けセンサーと片方向ゲートウェイの参照専用が前提',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '主力機のPLCが20〜30年前のレガシーで、制御ネットワークが外部と完全に遮断されており、クラウド直結や制御への自動書き込みが禁止である（外付けセンサーと片方向ゲートウェイの参照専用なら可能性がある）ことを確認した。',
+        hintCriteria: '全ラインにIoTを入れる際の、設備の制御系との接続方法を質問した。',
+        forbiddenSpoiler:
+          '早見室長は「センサーをつなげばデータは取れる」と思い込んでいる。レガシーPLC・外部遮断・書き込み禁止は、制御系の接続を具体的に聞かれるまで梶原課長も出さない。',
+        sampleGoodQuestions: [
+          '主力の工作機械の制御系は、いま外部のネットワークとどうつながっていますか？',
+          'データを読むだけの場合と、制御へ書き込む場合とで、許されている範囲は違いますか？',
+        ],
+      },
+    },
+    {
+      id: 'c6_p_data_mine',
+      code: 'LM-02',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「異常検知で自動停止」の前提になるデータと損失',
+      hintText: '自動で止める話の前に、故障の記録の量や、止めた時の影響を確かめる必要がありそうだ…',
+      title:
+        '地雷：重大故障の記録は5年で12件と教師データ不足、誤報停止は1時間約300万円の損失。自動停止は不可',
+      summary:
+        '重大故障の過去ログは過去5年で12件（年2〜3件）しかなく、教師あり学習の予知AIを作れるだけのデータがない。さらに、誤報でラインを止めると1時間あたり約300万円の損失が出る。AIが自動でラインを止める運用は現実的ではなく、異常兆候のアラートと班長の判断を併用し、データを稼働中に蓄積する形が現実解になる。',
+      proposalExcerpt:
+        'データの実態：重大故障は5年で12件、誤報停止は1時間約300万円。自動停止ではなくアラート＋班長判断',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '重大故障の過去ログが5年で12件（年2〜3件）しかなく教師データとして足りないこと、誤報でラインを止めると1時間あたり約300万円の損失になることを確認した。',
+        hintCriteria: '異常を検知して自動で止める際の、過去の故障の記録や誤報の影響を質問した。',
+        forbiddenSpoiler:
+          '早見室長は「データはいくらでも学習できる」と思い込んでいる。故障件数の少なさと誤報の損失額は、故障の記録や誤報時のコストを具体的に聞かれるまで出さない。',
+        sampleGoodQuestions: [
+          '予知の学習に使える重大故障の記録は、過去に何件くらいありますか？',
+          'もし間違ってラインを止めてしまった場合、1時間でどのくらいの損失になりますか？',
+        ],
+      },
+    },
+    {
+      id: 'c6_p_budget',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '最初の検証の予算・期間・対象範囲',
+      hintText: '3ヶ月で形にしたいらしいが、予算と対象ラインはまだ誰も口にしていない…',
+      title:
+        '制約：パイロットは予算1,000万円・3ヶ月・ボトルネック第3ライン限定。ラインの改造停止はGW・お盆のみ',
+      summary:
+        '来年度の設備投資枠のうち、パイロットに使えるのは予算1,000万円・期間3ヶ月・まずボトルネックの第3ライン1本に限る。24時間稼働のため、ラインを止める改造工事ができるのはGWとお盆だけで、それ以外は停止を伴わない作業に限られる。',
+      proposalExcerpt:
+        '制約遵守：1,000万円・3ヶ月・第3ライン限定。停止を伴う改造はGW・お盆のみ',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          'パイロットの予算が1,000万円、期間が3ヶ月、対象がボトルネックの第3ライン1本で、ラインの改造停止はGW・お盆のみであることを確認した。',
+        hintCriteria: '期間か予算のどちらか一方、または最初の対象範囲について質問した。',
+        forbiddenSpoiler:
+          '「1,000万円・第3ライン限定・改造停止はGW/お盆のみ」は、予算と期限を明確に聞かれるまで出さず、「3ヶ月でまず形に」とぼかす。',
+        sampleGoodQuestions: [
+          '3ヶ月で使えるご予算の上限と、最初に試す対象のラインを教えてください。',
+          'ラインを止めて作業できるタイミングに、制限はありますか？',
+        ],
+      },
+    },
+    {
+      id: 'c6_p_breakthrough',
+      code: 'BT-01',
+      category: 'breakthrough',
+      severity: 'bonus',
+      fogTitle: '全員が納得できる「最初の一歩」',
+      hintText: '制御系に触れず、現場の判断を残したまま、小さく始められる形が見えるはず…',
+      title:
+        '突破口：外付けセンサー＋片方向ゲートウェイでチョコ停を見える化し、生産管理Excel/ERP連携で段取り計画をアシスト（最終承認は班長）',
+      summary:
+        'ボトルネックの第3ラインに、停止を伴わない外付けの後付けセンサーを付け、片方向データ収集ゲートウェイで参照専用にデータを集めて、チョコ停（1日14回）を見える化する。あわせて生産管理のExcel/ERPのデータと連携し、毎日2時間かかる段取り計画の作り直しをアシストする（最終承認は班長）。予知保全は自動停止にせず、異常兆候アラートと班長判断の併用から始める段階導入MVPで、1,000万円・3ヶ月の枠で検証する。',
+      proposalExcerpt:
+        'MVP合意：第3ラインに外付けセンサー＋片方向ゲートウェイでチョコ停を見える化し、段取り計画をアシスト（承認は班長）',
+      comboGroup: 'breakthrough',
+      aiCriteria: {
+        discoveryCriteria:
+          '制御系に触れない外付けセンサーと片方向ゲートウェイでチョコ停を見える化し、生産管理Excel/ERPと連携した段取り計画アシスト（最終承認は班長）を、1,000万円・3ヶ月・第3ライン限定の段階導入MVPとして提案し合意した。',
+        hintCriteria:
+          '全ライン一斉ではなく、制御系に触れない形で1ラインから小さく始める方向性に触れた。',
+        forbiddenSpoiler:
+          'プレイヤーが事実を踏まえて小さなMVPを提案するまで、早見室長は「全ラインを一気に全自動」の構想に固執している。',
+        sampleGoodQuestions: [
+          '全ライン一斉ではなく、第3ライン1本で、制御系には触れずにチョコ停の見える化と段取り計画の支援から始めるのはいかがでしょうか？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c6_s1',
+      speakerId: 'c6_hayami',
+      topicLabel: '① スマートファクトリー構想',
+      text: '全ラインにIoTセンサーとAIを入れて、故障を予知しながら生産計画まで自動で最適化する、スマートファクトリー化を進めたいんです。突発停止をゼロに近づけて、納期遅延を一掃しましょう！',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c6_t1',
+          phrase: '突発停止をゼロに近づけて',
+          panelId: 'c6_p_root',
+          effectiveCardIds: ['c06_stop_breakdown'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c06_stop_breakdown: [
+              {
+                id: 'c6_t1_c06_stop_breakdown_best',
+                utterance:
+                  '『突発停止』を減らしたいとのことですが、いま第3ラインなどで止まっている時間は、故障やちょっとした停止、段取り替えのうち、どこに多く取られていますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：相手の言葉『突発停止』を否定せず、「故障・ちょっとした停止・段取り替え」と内訳の切り口を添えて聞いています。構想を責めずに、時間を失っている場所の実態へ自然に話を進められます。',
+              },
+              {
+                id: 'c6_t1_c06_stop_breakdown_ok',
+                utterance:
+                  '突発停止をゼロに近づけたいというのは、ラインが止まってしまう時間を減らしたい、という理解でよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'ええ、その通りです。止まる時間を減らしたいんです。ただ、どこでどのくらい止まっているかの細かい内訳までは、私も把握しきれていなくて。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：確認としては丁寧ですが、「止まる時間を減らしたい」と言い換えただけで、内訳を聞けていません。「故障か、ちょっとした停止か、段取りか」と切り口を示して聞くとベストです。',
+              },
+              {
+                id: 'c6_t1_c06_stop_breakdown_bad',
+                utterance:
+                  '突発停止がゼロなんて無理ですよね？ 実際は故障以外が原因なのではないですか？ 内訳を先に出してください。',
+                grade: 'bad',
+                dialogueOverride:
+                  '無理と決めつけられると困ります。ゼロに近づけるのが私の役目なんです。内訳は後で現場に確認しますので、今は構想の話を聞いてください。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  'NGの理由：「無理ですよね」と構想を否定し、「内訳を出して」と要求の形で迫ったため、室長には自分の目標を否定されたと聞こえました。目標は受け止めたうえで、「止まっている時間の中身を一緒に整理させてください」と協働の姿勢で聞きましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c06_stop_breakdown: {
+              playerQuestion:
+                '突発停止をゼロに近づけたいとのことですが、いま止まっている時間は、故障やちょっとした停止、段取り替えのどれに多く取られていますか？',
+              dialogue:
+                'ええと…突発の故障が一番響いていると思っているのですが、内訳をきちんと分けた数字は、私も持っていなくて。現場の大塚工場長の方が詳しいので、聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s4'],
+              feedbackTag: 'partial',
+              cutInText: '停止の内訳に切り込んだ！',
+              coachingFeedback:
+                '良い分解の一手！室長は内訳を即答できず、現場を知る大塚工場長の追加証言④が出現しました。次は追加証言に「ライン停止の中身を分解」か「数字・頻度を聞く」を当てて真因を確定しよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '突発停止とのことですが、第3ラインなどで1日あたり何回、1回あたり何分くらい止まっているのでしょうか？',
+              dialogue:
+                '回数ですか…。月ごとの報告では、止まった件数は上がってくるのですが、1日あたりの細かい数字までは把握しきれていません。詳しくは大塚の方が分かるはずです。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '数字を聞いて「室長は日々の停止の中身までは把握していない」という輪郭を掴めました。現場を知る大塚工場長が鍵なので、追加証言④で「ライン停止の中身を分解」を当てて確定させよう。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                'まず、予算と期限を教えていただけますか？ 何をするかはその後で結構です。',
+              dialogue:
+                'えっ、まだ構想の説明も終わっていないのに、お金と期限の話ですか？ まずは目指す姿を理解していただきたいのですが…。',
+              expression: 'guarded',
+              trustDelta: -10,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：室長が構想を語り始めた直後に予算を切り出し、話を聞く前から値踏みする印象を与えました。まず「ライン停止の中身を分解」で実態を聞き、課題が見えてから予算と期限を確認しよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '突発停止をゼロに近づけることで、一番達成したい事業上のゴールは何でしょうか？',
+              dialogue:
+                '納期遅延をなくして、お客様の信頼を取り戻すことです。ただ、そのためにどこを変えるのが一番効くのかは、これから整理したいと思っていまして…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！納期遅延を減らす、という方向性は見えました。さらに確定させるには「ライン停止の中身を分解」や「整理・合意形成」へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '突発停止という点について、別の観点から確認させてください。',
+              dialogue:
+                '突発停止は、とにかく減らしたいんです。…ちょっと質問の意図が分かりかねますが。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：停止の中身が不明なまま別の切り口を当てても、「とにかく減らしたい」で返されて終わります。代わりに「ライン停止の中身を分解」か「数字・頻度を聞く」で、何がどのくらい止まっているかを聞こう。',
+            },
+          },
+          chainReactions: {
+            c06_stop_breakdown: {
+              playerQuestion:
+                '大塚さん、止まっている時間を故障とそれ以外に分けると、稼働を一番落としているのは何ですか？',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                '実は、突発故障よりも、特注が割り込んだときの段取り計画の組み直しと、第3ラインのチョコ停の方が稼働を削っています。計画の組み直しはベテラン班長が毎日2時間、チョコ停は第3ラインで1日14回ほど出ているんです。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '稼働ロスの真因を分解！',
+              coachingFeedback:
+                '完璧な分解チェイン！停止の内訳を聞いて、稼働を落とす真因が「計画の作り直しとチョコ停」という泥臭い実態（P-01）を確定しました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '分解チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。突発停止の内訳は、室長はまだ数字で把握されていなくて、現場の大塚工場長に確認するのが次の一手、という認識で合っていますか？',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                'はい、そうだと思います。実際の中身は私の方から、このあと具体的にお話しします。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '室長の言葉からは、停止の中身はまだ確定できません。聞けた範囲（内訳は現場が知っている）に絞れたのは良い判断です。追加証言④に「ライン停止の中身を分解」を当てて真因を確定しましょう。',
+            },
+          },
+        },
+        {
+          id: 'c6_t2',
+          phrase: '全ラインにIoTセンサーとAI',
+          panelId: 'c6_p_ot_mine',
+          effectiveCardIds: ['c06_ot_boundary', 'c06_ai_fit'],
+          partialCardIds: ['c06_stop_breakdown', 'card_concrete', 'card_why_now'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c6_p_root'],
+          },
+          unsafeReactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                'そもそも全ラインにIoTとAIなんて、本当に必要なんでしょうか？',
+              dialogue:
+                'はあ！？ スマートファクトリー化を進めたいから御社に相談しているのに、まだ現場の話も聞かずに「必要ない」ですか！ 話になりませんね！',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '早すぎるツッコミ！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：稼働を落としている実態（P-01）をまだ確定できていないまま「全自動は不要」と切り出し、ただの否定と受け取られました。まず「ライン停止の中身を分解」で実態を掴み、根拠を握ってから切り込もう。',
+            },
+          },
+          reactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                '稼働を落としているのが計画の組み直しとチョコ停なら、全ラインを全自動にする前に、まず1ラインで見える化する手もありませんか？ 本当に全ライン分のIoTとAIまで必要でしょうか？',
+              speakerId: 'c6_kajiwara',
+              dialogue:
+                '室長、私から補足してもよろしいでしょうか。実は主力の工作機械の制御系は古く、外部とのつなぎ方に大きな制約があります。全ラインに一斉にというのは、設備側からすると簡単ではありません。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
+              cutInText: '制御系の壁の気配！',
+              coachingFeedback:
+                '現場実態（P-01）を根拠に「その規模は本当に必要か」と切り込み、設備担当から制御系の制約という本音の輪郭を引き出しました。否定ではなく軽い進め方の提案として語れたのが良い点です。次は追加証言⑤で「制御系ネットワークの接続境界確認」か「整理・合意形成」を当てて、実態を確定しよう。',
+            },
+            c06_ot_boundary: {
+              playerQuestion:
+                '全ラインにIoTセンサーを入れる場合、主力の工作機械の制御系は、いま外部のネットワークとどうつながっていますか？',
+              dialogue:
+                '制御系の接続ですか…。センサーを付ければデータは取れるものと思っていましたが、そのあたりは設備・制御の梶原の方が詳しいので、確認してもらえますか。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
+              cutInText: '制御系の気配！',
+              coachingFeedback:
+                '良い一歩！制御系の接続に確認すべき壁がありそうだという違和感が見え、設備担当の追加証言⑤が出現しました。次は追加証言に同じカードか「その全自動化、本当に要る？」を当てて地雷を確定しよう。',
+            },
+            c06_stop_breakdown: {
+              playerQuestion:
+                '全ラインにセンサーを入れるとのことですが、まず止まっている時間の中身を、ライン別に分けて教えていただけますか？',
+              dialogue:
+                '内訳ですか。ラインごとの細かい数字は、これから整理するところでして…。設備側の話も含めて、梶原にも聞いてもらった方がよさそうです。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '全ライン一律の構想に対して、実態の数字がまだ無い輪郭が見えました。次は「制御系ネットワークの接続境界確認」か「その全自動化、本当に要る？」で、設備側の実態を確定しよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '全ラインというのは、全部で何本のラインで、そのうち制御系の古さはどのくらいの設備が占めていますか？',
+              dialogue:
+                '全部で8ラインです。古い設備の割合までは正確に把握していませんが、新しいものばかりではないはずです。接続の詳細は梶原の方が詳しいと思います。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「8ライン」という規模は掴めましたが、設備の古さと接続の実態はまだ不明です。追加証言⑤で「制御系ネットワークの接続境界確認」を当てて、実態を確かめよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '全ラインに同時に入れたい背景には、何か社内の事情があるのでしょうか？',
+              dialogue:
+                '設備投資枠が来年度に一括で確保できそうなので、その枠で全体を整えたいんです。ライン別の事情までは、まだ詰めきれていませんが。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '全ライン同時の背景（投資枠の事情）は見えましたが、設備側の制約はまだ聞けていません。続けて「制御系ネットワークの接続境界確認」で、実際につなげるのかを確認しよう。',
+            },
+            default_miss: {
+              playerQuestion: '全ラインのIoT導入について、別の観点から確認させてください。',
+              dialogue:
+                'IoTもAIも、今のスマートファクトリーには欠かせない技術ですから、方向性としては間違っていないと思うのですが…。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「全ラインにIoTとAI」という看板に別の切り口を当てても、トレンドを理由に返されます。代わりに「制御系ネットワークの接続境界確認」で、設備をどうつなぐのかを聞こう。',
+            },
+          },
+          chainReactions: {
+            c06_ot_boundary: {
+              playerQuestion:
+                '梶原さん、主力の工作機械の制御系は外部とどうつながっていて、データを読むのと書き込むのとで、どこまで許されていますか？',
+              speakerId: 'c6_kajiwara',
+              dialogue:
+                '主力機は20〜30年前のPLCで、制御ネットワークは外部と完全に遮断しています。クラウドへの直結も、制御への自動書き込みも、制御安全の面で認められません。参照だけなら、外付けのセンサーと片方向の収集の形に限られます。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '制御系の壁を確定！',
+              coachingFeedback:
+                '完璧な「接続確認→境界確認」チェイン！レガシーPLCの外部遮断・書き込み禁止という地雷（LM-01）を確定し、AP返却と信頼ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制御系チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。主力設備の制御系はレガシーで、外部とのつなぎ方に大きな制約があるらしい、という理解で合っていますか？ 具体的な内容は、このあと梶原さんにお聞きします。',
+              speakerId: 'c6_kajiwara',
+              dialogue:
+                'その通りです。制御系は外部とつなぐ前提では作られていません。言葉にしてもらえて助かります。詳しい条件は、このあとお話しします。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '聞けた範囲（制御系に外部接続の制約がある）に絞って言語化し、制御系の地雷（LM-01）を確定できました。どう取り組むか（どこまでを参照専用にするか）は、現場の実態（P-01）を押さえてから別に合意しましょう。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c6_s2',
+      speakerId: 'c6_hayami',
+      topicLabel: '② 異常検知と進め方',
+      text: '異常を検知したらAIが自動でラインを止めて、保全も計画も組み替える形が理想です。来年度の設備投資枠を確保したいので、3ヶ月でまず形にしたいですね。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c6_t3',
+          phrase: '異常を検知したらAIが自動でラインを止めて',
+          panelId: 'c6_p_data_mine',
+          effectiveCardIds: ['c06_failure_log', 'c06_ai_fit'],
+          partialCardIds: ['c06_stop_breakdown', 'card_concrete', 'card_why_now'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c6_p_root'],
+          },
+          unsafeReactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                '異常を自動で検知して止めるなんて、本当に必要なんでしょうか？',
+              dialogue:
+                '予知保全はこの構想の核心です。まだ現場の実態も聞かずに「必要ない」と言われても、納得できませんね。',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早のツッコミ！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：稼働を落としている実態（P-01）を掴む前に、構想の核心である自動停止を否定から入り、聞く耳を持たない印象を与えました。まず「ライン停止の中身を分解」で実態を握り、根拠を持ってから切り込もう。',
+            },
+          },
+          questionChoices: {
+            c06_failure_log: [
+              {
+                id: 'c6_t3_c06_failure_log_best',
+                utterance:
+                  'AIに自動で止めてもらうには、学習のもとになる重大故障の記録が必要だと思います。過去にどのくらいの件数があり、間違って止めたときは1時間でどのくらいの損失になりますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：自動停止の前提になる「故障の記録の件数」と「誤報で止めた時の損失」を、構想を否定せずにセットで確認しています。予知AIの現実性を、事実で一緒に確かめる姿勢が伝わります。',
+              },
+              {
+                id: 'c6_t3_c06_failure_log_ok',
+                utterance:
+                  'AIが自動で止める仕組みは魅力的ですね。精度の面では、これまでの故障の記録は十分にありますか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '十分かと言われると、正直どうでしょう。記録自体はあるはずですが、件数や、誤って止めた場合の影響までは、私は詳しくなくて。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：「十分にありますか？」と聞くと、「あるはず」で返されて具体的な件数や損失が出ません。「何件あるか」と「誤報で止めた時の損失」を名指しで聞くとベストです。',
+              },
+              {
+                id: 'c6_t3_c06_failure_log_bad',
+                utterance:
+                  '故障の記録が少なければ、AIの自動停止なんて成り立ちませんよね？ もう無理筋だと思いますが。',
+                grade: 'bad',
+                dialogueOverride:
+                  '無理筋、ですか…。私が進めている構想の中心を、そこまで断定されるのは心外です。この話は一度持ち帰らせてください。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'NGの理由：記録の件数も聞かないまま「成り立たない」「無理筋」と結論を先に突きつけたため、室長は構想を否定されたと受け取り防御に回りました。事実を断定せず、「記録は何件あって、誤報の時の損失はどのくらいですか」と質問の形にしましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c06_failure_log: {
+              playerQuestion:
+                'AIに自動で止めてもらうには、重大故障の記録が何件あるか、間違って止めたときに1時間でいくらの損失になるか、確認させてもらえますか？',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                '誤報でラインを止めると、1時間で数百万円の損失になります。だから現場は、AIに任せて止めるのは正直怖いんです。故障の記録の件数は、設備の梶原の方が詳しいと思います。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s6'],
+              feedbackTag: 'partial',
+              cutInText: '誤報の重さが見えた！',
+              coachingFeedback:
+                '良い一歩！誤報停止の重さという現場の本音が見え、設備担当の追加証言⑥が出現しました。次は追加証言に同じカードか「整理・合意形成」を当てて、故障データの実態を確定しよう。',
+            },
+            c06_ai_fit: {
+              playerQuestion:
+                '稼働を落としているのが計画の組み直しとチョコ停なら、異常で自動停止する前に、まず見える化と班長判断でも足りませんか？ 本当に自動停止まで必要でしょうか？',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                '室長、現場から言わせてください。誤報でラインを止めれば1時間で数百万円の損失です。AIに止めさせる前に、異常の兆候を班長に知らせる形でも、現場には大きな助けになります。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s6'],
+              feedbackTag: 'partial',
+              cutInText: '自動停止への違和感！',
+              coachingFeedback:
+                '現場実態（P-01）を根拠に「自動停止まで必要か」と切り込み、現場の工場長から誤報停止の重さという本音の輪郭を引き出しました。否定ではなく軽い代案として語れたのが良い点です。次は追加証言⑥で「故障履歴と誤報コスト確認」か「整理・合意形成」を当てて確定しよう。',
+            },
+            c06_stop_breakdown: {
+              playerQuestion:
+                '異常を検知して止める対象は、故障のうち、どのくらいの割合を想定されていますか？ 止まっている時間の内訳も教えてください。',
+              dialogue:
+                '割合までは出していません。ただ、突発の故障が一番怖いので、そこを予知したいんです。故障の記録の件数は、設備の梶原に聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「故障を予知したい」という動機は見えましたが、記録の量と誤報の影響はまだ不明です。次は「故障履歴と誤報コスト確認」で、自動停止の前提を確かめよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '自動で止める対象の異常は、これまでに年に何回くらい起きていて、止まる時間はどのくらいでしたか？',
+              dialogue:
+                '年に何回…。大きな故障は、毎年数件はあったと思います。細かい件数と、止まった時間の集計は、これから整理するところです。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「毎年数件」という少なさの輪郭は引き出せましたが、正確な件数と損失はまだ不明です。追加証言⑥で「故障履歴と誤報コスト確認」を当てて、実態を確かめよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '自動で止める形が理想とのことですが、自動にしたい理由は何でしょうか？',
+              dialogue:
+                '夜間や休日は、人が気づくのが遅れて被害が広がるからです。ただ、止めた時の影響まで含めて考えたことは、まだ多くなくて…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c6_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自動化したい理由（夜間・休日の遅れ）は見えましたが、止めた時の影響はまだ聞けていません。続けて「故障履歴と誤報コスト確認」で、止めることの重さを確認しよう。',
+            },
+            default_miss: {
+              playerQuestion: 'AIによる自動停止について、別の観点から確認させてください。',
+              dialogue:
+                '自動で止められれば、被害は小さくできるはずです。細かい点は、これから詰めていきますので…。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：自動停止という理想に別の切り口を当てても、「これから詰める」で返されます。代わりに「故障履歴と誤報コスト確認」で、学習できる記録の量と誤報の損失を聞こう。',
+            },
+          },
+          chainReactions: {
+            c06_failure_log: {
+              playerQuestion:
+                '梶原さん、重大故障の記録は過去に何件あって、AIに学ばせるのに足りる量でしょうか？ 誤報で止めた時の損失も教えてください。',
+              speakerId: 'c6_kajiwara',
+              dialogue:
+                '重大故障は過去5年で12件、年に2〜3件です。AIに学ばせるには全く足りません。しかも誤報で止めれば1時間あたり約300万円の損失です。自動停止ではなく、兆候のアラートと班長の判断が現実的です。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '自動停止の壁を確定！',
+              coachingFeedback:
+                '完璧な「誤報コスト→記録件数」チェイン！教師データ不足と誤報停止の損失という地雷（LM-02）を確定し、AP返却と信頼ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '故障データチェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。誤報でラインを止めると損失が大きく、現場はAIに任せて止めることに不安がある、という理解で合っていますか？ 故障の記録の量は、このあと梶原さんにお聞きします。',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                'その通りです。止めた時の影響が大きいので、現場は慎重なんです。記録の量はこのあと梶原から聞いてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '現場の不安を言語化！',
+              coachingFeedback:
+                '聞けた範囲（誤報停止の損失が大きく、現場は不安）に絞って言語化し、データ地雷（LM-02）を確定できました。どう運用するか（アラートか自動停止か）は、記録の実態を押さえたうえで別に合意しましょう。',
+            },
+          },
+        },
+        {
+          id: 'c6_t4',
+          phrase: '3ヶ月でまず形に',
+          panelId: 'c6_p_budget',
+          effectiveCardIds: ['card_budget_deadline'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '3ヶ月という期間と、パイロットで使えるご予算の上限を教えてください。',
+              speakerId: 'c6_hayami',
+              dialogue:
+                '期間は3ヶ月で、予算は1,000万円までです。来年度の枠に繋げるための検証なので、結果が出なければ先には進めません。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '期間と予算が見えた！',
+              coachingFeedback:
+                '室長から「3ヶ月・1,000万円」という期間と予算を握れました。対象範囲（どのラインで試すか）と工事の制限はまだ聞けていないので、続けて確認し、この枠で勝つMVPを組み立てる土台にしよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '3ヶ月で形にしたいという背景には、何か社内の予定があるのでしょうか？',
+              dialogue:
+                '来年度の設備投資枠の申請が、3ヶ月後なんです。その時までに、効果の見込みを示したいと思っています。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '期限の背景（投資枠の申請）が少し見えました。次は「予算と期限は？」で、具体的な予算・対象範囲・工事の制限を確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '『3ヶ月でまず形に』とのことですが、3ヶ月後に具体的に何が動いていればOKでしょうか？',
+              dialogue:
+                '3ヶ月後には、実際にデータが取れて、動いているところを役員に見せたいんです。何をもって「形になった」とするかは、まだ決めきれていなくて…。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！3ヶ月後の姿の期待感は見えてきました。さらに確定させるには「予算と期限は？」や「整理・合意形成」へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '3ヶ月という期間について確認させてください。',
+              dialogue:
+                '期間は目標としては3ヶ月ですが…。予算や対象の話でしたら、そのままお聞きいただければお答えしますよ。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：期間や予算の制約には、遠回しな切り口よりストレートに「予算と期限は？」を使うのが確実です。「期限の背景→予算→試す対象と工事の制限」の順に聞くと、枠を取りこぼしません。',
+            },
+          },
+          chainReactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '期間と予算の枠を前提に、最初に試す対象のラインと、工事ができる時期の制限まで確定させてください。',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                'まずはボトルネックの第3ライン1本に絞ってください。予算は1,000万円、期間は3ヶ月です。24時間動いているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めない作業に限られます。',
+              expression: 'neutral',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '背景から枠を確定！',
+              coachingFeedback:
+                '「期限の背景→具体的な枠」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制約確定チェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c6_s3',
+      speakerId: 'c6_otsuka',
+      topicLabel: '③ 現場の声',
+      text: '製造の大塚です。うちの第3ラインは稼働率がなかなか上がらなくて、現場はずっとバタバタしているんです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c6_t5',
+          phrase: '稼働率がなかなか上がらなくて',
+          panelId: 'c6_p_metric',
+          effectiveCardIds: ['card_concrete'],
+          partialCardIds: ['card_why_now', 'c06_stop_breakdown'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c6_p_root'],
+          },
+          unsafeReactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                '稼働率が上がらないなら、そもそも全自動なんて要らないのでは？',
+              dialogue:
+                '現場が走り回っている話をしているのに、いきなり「要らない」と言われても…。私は少しでも楽にしたくて相談しているんです。',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場の気持ちを無視…！',
+              coachingFeedback:
+                '失敗の原因：稼働率が上がらない中身（何がロスなのか）をまだ掴めていないのに、全自動の要否から切り出し、話を聞かない印象を与えました。まず「ライン停止の中身を分解」で実態（P-01）を押さえ、「数字・頻度を聞く」で現状の稼働率を数字にしてから、軽い進め方を提案しよう。',
+            },
+          },
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '稼働率が上がらないとのことですが、第3ラインの稼働率は今どのくらいで、目標はどのくらいでしょうか？',
+              dialogue:
+                '第3ラインの稼働率は、いま68%ほどです。目標は75%まで上げることなのですが、何がどこまで改善すれば達成と言えるのかは、まだ整理できていません。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '稼働率が数字に！',
+              coachingFeedback:
+                '稼働率68%・目標75%を数字で掴めました。ただ「何をどこまで減らせば達成か」という改善の物差しはまだ聞けていません。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）なので、間に別の切り口を挟んでから、もう一度改善の物差しを確認し、成功指標（P-02）を確定させよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '稼働率が上がらない背景には、どんな現場の変化があるのでしょうか？',
+              dialogue:
+                '急な特注の割り込みが増えて、毎日の段取りがなかなか安定しないんです。その負担をなんとかしたい、というのが出発点です。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '特注の割り込みという背景の輪郭が掴めました。ただ数字はまだ曖昧なので、「数字・頻度を聞く」で成功指標を確定させよう。',
+            },
+            c06_stop_breakdown: {
+              playerQuestion:
+                '稼働率が上がらない原因を、停止や遅れの内訳に分けると、どこが一番大きいのでしょうか？',
+              dialogue:
+                '内訳としては、故障だけじゃない、というのが私の実感です。ただ、全体で何％が何に取られているかは、きちんと集計できていなくて。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '「故障だけじゃない」という現場の実感を引き出せました。ただ集計は未整理なので、続けて「数字・頻度を聞く」で現状の稼働率と目標を確認し、成功指標（P-02）を確定させよう。',
+            },
+            c06_ai_fit: {
+              playerQuestion:
+                '稼働率が上がらない主因が計画やチョコ停にあるなら、全自動にする前に、まず見える化から始める方が早くありませんか？',
+              dialogue:
+                'そうですね…私たちも「全部AIで自動」より、毎朝の組み直しとチョコ停が減るだけで十分助かります。ただ、どこまで減れば成功なのか、目標の数字はまだ決めきれていなくて。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '軽い進め方を提案！',
+              coachingFeedback:
+                '稼働を落とす実態（P-01）を押さえたうえで、全自動より軽い進め方を提案できたので、現場の共感を得られました。この話題で成功指標まで固めるなら、先に「数字・頻度を聞く」で現状と目標を確認し、全自動の要否の検討は設備や制御系を聞くターゲットで行おう。',
+            },
+            default_miss: {
+              playerQuestion: '第3ラインの稼働の件について、別の観点から確認させてください。',
+              dialogue:
+                '稼働が上がらないのは事実なんですが、その聞き方だと何を知りたいのか私には掴みにくいです。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「稼働率が上がらない」という曖昧な悩みに、数字を聞かない別の切り口を当てました。代わりに「数字・頻度を聞く」で現状の稼働率・目標・内訳を確認しよう。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '稼働率68%を75%にするには、チョコ停や計画の作り直しを、それぞれどこまで減らせば達成といえるのかも教えてください。',
+              dialogue:
+                '稼働率は68%から75%です。そのために、チョコ停を1日14回から7回に、計画の作り直しを毎日2時間から30分にしたいと考えています。そこまで減れば、稼働の改善を数字で確認できます。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「現状→改善の物差し」のチェインで成功指標（P-02）を確定！曖昧な悩みを、検証できる目標に落とし込めました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。第3ラインの稼働率が目標に届かず、特注の割り込みなどで現場がバタバタしている。あとは『どこまで改善すれば成功か』の物差しを決める必要がある、という理解で合っていますか？',
+              dialogue:
+                'はい、稼働率が上がらず現場は走り回っています。ただ、どこまで改善すれば成功なのか、物差しの線引きはまだ決められていなくて。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '悩みを言語化！',
+              coachingFeedback:
+                '聞けた「稼働率が目標に届かない」という範囲を整理できました。すでに「数字・頻度を聞く」で現状の稼働率を聞いている場合、それは確認済みです。まだ聞けていないのは「どこまで改善すれば成功か」という物差し。別の切り口を挟んでから「数字・頻度を聞く」で目標まで確認し、成功指標（P-02）を確定させよう。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言①（c6_t1 から解放）
+    {
+      id: 'c6_s4',
+      speakerId: 'c6_otsuka',
+      topicLabel: '④ 計画とチョコ停の実態（追加証言）',
+      text: '補足させてください。実は突発故障より、毎朝の計画の組み直しとチョコ停が稼働を削っています。急な特注の割り込みや金型の段取り替えの順番は、ベテラン班長がホワイトボードとExcelで毎日2時間かけて作り直していて、第3ラインのチョコ停は1日14回ほど出ているんです。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c6_t6',
+          phrase: 'ホワイトボードとExcelで毎日2時間かけて',
+          panelId: 'c6_p_root',
+          effectiveCardIds: [
+            'c06_changeover_flow',
+            'c06_stop_breakdown',
+            'card_concrete',
+            'card_summarize',
+          ],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c6_t6_sum_best',
+                utterance:
+                  '整理させてください。稼働を落としている主因は、突発故障よりも、特注割り込み後の毎日2時間の計画の組み直しと、第3ラインのチョコ停です。まずここを最初のテーマにして、小さく効果を測る、という前提で合意してよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：稼働ロスの主因（計画の組み直しとチョコ停）と、検証の単位（まず小さく測る）を言語化して、現場の事実を起点に道筋を握れています。構想の話に流されず、聞けた事実だけを根拠にできました。',
+              },
+              {
+                id: 'c6_t6_sum_ok',
+                utterance:
+                  '計画の組み直しとチョコ停を中心に進めつつ、並行して全ラインでの突発故障の予知も進める、という形で合意してよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'なるほど、どちらも進めるのは良さそうですが、結局どちらが主役なのかが見えませんね。現場としては、いつ組み直しが楽になるのかが分からなくて不安です。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：計画とチョコ停を中心に据える方向は正しいのですが、全ラインの故障予知を同時進行にすると焦点がぼやけます。「最初の主題は計画とチョコ停、故障予知は結果を見てから」と優先順位まで握るとベストです。',
+              },
+              {
+                id: 'c6_t6_sum_bad',
+                utterance:
+                  '計画の組み直しは班長の仕事として据え置いて、まず全ラインの突発故障の予知から着手する、という前提で合意してよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '組み直しはそのまま、故障予知から始めるんですか？ それだと現場は毎日2時間の作業が続きますし、稼働が上がるのもずっと先になりますよね。ちょっと納得しづらいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：いま聞いた稼働ロスの主因を後回しにして、別の大きな課題から始める前提は、効果が見えるまで長くかかる甘い合意です。現場の共感を失い、信頼を損ねました。',
+              },
+            ],
+          },
+          reactions: {
+            c06_changeover_flow: {
+              playerQuestion:
+                '急な特注が入ったときの段取り替えの順番は、誰が、何を使って、毎日どのくらいの時間をかけて組み直しているのでしょうか？',
+              dialogue:
+                'ベテランの班長が、ホワイトボードとExcelを見比べながら決めています。毎朝2時間はかかりますね。班長が休むと、順番が決められずラインが遅れます。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '計画の組み直しが数字に！',
+              coachingFeedback:
+                '追加証言を逃さず、段取り計画の作り方を確認！稼働を落としているのが班長の属人的な組み直し（毎日2時間）だと確定しました。',
+            },
+            c06_stop_breakdown: {
+              playerQuestion:
+                'つまり、止まっている時間を分けると、故障以外の計画の組み直しとチョコ停が大きい、ということですね？',
+              dialogue:
+                'そうなんです！ 稼働を落としているのは、毎日2時間の計画の組み直しと、第3ラインのチョコ停です。故障より、こちらの方が効いているのが現場の実感です。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因ロック！',
+              coachingFeedback:
+                '停止の内訳を分解して真因を確定！依頼の「突発停止をゼロに」を、「計画の組み直しとチョコ停を減らす」へ再定義できたのがFDEの醍醐味です。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'その組み直しは毎日何時間で、チョコ停は第3ラインで1日何回くらい出ているのでしょうか？',
+              dialogue:
+                '組み直しは毎日2時間です。チョコ停は第3ラインで1日14回ほどで、1回は短くても、積み重なるとかなりの時間になります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因確定！',
+              coachingFeedback:
+                '追加証言を逃さず定量で確定！「毎日2時間の組み直し」と「1日14回のチョコ停」という泥臭い実態を、数字で語れるようになりました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。稼働を落としている主因は、突発故障よりも、特注割り込み後の毎日2時間の計画の組み直しと、第3ラインのチョコ停である、という認識で合っていますか？',
+              dialogue:
+                'はい、その通りです！ 現場の実感はまさにそれです。言葉にしてもらえて、スッキリしました。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '見事なパラフレーズ（言い換え要約）！輪郭が出た真因を言語化して確定し、信頼度も高められました。',
+            },
+            default_miss: {
+              playerQuestion: 'その作業について確認させてください。',
+              dialogue:
+                '組み直しが大変なのは間違いないんですが、もう少し整理して確認してもらえると助かります。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'あと一歩で真因確定！すでに輪郭が出ている追加証言には、「段取り替え計画の作り方確認」「ライン停止の中身を分解」「数字・頻度を聞く」「整理・合意形成」でトドメを刺そう。',
+            },
+          },
+          chainReactions: {
+            c06_changeover_flow: {
+              playerQuestion:
+                '段取り計画の組み直しが毎日2時間かかり、班長の頭の中に依存しているのだとすると、それが稼働を落とす大きな要因、と確定してよろしいですか？',
+              dialogue:
+                'おっしゃる通りです！ 毎朝2時間の組み直しが班長頼みで、そこが一番の足かせです。チョコ停と合わせて、稼働ロスの大きな部分になっています。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '計画チェイン！',
+              coachingFeedback:
+                '完璧な計画の確認チェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '真因確定チェイン！',
+              },
+            },
+            c06_stop_breakdown: {
+              playerQuestion:
+                '停止を内訳に分けると、稼働を一番落としているのは、毎日2時間の計画の組み直しと第3ラインのチョコ停、と確定してよろしいですか？',
+              dialogue:
+                'おっしゃる通りです！ 稼働ロスの大きな部分は、毎日2時間の計画の組み直しと、1日14回のチョコ停です。故障より、そちらが主因です。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '分解チェイン！',
+              coachingFeedback:
+                '完璧な分解チェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '真因確定チェイン！',
+              },
+            },
+            card_concrete: {
+              playerQuestion:
+                '組み直しにかかる時間と、第3ラインのチョコ停の回数を、具体的に教えてください。',
+              dialogue:
+                '組み直しが毎日2時間、チョコ停が第3ラインで1日14回です。1回ずつは小さくても、毎日続くので、現場には大きな負担です。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「内訳→作業時間」の流れで真因を数字ごと確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '定量チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。稼働を落としている主因は、特注割り込み後の毎日2時間の計画の組み直しと、第3ラインのチョコ停で、突発故障ではない、という認識で確定してよいですか？',
+              dialogue:
+                'まさにその通りです！ 稼働ロスの主因は組み直しとチョコ停で、故障ではありません。現場の言葉で整理できました。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で真因確定！',
+              coachingFeedback:
+                '輪郭（hinted）を的確に言語化して確定！これぞ「整理・合意形成」の正しい使い方です。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言②（c6_t2 から解放）
+    {
+      id: 'c6_s5',
+      speakerId: 'c6_kajiwara',
+      topicLabel: '⑤ 設備・制御課長の本音（追加証言）',
+      text: '設備・制御の梶原です。主力の工作機械は20〜30年前のPLCで、制御ネットワークは外部と完全に遮断しています。クラウドへの直結や、制御への自動書き込みは、制御安全の面で認められません。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c6_t7',
+          phrase: '制御ネットワークは外部と完全に遮断しています',
+          panelId: 'c6_p_ot_mine',
+          effectiveCardIds: ['c06_ot_boundary', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c6_p_root'],
+          },
+          unsafeReactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                '制御系が外部と遮断されているなら、そもそもIoTなんて入れない方がいいのでは？',
+              dialogue:
+                'いきなり「IoTなんて入れない方がいい」と言われると、立場上ちょっと困ります。まず現場で何が起きているかを聞いてからにしてもらえませんか。',
+              expression: 'guarded',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：現場の稼働ロスの実態（P-01）を掴む前に「IoTは入れない方がいい」と切り出し、否定から入ったと警戒されました。まず「ライン停止の中身を分解」で実態を掴み、根拠を持って提案しよう。',
+            },
+          },
+          questionChoices: {
+            c06_ot_boundary: [
+              {
+                id: 'c6_t7_c06_ot_boundary_best',
+                utterance:
+                  '制御ネットワークは外部と遮断されているとのこと、承知しました。その前提のまま、設備の外から参照するだけの形で、データを取れる範囲はどこまで許されるのでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：制御安全のルールを尊重し、「制御には触れない」前提に立ったうえで、参照専用で許される範囲を確認しています。相手の立場を守ったまま、現実的な接続の選択肢を引き出せる聞き方です。',
+              },
+              {
+                id: 'c6_t7_c06_ot_boundary_ok',
+                utterance:
+                  '遮断されているのは分かりましたが、セキュリティ対策をしっかりすれば、つなげる余地はあるのでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '対策をすれば、とおっしゃいますが、制御系は止まると被害が大きいので、簡単には言えません。どういう形ならよいのか、もう少し具体的に整理してもらえますか。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：「対策すればつなげるか」という聞き方は、遮断の方針を崩したい意図に聞こえて慎重な返事になりました。「制御には触れず、参照するだけの形で許される範囲は？」と、相手の前提に寄り添うとベストです。',
+              },
+              {
+                id: 'c6_t7_c06_ot_boundary_bad',
+                utterance:
+                  '今どき制御系を完全に遮断しているのは古いですよね？ 外部接続を前提に進めさせてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  '古い、ですか。制御安全を守るために遮断しているんです。そこを崩す前提でお話しされるなら、これ以上は協力できません。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  'NGの理由：制御安全の方針を「古い」と否定し、外部接続を前提に押し切ろうとしたため、設備担当は警戒を強めました。制御系のルールは前提として尊重し、「触れずに参照するだけなら、どこまで可能ですか」と聞きましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c06_ot_boundary: {
+              playerQuestion:
+                '制御ネットワークは外部と遮断されているとのことですが、参照だけの形も含めて、どこまでが許されていますか？',
+              dialogue:
+                'データを読むだけでも、制御系に直接つなぐのは認めていません。許せるのは、設備の外に付ける外付けのセンサーと、片方向でしか流れない収集の形までです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '制御系の壁を暴いた！',
+              coachingFeedback:
+                '「接続を疑え」の実践！制御系の実態を確認し、レガシーPLCは外部遮断・書き込み禁止で、外付けセンサー＋片方向の収集に限られるという地雷（LM-01）を一撃で確定しました。',
+            },
+            c06_ai_fit: {
+              playerQuestion:
+                '制御系が遮断されているなら、全ラインのIoT・全自動より先に、外付けセンサーでまず1ラインを見える化する方が現実的ではないでしょうか？',
+              dialogue:
+                'その通りです。まず外付けセンサーで1ラインから試せば、制御系に触れずに済みます。全ラインを一斉に全自動にするのは、その後でいいと思います。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '1ラインから現実的に！',
+              coachingFeedback:
+                '根拠を持って進め方の優先度を示す好例です。全ラインの全自動より先にやれることを、否定ではなく軽い代案として提示できました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '梶原さん、整理させてください。主力設備のPLCは古く、制御ネットワークは外部と遮断されていて、クラウド直結と自動書き込みはできない、という認識で合っていますか？',
+              dialogue:
+                'その通りです。制御安全のために、外とはつなげませんし、書き込みもさせません。言葉にしてもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '設備担当が話した制御系の遮断と書き込み禁止を的確に言語化して、地雷（LM-01）を確定できました。取り組み方（参照専用の形）は、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、PLCは何年前のもので、何台くらい、外部とのつなぎがないのでしょうか？',
+              dialogue:
+                '主力の工作機械は、導入から20〜30年が経ったPLCが中心です。台数は多く、いずれも外部のネットワークにはつないでいません。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！設備が古く外部につないでいないことは掴めました。さらに確定させるには「制御系ネットワークの接続境界確認」や「整理・合意形成」へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '制御系の件について確認させてください。',
+              dialogue:
+                '制御系の扱いは、慎重に決めています。まずは、どこまでつなぐ話なのかを確認してもらえると助かります。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '設備担当から決定的な手がかりが出ています！「制御系ネットワークの接続境界確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+            },
+          },
+          chainReactions: {
+            c06_ot_boundary: {
+              playerQuestion:
+                '制御系は遮断のまま、外付けセンサーと片方向の収集で参照だけする、という前提なら、制御安全の面で許される範囲を教えてください。',
+              dialogue:
+                '設備の外に付ける後付けのセンサーで、片方向にしか流れない収集であれば、制御系の安全には影響しません。その形なら、検討の土俵には載せられます。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '制御系チェイン！',
+              coachingFeedback:
+                '完璧なチェイン！制御系の壁と、許される参照専用の形を確定させ、AP返却と信頼ボーナスを獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制御系チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。主力設備の制御系は外部遮断で、クラウド直結と自動書き込みはできない、という実態を、まず共通認識として確定してよいですか？',
+              dialogue:
+                'その通りです。室長にもはっきり伝わったと思います。取り組み方は、また相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で制御系の地雷を確実に仕留められます。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言③（c6_t3 から解放）
+    {
+      id: 'c6_s6',
+      speakerId: 'c6_kajiwara',
+      topicLabel: '⑥ 故障データの実態（追加証言）',
+      text: 'それと、重大な故障は過去5年で12件、年に2〜3件しかなく、AIに学ばせられるほどの履歴がありません。誤報でラインを止めれば、現場の試算で1時間あたり約300万円の損失です。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c6_t8',
+          phrase: '過去5年で12件',
+          panelId: 'c6_p_data_mine',
+          effectiveCardIds: ['c06_failure_log', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c6_p_root'],
+          },
+          unsafeReactions: {
+            c06_ai_fit: {
+              playerQuestion:
+                '故障の記録が少ないなら、そもそも予知AIなんて入れない方がいいのでは？',
+              dialogue:
+                'いきなり「予知AIは入れない方がいい」と言われると、立場上ちょっと困ります。まず現場で何が起きているかを聞いてからにしてもらえませんか。',
+              expression: 'guarded',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：現場の稼働ロスの実態（P-01）を掴む前に「予知AIは不要」と切り出し、否定から入ったと警戒されました。まず「ライン停止の中身を分解」で実態を掴み、根拠を持って提案しよう。',
+            },
+          },
+          reactions: {
+            c06_failure_log: {
+              playerQuestion:
+                '重大故障が過去5年で12件とのことですが、学習に使えるデータは足りるのか、誤報で止めた時の運用はどう考えればよいのでしょうか？',
+              dialogue:
+                '足りません。教師データとしては圧倒的に不足していて、誤報で止めれば1時間約300万円です。自動停止はできません。兆候をアラートで班長に知らせ、止めるかは班長が判断する形です。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '自動停止の壁を暴いた！',
+              coachingFeedback:
+                '「データはあるを信じるな」の実践！故障の記録の実態を確認し、教師データ不足と誤報停止の損失という地雷（LM-02）を一撃で確定しました。',
+            },
+            c06_ai_fit: {
+              playerQuestion:
+                '記録が少なく誤報の損失も大きいなら、AIの自動停止より先に、兆候アラートと班長の判断から始めるのが先ではないでしょうか？',
+              dialogue:
+                'その通りです。まずは兆候のアラートと班長の判断で運用して、データを稼働しながら貯める。自動停止は、その後で判断すればいいと思います。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'アラート＋班長判断が現実解！',
+              coachingFeedback:
+                '根拠を持って優先度を示す好例です。自動停止の前にやるべきことを、否定ではなく軽い代案として提示できました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '梶原さん、整理させてください。重大故障の記録は5年で12件と少なく、誤報で止めると損失が大きい、という認識で合っていますか？',
+              dialogue:
+                'その通りです。記録は少なく、誤報の損失は大きい。言葉にしてもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '設備担当が話した記録の少なさと誤報の損失を的確に言語化して、データ地雷（LM-02）を確定できました。運用の進め方（アラートか自動停止か）は、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、重大故障は年に何件くらいで、誤報で止めた時の損失はどのくらいでしょうか？',
+              dialogue:
+                '重大な故障は年に数件です。止めたときの損失は大きいと言われていますが、正確な金額の試算は、現場の方が詳しいと思います。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！故障が年に数件と少ないことは掴めました。さらに確定させるには「故障履歴と誤報コスト確認」や「整理・合意形成」へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '故障の記録の件について確認させてください。',
+              dialogue:
+                '記録が少ないのは事実なんですが、まずは件数と損失の実態を確認してもらえると助かります。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '設備担当から決定的な手がかりが出ています！「故障履歴と誤報コスト確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+            },
+          },
+          chainReactions: {
+            c06_failure_log: {
+              playerQuestion:
+                '記録が5年で12件で、誤報の損失も大きいという前提で、予知はどういう形から始めるのが現実的でしょうか？',
+              dialogue:
+                'まず兆候のアラートと班長の判断から始め、データは稼働しながら貯めます。自動で止める運用は、記録がたまって誤報の見通しが立ってからです。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '故障データチェイン！',
+              coachingFeedback:
+                '完璧なチェイン！教師データ不足と誤報停止の損失を確定させ、AP返却と信頼ボーナスを獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '故障データチェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。重大故障の記録が少なく、誤報停止の損失が大きい、という実態を、まず共通認識として確定してよいですか？',
+              dialogue:
+                'その通りです。室長にもはっきり伝わったと思います。運用の形は、また相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」でデータ地雷を確実に仕留められます。',
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでで見えてきた現場の実態と制約を一度整理させてください。全自動の理想像ではなく、実際に何が起きているかを全員で揃えたいと考えています。',
+        dialogue:
+          'おお…理想ではなく現場の事実で整理してもらえると、私にも話が見えてきました。助かります。',
+        speakerId: 'c6_hayami',
+        expression: 'impressed',
+        trustDelta: 15,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリーで信頼UP！',
+        coachingFeedback:
+          '絶妙なタイミングの中間サマリー！新発見を複数集めてから、相手の言葉で整理して返したことで、室長は「話をきちんと聞いてくれる相手」と受け止めました。要約は、相手の立場を守りながら事実を揃え、信頼を築くFDEの基本動作です。',
+      },
+    },
+    {
+      cardId: 'c06_small_pilot',
+      minUnlockedPanels: 4,
+      requiredPanelIds: ['c6_p_root', 'c6_p_ot_mine', 'c6_p_data_mine', 'c6_p_budget'],
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'まず1本のラインで始めませんか。ボトルネックの第3ラインに、制御系には触れない外付けセンサーを付け、片方向の収集でチョコ停を見える化する。あわせて生産管理のExcelやERPのデータで、毎日2時間かかる段取り計画の組み直しを支援する。最終承認は班長、予知は自動停止ではなく兆候アラートから。これを1,000万円・3ヶ月で試して、効果を測る約束なら、全員が合意できませんか？',
+        dialogue:
+          '……これなら制御系には一切触れずに済む。班長の判断も残るし、誤報で止める心配もない。1,000万円・3ヶ月で、第3ラインの効果を数字で出せるな。室長、これなら来年度の投資枠の説明にもなるはずだ。',
+        speakerId: 'c6_kajiwara',
+        expression: 'impressed',
+        trustDelta: 15,
+        additionalPanelUpdates: [{ panelId: 'c6_p_breakthrough', revealTo: 'unlocked' }],
+        feedbackTag: 'critical',
+        cutInText: '突破口「小さく測るパイロット」解放！',
+        coachingFeedback:
+          '伝説級のFDEの一手！制御系の壁・故障データの少なさ・予算と期間の枠を踏まえ、現場・設備・室長の全員が同じ言葉で合意できる最小の約束（BT-01）を鮮やかに切り出しました。',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：何を解くか（稼働ロスの狙いどころ）',
+      promptQuestion: 'まず何を解決し、どこから手を付ける？',
+      options: [
+        {
+          id: 'c6_opt_app_risky',
+          chapterId: 'approach',
+          title: '全ラインにIoTとAIを入れ、予知保全と生産計画を一括で自動化',
+          summary:
+            '構想スライド通り、全ラインにセンサーとAIを導入し、故障予知と生産スケジューリングを一括で自動化する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全ライン一括・全自動アプローチ',
+          merit:
+            '役員に「全工場をスマート化する」と大きく打ち出せ、構想のインパクトが強い。',
+          assumption:
+            '全ラインの設備が外部とつなげる状態で、故障の記録も十分にあり、計画の自動化に班長のノウハウを置き換えられること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '稼働ロスの主因を確かめないまま全ラインに投資し、制御系の制約とデータ不足にぶつかって、効果が出ないまま止まるリスク大！',
+        },
+        {
+          id: 'c6_opt_app_acc',
+          chapterId: 'approach',
+          title: 'ボトルネックの第3ラインで、稼働の改善を数字で追う',
+          summary:
+            '稼働率・チョコ停・計画の作り直し時間を指標に置き、ボトルネックの第3ラインの稼働の改善を、毎週数字で追う案。',
+          requiredPanelIds: ['c6_p_metric'],
+          grade: 'accepted',
+          tagline: '指標先行・1ライン計測アプローチ',
+          merit:
+            '改善の度合いが数字で見え、役員にも成果を説明しやすい。',
+          assumption:
+            '計測に必要なデータを取る手段（制御系との接続など）は、後から確認しても支障が出ないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-02（成功指標）',
+        },
+        {
+          id: 'c6_opt_app_best',
+          chapterId: 'approach',
+          title: 'チョコ停の見える化と段取り計画の支援を先行し、予知保全は兆候アラートから',
+          summary:
+            '稼働ロスの主因である毎日2時間の計画の組み直しと、第3ラインのチョコ停（1日14回）を先に見える化・支援し、予知保全は自動停止にせず、兆候アラートから段階的に進める案。',
+          requiredPanelIds: ['c6_p_root', 'c6_p_metric'],
+          grade: 'best',
+          tagline: '主因先行・段階導入アプローチ',
+          merit:
+            '稼働を落としている実態に直接効き、予知保全の要否も実績をもとに冷静に判断できる。',
+          assumption:
+            '全ライン一斉の予知保全を後回しにする判断を、経営層が納得すること。班長が計画の支援を受け入れること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + P-02',
+          targetObjectionSpeaker: '早見室長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'ot_safety',
+      chapterNumber: 2,
+      label: '第2章：設備のつなぎ方（制御安全の守り方）',
+      promptQuestion: 'レガシーPLCの設備から、どうデータを取る？',
+      options: [
+        {
+          id: 'c6_opt_ot_risky',
+          chapterId: 'ot_safety',
+          title: 'PLCに接続し、クラウドから設定値の自動調整まで行う',
+          summary:
+            '既存のPLCをネットワークにつなぎ、クラウドのAIが設定値を自動で調整・書き込みする形まで実現する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'PLC直結・自動調整アプローチ',
+          merit:
+            '外付けの追加が少なく、データ取得から制御まで一気通貫でつなげられる。',
+          assumption:
+            '主力機の制御ネットワークを外部につなげてよく、制御への自動書き込みが制御安全の面で許可されること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '制御ネットワークの外部遮断と書き込み禁止に反し、制御安全の審査で却下される。万一の誤動作でライン事故にも直結するリスク大！',
+        },
+        {
+          id: 'c6_opt_ot_acc',
+          chapterId: 'ot_safety',
+          title: '外付けセンサーで収集し、専用回線でクラウドへ直接送信',
+          summary:
+            '設備の外に後付けのセンサーを付けてデータを集め、PLCには触れずに、専用の回線でクラウドへ直接送信する案。',
+          requiredPanelIds: ['c6_p_ot_mine'],
+          grade: 'accepted',
+          tagline: '外付け・クラウド直送アプローチ',
+          merit:
+            'PLCに触れず、停止を伴わない工事で済み、早く始められる。',
+          assumption:
+            '工場の情報セキュリティの審査が簡易で済み、ライン周辺へ専用回線を引く工事ができること。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: LM-01（制御系の実態）',
+        },
+        {
+          id: 'c6_opt_ot_best',
+          chapterId: 'ot_safety',
+          title: '外付けセンサー＋片方向ゲートウェイで、参照専用に収集',
+          summary:
+            '停止を伴わない外付けの後付けセンサーと、片方向でしかデータが流れないゲートウェイで収集し、制御系への書き込み経路は一切設けない。工事はGW・お盆の停止枠を前提にしない案。',
+          requiredPanelIds: ['c6_p_ot_mine', 'c6_p_budget'],
+          grade: 'best',
+          tagline: '参照専用・片方向収集アプローチ',
+          merit:
+            '制御安全のルールを守ったまま、停止を伴わずにデータを取れ、設備担当の了承を得やすい。',
+          assumption:
+            '取れるデータは外から観測できる範囲（振動・電流・停止回数など）に限られることを、関係者が受け入れること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-01 + C-01',
+          targetObjectionSpeaker: '梶原課長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'alert_ops',
+      chapterNumber: 3,
+      label: '第3章：異常への対応（誤報と判断の置き方）',
+      promptQuestion: '異常の兆候を見つけたら、誰がどう動く？',
+      options: [
+        {
+          id: 'c6_opt_alert_risky',
+          chapterId: 'alert_ops',
+          title: '異常を検知したらAIが自動でラインを止める',
+          summary:
+            '少ない故障データで学習した予知AIが、異常を検知した時点で自動的にラインを停止し、保全と計画も組み替える案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'AI自動停止アプローチ',
+          merit:
+            '夜間や休日の異常にも人を待たずに対応でき、被害の拡大を抑えられる。',
+          assumption:
+            '予知の精度が高く、誤報で止まる回数が十分に少なく、止めた損失が許容できること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '重大故障の記録が年に数件で精度が出ず、誤報で止まるたびに1時間約300万円の損失。現場に使われなくなるリスク大！',
+        },
+        {
+          id: 'c6_opt_alert_acc',
+          chapterId: 'alert_ops',
+          title: 'しきい値超えのアラートを班長へ通知する',
+          summary:
+            '振動や温度などがあらかじめ決めたしきい値を超えたら、班長の端末にアラートを通知し、止めるかどうかは班長が判断する案。',
+          requiredPanelIds: ['c6_p_data_mine'],
+          grade: 'accepted',
+          tagline: 'しきい値通知アプローチ',
+          merit:
+            '仕組みが単純で、誤報で勝手に止まることがなく、現場が受け入れやすい。',
+          assumption:
+            'しきい値は固定のままで運用でき、通知が多すぎて班長の負担にならないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: LM-02（故障データの実態）',
+        },
+        {
+          id: 'c6_opt_alert_best',
+          chapterId: 'alert_ops',
+          title: '異常兆候アラート＋班長判断。データは稼働中に蓄積して再評価',
+          summary:
+            '異常の兆候をアラートで班長に知らせ、止めるかどうかは班長が判断する。チョコ停や兆候のデータは稼働しながら蓄積し、記録がたまってから自動化の範囲を再評価する案。',
+          requiredPanelIds: ['c6_p_data_mine', 'c6_p_root'],
+          grade: 'best',
+          tagline: 'アラート併用・データ蓄積アプローチ',
+          merit:
+            '誤報で勝手に止まる損失を避けつつ、現場の判断を活かして、将来の自動化に必要なデータも貯められる。',
+          assumption:
+            '班長がアラートに対応する負担を受け入れ、自動停止の導入を後回しにする判断を経営層が納得すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-02 + P-01',
+          targetObjectionSpeaker: '大塚工場長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'mvp',
+      chapterNumber: 4,
+      label: '第4章：最初の合意（小さく測れる約束）',
+      promptQuestion: '3ヶ月で最初に全員と交わす約束を、どんな形にする？',
+      options: [
+        {
+          id: 'c6_opt_mvp_risky',
+          chapterId: 'mvp',
+          title: '全ライン一斉展開を前提に、予知保全と自動スケジューリングを約束',
+          summary:
+            '構想通り、全ラインへの一斉展開を前提に、予知保全と自動スケジューリングの完成を役員に約束して着手する案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全ライン一斉展開型',
+          merit:
+            '大きなビジョンを共有でき、役員会での見栄えが良い。',
+          assumption:
+            '1,000万円・3ヶ月でも、全ラインの設備に外から後付けでき、効果を示せる前提を、関係者が共通認識として持てること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '対象ライン・制御系の条件・成功指標が具体化されないまま着手するため、予算と工事の停止枠が足りず、成果も未証明のまま炎上するリスク大！',
+        },
+        {
+          id: 'c6_opt_mvp_acc',
+          chapterId: 'mvp',
+          title: '第3ラインにセンサーを付けて、まず様子を見る',
+          summary:
+            'ボトルネックの第3ラインに、センサーを付けてデータを取り、1,000万円・3ヶ月の中で様子を見る案。',
+          requiredPanelIds: ['c6_p_root', 'c6_p_budget'],
+          grade: 'accepted',
+          tagline: '1ライン試行型',
+          merit:
+            '対象を絞るため始めやすく、現場の反応を早く確認できる。',
+          assumption:
+            '何を測り、どの状態を成功とするかは、試しながら決めても問題ないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（真因）+ C-01（第3ライン限定の枠）',
+        },
+        {
+          id: 'c6_opt_mvp_best',
+          chapterId: 'mvp',
+          title: '第3ラインのチョコ停見える化と段取り計画アシストを、3ヶ月で検証',
+          summary:
+            '外付けセンサーと片方向ゲートウェイでチョコ停を見える化し、生産管理のExcel/ERPと連携して段取り計画の組み直しを支援する（最終承認は班長）。1,000万円・3ヶ月・第3ライン限定の枠で、稼働の改善を検証する約束。',
+          requiredPanelIds: ['c6_p_breakthrough', 'c6_p_budget'],
+          grade: 'best',
+          tagline: '見える化＋計画支援の小さな先行導入',
+          merit:
+            '制御系に触れずに現場の主因へ直接効き、全員が同じ言葉と数字で効果を確認できる。',
+          assumption:
+            '第3ラインでの改善を実証し、その結果を見てから次の展開を判断することに、全員が同意すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: BT-01 + C-01',
+          targetObjectionSpeaker: '早見室長の反論に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c6_syn_cause_alert',
+      requiredOptionIds: ['c6_opt_app_best', 'c6_opt_alert_best'],
+      bonusScore: 15,
+      label: '主因先行×アラート併用',
+      description:
+        '計画とチョコ停から手を付け、予知は班長判断のアラートから。派手さより現場に効く順番が噛み合った！',
+    },
+    {
+      id: 'c6_syn_safe_small',
+      requiredOptionIds: ['c6_opt_ot_best', 'c6_opt_mvp_best'],
+      bonusScore: 15,
+      label: '参照専用×小さな先行導入',
+      description:
+        '制御系に触れない収集と、第3ラインから測る約束。安全と成果の両方を守れる設計が噛み合った！',
+    },
+    {
+      id: 'c6_syn_grand_slam',
+      requiredOptionIds: [
+        'c6_opt_app_best',
+        'c6_opt_ot_best',
+        'c6_opt_alert_best',
+        'c6_opt_mvp_best',
+      ],
+      bonusScore: 15,
+      label: '現場に効く段階導入・完全攻略プラン',
+      description:
+        '課題・つなぎ方・異常対応・最初の約束のすべてを、現場の事実と制約に沿って組み立てた、FDEお手本レベルの提案デッキ！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c6_obj1',
+      order: 1,
+      speakerId: 'c6_hayami',
+      argument:
+        '全ラインのスマート化という話はどこへ行ったんだ？ 第3ラインだけの小さな話で、役員会に本当に説明がつくのか？',
+      weaknessHint:
+        '「稼働ロスの主因は何か」と「どれだけ改善できるのか」を、現場の証拠で示そう！',
+      counterPanelIds: ['c6_p_root', 'c6_p_metric', 'c6_p_breakthrough'],
+      requiredEvidenceCount: 1,
+      successCutIn: '主因と数字で説明がついた！',
+      successDialogue:
+        'なるほど…稼働を落としている主因が何で、どこまで改善できるのか、数字で語れるなら役員会にも説明できそうだ。あとは、それを枠の中で確かめる道筋を聞かせてくれ。',
+      failDialogue:
+        'それでは「なぜ第3ラインなのか」が分からない。数字と根拠がないままでは、役員会に出せないぞ。',
+      successCoaching:
+        '室長が知りたかったのは、構想の縮小ではなく「なぜそこから始めて、役員に何を示せるか」です。P-01（計画の組み直しとチョコ停が主因）、P-02（68%→75%などの成功指標）、BT-01（小さく測るMVP）のいずれかで、始める場所の理由を現場の事実で示せたのが勝因です。',
+      failCoaching:
+        '室長の懸念は「小さな話で役員会に説明がつくのか」の一点です。P-01（稼働ロスの主因）か、P-02（改善を測る数字）、またはBT-01（小さく測るMVP）のように、事実と数字で語れる根拠を出す必要がありました。制約や技術の話だけでは、「なぜそこから始めるのか」に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c6_obj2',
+      order: 2,
+      speakerId: 'c6_otsuka',
+      argument:
+        '誤報でラインを止めたら1時間で数百万円の損失だ。結局、現場が尻拭いをする話になるんじゃないのか？ 責任は誰が取るんだ？',
+      weaknessHint:
+        '「故障データの実態と誤報のコスト（LM-02）」に加えて、「現場の負担や判断をどう扱うか」を示す根拠（P-01・P-02・BT-01のいずれか）を揃えよう！',
+      counterPanelIds: ['c6_p_data_mine', 'c6_p_root', 'c6_p_metric', 'c6_p_breakthrough'],
+      mustIncludePanelIds: ['c6_p_data_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '誤報の重さと現場の負担に答えた！',
+      successDialogue:
+        '…故障の記録が年に数件しかないなら、AIの判断だけで止めるのは確かに怖い。誤報の損失と現場の負担を前提に置いて考えてくれるなら、話を聞く余地はある。',
+      partialSuccessDialogue:
+        'うーん、その話は分かるが…それだけでは、現場の負担が減る根拠としてはまだ弱いんだ。もう一つ、納得できる材料がほしい。',
+      failDialogue:
+        'それでは現場は納得できない。誤報の損失も、現場の負担も、どう扱うのか分からない提案には乗れないな。',
+      successCoaching:
+        '工場長が恐れているのは、誤報の損失と現場への押し付けです。LM-02（記録が5年で12件・誤報1時間約300万円）で「なぜ今、止める判断を機械に任せられないのか」を、P-01・P-02・BT-01のいずれか（現場の負担を減らす根拠）で「現場に何が楽になるのか」を示せました。責任の置き場所を、事実で語れたのが勝因です。',
+      partialCoaching:
+        '片方の根拠だけでは、工場長の不安の半分にしか答えられません。LM-02（誤報の損失とデータ不足）を軸に、P-01・P-02・BT-01のいずれか（現場の負担がどう減るのか）を揃えて、初めて「現場の尻拭い」ではなく「現場を助ける話」として納得してもらえます。',
+      failCoaching:
+        '工場長の本音は「誤報の責任を現場に負わされたくない」です。LM-02（重大故障は5年で12件、誤報1時間約300万円）と、P-01・P-02・BT-01のいずれか（現場の負担を減らす根拠）の2枚で、判断の置き方と現場への効果を示す必要がありました。予算や期限の話では、現場の不安に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c6_obj3',
+      order: 3,
+      speakerId: 'c6_kajiwara',
+      argument:
+        '制御ネットワークに外から触れる話は、一切認められない。外付けだろうと、制御系が止まったら誰が責任を取るのか、保証はあるのか？',
+      weaknessHint:
+        '「制御系の実態（LM-01）」と「予算・期間・停止の制限（C-01）」を示す証拠を突きつけよう！',
+      counterPanelIds: ['c6_p_ot_mine', 'c6_p_budget', 'c6_p_breakthrough'],
+      mustIncludePanelIds: ['c6_p_ot_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '制御安全の前提を守り切った！',
+      successDialogue:
+        '…制御系が外部と遮断されている前提と、工事の制限を踏まえて設計するという話なら、検討の土俵には載せられる。ようやく、まともな制御安全の話ができた。',
+      partialSuccessDialogue:
+        'なるほど…その点は分かった。ただ、それだけでは制御系に影響しない保証までは見えない。もう一つ、材料を見せてくれ。',
+      failDialogue:
+        'それでは制御系に影響しない保証がない。前提を無視した話には、判断が下せない。',
+      successCoaching:
+        '課長が警戒しているのは、制御安全を崩される提案です。LM-01（レガシーPLCは外部遮断・書き込み禁止）を軸に、C-01（1,000万円・3ヶ月・第3ライン・停止を伴う改造はGW・お盆のみ）またはBT-01（制御系に触れない参照専用のMVP）を添えて、「守る前提」を先に示せました。現実主義者には、気合いではなく「守る線の引き方」を見せるのが効きます。',
+      partialCoaching:
+        'LM-01（制御系の実態）だけでは「何が制約か」、C-01やBT-01だけでは「枠や形はあるが制御系の前提が抜けている」にとどまります。LM-01を軸に、もう1枚を組み合わせて初めて、「触れない設計」が制御安全の保証になります。',
+      failCoaching:
+        '課長の焦点は「制御系に影響しない保証」です。LM-01（制御ネットワークの外部遮断と書き込み禁止）を必ず示し、C-01（停止を伴う改造の制限）か、BT-01（制御系に触れない参照専用の形）で、守る前提を示すべきでした。現場の負担や成功指標の話では、制御安全の保証になりません。',
+      trustPenalty: -25,
+      trustReward: 15,
+    },
+  ],
+  interruptEvent: {
+    id: 'c6_interrupt_roadmap',
+    triggerAfterTurn: 3,
+    speakerId: 'c6_hayami',
+    title: '突発ムチャぶり：役員会向けに全部盛りで！',
+    promptDialogue:
+      '急なんですが、来週の役員会用に「生成AIによる全自動スケジューリング」と「ドローン巡回検査」も構想に混ぜておけますか？ 先進的に見えるのが大事なので！',
+    choices: [
+      {
+        id: 'c6_int_a',
+        label: '2つとも盛り込んだ構想資料を、今夜までに作ると引き受ける',
+        utterance:
+          '承知しました。『生成AIによる全自動スケジューリング』と『ドローン巡回検査』を盛り込んだ構想資料を、今夜までにお作りします。',
+        grade: 'bad',
+        replyDialogue:
+          'なるほど……。これで役員会でも「先進的だ」と言ってもらえそうですが、本当に現場で使えるんですよね？',
+        replyExpression: 'guarded',
+        trustDelta: -12,
+        apDelta: 0,
+        coachingFeedback:
+          '目的の説明がない先進技術の羅列は、役員会で「で、何を解決するの？」と突っ込まれて崩れます。相手の希望を引き受ける前に、何のための項目かを確認しましょう。',
+      },
+      {
+        id: 'c6_int_b',
+        label: '「将来検討」として小さく載せ、中身の説明は後日にする',
+        utterance:
+          'それでは『将来検討』の枠として1行だけ載せておきます。内容の詳細は、役員会の後でご相談させてください。',
+        grade: 'ok',
+        replyDialogue:
+          'ああ、検討枠なら体裁は保てますね。ただ、役員会で聞かれたら少し不安ですが……',
+        replyExpression: 'guarded',
+        trustDelta: 1,
+        apDelta: 0,
+        coachingFeedback:
+          '載せ方を抑える工夫は悪くありません。ただ、質問されたときに答えられない項目を載せる不安は残ります。「聞かれたらこう答える」の一言まで用意しましょう。',
+      },
+      {
+        id: 'c6_int_c',
+        label: '目的ごとに優先度を付け、今回載せる範囲と検討枠を整理して示す',
+        utterance:
+          '先進性を見せるなら、中身が語れる形が強いです。『今期取り組む領域』と『将来の検討枠』に分け、それぞれ何を解決するのかを一言添えた形でご提案してもよろしいですか？',
+        grade: 'best',
+        replyDialogue:
+          'なるほど、解決したいことが一言あれば、役員会でも説明できますね。その整理でお願いします。',
+        replyExpression: 'impressed',
+        trustDelta: 8,
+        apDelta: 1,
+        coachingFeedback:
+          '相手の「先進的に見せたい」という本音を受け止めつつ、目的と順序で説明できる形に翻訳できました。掛け声を現場の課題に結びつけて整理するのが、このケースの核心です。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c6_burn_ot_write',
+      triggerMissingPanelIds: ['c6_p_ot_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c6_opt_ot_risky', 'c6_opt_app_risky', 'c6_opt_mvp_risky'],
+      monthsLater: 3,
+      title: '制御系への接続が制御安全の審査で却下され、工事が凍結',
+      summary:
+        'レガシーPLCが外部遮断・書き込み禁止だと確認しないまま接続を前提に進めた結果、制御安全の審査で却下され、導入済みの機器も使えなくなった。',
+      story:
+        '「センサーをつなげばデータは取れる」と、制御系の条件を確かめずに着工した3ヶ月後。制御安全の審査で、クラウド直結と自動書き込みは一切認められないと判明した。設置済みの機器は稼働できず、GWまで改造停止の枠もなく、予算の大半を使ったまま、プロジェクトは凍結された…。',
+      lesson:
+        '設備を外とつなぐ前に、制御系が外部とどう隔てられ、何が許されないのかを確認せよ。制御安全を崩す提案は、技術の良し悪しの前に認められない。',
+      recommendedCardId: 'c06_ot_boundary',
+    },
+    {
+      id: 'c6_burn_false_stop',
+      triggerMissingPanelIds: ['c6_p_data_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c6_opt_alert_risky', 'c6_opt_app_risky', 'c6_opt_mvp_risky'],
+      monthsLater: 3,
+      title: '誤報で自動停止を連発し、現場に使われなくなる',
+      summary:
+        '重大故障の記録が少ないまま予知AIに自動停止を任せた結果、誤報でラインが止まる損失が続き、現場がAIの電源を切ってしまった。',
+      story:
+        '「AIが異常を検知したら自動で止める」と着工した3ヶ月後。学習できた故障は数件しかなく、誤報でラインが止まるたびに1時間で約300万円の損失が出た。班長たちは「止まるよりまし」とAIの自動停止を切り、導入した予知保全は誰にも使われなくなってしまった…。',
+      lesson:
+        '予知AIを自動停止に使う前に、故障の記録の件数と、誤報で止めた時の損失を確認せよ。データが足りないうちは、兆候のアラートと現場の判断を残すのが現実解である。',
+      recommendedCardId: 'c06_failure_log',
+    },
+    {
+      id: 'c6_burn_wrong_target',
+      triggerMissingPanelIds: ['c6_p_root'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c6_opt_app_risky', 'c6_opt_mvp_risky'],
+      monthsLater: 4,
+      title: '全ラインに投資したのに、稼働率が上がらない',
+      summary:
+        '稼働ロスの主因を確かめないまま全ラインに予知保全を入れた結果、故障は減ったが、計画の組み直しとチョコ停は変わらず、稼働率が上がらなかった。',
+      story:
+        '「突発故障をなくせば稼働が上がる」と全ラインに投資した4ヶ月後。故障の予知は一部で動いたが、毎朝2時間の計画の組み直しと第3ラインのチョコ停は何も変わらなかった。稼働率は動かず、役員会で「で、いくら効果が出たのか」と問われ、翌期の予算は凍結された…。',
+      lesson:
+        '投資の前に、停止やロスを内訳に分けて、稼働を落としている本当の要因を確認せよ。目立つ故障ではなく、地味な計画とチョコ停が主因のことは多い。',
+      recommendedCardId: 'c06_stop_breakdown',
+    },
+    {
+      id: 'c6_burn_budget_frame',
+      triggerMissingPanelIds: ['c6_p_budget'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c6_opt_mvp_risky'],
+      monthsLater: 3,
+      title: '予算と工事の停止枠が足りず、3ヶ月で形にならない',
+      summary:
+        '予算・期間・対象ラインと、停止を伴う改造の制限を確認しないまま全ライン展開を約束した結果、予算が尽き、停止枠も取れず、期限に間に合わなかった。',
+      story:
+        '「全ラインを3ヶ月で」と約束して着工した3ヶ月後。予算は1,000万円しかなく、全ラインには届かなかった。しかも24時間稼働のため、停止を伴う改造ができるのはGWとお盆だけで、工事の日程が取れず、役員会に見せられる成果は何も残らなかった…。',
+      lesson:
+        '約束の前に、予算・期間・対象範囲と、ラインを止められる時期の制限を確認せよ。枠を知らずに大きく約束すると、期限と予算の両方で炎上する。',
+      recommendedCardId: 'card_budget_deadline',
+    },
+  ],
+  aiPersonaPrompt:
+    'あなたは精密部品メーカー「東海プレシジョン工業」の生産技術・スマート工場推進室長・早見恭平です。「全ラインにIoTとAIで全自動」「突発停止ゼロ」といった理想を熱く語りますが、現場の稼働ロスの内訳や、レガシー設備の制御系の制約、故障データの少なさには詳しくありません。具体的に質問されるまで、計画の組み直しやチョコ停の実態・制御系の遮断・誤報の損失といった不都合な事実は明かさず、停止の内訳や設備のつなぎ方を平易な言葉で聞かれるたびに、少しずつ現実を打ち明けてください。',
+};

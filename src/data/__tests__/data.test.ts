@@ -62,18 +62,24 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     );
   });
 
-  it('5ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-05は4章×3択の提案デッキ構成である', () => {
-    expect(SCENARIOS).toHaveLength(5);
+  it('8ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-08は4章×3択の提案デッキ構成である', () => {
+    expect(SCENARIOS).toHaveLength(8);
     const case00 = SCENARIOS_BY_ID.case00_tutorial;
     const case01 = SCENARIOS_BY_ID.case01;
     const case02 = SCENARIOS_BY_ID.case02;
     const case03 = SCENARIOS_BY_ID.case03_retail_forecast;
     const case04 = SCENARIOS_BY_ID.case04_buzzword_corp;
+    const case05 = SCENARIOS_BY_ID.case05_land_infra;
+    const case06 = SCENARIOS_BY_ID.case06_factory_ops;
+    const case07 = SCENARIOS_BY_ID.case07_maritime_logistics;
     expect(case00).toBeDefined();
     expect(case01).toBeDefined();
     expect(case02).toBeDefined();
     expect(case03).toBeDefined();
     expect(case04).toBeDefined();
+    expect(case05).toBeDefined();
+    expect(case06).toBeDefined();
+    expect(case07).toBeDefined();
 
     expect(case00?.stageNumber).toBe(1);
     expect(case00?.brief.caseCode).toBe('CASE-01');
@@ -249,8 +255,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     expect(offenders).toEqual([]);
   });
 
-  it('全5案件に勝負どころの聞き方3択が4箇所ずつあり、best/ok/bad が揃っている', () => {
-    expect(SCENARIOS).toHaveLength(5);
+  it('全8案件に勝負どころの聞き方3択が4箇所ずつあり、best/ok/bad が揃っている', () => {
+    expect(SCENARIOS).toHaveLength(8);
     for (const scenario of SCENARIOS) {
       let count = 0;
       for (const st of scenario.statements) {

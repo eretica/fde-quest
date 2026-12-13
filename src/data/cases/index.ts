@@ -5,6 +5,9 @@ import { CASE_01_SCENARIO } from './case01';
 import { CASE_02_SCENARIO } from './case02';
 import { CASE_03_SCENARIO } from './case03_retail_forecast';
 import { CASE_04_SCENARIO } from './case04_buzzword_corp';
+import { CASE_05_SCENARIO } from './case05_land_infra';
+import { CASE_06_SCENARIO } from './case06_factory_ops';
+import { CASE_07_SCENARIO } from './case07_maritime_logistics';
 
 export { CASE_00_CARDS, CASE_00_TUTORIAL_SCENARIO } from './case00_tutorial';
 export { CASE_01_CARDS, CASE_01_SCENARIO } from './case01';
@@ -19,12 +22,30 @@ export {
   CASE_04_SCENARIO,
 } from './case04_buzzword_corp';
 
+export {
+  CASE_05_CARDS,
+  CASE_05_SCENARIO,
+} from './case05_land_infra';
+
+export {
+  CASE_06_CARDS,
+  CASE_06_SCENARIO,
+} from './case06_factory_ops';
+
+export {
+  CASE_07_CARDS,
+  CASE_07_SCENARIO,
+} from './case07_maritime_logistics';
+
 export const SCENARIOS: CaseScenario[] = [
   CASE_00_TUTORIAL_SCENARIO,
   CASE_01_SCENARIO,
   CASE_02_SCENARIO,
   CASE_03_SCENARIO,
   CASE_04_SCENARIO,
+  CASE_05_SCENARIO,
+  CASE_06_SCENARIO,
+  CASE_07_SCENARIO,
 ];
 
 export const SCENARIOS_BY_ID: Record<string, CaseScenario> = Object.fromEntries(

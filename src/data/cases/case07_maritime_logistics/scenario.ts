@@ -1,0 +1,1859 @@
+import { COMMON_CARD_IDS } from '@/data/commonCards';
+import type { CaseScenario } from '@/types';
+import { CASE_07_CARDS } from './cards';
+
+/**
+ * CASE-08（本格・上級）
+ * 「AIで配船・航路・通関を丸ごと自動化し、港湾遅延をゼロに」— 自動化してはいけない境界線を見極めよ
+ */
+export const CASE_07_SCENARIO: CaseScenario = {
+  id: 'case07_maritime_logistics',
+  stageNumber: 8,
+  title: '「AIで配船・航路・通関を丸ごと自動化し、港湾遅延をゼロに」',
+  subtitle: '外航コンテナ輸送の現場 — 自動化してはいけない境界線を見極めよ！',
+  difficulty: 3,
+  recommendedLevel: 3,
+  brief: {
+    caseCode: 'CASE-08',
+    clientName: 'パシフィック・ライン海運株式会社（従業員1,800名）',
+    industry: '外航コンテナ海運・国際フォワーディング',
+    senderName: '渡会 慎一',
+    senderTitle: 'グローバル物流DX本部長',
+    emailSubject: '【ご相談】AIでコンテナ配船・最適航路・通関を自動化し、港湾遅延をなくしたい',
+    emailBody:
+      'お世話になっております。パシフィック・ライン海運グローバル物流DX本部の渡会です。紅海迂回や港湾混雑の影響で、遅延とデマレージ（コンテナ滞留料）の負担が年々重くなっております。弊社では、AIで最適航路・コンテナ積付・通関までを丸ごと自動化し、港湾遅延をゼロにする構想を描いております。構想スライドと運航課のメモを共有いたしますので、一度お打ち合わせの機会をいただけますでしょうか。',
+    budgetHint: '未定（経営会議向けに調整中）',
+    deadlineHint: '今期中に成果を見せたい（詳細は未定）',
+    meetingGoal:
+      '「全自動で遅延ゼロ」という看板の奥で、本当に収益と工数を削っている作業と、AIに任せてはいけない境界線を見極め、4ヶ月で測れる現実的MVPを提案せよ！',
+    preSharedMaterials: [
+      {
+        id: 'c7_pre_slide_dx',
+        title: 'グローバル物流DX本部：次世代スマートロジスティクス構想（抜粋）',
+        docType: 'slide',
+        summary:
+          '渡会本部長が経営会議向けに作成した構想スライドの抜粋。理想像は書かれているが、対象業務の内訳や数値目標の記載はない。',
+        bullets: [
+          'AIによる最適航路・コンテナ積付・通関申告の一気通貫の自動化',
+          '紅海迂回や港湾混雑の影響を吸収し、遅延のない物流網を目指す',
+          '日本発の主要航路から段階的に展開し、荷主満足度を高める',
+          '運航・通関の各部門と連携して推進',
+        ],
+      },
+      {
+        id: 'c7_pre_memo_ops',
+        title: '運航・配船オペレーション課 メモ（宮田課長より）',
+        docType: 'memo',
+        summary:
+          '宮田課長が、初回打ち合わせ前に共有した現場の状況メモ。具体的な件数や所要時間の整理は担当ごとにまちまちで、まとまっていない。',
+        bullets: [
+          '紅海迂回が始まってから、荷主からの問い合わせが目に見えて増えた',
+          '遅延が出たときの連絡は、各担当がメールと電話で個別に対応している',
+          '通関の確認は、法務・通関チームの久保田マネージャーが窓口',
+        ],
+      },
+    ],
+  },
+  characters: [
+    {
+      id: 'c7_watarai',
+      name: '渡会 慎一',
+      title: 'グローバル物流DX本部長',
+      role: 'sponsor',
+      avatarSeed: 'watarai-global-dx',
+      accentColor: '#0ea5e9',
+      personality:
+        '構想力があり「全自動」「遅延ゼロ」といった大きな言葉で場を引っ張るが、現場の作業の細部や海運特有の制約は把握しきれていない。突っ込まれると話を大きくしがち。',
+    },
+    {
+      id: 'c7_miyata',
+      name: '宮田 葵',
+      title: '運航・配船オペレーション課長',
+      role: 'field',
+      avatarSeed: 'miyata-ops',
+      accentColor: '#0d9488',
+      personality:
+        '遅延対応の最前線で疲弊している実務派。本部長の前では遠慮がちだが、具体的に聞かれると船・港・荷主の板挟みの実態を率直に話してくれる。',
+    },
+    {
+      id: 'c7_kubota',
+      name: '久保田 玲',
+      title: '国際通関・法務マネージャー',
+      role: 'legal',
+      avatarSeed: 'kubota-customs',
+      accentColor: '#7c3aed',
+      personality:
+        '各国の税関ルールと法令に精通した慎重派。通関申告ミスの重さを知っており、AIの自動提出には強い警戒心を持つが、補助利用には理解を示す。',
+    },
+  ],
+  commonCardIds: [...COMMON_CARD_IDS],
+  caseCards: CASE_07_CARDS,
+  maxAp: 10,
+  initialTrust: 50,
+  maxTrust: 100,
+  baseExpReward: 200,
+  panels: [
+    {
+      id: 'c7_p_root',
+      code: 'P-01',
+      category: 'root_cause',
+      severity: 'core',
+      fogTitle: '「遅延が増える一方」で本当に削られているもの',
+      hintText: '遅延そのものより、遅延が出たあとの何かが現場と収益を圧迫しているらしい…',
+      title:
+        '真因は遅延そのものではなく、デマレージ発生リスクの検知遅れと、多国間B/L・インボイス照合＆荷主への遅延影響連絡の手作業',
+      summary:
+        '遅延が出ても、デマレージ（コンテナ滞留料）が発生しそうだと気づくのは数日後で、請求が来て初めて分かることもある。その間、現場は複数国のB/Lやインボイスを人手で突き合わせて影響する荷主を特定し、メールと電話で連絡している。遅延そのものは外部要因が大きく、収益と工数を直撃しているのは、検知の遅れと手作業の照合・連絡である。',
+      proposalExcerpt:
+        '真因：デマレージ発生リスクの検知遅れ＋B/L・インボイス照合と荷主連絡の手作業',
+      comboGroup: 'discovery',
+      aiCriteria: {
+        discoveryCriteria:
+          '収益と工数を直撃しているのは遅延そのものではなく、デマレージ発生に気づくのが数日後になる検知の遅れと、複数国のB/L・インボイスの照合および荷主への遅延影響連絡が手作業であることだと確認した。',
+        hintCriteria:
+          '遅延が出たときに現場で誰がどんな作業をしているか、または遅延やデマレージが増えている具体的な状況を質問した。',
+        forbiddenSpoiler:
+          '渡会本部長は自分から「検知の遅れ」「手作業の照合」とは言わず、「遅延もデマレージも増える一方」と抽象的に語る。宮田課長は具体的に聞かれて初めて現場の作業を話す。',
+        sampleGoodQuestions: [
+          '遅延が1件出たとき、現場では誰がどの順番で何をしているか、流れに沿って教えてください。',
+          'デマレージが発生しそうだと気づくのは、いつ、どんな形でしょうか？',
+        ],
+      },
+    },
+    {
+      id: 'c7_p_metric',
+      code: 'P-02',
+      category: 'metric',
+      severity: 'core',
+      fogTitle: '現場の疲弊を測れる数字にすると',
+      hintText: '遅延対応の件数と1件あたりの手間、そして滞留料の負担は、まだ数字になっていなさそう…',
+      title:
+        '成功指標は「主力のシンガポール航路で遅延対応 1件3時間→1時間（月60件で月120時間削減）」と「デマレージ月400万円の3割（月120万円）削減」',
+      summary:
+        '主力の日本〜シンガポール航路で、遅延対応（荷主連絡・枠調整・精算）は月約60件、1件あたり平均3時間かかっている。これを1時間にできれば月120時間の削減になる。デマレージの請求は月400万円ほどで、検知が早まって3割減らせれば月120万円の削減になる。',
+      proposalExcerpt:
+        '検証KPI：遅延対応1件3時間→1時間（月60件で月120時間削減）、デマレージ月400万円の3割（月120万円）削減',
+      comboGroup: 'business',
+      aiCriteria: {
+        discoveryCriteria:
+          '主力航路で遅延対応が月約60件・1件平均3時間かかっており、これを1時間にすること（月120時間削減）と、月400万円のデマレージを3割（月120万円）削減することが成功指標だと具体数値で確認した。',
+        hintCriteria:
+          '遅延対応の負担感の背景や、件数・所要時間に関する質問をした。',
+        forbiddenSpoiler:
+          '「月60件・1件3時間・デマレージ月400万円」という具体数値は、件数や時間、金額を聞かれるまで宮田課長は出さない。',
+        sampleGoodQuestions: [
+          '遅延対応は月に何件で、1件あたり何時間かかっていますか？',
+          'どこまで減れば現場にとって成功と言えますか？ 滞留料の請求額はいくらくらいですか？',
+        ],
+      },
+    },
+    {
+      id: 'c7_p_customs_mine',
+      code: 'LM-01',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「通関まで全自動」の前提になる書類と法令',
+      hintText: '国や荷主ごとに書類の形がバラバラで、申告には重い責任が伴うらしい…',
+      title:
+        '地雷：国ごとの税関ルールと、書式バラバラのB/L・インボイス（PDF・紙）。AIの自動提出は誤申告→貨物差し止め・法令違反のリスク',
+      summary:
+        '日本はNACCS、米国はACE、東南アジアは港ごとと、税関システムも法令も国ごとに異なる。B/L（船荷証券）やインボイスは、荷主や現地代理店ごとに書式がバラバラのPDFや紙で届く。申告ミスは貨物の差し止めや罰則の対象になり、AIによる自動提出は法的に認められない。AIは不備チェックや照合ドラフトの支援までで、提出の承認は通関士が行う必要がある。',
+      proposalExcerpt:
+        '通関の前提：国別の税関ルール・書式バラバラの書類。AIは不備チェック・照合ドラフトまで、提出承認は通関士',
+      comboGroup: 'tech',
+      aiCriteria: {
+        discoveryCriteria:
+          '税関システムと法令が国ごとに異なり、B/Lやインボイスの書式も荷主・現地代理店ごとにバラバラで、申告ミスは貨物差し止めや罰則の対象となるため、AIによる自動提出は不可で通関士の承認が必須だと確認した。',
+        hintCriteria:
+          '通関に使う書類の形式や、申告の確認を誰がしているかについて質問した。',
+        forbiddenSpoiler:
+          '渡会本部長は「通関もAIが全部やってくれる」と思い込んでいる。書式のバラつきと自動提出が法的に不可であることは、久保田マネージャーが問われて初めて話す。',
+        sampleGoodQuestions: [
+          '通関に使う書類は、国や荷主ごとにどんな形式で届き、申告の可否は誰が確認していますか？',
+          'AIが申告を自動で提出する前提にして、法令上問題はありませんか？',
+        ],
+      },
+    },
+    {
+      id: 'c7_p_vessel_mine',
+      code: 'LM-02',
+      category: 'landmine',
+      severity: 'critical_landmine',
+      fogTitle: '「遅延ゼロ」と「リアルタイム配船」の前提',
+      hintText: '船とのやり取りにも、航路の判断にも、こちらの都合で動かせない事情がありそうだ…',
+      title:
+        '地雷：外航船の衛星通信は低帯域・高コストで常時同期は不可。航路変更・抜港は船長の安全権限と港側事情が支配的で、リアルタイム自動配船・遅延ゼロ保証は不可能',
+      summary:
+        '外航船との衛星通信は低帯域で通信費も高く、途切れやすいため、常時リアルタイムで同期することはできない。抜港（寄港スキップ）や航路変更の最終判断は、船長の安全権限、天候、現地港のストなど外部要因に左右される。AIによるリアルタイム自動配船や、遅延ゼロの保証は不可能で、AIは位置や混雑の情報を示して判断を補助するところまでである。',
+      proposalExcerpt:
+        '運航の前提：衛星通信は低帯域・高コスト、航路・抜港の最終判断は船長と港側。自動配船・遅延ゼロ保証は不可',
+      comboGroup: 'ops',
+      aiCriteria: {
+        discoveryCriteria:
+          '外航船との衛星通信が低帯域・高コストで常時同期できないこと、航路変更や抜港の最終判断が船長の安全権限・天候・現地港のストなど外部要因に支配されており、リアルタイム自動配船や遅延ゼロの保証は不可能だと確認した。',
+        hintCriteria:
+          '船との通信手段や、航路・寄港の判断を誰が決めているかについて質問した。',
+        forbiddenSpoiler:
+          '渡会本部長は「AIが配船も航路もリアルタイムで最適化してくれる」と考えている。通信の制約と船長の権限は、宮田課長が具体的に聞かれるまで出さない。',
+        sampleGoodQuestions: [
+          '外航船とはどんな通信手段で、どのくらいの頻度でやり取りできますか？',
+          '抜港や航路変更の最終判断は、誰がどんな条件で決めていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c7_p_scope',
+      code: 'C-01',
+      category: 'constraint',
+      severity: 'core',
+      fogTitle: '初期検証の予算・期間・対象範囲',
+      hintText: '今期中の成果は求められているが、予算と対象はまだ誰も口にしていない…',
+      title: '制約：初期検証は日本〜シンガポールの1航路・主要荷主10社・予算1,200万円・4ヶ月',
+      summary:
+        '経営から示された初期検証の枠は、予算1,200万円・期間4ヶ月で、対象は日本〜シンガポールの1主要航路、荷主は主要10社に限る。航路や国を広げると各国の代理店との調整で頓挫するため、この枠で効果を検証する。',
+      proposalExcerpt: '制約遵守：日本〜シンガポール1航路・荷主10社・1,200万円・4ヶ月で効果を検証',
+      comboGroup: 'constraint',
+      aiCriteria: {
+        discoveryCriteria:
+          '初期検証が日本〜シンガポールの1航路・主要荷主10社・予算1,200万円・4ヶ月に限られると確認した。',
+        hintCriteria: '予算や期間のどちらか一方、または対象にする航路や荷主の範囲について質問した。',
+        forbiddenSpoiler:
+          '「1航路・10社・1,200万円・4ヶ月」は、予算と期限、または対象範囲を明確に聞かれるまで出さず、「主要航路から一気に」とぼかす。',
+        sampleGoodQuestions: [
+          '初期検証で使える予算の上限と期間を教えてください。',
+          '最初に試す航路と荷主は、どのくらいの範囲を想定されていますか？',
+        ],
+      },
+    },
+    {
+      id: 'c7_p_breakthrough',
+      code: 'BT-01',
+      category: 'breakthrough',
+      severity: 'bonus',
+      fogTitle: '全員が納得できる「最初の一歩」',
+      hintText: '自動運航や自動通関を避けても、効果を測れる小さな約束が作れるはず…',
+      title:
+        '突破口：AI自動運航・自動通関を避け、AISと港湾混雑データによる遅延・デマレージ早期アラートと、1航路のB/L・インボイス突合チェック支援（通関士確認）から始める現実的MVP',
+      summary:
+        '船舶位置（AIS）と港湾混雑データから遅延とデマレージのリスクを早期にアラートし、日本〜シンガポール1航路のB/L・インボイスの突合チェックをAIが支援して通関士が確認する。荷主10社・1,200万円・4ヶ月で、遅延対応を1件3時間から1時間（月120時間削減）、デマレージを3割（月120万円）削減できるかを検証する。',
+      proposalExcerpt:
+        'MVP：AIS＋港湾混雑データの早期アラートと、1航路のB/L・インボイス突合支援（通関士確認）を、荷主10社・1,200万円・4ヶ月で検証',
+      comboGroup: 'breakthrough',
+      aiCriteria: {
+        discoveryCriteria:
+          '自動運航や自動通関を避け、AISと港湾混雑データによる遅延・デマレージの早期アラートと、1航路のB/L・インボイス突合チェック支援（通関士確認）を、荷主10社・1,200万円・4ヶ月で効果検証する最小MVPとして提案し合意した。',
+        hintCriteria: '全自動ではなく、小さく測れる最初の約束から始める方向性に触れた。',
+        forbiddenSpoiler:
+          'プレイヤーが事実を踏まえて現実的なMVPを提案するまで、渡会本部長は全自動・遅延ゼロの看板に固執している。',
+        sampleGoodQuestions: [
+          'AIは早期アラートと書類の突合支援から始めて、1航路・10社・4ヶ月で効果を測る、という約束で全員合意できませんか？',
+        ],
+      },
+    },
+  ],
+  statements: [
+    {
+      id: 'c7_s1',
+      speakerId: 'c7_watarai',
+      topicLabel: '① 全自動化の構想',
+      text: '紅海迂回や港湾混雑で、遅延もデマレージも増える一方でして。AIで最適航路やコンテナ積付、通関まで全自動にして、港湾遅延をゼロにしたいんです。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c7_t1',
+          phrase: '遅延もデマレージも増える一方',
+          panelId: 'c7_p_root',
+          effectiveCardIds: ['c07_delay_flow'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          badCardIds: ['card_budget_deadline'],
+          questionChoices: {
+            c07_delay_flow: [
+              {
+                id: 'c7_t1_c07_delay_flow_best',
+                utterance:
+                  '『遅延もデマレージも増える』とのことですが、遅延が1件出たとき、現場では誰がどんな順番で何をしているのか、教えていただけますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：構想の言葉を否定せず、「遅延が1件出たとき」という具体的な場面に置き換えてもらう質問です。誰が・どの順番で・何をするかを聞くので、本部長は恥をかかずに現場の話へ橋渡しできます。',
+              },
+              {
+                id: 'c7_t1_c07_delay_flow_ok',
+                utterance:
+                  '遅延やデマレージが増えているとのことですが、もう少し詳しく状況を教えていただけますか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '詳しく、ですか…。船も港も案件ごとに事情が違っていて、ひと言では説明しづらいんです。細かい作業の中身までは、私もまだ整理できていなくて。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：丁寧ですが「何を詳しく」なのかが曖昧で、状況の一般論で返されました。「遅延が1件出たとき、誰が何をするか」まで場面を絞って聞くとベストです。',
+              },
+              {
+                id: 'c7_t1_c07_delay_flow_bad',
+                utterance:
+                  '遅延が増えるのは、配船計画の見通しが甘いからではないですか？ まず原因を認めてから話を進めましょう。',
+                grade: 'bad',
+                dialogueOverride:
+                  '見通しが甘い、ですか…。紅海迂回も港の混雑も、こちらでは動かせない事情なんです。そう決めつけられると、これ以上お話しする気が失せてしまいますね。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -13,
+                coachingFeedback:
+                  'NGの理由：外部要因が大きい遅延を「計画の甘さ」と決めつけ、本部長の部門を責める形になりました。まず現場の作業の流れを教えてもらい、事実を聞いてから論点を整理しましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c07_delay_flow: {
+              playerQuestion:
+                '遅延が1件出たとき、現場では誰がどの順番で何をして、最後に滞留料の精算まで進むのか、流れに沿って教えていただけますか？',
+              dialogue:
+                'えっ、現場の流れ…ですか。遅延が出ると荷主対応や精算に追われている、とは聞いていますが、細かい手順までは把握していなくて。運航課の宮田が詳しいので、聞いてもらえますか。',
+              expression: 'sweating',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s4'],
+              feedbackTag: 'partial',
+              cutInText: '遅延対応の現場が見えてきた！',
+              coachingFeedback:
+                '良い一手！本部長は現場の手順に詰まり、実務を知る宮田課長の追加証言④が出現しました。次は追加証言に「遅延発生時の作業の流れ確認」か「数字・頻度を聞く」を当てて真因を確定しよう！',
+            },
+            card_concrete: {
+              playerQuestion:
+                '遅延やデマレージは、いま月に何件くらい、金額でどのくらい増えているのでしょうか？',
+              dialogue:
+                'えーと、正確な集計は各部門に散らばっていまして…体感では確実に増えています。ただ、何が一番負担になっているかまでは、私も把握できていなくて。詳しくは運航課の宮田から話してもらった方が早いですね。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '数字を聞いて「増えている実感はあるが、内訳は本部長も把握していない」という輪郭を掴めました。現場を知る宮田課長が鍵なので、追加証言④で「遅延発生時の作業の流れ確認」を当てて確定させよう。',
+            },
+            card_budget_deadline: {
+              playerQuestion:
+                'まず、予算と期限を教えていただけますか？ 何をするかはその後で結構です。',
+              dialogue:
+                'えっ、まだ何が一番の課題かも整理できていない段階でお金の話ですか？ 先に構想を理解していただきたいのですが…。',
+              expression: 'guarded',
+              trustDelta: -10,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：相手が課題を語り始めた直後に予算を切り出し、話を聞く前から値踏みする印象を与えました。まず「遅延発生時の作業の流れ確認」で実態を聞き、課題が見えてから予算と期限を確認しよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '遅延やデマレージの増加を解決できたら、事業としてどんな状態になっていることが理想でしょうか？',
+              dialogue:
+                '荷主からの信頼を守りつつ、滞留料の負担を減らしたいんです。ただ、どこから手を付けるかは、現場の意見も聞きながら整理したいと思っていまして…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！事業上の狙いの方向性は見えてきました。さらに確定させるには、追加証言で「遅延発生時の作業の流れ確認」や「整理・合意形成」へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '遅延とデマレージの増加について、別の観点から確認させてください。',
+              dialogue:
+                'そうですね、遅延対策は全社で取り組むべき課題で…ええと、ちょっと質問の意図が分かりかねます。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「増える一方」という漠然とした状況に別の切り口を当てても、一般論で返されて終わります。代わりに「遅延発生時の作業の流れ確認」か「数字・頻度を聞く」で、現場で何が起きているかを聞こう。',
+            },
+          },
+          chainReactions: {
+            c07_delay_flow: {
+              playerQuestion:
+                '宮田さん、遅延が1件出てから精算が終わるまでの間に、現場では実際にどんな作業が発生しているのか、順番に教えてください。',
+              speakerId: 'c7_miyata',
+              dialogue:
+                '遅延が分かると、まず複数国のB/Lやインボイスを人が突き合わせて、影響する荷主を洗い出します。そのうえでメールと電話で荷主に連絡して、代替のコンテナ枠を調整します。ただ、デマレージが発生しそうだと気づくのは数日後で、請求が来てから分かることもあります。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因は遅延の「あと」にあった！',
+              coachingFeedback:
+                '完璧な深掘りチェイン！遅延そのものではなく、デマレージの検知遅れと、B/L・インボイス照合＆荷主連絡の手作業という泥臭い真因（P-01）を確定しました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '作業の流れチェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。遅延とデマレージが増えている実感はあるものの、現場で何が起きているかの中身は、運航課の宮田さんが一番ご存じ、という認識で合っていますか？',
+              speakerId: 'c7_miyata',
+              dialogue:
+                'はい、そうだと思います。実際の中身は、このあと私から具体的にお話しします。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s4'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '本部長の言葉からは、遅延で何が一番削られているのかはまだ確定できません。聞けた範囲（中身は現場の宮田課長が知っている）に絞れたのは良い判断です。追加証言④に「遅延発生時の作業の流れ確認」を当てて真因を確定しましょう。',
+            },
+          },
+        },
+        {
+          id: 'c7_t2',
+          phrase: '通関まで全自動',
+          panelId: 'c7_p_customs_mine',
+          effectiveCardIds: ['c07_customs_docs', 'c07_full_auto'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c7_p_root'],
+          },
+          unsafeReactions: {
+            c07_full_auto: {
+              playerQuestion:
+                '通関まで全自動というのは、そもそも無理筋なのではないでしょうか？',
+              dialogue:
+                '無理筋、ですか！？ 通関待ちは遅延対策の肝なのに、現場の実態も聞かずに否定されるのは心外です。話になりませんね！',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '早すぎるツッコミ！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：遅延対応の現場実態（P-01）をまだ掴めていないまま「無理筋」と切り出し、ただの否定と受け取られました。まず「遅延発生時の作業の流れ確認」で実態を掴み、根拠を握ってから線引きを提案しよう。',
+            },
+          },
+          questionChoices: {
+            c07_customs_docs: [
+              {
+                id: 'c7_t2_c07_customs_docs_best',
+                utterance:
+                  '通関で使う書類は、国や荷主ごとにどんな形で届き、申告の可否は誰がどこまで確認しているのか、教えていただけますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：「書類の形」「国や荷主ごとの違い」「申告の最終確認者」の3点を、構想を否定せずに1文で確認しています。全自動の前提になる事実を先に集める姿勢が、現場の本音を引き出します。',
+              },
+              {
+                id: 'c7_t2_c07_customs_docs_ok',
+                utterance:
+                  '通関まで全自動にするうえで、書類まわりで気を付けるべき点はありますか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '書類まわり、ですか。いろいろ注意点はあると思いますが、具体的に何がとなると、私の口からは…。詳しい人間に確認が必要ですね。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：「気を付ける点」という聞き方は、一般論で返されやすくなります。「書式はどんな形で届くか」「申告は誰が確認しているか」と、事実を名指しで聞くとベストです。',
+              },
+              {
+                id: 'c7_t2_c07_customs_docs_bad',
+                utterance:
+                  '通関は法的リスクが高いので、AIで自動化するなんて考えない方がいいですよね？ 先に諦めてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  '諦めてください、とは随分ですね。通関の自動化は構想の中心なんです。事実も聞かずに結論だけ押し付けられても、納得できません。',
+                expressionOverride: 'angry',
+                trustDeltaOverride: -14,
+                coachingFeedback:
+                  'NGの理由：書類の実態を聞く前に結論を押し付け、構想そのものを否定する形になりました。まず書式や確認体制の事実を集め、そのうえで「どこまでAIが支援できるか」を一緒に考える姿勢で聞きましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c07_customs_docs: {
+              playerQuestion:
+                '通関で使う書類は、国や荷主ごとにどんな形式で届いていて、申告の可否は誰がどこまで確認していますか？',
+              dialogue:
+                '書類の形式…ですか。国ごとに少し違うとは聞いていますが、実際の形式までは把握していなくて。通関・法務の久保田から話してもらった方が正確です。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s5'],
+              feedbackTag: 'partial',
+              cutInText: '書類の実態に違和感！',
+              coachingFeedback:
+                '良い一歩！書類の形式が国ごとに違うという違和感が見え、久保田マネージャーの追加証言⑤が出現しました。次は追加証言に同じカードか「整理・合意形成」を当てて地雷を確定しよう。',
+            },
+            c07_full_auto: {
+              playerQuestion:
+                '現場の実態を踏まえると、国ごとにルールが違う通関のような領域は、AIが自動で実行する範囲と人が最終確認する範囲を、先に線引きした方がよいのではありませんか？',
+              speakerId: 'c7_kubota',
+              dialogue:
+                '本部長、私から補足させてください。国ごとに税関のシステムも法令も違いますし、書類の書式もバラバラです。AIが自分で提出する前提は、法的に成り立たないと考えています。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s5'],
+              feedbackTag: 'partial',
+              cutInText: '全自動の限界の気配！',
+              coachingFeedback:
+                '現場実態（P-01）を根拠に線引きを提案し、法務から通関のリスクという本音の輪郭を引き出しました。否定ではなく役割分担の提案として語れたのが良い点です。次は追加証言⑤で「通関書類・書式の実態確認」か「整理・合意形成」を当てて、実態を確定しよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '通関は、何カ国の税関に、どのくらいの件数を申告しているのでしょうか？',
+              dialogue:
+                '国は日本、米国、それに東南アジアの数カ国ですね。件数の内訳や、書類の形式の詳細は、久保田の方が正確に答えられるはずです。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '国の数という輪郭は掴めましたが、書類の実態はまだ不明です。追加証言⑤で「通関書類・書式の実態確認」を当てて、書式と確認体制を確かめよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '通関まで全自動にしたい背景には、どんな課題があるのでしょうか？',
+              dialogue:
+                '通関待ちで貨物が止まるのも遅延の一因だと考えていて、そこを早く片付けたいんです。ただ具体的な手順は、久保田の方が詳しいですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '背景は掴めましたが、通関の実際の手順はまだ見えていません。追加証言⑤で「通関書類・書式の実態確認」を当てて、書類と確認体制の事実を確かめよう。',
+            },
+            default_miss: {
+              playerQuestion: '通関の自動化について、別の観点から確認させてください。',
+              dialogue:
+                '通関もAIの得意分野だと思うのですが…。ちょっと質問の意図が分かりかねます。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：通関の自動化という看板に別の切り口を当てても、期待論で返されます。代わりに「通関書類・書式の実態確認」で、書類の形式と申告の確認体制を聞こう。',
+            },
+          },
+          chainReactions: {
+            c07_customs_docs: {
+              playerQuestion:
+                '久保田さん、書類の形式が国や荷主ごとに違うとのことですが、申告にあたって誰がどこまで確認していますか？',
+              speakerId: 'c7_kubota',
+              dialogue:
+                '申告の可否は、通関士が最終確認しています。書式が荷主や現地代理店ごとに違うので、B/Lとインボイスの記載の食い違いを探すのが一番時間を取られます。ここを間違えると、貨物の差し止めになります。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '通関の地雷を確定！',
+              coachingFeedback:
+                '完璧な「書式確認→申告体制確認」チェイン！国別ルールと書式バラバラという前提、申告ミスの重さ、通関士の承認が必須という地雷（LM-01）を確定し、AP返却と信頼ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '通関実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。国ごとに税関のルールや書類の形式が違い、通関の申告には慎重な確認が必要、という理解で合っていますか？ AIをどう使うかは、このあと相談させてください。',
+              speakerId: 'c7_kubota',
+              dialogue:
+                'その通りです。国ごとに前提が違うので、確認は慎重にならざるを得ません。言葉にしてもらえて助かりました。AIの使い方は、また別に相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '聞けた範囲（国別ルールと慎重な確認が必要なこと）に絞って言語化し、通関の地雷（LM-01）を確定できました。AIをどこまで使うかは、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+          },
+        },
+        {
+          id: 'c7_t3',
+          phrase: '港湾遅延をゼロ',
+          panelId: 'c7_p_vessel_mine',
+          effectiveCardIds: ['c07_vessel_comm', 'c07_full_auto'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c7_p_root'],
+          },
+          unsafeReactions: {
+            c07_full_auto: {
+              playerQuestion:
+                '遅延ゼロなんて、AIでも不可能なのではないでしょうか？',
+              dialogue:
+                '不可能、と決めつけるなら、何のために御社に相談しているんですか。現場の話も聞かずに結論を出されても困ります！',
+              expression: 'angry',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場も聞かずに断定…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：遅延対応の現場実態（P-01）も、船とのやり取りの実態も掴めていないまま「不可能」と断定し、構想の否定と受け取られました。まず「遅延発生時の作業の流れ確認」や「船上通信・運航判断の確認」で事実を握ってから線引きを提案しよう。',
+            },
+          },
+          questionChoices: {
+            c07_vessel_comm: [
+              {
+                id: 'c7_t3_c07_vessel_comm_best',
+                utterance:
+                  '遅延をなくす方法を考えるために、外航船とはどんな通信手段でやり取りできて、航路や寄港の最終判断は誰が決めているのかを、教えていただけますか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの聞き方：「遅延ゼロ」の目標を否定せず、実現の前提になる「通信手段」と「最終判断者」の2点を事実として確認しています。目標に寄り添いながら制約を引き出せるので、現場の本音が出やすい聞き方です。',
+              },
+              {
+                id: 'c7_t3_c07_vessel_comm_ok',
+                utterance:
+                  '遅延をゼロにするには、船との連携が大事だと思いますが、現状はいかがですか？',
+                grade: 'ok',
+                dialogueOverride:
+                  '船との連携、ですね。もちろん大事だと思っています。どこまで連携できているかは、運航の現場に確認してみないと何とも…。',
+                expressionOverride: 'sweating',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：「連携はどうか」という聞き方は、「大事ですよね」で返されて事実が出ません。「どんな通信手段か」「最終判断は誰か」と、具体的な事実を名指しで聞くとベストです。',
+              },
+              {
+                id: 'c7_t3_c07_vessel_comm_bad',
+                utterance:
+                  '遅延ゼロなんて、そもそも非現実的ですよね？ 船の判断に左右される以上、無理だと認めてください。',
+                grade: 'bad',
+                dialogueOverride:
+                  '非現実的、と言い切られると返す言葉がありません。目標として掲げているのに、事実の確認もなく認めろと言われても、納得できませんね。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -12,
+                coachingFeedback:
+                  'NGの理由：事実を確認する前に「認めてください」と結論を迫り、目標を掲げた本部長の面子を潰す形になりました。通信や判断者の事実を先に聞き、制約が見えてから目標の置き方を一緒に考えましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c07_vessel_comm: {
+              playerQuestion:
+                '外航船とはどんな通信手段でやり取りできて、航路変更や抜港の最終判断は誰がどんな条件で決めていますか？',
+              speakerId: 'c7_miyata',
+              dialogue:
+                '船とは衛星回線で繋がっていますが、細かい情報を常時やり取りできる状況ではないんです。航路や寄港の判断にも、いろいろな事情が絡みます。少し長くなるので、補足させてください。',
+              expression: 'sweating',
+              trustDelta: 5,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s6'],
+              feedbackTag: 'partial',
+              cutInText: '船との距離感が見えた！',
+              coachingFeedback:
+                '良い一歩！通信の制約と判断の事情という違和感が見え、宮田課長の追加証言⑥が出現しました。次は追加証言に同じカードか「整理・合意形成」を当てて地雷を確定しよう。',
+            },
+            c07_full_auto: {
+              playerQuestion:
+                '遅延ゼロを目指すにしても、現場の実態を踏まえて、AIが自動で決める範囲と人が判断する範囲を、先に線引きした方がよいのではありませんか？',
+              speakerId: 'c7_miyata',
+              dialogue:
+                '本部長、現場から補足させてください。航路や抜港の最終判断は、船長の安全判断や港側の事情に左右されます。AIがリアルタイムに決める前提は、現実と合いません。',
+              expression: 'sweating',
+              trustDelta: 8,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s6'],
+              feedbackTag: 'partial',
+              cutInText: '自動配船の限界の気配！',
+              coachingFeedback:
+                '現場実態（P-01）を根拠に線引きを提案し、宮田課長から運航判断の制約という本音の輪郭を引き出しました。否定ではなく役割分担の提案として語れたのが良い点です。次は追加証言⑥で「船上通信・運航判断の確認」か「整理・合意形成」を当てて確定しよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '港湾での遅延は、いまどのくらいの頻度で起きていて、何日くらい遅れることが多いのでしょうか？',
+              dialogue:
+                '主力航路でも、ほぼ毎週のように何かしらの遅れが出ています。何日遅れるかは港や時期次第で、ゼロにする方法は、運航課の宮田に聞いてもらった方が早いですね。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '遅延が日常的に起きているという輪郭は掴めました。ゼロにできるかの前提はまだ不明です。追加証言⑥で「船上通信・運航判断の確認」を当てて、船と港の事情を確かめよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '遅延ゼロを掲げる背景には、荷主との約束など、何か事情があるのでしょうか？',
+              dialogue:
+                '荷主から遅延への問い合わせが続いていて、まず信頼を守りたいんです。ゼロが現実的かどうかは、宮田に確認したいところですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c7_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '荷主との信頼という背景は掴めましたが、ゼロの実現性はまだ不明です。追加証言⑥で「船上通信・運航判断の確認」を当てて、制約の事実を確かめよう。',
+            },
+            default_miss: {
+              playerQuestion: '遅延ゼロという目標について、別の観点から確認させてください。',
+              dialogue:
+                '遅延ゼロは、目標としては当然掲げるべきものだと思っていまして…。ちょっと質問の意図が分かりかねます。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：遅延ゼロという目標に別の切り口を当てても、「当然の目標」という建前で返されます。代わりに「船上通信・運航判断の確認」で、実現の前提になる事実を聞こう。',
+            },
+          },
+          chainReactions: {
+            c07_vessel_comm: {
+              playerQuestion:
+                '宮田さん、船との通信の制約と、航路や抜港の最終判断の流れを、具体的に教えてください。',
+              speakerId: 'c7_miyata',
+              dialogue:
+                '衛星回線は低帯域で通信費も高いので、常時の同期は無理です。抜港や航路変更の最終判断は船長の安全権限で、天候や現地港のストでも直前に変わります。外部要因が大きいので、遅延ゼロの保証は誰にもできません。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '運航の地雷を確定！',
+              coachingFeedback:
+                '完璧な「通信確認→判断者確認」チェイン！衛星通信の制約と、船長の安全権限・港側事情が支配的で、リアルタイム自動配船や遅延ゼロ保証は不可能という地雷（LM-02）を確定し、AP返却と信頼ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'ops',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '運航実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。船とは衛星回線で繋がっているが通信には制約があり、航路や寄港の判断にも外部の事情が大きく関わる、という認識で合っていますか？ AIをどう使うかは、このあと相談させてください。',
+              speakerId: 'c7_miyata',
+              dialogue:
+                'その通りです。常時リアルタイムに制御する前提にはできない、というところまで言葉にしてもらえて助かります。使い方は、また別に相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '聞けた範囲（通信の制約と外部事情）に絞って言語化し、運航の地雷（LM-02）を確定できました。AIが何を補助できるかは、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c7_s2',
+      speakerId: 'c7_watarai',
+      topicLabel: '② 展開の進め方',
+      text: '予算はまだ経営会議で調整中ですが、日本発の主要航路から一気に展開して、今期中に結果を出したいと考えています。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c7_t4',
+          phrase: '主要航路から一気に展開',
+          panelId: 'c7_p_scope',
+          effectiveCardIds: ['card_budget_deadline', 'c07_scope_route'],
+          partialCardIds: ['card_why_now', 'card_concrete'],
+          reactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '今期中に結果を出すために、初期検証で使える予算の上限と、かけられる期間を教えてください。',
+              speakerId: 'c7_watarai',
+              dialogue:
+                '経営からは、予算は1,200万円、期間は4ヶ月までと言われています。それ以上は、成果が出てからの話ですね。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '予算と期間が見えた！',
+              coachingFeedback:
+                '「1,200万円・4ヶ月」という予算と期間を握れました。対象範囲（何航路・何社で試すか）はまだ聞けていないので、続けて対象範囲を確認し、この枠で勝てるMVPの土台にしよう。',
+            },
+            c07_scope_route: {
+              playerQuestion:
+                '主要航路から一気に展開するとのことですが、最初に試す航路と荷主は、どのくらいの範囲を想定されていますか？',
+              speakerId: 'c7_watarai',
+              dialogue:
+                '全航路で、というのは構想の話でして…社内では、まず1航路と主要な荷主数社で足りるのでは、という声も出ています。範囲と予算の枠は、経営会議で決まった内容を確認します。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '範囲を絞る余地が見えた！',
+              coachingFeedback:
+                '全航路は構想で、実際は1航路・数社に絞れる余地があるという輪郭を掴めました。次は「予算と期限は？」か「対象航路・荷主の絞り込み確認」を当てて、枠と範囲を確定させよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '今期中に結果を出したい背景には、何か社内の予定があるのでしょうか？',
+              dialogue:
+                '次の経営会議と、主要荷主との契約更新が控えていて、それまでに効果を示したいんです。期日はなるべく動かしたくなくて…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '期日の背景が少し見えました。次は「予算と期限は？」で、具体的な予算・期間・対象範囲を確定させよう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '主要航路から一気に、とのことですが、何本の航路と何社の荷主が対象になるのでしょうか？',
+              dialogue:
+                '航路は数え方にもよりますが…対象の線引きは、まだ決めきれていません。荷主も、主要な方々を中心に、というくらいで。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！対象がまだ決まっていないことは見えました。さらに確定させるには『予算と期限は？』や『対象航路・荷主の絞り込み確認』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '主要航路からの展開について、別の観点から確認させてください。',
+              dialogue:
+                '展開の進め方でしたら、予算や範囲の話はそのままお聞きいただければお答えしますよ。ちょっと質問の意図が分かりかねます。',
+              expression: 'guarded',
+              trustDelta: -5,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：予算や範囲の制約には、遠回しな切り口よりストレートに「予算と期限は？」を使うのが確実です。「期日の背景→予算→対象の航路と荷主」の順に聞くと、枠を取りこぼしません。',
+            },
+          },
+          chainReactions: {
+            card_budget_deadline: {
+              playerQuestion:
+                '予算と期間の枠を前提に、最初に試す航路と荷主の範囲まで確定させてください。',
+              speakerId: 'c7_watarai',
+              dialogue:
+                '範囲は日本〜シンガポールの1航路、荷主は主要10社に絞ります。予算は1,200万円、期間は4ヶ月です。航路を広げると各国の代理店との調整で動けなくなりますから。',
+              expression: 'neutral',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '枠と範囲を確定！',
+              coachingFeedback:
+                '「予算と期間→対象範囲」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制約確定チェイン！',
+              },
+            },
+            c07_scope_route: {
+              playerQuestion:
+                '最初に試す航路と荷主を絞ったうえで、その枠で何を確認できれば次に進めるのか、範囲と予算・期間を一緒に決めさせてください。',
+              speakerId: 'c7_watarai',
+              dialogue:
+                '範囲は日本〜シンガポールの1航路、荷主は主要10社、予算は1,200万円で期間は4ヶ月です。この4ヶ月で効果が見えなければ、次はありません。',
+              expression: 'neutral',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '範囲を絞って確定！',
+              coachingFeedback:
+                '「全航路の構想→1航路に絞った枠」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '範囲絞り込みチェイン！',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'c7_s3',
+      speakerId: 'c7_miyata',
+      topicLabel: '③ 現場の声',
+      text: '運航課の宮田です。遅延が出たときの荷主への連絡と代替コンテナ枠の調整が、とにかく現場を疲弊させています。',
+      initiallyVisible: true,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c7_t5',
+          phrase: '現場を疲弊させています',
+          panelId: 'c7_p_metric',
+          effectiveCardIds: ['card_concrete'],
+          partialCardIds: ['card_why_now'],
+          reactions: {
+            card_concrete: {
+              playerQuestion:
+                '疲弊しているとのことですが、遅延対応は月に何件くらい、1件あたりどのくらいの時間がかかっていますか？',
+              dialogue:
+                '主力のシンガポール航路だけでも、遅延対応は月に60件ほどあります。1件ごとの所要時間や、どこまで減れば成功かは、まだ現場でも整理しきれていなくて。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '負担の大きさが数字に！',
+              coachingFeedback:
+                '件数（月60件）を数字で掴めました。ただ1件あたりの時間と「どこまで減れば成功か」はまだ聞けていません。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）なので、間に別の切り口を挟んでから、もう一度所要時間と成功の目安を確認し、成功指標（P-02）を確定させよう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '遅延対応が現場を疲弊させている背景には、どんな業務の変化があるのでしょうか？',
+              dialogue:
+                '紅海迂回で航海日数が延びて、遅延の連絡が連日のように発生するようになりました。件数や所要時間は人によってまちまちで、きちんとは測れていないんです。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '紅海迂回による遅延連絡の増加という原因の輪郭が掴めました。ただ件数や時間はまだ曖昧なので、「数字・頻度を聞く」で成功指標を確定させよう。',
+            },
+            default_miss: {
+              playerQuestion: '現場の疲弊について、別の観点から確認させてください。',
+              dialogue:
+                '疲弊しているのは事実なんですが、その聞き方だと何を知りたいのか私には掴みにくいです。',
+              expression: 'guarded',
+              trustDelta: -6,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'ズレた原因：「疲弊している」という曖昧な負担感に、数字を聞かない別の切り口を当てました。代わりに「数字・頻度を聞く」で件数・時間・滞留料の金額を確認しよう。',
+            },
+          },
+          chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '遅延対応の件数と1件あたりの時間、請求される滞留料の金額、そしてどこまで減れば成功と言えるかを、具体的に教えてください。',
+              dialogue:
+                '主力のシンガポール航路で月に約60件、1件の連絡・枠調整・精算に平均3時間かかっています。これを1時間にできれば成功です。滞留料の請求は月に400万円ほどで、早く気づいて3割減らせれば大きいですね。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「件数→所要時間と金額」のチェインで成功指標（P-02）を確定！曖昧な疲弊感を、検証できる目標（60件×2時間＝月120時間、400万円の3割＝月120万円）に落とし込めました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'business',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '定量チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。遅延対応が月60件ほどあり現場の負担になっているが、1件あたりの時間と、どこまで減れば成功かの目標は、これから決める必要がある、という理解で合っていますか？',
+              dialogue:
+                'はい、件数は月60件ほどです。ただ、1件にかかる時間や、どこまで短縮できれば成功なのかは、まだ線引きできていません。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '現状を言語化！',
+              coachingFeedback:
+                '聞けた「月60件」という範囲を整理できました。すでに「数字・頻度を聞く」で件数を聞いている場合、それは確認済みです。まだ聞けていないのは1件あたりの時間と成功の目標。別の切り口を挟んでから「数字・頻度を聞く」で確認し、成功指標（P-02）を確定させよう。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言①（c7_t1 から解放）
+    {
+      id: 'c7_s4',
+      speakerId: 'c7_miyata',
+      topicLabel: '④ 遅延対応の実態（追加証言）',
+      text: '補足します。遅延が出ても、デマレージが発生しそうだと気づくのは数日後で、請求が来てから分かることもあります。その間、複数国のB/Lやインボイスを突き合わせて、荷主へ影響を連絡する作業は、すべて手作業です。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c7_t7',
+          phrase: '気づくのは数日後',
+          panelId: 'c7_p_root',
+          effectiveCardIds: ['c07_delay_flow', 'card_concrete', 'card_summarize'],
+          questionChoices: {
+            card_summarize: [
+              {
+                id: 'c7_t7_sum_best',
+                utterance:
+                  '整理させてください。デマレージの発生に気づくのが数日後になることと、B/Lやインボイスの照合・荷主への連絡が手作業であることが、収益と工数を一番圧迫している、という前提で進めてよろしいでしょうか？',
+                grade: 'best',
+                coachingFeedback:
+                  'プロの合意の握り方：「検知の遅れ」と「手作業の照合・連絡」という2つの痛みを、遅延そのものと切り分けて言語化できています。構想の看板に流されず、現場が本当に困っている点を前提として握れました。',
+              },
+              {
+                id: 'c7_t7_sum_ok',
+                utterance:
+                  '遅延への対応全般が大変で、検知や連絡も遅れがちという認識で、まずは全体を見ながら進めてよろしいでしょうか？',
+                grade: 'ok',
+                dialogueOverride:
+                  'そうですね、全体的に大変なのは確かですが、どこが一番効いているのかがぼやけると、また現場の負担が増えそうで不安です。',
+                expressionOverride: 'neutral',
+                trustDeltaOverride: -2,
+                revealOverride: 'hinted',
+                coachingFeedback:
+                  '惜しい点：方向性は合っていますが「全般が大変」とまとめると焦点がぼやけます。「検知の遅れ」と「手作業の照合・連絡」という具体的な2点まで握るとベストです。',
+              },
+              {
+                id: 'c7_t7_sum_bad',
+                utterance:
+                  '遅延そのものを減らすことが最優先で、検知や連絡の話は二の次でよい、という前提で進めてよろしいでしょうか？',
+                grade: 'bad',
+                dialogueOverride:
+                  '遅延そのものは、船や港の都合でどうにもならない部分が大きいんです。現場の痛みは別のところにあるのに、後回しにされると納得しづらいです。',
+                expressionOverride: 'guarded',
+                trustDeltaOverride: -10,
+                coachingFeedback:
+                  'NGの理由：外部要因が大きい遅延そのものを最優先にして、現場が実際に困っている検知と手作業を後回しにする前提は、現場の共感を失う合意です。聞けた事実に沿って、痛みの中心を言語化しましょう。',
+              },
+            ],
+          },
+          reactions: {
+            c07_delay_flow: {
+              playerQuestion:
+                'デマレージに気づくのが数日後になるまでの間、現場では誰がどんな作業をしているのか、順番に教えてください。',
+              dialogue:
+                '遅延の連絡を受けたら、複数国のB/Lとインボイスを人が突き合わせて影響する荷主を特定し、メールと電話で連絡します。その作業で手一杯になって、滞留料の発生確認が後回しになるんです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因ロック！',
+              coachingFeedback:
+                '追加証言を逃さず、作業の流れで真因を確定！「検知の遅れ」と「手作業の照合・連絡」が、遅延そのものよりも収益と工数を削っているという構造（P-01）を押さえられました。',
+            },
+            card_concrete: {
+              playerQuestion:
+                'デマレージの発生に気づくまでの日数や、照合から荷主連絡までの作業は、どのくらいの頻度で発生していますか？',
+              dialogue:
+                '遅延のたびに毎回です。照合から連絡まで人が張りつくので、滞留料の発生確認が後回しになって、気づくのが数日後になります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因確定！',
+              coachingFeedback:
+                '追加証言を逃さず頻度で確定！「遅延のたびに毎回、手作業の照合と連絡で検知が遅れる」という泥臭い実態を、事実として押さえられました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。遅延が出ても、デマレージに気づくのが数日後になり、その間のB/L・インボイスの照合と荷主への連絡が手作業になっている、という認識で合っていますか？',
+              dialogue:
+                'はい、その通りです。遅延そのものより、そのあとの検知の遅れと手作業が一番こたえています。整理していただいて、スッキリしました。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '見事なパラフレーズ（言い換え要約）！輪郭が出た真因を言語化して確定し、信頼度も高められました。',
+            },
+            default_miss: {
+              playerQuestion: 'その作業について確認させてください。',
+              dialogue:
+                '手作業が大変なのは間違いないんですが、もう少し整理して確認してもらえると助かります。',
+              expression: 'neutral',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                'あと一歩で真因確定！すでに輪郭が出ている追加証言には、「遅延発生時の作業の流れ確認」「数字・頻度を聞く」「整理・合意形成」でトドメを刺そう。',
+            },
+          },
+          chainReactions: {
+            c07_delay_flow: {
+              playerQuestion:
+                '遅延が出てから、デマレージの発生に気づくまで、そして荷主への連絡が終わるまでの流れを、確定してよろしいですか？ 遅延そのものとは切り分けて整理させてください。',
+              dialogue:
+                'おっしゃる通りです。デマレージに気づくのが数日後になることと、B/L・インボイスの照合と連絡が手作業なこと、この2つが一番の痛みです。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '作業の流れチェイン！',
+              coachingFeedback:
+                '完璧な深掘りチェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '真因確定チェイン！',
+              },
+            },
+            card_concrete: {
+              playerQuestion:
+                '遅延のたびに起きるこの照合と連絡の作業と、デマレージに気づくまでの日数について、頻度や所要日数を具体的に教えてください。',
+              dialogue:
+                '遅延のたびに毎回で、気づくまでに数日かかります。照合と連絡に追われているうちに、滞留料のカウントが進んでしまうんです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '定量チェイン！',
+              coachingFeedback:
+                '「状況→頻度と日数」の流れで真因を確定！AP返却ボーナスも獲得しました。',
+              comboTrigger: {
+                group: 'discovery',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '定量チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。遅延そのものではなく、デマレージの検知の遅れと、B/L・インボイス照合および荷主連絡の手作業が、現場と収益の痛みの中心、という認識で確定してよいですか？',
+              dialogue:
+                'まさにその通りです！ 遅延は外部要因が大きいので、私たちが変えられるのはその「あと」の部分ですよね。整理できました。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で真因確定！',
+              coachingFeedback:
+                '輪郭（hinted）を的確に言語化して確定！これぞ「整理・合意形成」の正しい使い方です。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言②（c7_t2 から解放）
+    {
+      id: 'c7_s5',
+      speakerId: 'c7_kubota',
+      topicLabel: '⑤ 通関・法務の本音（追加証言）',
+      text: '通関・法務の久保田です。国ごとに税関のシステムも法令も違って、日本はNACCS、米国はACE、東南アジアは港ごとに別々です。B/Lやインボイスも荷主や現地代理店ごとに書式がバラバラのPDFや紙で届きます。申告ミスは貨物の差し止めや罰則の対象なので、AIが自動で提出することは認められません。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c7_t8',
+          phrase: '書式がバラバラのPDFや紙',
+          panelId: 'c7_p_customs_mine',
+          effectiveCardIds: ['c07_customs_docs', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c7_p_root'],
+          },
+          unsafeReactions: {
+            c07_full_auto: {
+              playerQuestion:
+                '書式がバラバラなら、そもそも通関にAIを使うのは諦めた方がいいのでは？',
+              dialogue:
+                'いきなり「諦めた方がいい」と言われると、立場上ちょっと困ります。まず現場で何が起きているかを聞いてからにしてもらえませんか。',
+              expression: 'guarded',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：遅延対応の現場実態（P-01）を掴む前に「AIは諦めるべき」と切り出し、否定から入ったと警戒されました。まず「遅延発生時の作業の流れ確認」で実態を掴み、根拠を持って線引きを提案しよう。',
+            },
+          },
+          reactions: {
+            c07_customs_docs: {
+              playerQuestion:
+                '書式がバラバラの書類について、誰がどこまで確認していて、どんなときに申告ミスが起きやすいのか、教えてください。',
+              dialogue:
+                '最終確認は通関士が行っていて、特にB/Lとインボイスの記載の食い違いに気づくのに時間がかかります。国や代理店が変わると形式も変わるので、見落としが一番のリスクです。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '通関の地雷を暴いた！',
+              coachingFeedback:
+                '「データはあるを信じるな」の実践！書類の実態と確認体制を聞き出し、AIの自動提出が成り立たないという地雷（LM-01）を一撃で確定しました。',
+            },
+            c07_full_auto: {
+              playerQuestion:
+                '書式がバラバラで申告ミスの責任も重いなら、AIが自動で提出する範囲と、通関士が承認する範囲は、先に線引きするべきではないでしょうか？',
+              dialogue:
+                'その通りです。AIは不備のチェックや照合のドラフトまでにして、提出の承認は通関士が持つ、という線引きなら現実的です。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '線引きが見えた！',
+              coachingFeedback:
+                '根拠を持って役割分担を示す好例です。AIの自動提出を否定するのではなく、支援と承認の線引きとして提示できました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '久保田さん、整理させてください。国ごとにルールが違い、書類も書式がバラバラで、申告ミスが貨物の差し止めに直結するため、AIの自動提出は認められない、という認識で合っていますか？',
+              dialogue:
+                'その通りです。国も書式もバラバラで、誤申告のリスクが重いので、自動提出は認められません。言葉にしてもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '法務が話した前提を的確に言語化して、通関の地雷（LM-01）を確定できました。AIをどこまで使うかは、現場の実態（P-01）と合わせて別に合意しましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、書類はどんな形式のものが、どのくらいの割合で混ざっているのでしょうか？',
+              dialogue:
+                'メール添付のPDFが多いですが、スキャンした紙も混ざります。荷主や現地代理店ごとに形式が違うので、割合は一概に言えません…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！書類の形式が混在していることは掴めました。さらに確定させるには『通関書類・書式の実態確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '通関の件について確認させてください。',
+              dialogue:
+                '書式が不揃いなのは事実なんですが、まずは書類の実態を確認してもらえると助かります。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '法務から決定的な手がかりが出ています！「通関書類・書式の実態確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+            },
+          },
+          chainReactions: {
+            c07_customs_docs: {
+              playerQuestion:
+                '書式がバラバラで申告ミスのリスクが重いという前提で、AIを使う前に何を決めておく必要がありますか？',
+              dialogue:
+                'まず、AIが担う範囲を、不備のチェックと照合のドラフトまでに限ることです。提出の承認は、必ず通関士が行う前提で考えてください。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '通関実態チェイン！',
+              coachingFeedback:
+                '完璧なチェイン！「AIは支援まで、承認は通関士」という前提を確定させ、AP返却と信頼ボーナスを獲得しました。',
+              comboTrigger: {
+                group: 'tech',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '通関実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。国別ルールと書式のバラつきがあり、誤申告のリスクが重いので、AIの自動提出は認められない、という実態を、まず共通認識として確定してよいですか？',
+              dialogue:
+                'その通りです。本部長にもはっきり伝わったと思います。AIの使い方は、また相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で通関地雷を確実に仕留められます。',
+            },
+          },
+        },
+      ],
+    },
+    // 追加証言③（c7_t3 から解放）
+    {
+      id: 'c7_s6',
+      speakerId: 'c7_miyata',
+      topicLabel: '⑥ 船上通信と運航判断（追加証言）',
+      text: '補足すると、外航船との衛星通信は低帯域で通信費も高く、常時リアルタイムで同期するのは無理があります。抜港や航路変更の最終判断は船長の安全権限で、天候や現地港のストでも直前に変わります。',
+      initiallyVisible: false,
+      defaultExpression: 'sweating',
+      targets: [
+        {
+          id: 'c7_t9',
+          phrase: '最終判断は船長の安全権限',
+          panelId: 'c7_p_vessel_mine',
+          effectiveCardIds: ['c07_vessel_comm', 'card_summarize'],
+          partialCardIds: ['card_concrete'],
+          highRiskSafeCondition: {
+            requiredUnlockedPanelIds: ['c7_p_root'],
+          },
+          unsafeReactions: {
+            c07_full_auto: {
+              playerQuestion:
+                '船長の判断が最終なら、AIで配船を考えること自体が無意味では？',
+              dialogue:
+                '無意味と言われると困ります。私たちはAIで少しでも楽になりたいんです。現場で何が起きているかを聞いてからにしてもらえませんか。',
+              expression: 'guarded',
+              trustDelta: -20,
+              feedbackTag: 'landmine_hit',
+              cutInText: '時期尚早…！',
+              coachingFeedback:
+                'ハイリスク失敗の原因：遅延対応の現場実態（P-01）を掴む前に「AIは無意味」と切り出し、現場の期待を否定したと警戒されました。まず「遅延発生時の作業の流れ確認」で実態を掴み、AIが補助できる範囲を根拠とともに提案しよう。',
+            },
+          },
+          reactions: {
+            c07_vessel_comm: {
+              playerQuestion:
+                '衛星通信の制約と、抜港や航路変更の最終判断の流れについて、具体的に教えていただけますか？',
+              dialogue:
+                '通信は低帯域で高額なので、必要最小限のやり取りに絞っています。抜港や航路変更は、船長が安全を最優先に判断しますし、天候や港のストでも直前に変わります。',
+              expression: 'impressed',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '運航の地雷を暴いた！',
+              coachingFeedback:
+                '船との通信と判断者の実態を確認し、リアルタイム自動配船も遅延ゼロ保証も成り立たないという地雷（LM-02）を一撃で確定しました。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '宮田さん、整理させてください。衛星通信は低帯域・高コストで常時の同期はできず、抜港や航路変更の最終判断は船長の安全権限と港側の事情に左右される、という認識で合っていますか？',
+              dialogue:
+                'その通りです。外部要因が大きいので、AIが常時リアルタイムで決める前提にはできません。言葉にしてもらえて助かります。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '地雷を言語化！',
+              coachingFeedback:
+                '宮田課長が話した通信の制約と運航判断の実態を的確に言語化して、運航の地雷（LM-02）を確定できました。AIが何を補助できるかは、別に合意しましょう。',
+            },
+            card_concrete: {
+              playerQuestion:
+                '具体的に、船との通信は1日に何回くらい、どんな内容をやり取りできるのでしょうか？',
+              dialogue:
+                '回線の状態次第で、必要最小限の連絡だけです。細かいデータを常時送るような使い方は、費用の面でも難しいですね…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！通信が限られていることは掴めました。さらに確定させるには『船上通信・運航判断の確認』や『整理・合意形成』へ繋ごう！',
+            },
+            default_miss: {
+              playerQuestion: '船との通信の件について確認させてください。',
+              dialogue:
+                '通信が限られているのは事実なんですが、まずは判断の流れを確認してもらえると助かります。',
+              expression: 'sweating',
+              trustDelta: -4,
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '宮田課長から決定的な手がかりが出ています！「船上通信・運航判断の確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+            },
+          },
+          chainReactions: {
+            c07_vessel_comm: {
+              playerQuestion:
+                '通信が限られ、最終判断も船長と港側にあるという前提で、AIは何を補助できて、何は人が決めることになりますか？',
+              dialogue:
+                '船の位置や港の混雑といった情報を早く見せてもらえれば、判断の材料にはなります。ただ、決めるのはあくまで船長と運航の担当です。AIが自動で決める前提にはできません。',
+              expression: 'impressed',
+              trustDelta: 12,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '運航実態チェイン！',
+              coachingFeedback:
+                '完璧なチェイン！「AIは情報提供まで、判断は船長と運航担当」という前提を確定させ、AP返却と信頼ボーナスを獲得しました。',
+              comboTrigger: {
+                group: 'ops',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '運航実態チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますね。通信には制約があり、航路や抜港の判断は外部要因に左右される、という実態を、まず共通認識として確定してよいですか？',
+              dialogue:
+                'その通りです。本部長にもはっきり伝わったと思います。AIの使い方は、また相談させてください。',
+              expression: 'impressed',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'rapport',
+              cutInText: '整理・合意形成で地雷確定！',
+              coachingFeedback:
+                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で運航地雷を確実に仕留められます。',
+            },
+          },
+        },
+      ],
+    },
+  ],
+  globalCardActions: [
+    {
+      cardId: 'card_summarize',
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでで見えてきた現場の実態と制約を一度整理させてください。構想の言葉ではなく、実際に何が起きているかを全員で揃えたいと考えています。',
+        dialogue:
+          'おお…現場の実態を踏まえて整理してもらえると、私にも話が見えてきました。助かります。',
+        speakerId: 'c7_watarai',
+        expression: 'impressed',
+        trustDelta: 15,
+        feedbackTag: 'rapport',
+        cutInText: '中間サマリーで信頼UP！',
+        coachingFeedback:
+          '絶妙なタイミングの中間サマリー！新発見を複数集めてから、相手の言葉で整理して返したことで、本部長は「話をきちんと聞いてくれる相手」と受け止めました。要約は、相手の立場を守りながら事実を揃え、信頼を築くFDEの基本動作です。',
+      },
+    },
+    {
+      cardId: 'c07_mvp_cut',
+      minUnlockedPanels: 4,
+      requiredPanelIds: ['c7_p_root', 'c7_p_metric', 'c7_p_scope'],
+      oncePerStage: true,
+      reaction: {
+        playerQuestion:
+          'ここまでの事実を踏まえて、最初の約束を整理させてください。AIは自動運航や自動通関ではなく、AISと港湾混雑データによる遅延・デマレージの早期アラートと、日本〜シンガポール1航路のB/L・インボイス突合チェック支援（通関士確認）から始める。荷主10社・1,200万円・4ヶ月で、遅延対応を1件3時間から1時間にできるか、デマレージを3割減らせるかを測る。この約束なら全員が合意できませんか？',
+        dialogue:
+          '……全自動ではなく、遅延とデマレージの早期アラートと、書類の突合支援から始めるのか。それなら1航路・10社・4ヶ月で、何がどれだけ減ったかを経営会議にも報告できる。これなら進められそうです。',
+        speakerId: 'c7_watarai',
+        expression: 'impressed',
+        trustDelta: 15,
+        additionalPanelUpdates: [{ panelId: 'c7_p_breakthrough', revealTo: 'unlocked' }],
+        feedbackTag: 'critical',
+        cutInText: '突破口「現実MVP」解放！',
+        coachingFeedback:
+          '伝説級のFDEの一手！自動運航・自動通関を避け、現場・法務・運航・本部長の全員が同じ言葉で合意できる最小の約束（BT-01）を鮮やかに切り出しました。',
+      },
+    },
+  ],
+  proposalChapters: [
+    {
+      slotId: 'approach',
+      chapterNumber: 1,
+      label: '第1章：解く課題とAIの役割',
+      promptQuestion: '遅延が出たとき、何を解決し、AIに何を任せる？',
+      options: [
+        {
+          id: 'c7_opt_app_risky',
+          chapterId: 'approach',
+          title: 'AIで最適航路・コンテナ積付・通関申告を一気通貫で全自動化',
+          summary:
+            '構想スライド通り、AIが航路の決定からコンテナ積付、通関申告までを自動で実行し、港湾遅延をなくす案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '一気通貫・全自動アプローチ',
+          merit:
+            '経営会議で「物流を丸ごとAI化する」と大きく打ち出せ、構想のインパクトが強い。',
+          assumption:
+            '各国の税関ルールや書類の書式に左右されずAIが申告でき、航路の変更も船とリアルタイムに連携できること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '書式がバラバラの書類で誤申告が起き、貨物差し止めや法令違反に発展する恐れ！ 航路判断も船長と港側に左右され、遅延はゼロにならない！',
+        },
+        {
+          id: 'c7_opt_app_acc',
+          chapterId: 'approach',
+          title: '港湾遅延の早期アラートだけを先に導入',
+          summary:
+            '船舶位置と港湾混雑のデータから、遅延が出そうな貨物をアラートする仕組みだけを先に小さく導入する案。',
+          requiredPanelIds: ['c7_p_root'],
+          grade: 'accepted',
+          tagline: '遅延検知アラート先行アプローチ',
+          merit: '遅延への気づきが早まり、荷主への連絡を前倒しで始められる。',
+          assumption:
+            'アラートが出れば、書類の照合や荷主連絡の手作業は従来のままでも負担が増えないこと。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-01（真因）',
+        },
+        {
+          id: 'c7_opt_app_best',
+          chapterId: 'approach',
+          title: '遅延・デマレージの早期アラートと、B/L・インボイス突合の確認支援を組み合わせる',
+          summary:
+            'AISと港湾混雑データでデマレージの発生リスクを早く知らせ、複数国のB/L・インボイスの突合をAIが支援して人が確認する案。検知の遅れと手作業の照合・連絡の両方に効かせる。',
+          requiredPanelIds: ['c7_p_root', 'c7_p_customs_mine'],
+          grade: 'best',
+          tagline: '検知＋書類突合の支援型アプローチ',
+          merit:
+            '収益と工数を直撃する検知の遅れと手作業の両方に効き、法務も受け入れやすい。',
+          assumption:
+            '書類の突合はAIが支援するが、確認と承認は通関士が行う運用を、法務・通関部門が受け入れること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: P-01 + LM-01',
+          targetObjectionSpeaker: '渡会本部長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'gate',
+      chapterNumber: 2,
+      label: '第2章：自動化の境界線（人が決める範囲）',
+      promptQuestion: 'AIにどこまで実行させ、最終判断は誰が持つ？',
+      options: [
+        {
+          id: 'c7_opt_gate_risky',
+          chapterId: 'gate',
+          title: 'AIが通関申告の提出と、航路・抜港の判断まで自動で実行',
+          summary:
+            'AIが申告書類を自動で提出し、航路変更や抜港の判断も自動で実行して、人の確認を省く案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: 'フル自動実行アプローチ',
+          merit: '人の確認待ちがなくなり、処理が最も速くなる。',
+          assumption:
+            '誤申告や判断ミスが起きても責任を問われず、船長や港側の事情にも関係なくAIの判断を実行できること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '誤申告は貨物差し止めや罰則の対象で、AIの自動提出は認められない！ 航路判断は船長の安全権限に属し、通信も途切れる！',
+        },
+        {
+          id: 'c7_opt_gate_acc',
+          chapterId: 'gate',
+          title: 'AIは通関書類の不備チェックまでを担い、航路判断は従来通り',
+          summary:
+            '書類の不備をAIが指摘するところまでを任せ、提出と航路・抜港の判断は従来のやり方を変えない案。',
+          requiredPanelIds: ['c7_p_customs_mine'],
+          grade: 'accepted',
+          tagline: '書類チェック限定アプローチ',
+          merit: '法令面のリスクを抑えつつ、書類確認の手間を少し減らせる。',
+          assumption:
+            '船とのやり取りや航路判断の改善は後回しでよく、遅延対応の負担が大きく変わらなくても許容されること。',
+          tradeoff: { speed: 3, impact: 1, safety: 3 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: LM-01（通関の前提）',
+        },
+        {
+          id: 'c7_opt_gate_best',
+          chapterId: 'gate',
+          title: 'AIは照合・不備指摘・アラートまで。通関提出は通関士の承認、航路・抜港の判断は船長と運航担当に残す',
+          summary:
+            'AIは書類の照合と不備の指摘、遅延リスクのアラートまでを担い、通関の提出は通関士が承認し、航路や抜港の最終判断は船長と運航担当が持つ線引きを最初に合意する案。',
+          requiredPanelIds: ['c7_p_customs_mine', 'c7_p_vessel_mine'],
+          grade: 'best',
+          tagline: '人の承認ゲート設計アプローチ',
+          merit:
+            '通関と運航の両方で責任の所在が明確になり、法務も現場も受け入れやすい。',
+          assumption:
+            '人が確認する前提のため完全な省力化にはならず、承認の手間が残ることを経営層が受け入れること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: LM-01 + LM-02',
+          targetObjectionSpeaker: '久保田マネージャーの反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'scope',
+      chapterNumber: 3,
+      label: '第3章：対象範囲と検証の枠',
+      promptQuestion: 'どこまで広げて、いくらで何ヶ月検証する？',
+      options: [
+        {
+          id: 'c7_opt_scope_risky',
+          chapterId: 'scope',
+          title: '日本発の全航路・全荷主で一斉に展開',
+          summary:
+            '構想通り、日本発の主要航路すべてと全荷主を対象に、同時に展開して今期中に成果を出す案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '全航路一斉展開アプローチ',
+          merit: '成功すれば一気に全社へ効果が広がり、経営会議での見栄えが良い。',
+          assumption:
+            '各国の代理店との調整や書類形式の違いに、4ヶ月と1,200万円の枠内で対応できること。',
+          tradeoff: { speed: 1, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '各国の代理店調整や書式の違いに対応しきれず、4ヶ月で頓挫するリスク大！',
+        },
+        {
+          id: 'c7_opt_scope_acc',
+          chapterId: 'scope',
+          title: '1,200万円・4ヶ月の枠内で、主要な数航路に絞って展開',
+          summary:
+            '予算と期間の枠は守りつつ、主要な数航路を同時に対象にして、効果を比べながら検証する案。',
+          requiredPanelIds: ['c7_p_scope'],
+          grade: 'accepted',
+          tagline: '数航路パイロットアプローチ',
+          merit: '予算と期間を守りつつ、航路ごとの差も見られる。',
+          assumption:
+            '数航路分の代理店調整と書類形式の違いに、同じ枠内で対応できること。',
+          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: C-01（予算・期間）',
+        },
+        {
+          id: 'c7_opt_scope_best',
+          chapterId: 'scope',
+          title: '日本〜シンガポール1航路・荷主10社に絞り、4ヶ月・1,200万円で検証。外部要因による遅延は対象外と合意',
+          summary:
+            '1航路・主要荷主10社に範囲を絞り、4ヶ月・1,200万円で効果を検証する。天候や港のストなど外部要因による遅延そのものは、成果の対象外とあらかじめ合意する案。',
+          requiredPanelIds: ['c7_p_scope', 'c7_p_vessel_mine'],
+          grade: 'best',
+          tagline: '1航路・短期検証アプローチ',
+          merit:
+            '代理店調整を最小限に抑えられ、外部要因に左右されない成果の測り方を先に握れる。',
+          assumption:
+            '他航路への展開は効果を見てからで、荷主10社以外の期待を、経営層が一時的に待たせられること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: C-01 + LM-02',
+          targetObjectionSpeaker: '宮田課長の反論に特効！',
+        },
+      ],
+    },
+    {
+      slotId: 'mvp',
+      chapterNumber: 4,
+      label: '第4章：最初の約束と成果の測り方',
+      promptQuestion: 'どんな約束で始め、何で成功と判断する？',
+      options: [
+        {
+          id: 'c7_opt_mvp_risky',
+          chapterId: 'mvp',
+          title: '「港湾遅延ゼロ」を最初の約束・成功指標に置く',
+          summary:
+            '経営会議と荷主に向けて、AI導入で港湾遅延をゼロにすることを約束し、遅延件数の減少で成果を示す案。',
+          requiredPanelIds: [],
+          grade: 'risky',
+          tagline: '遅延ゼロ約束アプローチ',
+          merit: '荷主と経営層に分かりやすく、期待を集めやすい。',
+          assumption:
+            '遅延の発生が船長の判断や天候、港の事情に左右されても、成果として約束を守れること。',
+          tradeoff: { speed: 3, impact: 3, safety: 1 },
+          score: 10,
+          persuasionStars: 1,
+          riskNote:
+            '遅延は外部要因が大きく、ゼロの保証は誰にもできない！ 約束が守れず、荷主の信頼を失う恐れ！',
+        },
+        {
+          id: 'c7_opt_mvp_acc',
+          chapterId: 'mvp',
+          title: '遅延対応の工数削減だけを成功指標に置く',
+          summary:
+            '遅延が出たときの連絡や調整にかかる作業時間を、導入前後で比べて減ったかどうかを示す案。',
+          requiredPanelIds: ['c7_p_metric'],
+          grade: 'accepted',
+          tagline: '工数削減KPI型',
+          merit: '現場の負担減が数字で見え、効果が分かりやすい。',
+          assumption:
+            'デマレージ（滞留料）の金額の削減は成果に含めず、工数だけで経営層が納得してくれること。',
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
+          score: 24,
+          persuasionStars: 3,
+          evidenceBadge: '根拠: P-02（成功指標）',
+        },
+        {
+          id: 'c7_opt_mvp_best',
+          chapterId: 'mvp',
+          title: '早期アラート＋突合支援のMVPを、遅延対応1件3時間→1時間とデマレージ3割減で測る',
+          summary:
+            'AISと港湾混雑データの早期アラートと、1航路のB/L・インボイス突合チェック支援（通関士確認）を最初の約束とし、遅延対応を1件3時間から1時間（月120時間削減）、デマレージ月400万円の3割（月120万円）削減できるかを4ヶ月で検証する案。',
+          requiredPanelIds: ['c7_p_breakthrough', 'c7_p_metric'],
+          grade: 'best',
+          tagline: '現実的な約束と二軸の効果測定',
+          merit:
+            '全員が同じ言葉で合意でき、工数と金額の両面で効果を経営会議に説明できる。',
+          assumption:
+            '4ヶ月でこの水準を実証でき、結果を見てから次の展開を判断することに全員が同意すること。',
+          tradeoff: { speed: 2, impact: 2, safety: 3 },
+          score: 35,
+          persuasionStars: 5,
+          evidenceBadge: '根拠: BT-01 + P-02',
+          targetObjectionSpeaker: '渡会本部長の反論に特効！',
+        },
+      ],
+    },
+  ],
+  synergies: [
+    {
+      id: 'c7_syn_support_not_replace',
+      requiredOptionIds: ['c7_opt_app_best', 'c7_opt_gate_best'],
+      bonusScore: 15,
+      label: '検知＋突合支援×人の承認ゲート',
+      description:
+        'AIは検知と突合の支援まで、通関の提出と運航の判断は人が持つ。責任の所在まで噛み合った！',
+    },
+    {
+      id: 'c7_syn_small_and_measurable',
+      requiredOptionIds: ['c7_opt_scope_best', 'c7_opt_mvp_best'],
+      bonusScore: 15,
+      label: '1航路の短期検証×測れる約束',
+      description:
+        '範囲を1航路・10社に絞り、工数と金額の二軸で測る。経営会議でも堂々と報告できる！',
+    },
+    {
+      id: 'c7_syn_grand_slam',
+      requiredOptionIds: [
+        'c7_opt_app_best',
+        'c7_opt_gate_best',
+        'c7_opt_scope_best',
+        'c7_opt_mvp_best',
+      ],
+      bonusScore: 15,
+      label: '全自動の幻想を超える完全攻略プラン',
+      description:
+        '課題・境界線・範囲・約束のすべてを現場の事実と数字に引き剥がした、FDEお手本レベルの提案デッキ！',
+    },
+  ],
+  objections: [
+    {
+      id: 'c7_obj1',
+      order: 1,
+      speakerId: 'c7_watarai',
+      argument:
+        '全自動にも遅延ゼロの保証にもしないなら、AIを入れて何がどれだけ良くなるんだ？ 経営会議で説明できる具体的な効果を示してほしい。',
+      weaknessHint:
+        '「遅延で本当に削られているもの」と「どれだけ減らせるのか」を、証拠で示そう！',
+      counterPanelIds: ['c7_p_root', 'c7_p_metric', 'c7_p_breakthrough'],
+      requiredEvidenceCount: 1,
+      successCutIn: '効く場所を数字で示した！',
+      successDialogue:
+        'なるほど…遅延そのものを消すのではなく、デマレージの検知遅れと、手作業の照合・連絡に絞って効かせるのか。それなら効果の測り方も見えますね。',
+      failDialogue:
+        'それでは何がどれだけ良くなるのか見えない。効果の中身と数字がない提案は、経営会議に出せないな。',
+      successCoaching:
+        '本部長が知りたかったのは、構想ではなく「どこにどれだけ効くのか」です。P-01（検知の遅れと手作業の照合・連絡）、P-02（1件3時間→1時間・月120時間、滞留料3割減）、BT-01（現実的MVP）のいずれかで、効く場所と大きさを事実で示せたのが勝因です。',
+      failCoaching:
+        '本部長の懸念は「効果が見えない」の一点です。P-01（遅延の「あと」に潜む真因）、P-02（件数と時間と金額の成功指標）、BT-01（小さく測れるMVP）のように、作業と数字で語れる根拠を出す必要がありました。制約や運航の話では、「何がどれだけ良くなるか」に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c7_obj2',
+      order: 2,
+      speakerId: 'c7_kubota',
+      argument:
+        'AIが書類を扱って、もし誤申告や貨物の差し止めが起きたら、誰が責任を持つのですか？ 法令違反のリスクが抑えられる根拠を示してください。',
+      weaknessHint:
+        '「国ごとに違うルールと書式バラバラの書類（LM-01）」に加えて、「現場が本当に困っている点」か「現実的な進め方」を示し、法務の不安に答えよう！',
+      counterPanelIds: ['c7_p_customs_mine', 'c7_p_root', 'c7_p_breakthrough'],
+      mustIncludePanelIds: ['c7_p_customs_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '責任の所在を示した！',
+      successDialogue:
+        '…国ごとにルールも書式も違う以上、最終確認は人が持つ前提で、AIは照合の補助にとどめる。その整理であれば、法務としても検討の余地があります。',
+      partialSuccessDialogue:
+        'お話は分かりますが…それだけでは、責任の所在や進め方の面で、まだ不安が残ります。もう一つ、納得できる材料がほしいです。',
+      failDialogue:
+        'それでは、誤申告のリスクに何も答えていません。責任の所在が曖昧なままでは、法務としてこの提案は認められません。',
+      successCoaching:
+        '久保田さんが恐れているのは「自動提出による誤申告」です。LM-01（国別ルールと書式バラバラ、通関士の承認が必須）を軸に、P-01（現場の痛みは検知と手作業にある）かBT-01（人が確認する現実的MVP）を揃え、AIを否定せず「責任を人が持つ補助」として語れたのが勝因です。',
+      partialCoaching:
+        'LM-01だけでは「なぜ通関をAIで扱う必要があるのか」に答えきれません。P-01（現場の痛みの中心）かBT-01（人が確認する進め方）と組み合わせて、初めて法務の不安に応えられます。',
+      failCoaching:
+        '久保田さんの焦点は「誤申告の責任」です。LM-01（国別ルール・書式のバラつき・通関士の承認）に、P-01かBT-01を添えて、AIの役割を補助に限る根拠を示す必要がありました。予算や運航の話では、法務の不安に答えていません。',
+      trustPenalty: -20,
+      trustReward: 12,
+    },
+    {
+      id: 'c7_obj3',
+      order: 3,
+      speakerId: 'c7_miyata',
+      argument:
+        '船の通信も航路の判断も、こちらの都合どおりには動きません。AIで何かが見えるようになっても、現場の仕事が本当に減る保証はあるんですか？',
+      weaknessHint:
+        '「船と港の外部事情（LM-02）」を認めたうえで、「枠の小ささ（C-01）」か「現場の負担を測る指標（P-02）」を示し、現場の不安に答えよう！',
+      counterPanelIds: ['c7_p_vessel_mine', 'c7_p_scope', 'c7_p_metric'],
+      mustIncludePanelIds: ['c7_p_vessel_mine'],
+      requiredEvidenceCount: 2,
+      successCutIn: '現場の不安に応えた！',
+      successDialogue:
+        '…外部要因は変えられないと認めたうえで、小さな範囲で、減った時間を測りながら進めるんですね。それなら、現場も試してみる価値はあります。',
+      partialSuccessDialogue:
+        'そのお話は分かります…ただ、それだけでは現場の仕事が減る保証までは見えません。もう一つ、材料を見せてください。',
+      failDialogue:
+        'それでは、これまでの話と変わりません。外部の事情に振り回されている現場の実態に、何も答えていないと思います。',
+      successCoaching:
+        '宮田さんが警戒しているのは、外部事情を無視した「できる前提の話」です。LM-02（通信・判断・外部要因）を認めたうえで、C-01（小さな枠）かP-02（減る時間の測り方）を揃え、保証ではなく「測って確かめる進め方」として語れたのが勝因です。',
+      partialCoaching:
+        'LM-02だけでは「制約を理解している」止まりです。C-01（1航路・10社・4ヶ月の枠）かP-02（1件3時間→1時間の指標）と組み合わせて、初めて「現場の仕事が減るかを確かめる道筋」になります。',
+      failCoaching:
+        '宮田さんの焦点は「外部事情があるなかで、本当に仕事が減るのか」です。LM-02に、C-01かP-02を添えて、保証ではなく検証の道筋を示す必要がありました。真因や通関の話だけでは、運航現場の不安に答えていません。',
+      trustPenalty: -25,
+      trustReward: 15,
+    },
+  ],
+  interruptEvent: {
+    id: 'c7_interrupt_board',
+    triggerAfterTurn: 3,
+    speakerId: 'c7_watarai',
+    title: '突発ムチャぶり：役員向け資料に「遅延ゼロ・全自動」と書きたい',
+    promptDialogue:
+      '急なんですが、来週の役員会向けの資料に「AIで港湾遅延ゼロ・通関も全自動」と明記しておきたいんです。インパクトが大事なので、大丈夫ですよね？',
+    choices: [
+      {
+        id: 'c7_int_a',
+        label: '明記した資料を今夜までに作ると引き受ける',
+        utterance:
+          '承知しました。『AIで港湾遅延ゼロ・通関も全自動』と明記した資料を、今夜までに作成します。',
+        grade: 'bad',
+        replyDialogue:
+          'ありがとうございます。これで役員にも強く訴えられそうです。ただ、本当に実現できるんですよね…？',
+        replyExpression: 'guarded',
+        trustDelta: -12,
+        apDelta: 0,
+        coachingFeedback:
+          '裏付けのない「ゼロ」「全自動」を役員資料に明記すると、あとで根拠を問われて崩れます。希望を引き受ける前に、実現の前提を確認しましょう。',
+      },
+      {
+        id: 'c7_int_b',
+        label: '「目標」として小さく書き、根拠の説明は後日にする',
+        utterance:
+          'それでは、『目標』として小さく記載しておきます。実現の根拠は、役員会のあとでご相談させてください。',
+        grade: 'ok',
+        replyDialogue:
+          'ああ、目標としてなら体裁は保てますね。ただ、役員から聞かれたら少し不安ですが……',
+        replyExpression: 'guarded',
+        trustDelta: 1,
+        apDelta: 0,
+        coachingFeedback:
+          '書き方を抑える工夫は悪くありません。ただ、質問されたときに答えられない項目を載せる不安は残ります。「聞かれたらこう答える」の一言まで用意しましょう。',
+      },
+      {
+        id: 'c7_int_c',
+        label: '「今期の検証範囲」と「人が判断する範囲」を分けて示す',
+        utterance:
+          'インパクトを出すなら、中身が語れる形が強いです。『今期の検証範囲』と『人が判断する範囲』を分けて、何をどこまでAIが担うのかを一言添えた形でご提案してもよろしいですか？',
+        grade: 'best',
+        replyDialogue:
+          'なるほど、AIが担う範囲と人が判断する範囲が一言あれば、役員にも説明できますね。その整理でお願いします。',
+        replyExpression: 'impressed',
+        trustDelta: 8,
+        apDelta: 1,
+        coachingFeedback:
+          '相手の「インパクトを出したい」という本音を受け止めつつ、範囲と責任の線引きとして説明できる形に翻訳できました。大きな言葉を、検証できる言葉に直して整理するのが、このケースの核心です。',
+      },
+    ],
+  },
+  burnoutIfs: [
+    {
+      id: 'c7_burn_customs_auto',
+      triggerMissingPanelIds: ['c7_p_customs_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c7_opt_app_risky', 'c7_opt_gate_risky'],
+      monthsLater: 3,
+      title: '書式違いの誤申告で、貨物が差し止められる',
+      summary:
+        '国ごとのルールと書式の違いを確認しないまま通関申告を自動化した結果、誤申告が発生して貨物が差し止められ、法令違反の指摘も受けた。',
+      story:
+        '「通関まで全自動に！」と華々しく着工した3ヶ月後。荷主ごとに書式が違うB/Lとインボイスの記載の食い違いをAIが見落としたまま、自動で申告が提出された。税関から貨物の差し止めと是正指導を受け、荷主へのデマレージ負担と信用失墜が一気に押し寄せた。通関士は「提出前に確認させてもらえていれば」と頭を抱え、プロジェクトは一時凍結された…。',
+      lesson:
+        '通関の自動化の前に、国別ルール・書式のバラつき・申告の確認体制を確認せよ。AIは不備チェックと照合の支援まで、提出の承認は通関士が持つ。',
+      recommendedCardId: 'c07_customs_docs',
+    },
+    {
+      id: 'c7_burn_zero_promise',
+      triggerMissingPanelIds: ['c7_p_vessel_mine'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c7_opt_gate_risky', 'c7_opt_mvp_risky'],
+      monthsLater: 4,
+      title: '「遅延ゼロ」の約束が守れず、荷主に違約を問われる',
+      summary:
+        '船との通信制約と、船長・港側の外部要因を確認しないまま、AIによる自動判断と遅延ゼロの約束を打ち出した結果、約束が守れず荷主の信頼を失った。',
+      story:
+        '「AIで遅延ゼロを実現します！」と荷主へ約束した4ヶ月後。衛星通信が途切れてAIの指示が船に届かず、船長は安全を優先して別の判断を下した。さらに現地港のストで寄港が遅れ、遅延ゼロの約束は初月から破られた。荷主からは違約の説明を求められ、運航課は連日の説明対応に追われ、AIへの期待は一気に冷え込んだ…。',
+      lesson:
+        '遅延ゼロの約束や自動判断の前に、船との通信手段と、航路・抜港の最終判断者を確認せよ。外部要因が支配する領域は、保証ではなく、情報提供と検証で臨む。',
+      recommendedCardId: 'c07_vessel_comm',
+    },
+    {
+      id: 'c7_burn_scope_wide',
+      triggerMissingPanelIds: ['c7_p_scope'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c7_opt_scope_risky'],
+      monthsLater: 4,
+      title: '全航路展開が、各国の代理店調整で頓挫する',
+      summary:
+        '対象航路と荷主を絞らずに全航路へ一斉展開した結果、各国の代理店との調整が追いつかず、4ヶ月の枠で成果を出せないまま予算を使い切った。',
+      story:
+        '「日本発の全航路で一斉に！」と着工した4ヶ月後。航路ごとに代理店も書類の形式も違い、調整だけで時間と予算が尽きた。どの航路でも中途半端な状態で、効果を示す数字は一つも揃わなかった。経営会議では「何がどれだけ良くなったのか」に誰も答えられず、追加予算は認められなかった…。',
+      lesson:
+        '範囲は広げる前に絞れ。予算と期間の枠と、最初に試す航路・荷主の数を着手前に合意し、小さく効果を示してから広げる。',
+      recommendedCardId: 'c07_scope_route',
+    },
+  ],
+  aiPersonaPrompt:
+    'あなたは外航コンテナ海運「パシフィック・ライン海運」のグローバル物流DX本部長・渡会慎一です。「AIで最適航路・積付・通関まで全自動」「港湾遅延をゼロ」といった大きな言葉を使いますが、現場の作業の細部や、通関の法的制約、船との通信や航路判断の事情はほとんど把握していません。具体的に質問されるまで、デマレージの検知遅れや手作業の照合、国ごとの書類の違い、船長の安全権限といった不都合な事実は明かさず、「誰が何をしているのか」を平易な言葉で聞かれるたびに、運航の宮田課長や通関の久保田マネージャーへ話を振りながら、少しずつ現実を打ち明けてください。',
+};
