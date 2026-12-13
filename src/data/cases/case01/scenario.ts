@@ -1684,6 +1684,57 @@ export const CASE_01_SCENARIO: CaseScenario = {
               'ヒアリングでベテランの本音（勘所を奪われる不安）を押さえてから訪問する。',
           },
         ],
+        meeting: {
+          statement:
+            'どうせまた本社が新しいツールを持ってきて、現場の入力が増えるだけだろう。俺の値引きの勘所まで吸い上げる気か。',
+          hooks: [
+            {
+              id: 'c1_mh_vet_input',
+              text: '現場の入力が増えるだけ',
+              fitCardIds: ['c1_p_field_mine', 'c1_p_root'],
+              missReaction: 'いや、数字や技術の話を聞きたいんじゃない。入力が増えるのかどうかだ。',
+              missCoaching:
+                '現場が気にしているのは入力の手間と、自分のやり方が変わること。まず現場の本音か、手間が減る根拠をぶつける。',
+            },
+            {
+              id: 'c1_mh_vet_know',
+              text: '値引きの勘所まで吸い上げる',
+              fitCardIds: ['c1_p_field_mine'],
+              missReaction: 'いや、私が気にしているのはそこじゃないんだよ。勘所を奪われるかどうかだ。',
+              missCoaching:
+                'ベテランの不安は自分のノウハウが取られること。現場の警戒そのものを押さえた事実でないと、気持ちには届かない。',
+            },
+          ],
+          hitReaction:
+            'むっ…そこまで現場を見ているのか。だったら聞こう。どう進めるつもりだ？',
+          allyBenefit: '現場をまとめる',
+          choices: [
+            {
+              id: 'c1_mc_vet_best',
+              label: '現行のExcel運用はそのままに、探す手間だけ減らす検索支援から試す',
+              quality: 'best',
+              reply:
+                'ほう、俺の値引きの勘所を奪わず、探す手間だけ減らすのか。それなら現行Excelのまま試してやる。',
+              coaching: '',
+            },
+            {
+              id: 'c1_mc_vet_ok',
+              label: 'まず一部の案件だけで試して、現場の意見を聞きながら進める',
+              quality: 'ok',
+              reply: '話は分かった。ただ、まだ半信半疑だ。実際に動くところを見せてくれ。',
+              coaching:
+                '歩み寄りの姿勢は伝わったが、勘所を奪わないという約束が見えず、様子見に留まった。',
+            },
+            {
+              id: 'c1_mc_vet_bad',
+              label: '効率化のために、全員が新しい入力画面へ統一して入力する',
+              quality: 'bad',
+              reply: 'やっぱり入力が増えるじゃないか。現場を知らない人の話はもう聞かん。',
+              coaching:
+                '新しい入力を押し付ける案は、現場が一番恐れていることそのもの。現行の運用に寄り添う形を選ぶ。',
+            },
+          ],
+        },
         recovery: {
           panelId: 'c1_p_root',
           promptLabel: '見積で一番時間が溶けている工程を、もう一度確認する',
@@ -1726,6 +1777,60 @@ export const CASE_01_SCENARIO: CaseScenario = {
               'データの実態（スキャンPDF・手書きメモ・独自Excel）を確認せずに環境構築は頼めない。',
           },
         ],
+        meeting: {
+          statement:
+            '10年分の乱雑なデータを、私一人でどう整えろというんですか。現場の運用も決まっていないのに、環境だけ作れと言われても困ります。',
+          hooks: [
+            {
+              id: 'c1_mh_it_data',
+              text: '10年分の乱雑なデータ',
+              fitCardIds: ['c1_p_data_mine'],
+              missReaction:
+                'いえ、私が心配しているのはそこではなくて、データそのものの状態なんです。',
+              missCoaching:
+                '情シスが気にしているのはデータの中身と量。共有フォルダの実態を押さえた事実をぶつける。',
+            },
+            {
+              id: 'c1_mh_it_ops',
+              text: '現場の運用も決まっていない',
+              fitCardIds: ['c1_en_veteran', 'c1_p_field_mine'],
+              missReaction:
+                'それは大事な点ですが、今聞きたいのは現場の合意がどうなっているかです。',
+              missCoaching:
+                '運用の話には現場の合意が効く。ベテランのお墨付きか、現場の本音を押さえた事実で切り返す。',
+            },
+          ],
+          hitReaction:
+            'なるほど、そこまで実態を見ているんですね。では、どの範囲から始める想定ですか？',
+          allyBenefit: '実行の裏付け',
+          choices: [
+            {
+              id: 'c1_mc_it_best',
+              label: '直近2年分のExcelに絞って、環境構築を相談する',
+              quality: 'best',
+              reply:
+                '現場の運用合意があって、対象が直近2年のExcelなら現実的です。環境構築は協力します。',
+              coaching: '',
+            },
+            {
+              id: 'c1_mc_it_ok',
+              label: '範囲は決めずに、使えるデータから順に整えてもらう',
+              quality: 'ok',
+              reply:
+                '対象を絞る方針は分かります。ただ、現場の運用合意が先です。そこが固まったら正式に協力します。',
+              coaching:
+                '範囲を決めない進め方は、情シスの負荷が読めず条件付きの協力になった。',
+            },
+            {
+              id: 'c1_mc_it_bad',
+              label: '過去10年分をすべて整備する前提で進めてもらう',
+              quality: 'bad',
+              reply:
+                'スキャンPDFや手書きメモ込みの10年分は私一人では無理です。この話は難しいです。',
+              coaching: '10年分の全件整備は、ひとり情シスには物理的に不可能。範囲を絞る提案が必要。',
+            },
+          ],
+        },
         recovery: {
           panelId: 'c1_p_security',
           promptLabel: '外部AIに送ってよいデータの範囲を、もう一度確認する',
@@ -1766,6 +1871,52 @@ export const CASE_01_SCENARIO: CaseScenario = {
               '真因（検索と原価確認の工数）と成果指標（回答日数）の両方をヒアリングで押さえる。',
           },
         ],
+        meeting: {
+          statement:
+            '社長には役員会で見積のAIデモを見せたいんです。でも何から手を付ければいいのか、成果の数字も示せなくて…',
+          hooks: [
+            {
+              id: 'c1_mh_sales_start',
+              text: '何から手を付ければ',
+              fitCardIds: ['c1_p_root'],
+              missReaction: 'いえ、手を付ける場所の話なんです。どの作業が一番の問題なんでしょう。',
+              missCoaching: '最初の一手に迷う相手には、どの工程がボトルネックかという真因が一番効く。',
+            },
+            {
+              id: 'c1_mh_sales_kpi',
+              text: '成果の数字も示せなくて',
+              fitCardIds: ['c1_p_metric'],
+              missReaction: 'うーん、社長に出せる成果の数字がほしいんです。それとは少し違いますね。',
+              missCoaching: '成果の数字を求める相手には、回答日数や失注件数などの指標が効く。',
+            },
+          ],
+          hitReaction: 'そこまで整理してくれたのか。助かります。で、どう進めましょうか？',
+          allyBenefit: '5週間の検証枠',
+          choices: [
+            {
+              id: 'c1_mc_sales_best',
+              label: '見積の全自動ではなく、検索支援に絞って5週間で検証する',
+              quality: 'best',
+              reply:
+                '自動見積より、探す時間を減らして当日回答を目指すのが筋ですね。5週間の現場検証枠は私が確保します。',
+              coaching: '',
+            },
+            {
+              id: 'c1_mc_sales_ok',
+              label: '成果指標は後で決めて、まず検索支援を作り始める',
+              quality: 'ok',
+              reply: '方向性は賛成ですが、成果の数字が弱いと社長に説明しづらいです。',
+              coaching: '方向は合っていたが、成果の数字が曖昧で依頼主が説明役を引き受けにくかった。',
+            },
+            {
+              id: 'c1_mc_sales_bad',
+              label: '展示会で見たような見積の全自動デモを役員会に見せる',
+              quality: 'bad',
+              reply: 'それは確かに派手ですが、動かなかったら私が責任を取ることになります。厳しいです。',
+              coaching: '派手なデモを優先すると、現場の実態とずれて依頼主を守れなくなる。',
+            },
+          ],
+        },
         recovery: {
           panelId: 'c1_p_budget',
           promptLabel: '予算と期限の上限を、もう一度確認する',
@@ -1781,6 +1932,32 @@ export const CASE_01_SCENARIO: CaseScenario = {
         order: 1,
         theme: 'investment',
         questionText: '社長「結局、なぜそこに投資するんだ。AIなら見積が丸ごと自動になるんじゃないのか。」',
+        meeting: {
+          statement:
+            '結局、なぜそこに投資するんだ。展示会で見たが、AIなら見積が丸ごと自動になるんじゃないのか。',
+          hooks: [
+            {
+              id: 'c1_mh_eq1_why',
+              text: 'なぜそこに投資する',
+              fitCardIds: ['c1_p_root', 'c1_p_metric', 'c1_en_veteran'],
+              missReaction: 'いや、聞きたいのは投資する理由だ。その話は今は関係ないだろう。',
+              missCoaching: '投資の理由には、真因と成果の数字、現場の支持が効く。',
+            },
+            {
+              id: 'c1_mh_eq1_auto',
+              text: '見積が丸ごと自動になる',
+              fitCardIds: ['c1_p_ai_mine', 'c1_p_root'],
+              missReaction: 'そこじゃない。自動にならない理由を教えてくれ。',
+              missCoaching: '丸ごと自動への期待には、AIに任せてはいけない領域か、本当の課題を示す。',
+            },
+          ],
+          hitReaction: 'むっ…そこまで現場を見ているのか。では、どこに投資する？',
+          blockerStakeholderId: 'c1_nm_veteran',
+          interjection:
+            '鈴木課長「ちょっと待ってください、社長！現場はまだ納得していません！」',
+          interjectionCoaching:
+            '現場のベテランが反対のままだと、社長の前で横槍が入り全面承認になりにくい。先に鈴木課長を味方にしておく。',
+        },
         policies: [
           {
             id: 'c1_eq1_best',
@@ -1836,6 +2013,32 @@ export const CASE_01_SCENARIO: CaseScenario = {
         order: 2,
         theme: 'execution',
         questionText: '社長「本当に実行できるのか。作って終わりで、使われなくなるのが一番困る。」',
+        meeting: {
+          statement:
+            '本当に実行できるのか。共有フォルダに10年分のデータがあると聞いたが、作って終わりで使われなくなるのが一番困る。',
+          hooks: [
+            {
+              id: 'c1_mh_eq2_data',
+              text: '10年分のデータ',
+              fitCardIds: ['c1_p_data_mine', 'c1_en_it'],
+              missReaction: 'そうじゃない。そのデータが本当に使えるのかを聞いているんだ。',
+              missCoaching: 'データの話には、共有フォルダの実態か、環境構築を担う情シスのお墨付きが効く。',
+            },
+            {
+              id: 'c1_mh_eq2_unused',
+              text: '使われなくなる',
+              fitCardIds: ['c1_p_field_mine', 'c1_en_veteran'],
+              missReaction: 'それは別の話だ。現場が使い続ける理由を聞かせてくれ。',
+              missCoaching: '使われなくなる不安には、現場の本音を押さえた事実かベテランのお墨付きで答える。',
+            },
+          ],
+          hitReaction: 'ほう…実態を踏まえているのか。では、どう実行する？',
+          blockerStakeholderId: 'c1_nm_it',
+          interjection:
+            '田村さん「社長、お待ちください！環境構築の話は、まだ私は了承していません！」',
+          interjectionCoaching:
+            '情シスが反対のままだと、実行の裏付けが崩れる。先に田村さんを味方にして、環境構築の協力を取り付けておく。',
+        },
         policies: [
           {
             id: 'c1_eq2_best',
@@ -1891,6 +2094,32 @@ export const CASE_01_SCENARIO: CaseScenario = {
         order: 3,
         theme: 'governance',
         questionText: '社長「何を条件に進めて、いつ止める。最後はそこを決めてくれ。」',
+        meeting: {
+          statement:
+            '何を条件に進めて、いつ止める。予算の上限も期限もはっきりしないまま、判子は押せんぞ。',
+          hooks: [
+            {
+              id: 'c1_mh_eq3_stop',
+              text: 'いつ止める',
+              fitCardIds: ['c1_p_budget', 'c1_en_sales', 'c1_p_metric'],
+              missReaction: 'そこじゃない。止める基準が何かを聞いているんだ。',
+              missCoaching: '止め時の問いには、予算と期限の上限、成果の判定基準が効く。',
+            },
+            {
+              id: 'c1_mh_eq3_limit',
+              text: '予算の上限も期限も',
+              fitCardIds: ['c1_p_budget', 'c1_en_sales'],
+              missReaction: 'いや、金と期限の話をしてくれ。その事実では決められん。',
+              missCoaching: '上限と期限の問いには、予算と期限の制約か、検証枠を確保した営業部長のお墨付きが効く。',
+            },
+          ],
+          hitReaction: 'ふむ…数字で語れるようだな。では、どう決める？',
+          blockerStakeholderId: 'c1_nm_sales',
+          interjection:
+            '佐藤部長「社長、少しよろしいですか！検証枠の話は、まだ私の中で固まっていません！」',
+          interjectionCoaching:
+            '依頼主の営業部長が反対のままだと、検証枠の裏付けがなく全面承認にならない。先に佐藤部長を味方にしておく。',
+        },
         policies: [
           {
             id: 'c1_eq3_best',
@@ -1942,6 +2171,58 @@ export const CASE_01_SCENARIO: CaseScenario = {
         ],
       },
     ],
+    cardFaces: {
+      c1_p_root: {
+        headline: '検索と原価確認に週8時間',
+        pitch:
+          '見積書を書く作業は1件30分です。時間が溶けているのは、過去の似た案件と原価表を探す作業で、1人あたり週8時間かかっています。',
+      },
+      c1_p_metric: {
+        headline: '回答3日→当日で失注月5件回復',
+        pitch:
+          '競合に負けている一番の理由は価格ではなく回答の遅さです。当日中に一次見積を出せれば、月5件の失注を防げます。',
+      },
+      c1_p_data_mine: {
+        headline: '10年分の中身はPDFと手書き',
+        pitch:
+          '共有フォルダの10年分の大半は、手書きの値引きメモ付きスキャンPDFです。Excel化されているのは直近2年分だけでした。',
+      },
+      c1_p_ai_mine: {
+        headline: '金額計算をAI任せにすると赤字',
+        pitch:
+          '金額は単価表と係数の掛け算で決まります。生成AIに計算させると桁違いの赤字見積が出るので、AIは類似検索に絞ります。',
+      },
+      c1_p_field_mine: {
+        headline: 'ベテランは勘所を奪われると警戒',
+        pitch:
+          '鈴木課長たち現場は、ノウハウを吸い上げられることと、また入力が増えることを警戒しています。現行Excelのままで、最終判断は現場に残します。',
+      },
+      c1_p_budget: {
+        headline: '5週間・300万円が上限',
+        pitch:
+          '役員会まで残り5週間で、初期フェーズの予算は300万円が上限です。この範囲で動く実データのMVPに絞ります。',
+      },
+      c1_p_security: {
+        headline: '顧客名と原価表は社外秘',
+        pitch:
+          '顧客名と原価単価表は秘密保持契約の対象です。学習に使われない法人環境と、顧客名のマスキングが前提になります。',
+      },
+      c1_en_veteran: {
+        headline: '現場をまとめる',
+        pitch:
+          '鈴木課長が、現行Excelのまま検索支援を試す件は、現場をまとめると言ってくれています。',
+      },
+      c1_en_it: {
+        headline: '直近2年の環境構築を担当',
+        pitch:
+          '田村さんが、直近2年分のExcelに限った検索環境の構築を引き受けてくれています。',
+      },
+      c1_en_sales: {
+        headline: '5週間の検証枠を確保',
+        pitch:
+          '佐藤部長が、役員会までの5週間、営業部で検証の時間と担当を確保してくれています。',
+      },
+    },
     transferQuiz: {
       prompt:
         '10秒クイズ: 物流会社で社長が「配車をAIで自動化せよ」と号令。ベテラン配車係は猛反発。最初の一手は？',

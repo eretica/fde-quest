@@ -27,3 +27,11 @@
 - 他案件は `nemawashi` 未定義のまま動く。横展開は `case01` の検証後に別途判断する。
 - UI統合（Phase 2以降）は本ADRの型とエンジンを前提にする。
 - ADR番号について: 依頼書は 0004 としていたが、0004 は既存ADR（ヒアリングのぬるゲー防止ルール）が使用済みのため 0008 で採番した。
+
+## 追記（2026-12-13）: 最終決裁会議への統合（案3）
+- 根回し画面と社長ボス戦画面の分断をやめ、`phase: 'nemawashi'` を **全員同席の最終決裁会議** に統合した。`executive_boss` はリザルト専用（決裁スタンプ→因果1点→10秒応用問題）。
+- 操作は「相手の反論語句をタップ → 手札（事実／お墨付き）を選ぶ → 使用前プレビュー → ぶつける」。的確なら軟化して勝負どころ3択（部長は `MeetingChoice` の best/ok/bad、社長は既存 `policies`）。ズレたら相手が自然に返し、コーチングを出す（手詰まりにしない）。
+- 横槍: 社長の懸念に挑むとき、関連部長（`ExecutiveMeeting.blockerStakeholderId`）が反対のままだと割り込まれ、全面承認は条件付きに落ちる。味方のお墨付きカードをぶつけると合体技カットイン。
+- 既存API（`visitStakeholder` / `answerExecutiveQuestion` 等）は `scripts/qa-paths.ts` のため維持。会議用は `playCardOnStakeholder` / `resolveStakeholderChoice` / `playCardOnExecutive` / `resolveExecutiveChoice` / `concludeMeeting` を追加。
+- 手札UIは内部コード（`LM-01` 等）を出さず、`category` 別の役割バッジ＋`cardFaces` の短い見出しで表示する。
+

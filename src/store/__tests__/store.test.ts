@@ -134,29 +134,38 @@ describe('useGameStore: 手札常時オープン・ひらめき・聞き方3択�
 });
 
 describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawashi あり案件のみ）', () => {
-  it('case01 は proceedToProposal で nemawashi → executive_boss → 3問完了でサマリー＆進捗反映', () => {
+  it('case01 は proceedToProposal で最終決裁会議へ → 決着後 finishMeeting でサマリー＆進捗反映', () => {
     startCase01();
     useGameStore.getState().proceedToProposal();
     let state = useGameStore.getState();
     expect(state.phase).toBe('nemawashi');
     expect(state.nemawashi).not.toBeNull();
 
-    state.proceedToExecutiveBoss();
-    expect(useGameStore.getState().phase).toBe('executive_boss');
-
     const config = SCENARIOS_BY_ID[SCENARIO_ID]!.nemawashi!;
     const expBefore = useProgressStore.getState().exp;
-    for (const q of config.executiveQuestions) {
-      const res = useGameStore.getState().submitExecutiveAnswer(q.id, q.policies[0]!.id, []);
-      expect(res).not.toBeNull();
-    }
+
+    // 社長の第1問: 手札なしで未確認を明示して答える → 3択（先頭の方針）
+    const q1 = config.executiveQuestions[0]!;
+    useGameStore.getState().openExecutiveFloor(q1.id);
+    expect(useGameStore.getState().nemawashi!.softenedIds).toContain(q1.id);
+    const res = useGameStore.getState().chooseExecutivePolicy(q1.id, q1.policies[0]!.id);
+    expect(res).not.toBeNull();
+    // 決着済みの質問への再送は無視される
+    expect(useGameStore.getState().chooseExecutivePolicy(q1.id, q1.policies[0]!.id)).toBeNull();
+
+    // 残りの懸念は未決着のまま最終決裁を仰ぐ（未決着は失敗として埋められる）
+    useGameStore.getState().finishMeeting();
     state = useGameStore.getState();
+    expect(state.phase).toBe('executive_boss');
     expect(state.nemawashiSummary).not.toBeNull();
+    expect(state.nemawashi!.executiveResults).toHaveLength(config.executiveQuestions.length);
     expect(state.result?.scenarioId).toBe(SCENARIO_ID);
     expect(useProgressStore.getState().exp).toBeGreaterThan(expBefore);
-    // 回答済み質問への再送は無視される
-    const q1 = config.executiveQuestions[0]!;
-    expect(useGameStore.getState().submitExecutiveAnswer(q1.id, q1.policies[0]!.id, [])).toBeNull();
+
+    // 二重に finishMeeting しても進捗は二重加算されない
+    const expAfter = useProgressStore.getState().exp;
+    useGameStore.getState().finishMeeting();
+    expect(useProgressStore.getState().exp).toBe(expAfter);
 
     state.returnToTitle();
     expect(useGameStore.getState().nemawashi).toBeNull();

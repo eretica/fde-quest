@@ -38,6 +38,60 @@ export interface StakeholderRecovery {
   coaching: string;
 }
 
+/** 手札カード（事実パネル／お墨付き）の表向きの顔。内部コードは出さず、短い見出しと切り返し台詞だけを持つ */
+export interface MeetingCardFace {
+  /** パッと見で意味が分かる短い見出し */
+  headline: string;
+  /** 「このカードで切り返す」ときの自分の発言（鉤括弧・二重カギなしの平文） */
+  pitch: string;
+}
+
+/** 相手の発言中にハイライトされる「引っかかり語句」 */
+export interface MeetingHook {
+  id: string;
+  /** statement にそのまま含まれる部分文字列 */
+  text: string;
+  /** この語句に刺さるカードID（パネルIDまたはお墨付きID） */
+  fitCardIds: string[];
+  /** ズレたカードをぶつけられたときの相手の返し */
+  missReaction: string;
+  /** なぜズレたかの短いコーチング */
+  missCoaching: string;
+}
+
+export type MeetingChoiceQuality = 'best' | 'ok' | 'bad';
+
+/** 部長が軟化したあとの勝負どころ3択 */
+export interface MeetingChoice {
+  id: string;
+  label: string;
+  quality: MeetingChoiceQuality;
+  reply: string;
+  coaching: string;
+}
+
+export interface StakeholderMeeting {
+  /** 反論セリフ（hooks[].text を含む） */
+  statement: string;
+  hooks: MeetingHook[];
+  /** 的確なカードをぶつけられたときの軟化リアクション */
+  hitReaction: string;
+  /** 味方にするとどうなるか（バッジ表示用の短文） */
+  allyBenefit: string;
+  choices: MeetingChoice[];
+}
+
+/** 社長の1懸念の会議用スクリプト（方針3択は ExecutiveQuestion.policies を使う） */
+export interface ExecutiveMeeting {
+  statement: string;
+  hooks: MeetingHook[];
+  hitReaction: string;
+  /** 反対のままだと横槍を入れる部長ID */
+  blockerStakeholderId: string;
+  interjection: string;
+  interjectionCoaching: string;
+}
+
 export interface NemawashiStakeholder {
   id: string;
   characterId: string;
@@ -46,6 +100,7 @@ export interface NemawashiStakeholder {
   openingConcern: string;
   approaches: StakeholderApproach[];
   recovery: StakeholderRecovery;
+  meeting: StakeholderMeeting;
 }
 
 export type ExecutiveScopeKind = 'full_launch' | 'limited_pilot' | 'investigation';
@@ -74,6 +129,7 @@ export interface ExecutiveQuestion {
   theme: ExecutiveTheme;
   questionText: string;
   policies: ExecutivePolicyOption[];
+  meeting: ExecutiveMeeting;
 }
 
 export interface TransferMiniQuiz {
@@ -90,6 +146,8 @@ export interface NemawashiConfig {
   executiveCharacterId: string;
   stakeholders: NemawashiStakeholder[];
   executiveQuestions: ExecutiveQuestion[];
+  /** パネルID／お墨付きID → 手札表示用の顔 */
+  cardFaces: Record<string, MeetingCardFace>;
   transferQuiz: TransferMiniQuiz;
 }
 
@@ -100,7 +158,7 @@ export interface AcquiredEndorsement {
   conditional: boolean;
 }
 
-export type NemawashiTurnKind = 'visit' | 'recover' | 'executive';
+export type NemawashiTurnKind = 'visit' | 'recover' | 'executive' | 'card_play';
 
 export interface NemawashiTurnLog {
   kind: NemawashiTurnKind;
@@ -122,7 +180,35 @@ export interface NemawashiSessionState {
   recoveredPanelIds: string[];
   panelStates: Record<string, PanelRevealState>;
   executiveResults: ExecutiveAnswerResult[];
+  /** 軟化済みで勝負どころ3択の回答待ちの相手ID（部長ID／社長の質問ID） */
+  softenedIds: string[];
+  /** 社長質問ごとにぶつけた根拠カードID（最大 MAX_EXECUTIVE_EVIDENCE） */
+  executivePlays: Record<string, string[]>;
   logs: NemawashiTurnLog[];
+}
+
+/** 会議テーブルでの立場バッジ */
+export type MeetingStance = 'oppose' | 'wait' | 'ally';
+
+export type MeetingPlayOutcome = 'hit' | 'miss' | 'rejected';
+
+/** 反論語句にカードをぶつけた結果（state は新しいオブジェクト） */
+export interface MeetingPlayResult {
+  state: NemawashiSessionState;
+  outcome: MeetingPlayOutcome;
+  /** 自分の発言（プレビュー帯と同じ文面） */
+  playerLine: string;
+  /** 相手のリアクション */
+  reaction: string;
+  coaching: string;
+  /** 社長への切り返しで、反対の部長が横槍を入れたか */
+  interrupted: boolean;
+  interjectorId?: string;
+  /** お墨付きによる合体技カットインが発動したか */
+  comboTriggered: boolean;
+  comboAllyCharacterId?: string;
+  comboLine?: string;
+  rejectedReason?: string;
 }
 
 /** visit / recover の結果（state は新しいオブジェクト） */
