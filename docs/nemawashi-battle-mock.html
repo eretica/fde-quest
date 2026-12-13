@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FDEクエスト — 根回し＆最終決裁バトル（モック）</title>
+<style>
+:root{
+  --ink:#1b1b1b; --paper:#fffdf5; --yellow:#ffe45e; --green:#6fd08c; --red:#ff7a6b; --blue:#8ecbff; --pink:#ffb3d1; --orange:#ffb35c;
+  --sans:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;
+  --hand:"Yomogi","Klee One","Hiragino Maru Gothic ProN","Comic Sans MS",var(--sans);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);color:var(--ink);overflow:hidden;
+  background:radial-gradient(circle at 1px 1px,rgba(0,0,0,.09) 1px,transparent 1.4px) 0 0/22px 22px,#fbf6e8}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.45}
+#app{height:100dvh;display:grid;grid-template-rows:48px minmax(0,1fr) 66px auto;gap:8px;padding:8px 12px 10px}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:12px;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:0 10px;box-shadow:3px 3px 0 var(--ink);min-width:0}
+.bar .title{font-weight:900;font-size:15px;white-space:nowrap}
+.steps{display:flex;gap:6px;align-items:center}
+.step{font-size:12px;font-weight:800;border:2px solid var(--ink);border-radius:999px;padding:2px 10px;background:#fff;white-space:nowrap}
+.step.on{background:var(--yellow);box-shadow:2px 2px 0 var(--ink)}
+.step.done{background:var(--green)}
+.allies{flex:1;display:flex;gap:6px;justify-content:center;align-items:center;min-width:0;overflow:hidden}
+.allies .lbl{font-size:11px;font-weight:800}
+.chip{font-family:var(--hand);font-size:12px;font-weight:700;border:2px solid var(--ink);background:var(--green);padding:1px 8px;border-radius:4px;transform:rotate(-1.5deg);white-space:nowrap;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.tg{border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:800;font-size:12px;padding:4px 12px;box-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.tg:hover{background:var(--yellow)}
+.tg:active{transform:translate(2px,2px);box-shadow:none}
+.tg.leak{background:var(--orange)}
+
+/* stage */
+.stage{min-height:0;position:relative}
+.depts{height:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.dept{position:relative;min-height:0;display:flex;flex-direction:column;gap:6px;background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:10px 12px;box-shadow:4px 4px 0 var(--ink);text-align:left;transition:transform .15s}
+.dept:hover:not(.locked){transform:translateY(-3px) rotate(-.4deg)}
+.dept.target{background:#fff8c9;outline:4px solid var(--blue);outline-offset:2px}
+.dept.ally{background:#e4f8e9}
+.dept.fail{background:#ffe9e5}
+.dept .head{display:flex;gap:10px;align-items:center}
+.dept .head svg{width:74px;height:74px;flex:none;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.dept .nm{font-weight:900;font-size:16px}
+.dept .who{font-size:12px;color:#555}
+.badge{position:absolute;top:-12px;right:10px;font-weight:900;font-size:12px;border:3px solid var(--ink);border-radius:8px;padding:2px 8px;background:#fff;transform:rotate(3deg)}
+.badge.ally{background:var(--green)} .badge.fail{background:var(--red)} .badge.skip{background:#ddd}
+.memo{font-family:var(--hand);background:var(--yellow);border:2px solid var(--ink);padding:6px 9px;font-size:13px;line-height:1.5;transform:rotate(-.8deg);box-shadow:2px 2px 0 rgba(0,0,0,.25)}
+.memo small{display:block;font-weight:900;font-size:11px;margin-bottom:2px}
+.effect{font-size:12px;font-weight:800;background:#fff;border:2px dashed var(--ink);border-radius:8px;padding:5px 8px;line-height:1.45}
+.effect em{font-style:normal;background:var(--pink);padding:0 3px}
+.fb{font-size:12px;font-weight:800;color:#b3261e;background:#fff;border:2px solid #b3261e;border-radius:6px;padding:4px 7px;margin-top:auto}
+
+/* president / shields */
+.final{height:100%;display:grid;grid-template-columns:230px 1fr;gap:14px}
+.pres{background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pres svg{width:150px;height:150px;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.pat{display:flex;gap:4px;font-size:20px}
+.shields{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.shield{position:relative;display:flex;flex-direction:column;gap:6px;background:#dfe9f5;border:4px solid var(--ink);border-radius:20px 20px 40px 40px;padding:12px;box-shadow:4px 4px 0 var(--ink);text-align:left;overflow:hidden}
+.shield.target{outline:4px solid var(--orange);outline-offset:2px;background:#cfe2ff}
+.shield h3{margin:0;font-size:14px}
+.shield p{margin:0;font-family:var(--hand);font-size:14px;line-height:1.55;font-weight:700}
+.shield .needs{margin-top:auto;font-size:11px;color:#444}
+.shield.broken{background:#e9e9e9;border-style:dashed}
+.shield.broken p,.shield.broken h3{text-decoration:line-through;opacity:.5}
+.shield .crack{display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;font-size:30px;font-weight:900;color:var(--red);-webkit-text-stroke:1.5px var(--ink);text-align:center;gap:2px}
+.shield.broken .crack{display:flex;animation:shake .5s}
+.crack small{font-size:12px;-webkit-text-stroke:0;color:var(--ink);background:var(--green);border:2px solid var(--ink);border-radius:6px;padding:1px 8px}
+
+/* talk */
+.talk{display:flex;gap:10px;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:6px 12px;box-shadow:3px 3px 0 var(--ink);min-height:0;overflow:hidden}
+.talk svg{width:48px;height:48px;flex:none;border:2px solid var(--ink);border-radius:50%;background:#fff}
+.talk .txt{font-size:14px;line-height:1.5;font-weight:700}
+.talk .txt b{background:var(--yellow);padding:0 4px}
+
+/* hand */
+.dock{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch}
+.hand{display:flex;gap:8px;min-width:0}
+.fact{flex:1;min-width:0;position:relative;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:10px;padding:7px 8px;font-size:12px;line-height:1.4;box-shadow:3px 3px 0 var(--ink);transition:transform .12s}
+.fact:hover{transform:translateY(-4px)}
+.fact.sel{background:var(--yellow);transform:translateY(-8px) rotate(-1deg);outline:3px solid var(--blue)}
+.fact .ic{font-size:20px}
+.fact b{display:block;font-size:12.5px}
+.fact i{display:block;font-style:normal;font-size:10.5px;color:#666;margin-top:2px}
+.fact.ghost{background:repeating-linear-gradient(45deg,#eee,#eee 6px,#f8f8f8 6px,#f8f8f8 12px);border-style:dashed;box-shadow:none;color:#999;display:flex;align-items:center;justify-content:center;text-align:center}
+.fact.ghost:hover{transform:none}
+.acts{display:flex;flex-direction:column;gap:6px;justify-content:center;width:190px}
+.btn{border:3px solid var(--ink);border-radius:12px;font-weight:900;font-size:15px;padding:8px 10px;background:#fff;box-shadow:3px 3px 0 var(--ink)}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+.btn.hit{background:var(--red);font-size:18px}
+.btn.hit:not(:disabled){animation:pulse 1.2s infinite}
+.btn.go{background:var(--blue);font-size:13px;padding:6px}
+
+/* cut-in */
+#cutin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);z-index:50}
+#cutin.on{display:flex}
+.cut{display:flex;align-items:center;gap:20px;background:var(--yellow);border:5px solid var(--ink);padding:18px 34px;box-shadow:10px 10px 0 var(--ink);transform:skew(-4deg);animation:slide .35s cubic-bezier(.2,1.4,.4,1);max-width:90vw}
+.cut svg{width:130px;height:130px;border:4px solid var(--ink);border-radius:50%;background:#fff}
+.cut .big{font-size:30px;font-weight:900;-webkit-text-stroke:1px var(--ink)}
+.cut .line{font-size:20px;font-weight:800;margin-top:6px}
+.cut.bad{background:#ffc9c2}
+.hint{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);color:#fff;font-size:12px}
+
+/* retro */
+.retro{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
+.verdict{display:flex;align-items:center;gap:14px;border:4px solid var(--ink);border-radius:14px;padding:8px 16px;box-shadow:4px 4px 0 var(--ink);font-weight:900;font-size:22px}
+.verdict.ok{background:var(--green)} .verdict.ng{background:var(--orange)}
+.verdict span{font-size:13px;font-weight:700}
+.rboard{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:0}
+.rcol{background:var(--paper);border:3px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink);padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;min-height:0;overflow:auto}
+.rcol h4{margin:0;font-size:15px}
+.rcol .row{border-left:5px solid var(--ink);padding:3px 8px;background:#fff}
+.row.good{border-color:var(--green)} .row.bad{border-color:var(--red);background:#fff1ee} .row.todo{border-color:var(--blue);background:#eef7ff}
+.row.warn{border-color:var(--orange);background:#fff6e8}
+
+@keyframes pop{from{transform:scale(.3) rotate(-10deg);opacity:0}}
+@keyframes slide{from{transform:translateX(-120%) skew(-4deg)}}
+@keyframes shake{0%{transform:scale(1.3) rotate(-6deg)}30%{transform:translateX(-6px)}60%{transform:translateX(6px)}}
+@keyframes pulse{50%{transform:scale(1.04)}}
+@media (max-width:1100px){.fact i{display:none}.acts{width:150px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="cutin"></div>
+
+<script>
+/* ===================== ロジック（UI非依存・Node検証可） ===================== */
+const Logic=(function(){
+  const TAGS={
+    genba_pain:{label:'現場の探索負荷',todo:'見積担当が過去事例探しに何分かけているかをヒアリング'},
+    genba_use:{label:'現場が使える設計（勘所を残す）',todo:'武田さんの勘所を画面にどう残すか、使い方の要望を聞く'},
+    it_format:{label:'古いデータの形式',todo:'過去データの保管形式（Excel/紙スキャン等）を情シスから入手'},
+    it_schedule:{label:'納期の根拠（段階取込）',todo:'取込の段階計画と工数の根拠を情シスと詰める'},
+    roi_loss:{label:'現状の損失額',todo:'見積ミス・手戻りの金額を経理/営業から数字で入手'},
+    roi_win:{label:'導入による効果',todo:'回答時間短縮が受注にどう効くか営業と試算'}
+  };
+  const CARDS=[
+    {id:'c1',tag:'genba_pain',ic:'⏱️',title:'過去事例探しに1件30分',src:'現場ヒアリング'},
+    {id:'c2',tag:'genba_use',ic:'📝',title:'過去見積の「根拠」を画面に併記する設計',src:'武田さんの勘所メモ',leakOut:true},
+    {id:'c3',tag:'it_format',ic:'🗂️',title:'旧データはExcelと紙スキャンが混在',src:'情シス資料',leakOut:true},
+    {id:'c4',tag:'it_schedule',ic:'📅',title:'直近3年→全期間の段階取込で5週間',src:'工程案'},
+    {id:'c5',tag:'roi_loss',ic:'💸',title:'見積ミスの手戻りで年間約1,200万円',src:'経理データ'},
+    {id:'c6',tag:'roi_win',ic:'📈',title:'回答時間半減で月6件の追加対応が可能',src:'営業試算'}
+  ];
+  const DEPTS=[
+    {id:'genba',icon:'🔧',name:'現場',who:'ベテラン見積担当・武田',face:'takeda',shield:'S3',
+      concern:'また新しいシステムか…。探すのが楽になるのはいいが、俺たちの“勘所”が消えて使えなくなるのが心配だ。',
+      effect:'社長の「現場が使うのか？」シールドを自動ブレイク！',
+      needs:['genba_pain','genba_use'],
+      wrong:'それ、現場の話じゃないな。うちの仕事の話を聞かせてくれ。',
+      retort:{genba_pain:'今どれだけ探すのに時間を食ってるか、具体的な話がないと響かんな。',genba_use:'で、俺たちの勘所はどう残るんだ？ そこが分からんと使えんぞ。'},
+      ally:'社長の前では俺が背中を押してやるよ！'},
+    {id:'it',icon:'💻',name:'情シス',who:'システム課長・佐伯',face:'saeki',shield:'S2',
+      concern:'過去10年分のデータ、形式バラバラだぞ。5週間で本当に取り込めるのか？',
+      effect:'社長の「データ・納期は大丈夫か？」シールドを自動ブレイク！',
+      needs:['it_format','it_schedule'],
+      wrong:'それは情シスの懸念と関係ないね。データと納期の話をしてよ。',
+      retort:{it_format:'古いデータの形式の話がないな。紙スキャンは？ Excelの癖は？ そこが怖いんだ。',it_schedule:'形式は分かった。でも5週間で回す段取りの根拠が見えないな。'},
+      ally:'データと納期は私が保証します。社長、任せてください。'},
+    {id:'sales',icon:'📊',name:'営業',who:'営業部長・高橋',face:'takahashi',shield:'S1',
+      concern:'で、いくら得するの？ 数字で言ってくれないと、社長に上げられないよ。',
+      effect:'社長の「本当に投資対効果があるのか？」シールドを自動ブレイク！',
+      needs:['roi_loss','roi_win'],
+      wrong:'うーん、それ営業の判断材料にならないなあ。お金と受注の話で頼むよ。',
+      retort:{roi_loss:'今の損失がいくらか、数字が欲しいね。効果は引き算だから。',roi_win:'損失は分かった。で、入れたら受注にどう効くの？'},
+      ally:'社長、投資対効果は私が数字で保証します！'}
+  ];
+  const SHIELDS=[
+    {id:'S1',name:'投資価値',text:'検索を助けるだけで、本当に投資する価値があるのかね？',needs:['roi_loss','roi_win'],dept:'sales'},
+    {id:'S2',name:'データ＆納期',text:'過去10年分のデータ、5週間で本当に間に合うのか？',needs:['it_format','it_schedule'],dept:'it'},
+    {id:'S3',name:'現場定着',text:'どうせ高い金を出しても、現場が使わず終わるんじゃないのか？',needs:['genba_pain','genba_use'],dept:'genba'}
+  ];
+  const MAX_VISITS=2, MAX_PATIENCE=3;
+  const byId=(arr,id)=>arr.find(x=>x.id===id);
+
+  function newState(mode){
+    const hand=CARDS.filter(c=>mode==='full'||!c.leakOut).map(c=>c.id);
+    return {mode,hand,phase:'map',visitsLeft:MAX_VISITS,visits:[],allies:[],broken:{},patience:MAX_PATIENCE,finalTries:[],verdict:null};
+  }
+  function check(s,cardIds,needs){
+    const tags=cardIds.map(id=>byId(CARDS,id).tag);
+    const covered=needs.filter(n=>tags.includes(n));
+    return {covered,missing:needs.filter(n=>!tags.includes(n)),useless:cardIds.filter(id=>!needs.includes(byId(CARDS,id).tag))};
+  }
+  function validCards(s,ids){return Array.isArray(ids)&&ids.length>=1&&ids.length<=2&&new Set(ids).size===ids.length&&ids.every(i=>s.hand.includes(i));}
+
+  function visit(s,deptId,ids){
+    if(s.phase!=='map')return {error:'phase'};
+    if(s.visitsLeft<=0)return {error:'no-visits'};
+    const d=byId(DEPTS,deptId); if(!d)return {error:'dept'};
+    if(s.allies.includes(deptId))return {error:'already-ally'};
+    if(!validCards(s,ids))return {error:'cards'};
+    const r=check(s,ids,d.needs);
+    s.visitsLeft--;
+    const ok=r.missing.length===0;
+    const line=ok?d.ally:(r.covered.length===0?d.wrong:d.retort[r.missing[0]]);
+    if(ok)s.allies.push(deptId);
+    s.visits.push({dept:deptId,ok,cards:ids.slice(),missing:r.missing});
+    return {ok,missing:r.missing,line,useless:r.useless};
+  }
+  function startFinal(s){
+    if(s.phase!=='map')return [];
+    s.phase='final';
+    const autos=s.allies.map(did=>{const d=byId(DEPTS,did);s.broken[d.shield]='ally';return {dept:did,shield:d.shield};});
+    return autos;
+  }
+  function throwShield(s,sid,ids){
+    if(s.phase!=='final')return {error:'phase'};
+    const sh=byId(SHIELDS,sid); if(!sh)return {error:'shield'};
+    if(s.broken[sid])return {error:'already-broken'};
+    if(!validCards(s,ids))return {error:'cards'};
+    const r=check(s,ids,sh.needs);
+    const ok=r.missing.length===0;
+    s.finalTries.push({shield:sid,ok,cards:ids.slice(),missing:r.missing});
+    if(ok)s.broken[sid]='self'; else s.patience--;
+    if(SHIELDS.every(x=>s.broken[x.id])){s.verdict='approved';s.phase='result';}
+    else if(s.patience<=0){s.verdict='hold';s.phase='result';}
+    return {ok,missing:r.missing,verdict:s.verdict};
+  }
+  function giveUp(s){if(s.phase==='final'){s.verdict='hold';s.phase='result';}}
+  function retro(s){
+    const handTags=s.hand.map(id=>byId(CARDS,id).tag);
+    return DEPTS.map(d=>{
+      const shield=byId(SHIELDS,d.shield);
+      const v=s.visits.filter(x=>x.dept===d.id);
+      const lastFail=v.filter(x=>!x.ok).pop();
+      const status=s.allies.includes(d.id)?'ally':(v.length?'failed':'skipped');
+      const notInHand=d.needs.filter(n=>!handTags.includes(n));
+      return {dept:d.id,name:d.name,status,
+        shieldBy:s.broken[shield.id]||null,
+        missingInHand:notInHand,
+        todo:notInHand.map(t=>d.name+'部門：'+TAGS[t].label+'の事実が不足 → '+TAGS[t].todo),
+        failedMissing:lastFail?lastFail.missing:[]};
+    });
+  }
+  return {TAGS,CARDS,DEPTS,SHIELDS,MAX_VISITS,MAX_PATIENCE,byId,newState,visit,startFinal,throwShield,giveUp,retro};
+})();
+if(typeof module!=='undefined')module.exports=Logic;
+
+/* ===================== UI ===================== */
+if(typeof document!=='undefined'){(function(){
+  const L=Logic;
+  let S,ui;
+  const $=s=>document.querySelector(s);
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+  /* --- SVG顔アバター --- */
+  function face(kind,expr){
+    const skin={takeda:'#f1c9a5',saeki:'#f6d9bd',takahashi:'#f2cfae',president:'#eec3a0'}[kind];
+    const eyes={
+      normal:'<circle cx="38" cy="50" r="3.5"/><circle cx="62" cy="50" r="3.5"/>',
+      angry:'<circle cx="38" cy="52" r="3.5"/><circle cx="62" cy="52" r="3.5"/><path d="M29 42L45 47M71 42L55 47" stroke="#1b1b1b" stroke-width="3.5" stroke-linecap="round"/>',
+      happy:'<path d="M32 52Q38 44 44 52M56 52Q62 44 68 52" stroke="#1b1b1b" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+      shock:'<circle cx="38" cy="50" r="5" fill="#fff" stroke="#1b1b1b" stroke-width="2.5"/><circle cx="62" cy="50" r="5" fill="#fff" stroke="#1b1b1b" stroke-width="2.5"/><circle cx="38" cy="50" r="1.8"/><circle cx="62" cy="50" r="1.8"/>',
+      sad:'<circle cx="38" cy="52" r="3.5"/><circle cx="62" cy="52" r="3.5"/><path d="M30 44L45 40M70 44L55 40" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round"/>'
+    }[expr]||'';
+    const mouth={
+      normal:'<path d="M42 68H58" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round"/>',
+      angry:'<path d="M40 72Q50 63 60 72" stroke="#1b1b1b" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+      happy:'<path d="M36 64Q50 82 64 64Z" fill="#c0392b" stroke="#1b1b1b" stroke-width="3" stroke-linejoin="round"/>',
+      shock:'<ellipse cx="50" cy="71" rx="6" ry="8" fill="#7a1f1f" stroke="#1b1b1b" stroke-width="2.5"/>',
+      sad:'<path d="M40 72Q50 63 60 72" stroke="#1b1b1b" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+    }[expr]||'';
+    const deco={
+      takeda:'<path d="M18 40Q20 12 50 12Q80 12 82 40Z" fill="#f2b705" stroke="#1b1b1b" stroke-width="3"/><rect x="14" y="38" width="72" height="6" rx="3" fill="#f2b705" stroke="#1b1b1b" stroke-width="3"/><path d="M40 62Q50 58 60 62" stroke="#555" stroke-width="5" fill="none" stroke-linecap="round"/>',
+      saeki:'<path d="M20 38Q24 14 50 14Q76 14 80 38Q60 26 20 38Z" fill="#2b2b2b" stroke="#1b1b1b" stroke-width="3"/><circle cx="38" cy="50" r="10" fill="rgba(142,203,255,.35)" stroke="#1b1b1b" stroke-width="3"/><circle cx="62" cy="50" r="10" fill="rgba(142,203,255,.35)" stroke="#1b1b1b" stroke-width="3"/><path d="M48 50H52" stroke="#1b1b1b" stroke-width="3"/>',
+      takahashi:'<path d="M18 42Q16 10 50 10Q84 10 82 42Q70 24 50 26Q30 24 18 42Z" fill="#6b4a2f" stroke="#1b1b1b" stroke-width="3"/><path d="M42 92L50 84L58 92L54 100H46Z" fill="#c0392b" stroke="#1b1b1b" stroke-width="2.5"/>',
+      president:'<path d="M26 34Q50 14 74 34" fill="none" stroke="#1b1b1b" stroke-width="3"/><path d="M14 52Q8 30 24 26M86 52Q92 30 76 26" stroke="#bbb" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M30 40L46 42M70 40L54 42" stroke="#777" stroke-width="5" stroke-linecap="round"/><path d="M38 80Q50 90 62 80" stroke="#999" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    }[kind];
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="54" r="34" fill="${skin}" stroke="#1b1b1b" stroke-width="3"/>${eyes}${mouth}${deco}</svg>`;
+  }
+
+  /* --- 状態 --- */
+  function reset(mode){
+    S=L.newState(mode||(S&&S.mode)||'full');
+    ui={target:null,sel:[],busy:false,speaker:'president',expr:'normal',
+      line:'新プロジェクトの根回しを始めよう。<b>部門を選び</b>、<b>手持ちの事実カード</b>を1〜2枚選んで「ぶつける！」だ。（根回しは最大2部門）'};
+    render();
+  }
+
+  /* --- 描画 --- */
+  function render(){
+    const inMap=S.phase==='map',inFinal=S.phase==='final',res=S.phase==='result';
+    $('#app').innerHTML=`
+      <div class="bar">
+        <div class="title">🤝 FDEクエスト 根回し＆最終決裁バトル</div>
+        <div class="steps">
+          <span class="step ${inMap?'on':'done'}">① 個別根回し（残り${S.visitsLeft}回）</span>
+          <span class="step ${inFinal?'on':(res?'done':'')}">② 最終決裁</span>
+        </div>
+        <div class="allies"><span class="lbl">味方:</span>${S.allies.length?S.allies.map(a=>`<span class="chip">${L.byId(L.DEPTS,a).icon}${L.byId(L.DEPTS,a).name}</span>`).join(''):'<span style="font-size:12px;color:#777">まだいない</span>'}</div>
+        <button class="tg ${S.mode==='leak'?'leak':''}" data-a="mode">${S.mode==='full'?'🃏 手札フル（6枚）':'⚠️ 発掘漏れあり（4枚）'} ⇄ 切替</button>
+        <button class="tg" data-a="reset">↻ やり直し</button>
+      </div>
+      <div class="stage">${res?renderRetro():inFinal?renderFinal():renderDepts()}</div>
+      <div class="talk">${face(ui.speaker,ui.expr)}<div class="txt">${ui.line}</div></div>
+      ${res?'<div></div>':renderDock()}`;
+    bind();
+  }
+  function renderDepts(){
+    return `<div class="depts">${L.DEPTS.map(d=>{
+      const isAlly=S.allies.includes(d.id);
+      const failed=!isAlly&&S.visits.some(v=>v.dept===d.id);
+      const last=S.visits.filter(v=>v.dept===d.id&&!v.ok).pop();
+      const expr=isAlly?'happy':(failed?'angry':'normal');
+      return `<button class="dept ${isAlly?'ally locked':''} ${failed?'fail':''} ${ui.target===d.id?'target':''}" data-dept="${d.id}" ${isAlly||S.visitsLeft<=0?'disabled':''}>
+        ${isAlly?'<span class="badge ally">🤝 味方！</span>':failed?'<span class="badge fail">✖ 失敗</span>':''}
+        <div class="head">${face(d.face,expr)}<div><div class="nm">${d.icon} ${d.name}</div><div class="who">${d.who}</div></div></div>
+        <div class="memo"><small>📌 懸念メモ</small>${d.concern}</div>
+        <div class="effect">🎁 味方にすると：<em>${d.effect}</em></div>
+        ${last?`<div class="fb">足りなかった事実：${last.missing.map(t=>d.name+'部門：'+L.TAGS[t].label+'が不足').join(' / ')}</div>`:''}
+      </button>`;}).join('')}</div>`;
+  }
+  function renderFinal(){
+    return `<div class="final">
+      <div class="pres">${face('president',ui.speaker==='president'?ui.expr:'normal')}
+        <b>社長</b><div style="font-size:12px;text-align:center">最終決裁。3枚のシールドを全部割れ！</div>
+        <div style="font-size:11px;font-weight:800">我慢ゲージ</div>
+        <div class="pat">${Array.from({length:L.MAX_PATIENCE},(_,i)=>i<S.patience?'❤️':'🖤').join('')}</div>
+      </div>
+      <div class="shields">${L.SHIELDS.map((sh,i)=>{
+        const b=S.broken[sh.id];const dept=L.byId(L.DEPTS,sh.dept);
+        return `<button class="shield ${b?'broken':''} ${ui.target===sh.id?'target':''}" data-shield="${sh.id}" ${b||ui.busy?'disabled':''}>
+          <h3>🛡️ シールド${i+1}（${sh.name}）</h3><p>「${sh.text}」</p>
+          <div class="needs">${b?'':'→ 事実カードをぶつけて破壊'}</div>
+          <div class="crack">💥 BREAK!<small>${b==='ally'?dept.icon+dept.name+'が破壊':'🙌 自力で破壊'}</small></div></button>`;}).join('')}</div>
+    </div>`;
+  }
+  function renderRetro(){
+    const ok=S.verdict==='approved',r=L.retro(S);
+    const nBroken=L.SHIELDS.filter(x=>S.broken[x.id]).length;
+    const col=x=>{
+      const d=L.byId(L.DEPTS,x.dept),sh=L.byId(L.SHIELDS,d.shield);
+      const st={ally:['good','🤝 味方にできた'],failed:['bad','✖ 根回し失敗'],skipped:['warn','— 根回しに行かなかった']}[x.status];
+      const shieldRow=x.shieldBy==='ally'?['good','社長室：'+d.name+'が援護してシールド自動ブレイク']:x.shieldBy==='self'?['good','社長室：自力でシールド（'+sh.name+'）を破壊']:['bad','社長室：シールド（'+sh.name+'）が残って保留'];
+      const lackNow=x.failedMissing.map(t=>`<div class="row bad">この部門で足りなかった事実：${L.TAGS[t].label}${x.missingInHand.includes(t)?'（手札に無かった）':'（手札にあったのに出せていない）'}</div>`).join('');
+      const todo=x.todo.map(t=>`<div class="row todo">次回ヒアリング：${t}</div>`).join('');
+      return `<div class="rcol"><h4>${d.icon} ${d.name}（${d.who.split('・')[1]}）</h4>
+        <div class="row ${st[0]}">${st[1]}</div><div class="row ${shieldRow[0]}">${shieldRow[1]}</div>${lackNow}
+        ${todo||'<div class="row good">必要な事実は手札に揃っていた</div>'}</div>`;
+    };
+    return `<div class="retro">
+      <div class="verdict ${ok?'ok':'ng'}">${ok?'🎉 プロジェクト承認！':'⏸️ 保留…（シールド '+nBroken+'/3 突破）'}<span>${ok?'根回しと事実の組み合わせで社長の壁を全部突破した！':'残ったシールドの部門で、次回は事実を取りに行こう。'}</span>
+        <button class="btn go" style="margin-left:auto" data-a="reset">↻ もう一度</button><button class="btn go" data-a="mode">⇄ 手札を切替</button></div>
+      <div class="rboard">${r.map(col).join('')}</div></div>`;
+  }
+  function renderDock(){
+    const ids=L.CARDS.map(c=>c.id);
+    const cards=ids.map(id=>{
+      const c=L.byId(L.CARDS,id);
+      if(!S.hand.includes(id))return `<div class="fact ghost">❓ 未入手<br><small>ヒアリング漏れ</small></div>`;
+      return `<button class="fact ${ui.sel.includes(id)?'sel':''}" data-card="${id}" ${ui.busy?'disabled':''}><span class="ic">${c.ic}</span><b>${c.title}</b><i>出典：${c.src}</i></button>`;
+    }).join('');
+    const final=S.phase==='final';
+    const canThrow=ui.target&&ui.sel.length>=1&&!ui.busy;
+    return `<div class="dock"><div class="hand">${cards}</div><div class="acts">
+      <button class="btn hit" data-a="throw" ${canThrow?'':'disabled'}>💥 ぶつける！${ui.sel.length?`（${ui.sel.length}枚）`:''}</button>
+      ${final?'<button class="btn go" data-a="giveup">結果を見る（あきらめる）</button>':'<button class="btn go" data-a="final" '+(ui.busy?'disabled':'')+'>最終決裁へ進む ▶</button>'}
+    </div></div>`;
+  }
+  function bind(){
+    document.querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>{
+      ui.target=b.dataset.dept;const d=L.byId(L.DEPTS,ui.target);
+      ui.speaker=d.face;ui.expr='normal';ui.line=`<b>${d.name}・${d.who.split('・')[1]}</b>「${d.concern}」`;render();});
+    document.querySelectorAll('[data-shield]').forEach(b=>b.onclick=()=>{
+      ui.target=b.dataset.shield;const sh=L.byId(L.SHIELDS,ui.target);
+      ui.speaker='president';ui.expr='angry';ui.line=`<b>社長</b>「${sh.text}」`;render();});
+    document.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.card,i=ui.sel.indexOf(id);
+      if(i>=0)ui.sel.splice(i,1);else{ui.sel.push(id);if(ui.sel.length>2)ui.sel.shift();}
+      render();});
+    document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a));
+  }
+
+  /* --- カットイン --- */
+  function cutin(kind,expr,big,line,bad){
+    return new Promise(res=>{
+      const el=$('#cutin');
+      el.innerHTML=`<div class="cut ${bad?'bad':''}">${face(kind,expr)}<div><div class="big">${big}</div><div class="line">${line}</div></div></div><div class="hint">クリックでスキップ</div>`;
+      el.classList.add('on');
+      const done=()=>{el.classList.remove('on');el.onclick=null;res();};
+      el.onclick=done;setTimeout(done,1700);
+    });
+  }
+
+  /* --- アクション --- */
+  async function act(a){
+    if(ui.busy)return;
+    if(a==='mode'){reset(S.mode==='full'?'leak':'full');return;}
+    if(a==='reset'){reset();return;}
+    if(a==='giveup'){L.giveUp(S);ui.speaker='president';ui.expr='sad';ui.line='<b>社長</b>「今回は保留だ。」';render();return;}
+    if(a==='final'){
+      ui.busy=true;ui.sel=[];ui.target=null;
+      const autos=L.startFinal(S);
+      ui.speaker='president';ui.expr='angry';ui.line='<b>社長</b>「3つの懸念をクリアできたら承認してやろう。」';render();
+      await sleep(500);
+      for(const au of autos){
+        const d=L.byId(L.DEPTS,au.dept);
+        await cutin(d.face,'happy','🤝 '+d.name+' 登場！','「社長、その件はうちが保証します！」');
+        ui.line=`<b>${d.name}</b>「社長、その件はうちが保証します！」`;ui.speaker=d.face;ui.expr='happy';render();
+        await cutin('president','shock','💥 BREAK!','シールド（'+L.byId(L.SHIELDS,d.shield).name+'）が砕け散った！');
+      }
+      ui.busy=false;
+      const rest=L.SHIELDS.filter(x=>!S.broken[x.id]).length;
+      ui.speaker='president';ui.expr=rest===0?'shock':'normal';
+      ui.line=rest===0?'<b>社長</b>「全部…味方が割っただと？！」':`<b>社長</b>「残り<b>${rest}枚</b>は君が自分で説得したまえ。」シールドを選び、事実カードをぶつけよう。`;
+      const first=L.SHIELDS.find(x=>!S.broken[x.id]);if(first)ui.target=first.id;
+      render();return;
+    }
+    if(a==='throw'){
+      const ids=ui.sel.slice(),t=ui.target;
+      if(S.phase==='map'){
+        const d=L.byId(L.DEPTS,t),r=L.visit(S,t,ids);
+        if(r.error)return;
+        ui.sel=[];ui.target=null;
+        if(r.ok){
+          ui.busy=true;render();
+          await cutin(d.face,'happy','🤝 根回し成功！味方獲得！','「'+d.ally+'」');
+          ui.busy=false;ui.speaker=d.face;ui.expr='happy';ui.line=`<b>${d.name}</b>「${d.ally}」`;
+        }else{
+          ui.speaker=d.face;ui.expr='angry';ui.line=`<b>${d.name}</b>「${r.line}」<br><span style="color:#b3261e">✖ 不足：${r.missing.map(m=>L.TAGS[m].label).join('、')}</span>`;
+        }
+        if(S.visitsLeft<=0)ui.line+='<br>（根回しは終了。「最終決裁へ進む」で社長室へ！）';
+        render();
+      }else if(S.phase==='final'){
+        const r=L.throwShield(S,t,ids);
+        if(r.error)return;
+        ui.sel=[];
+        if(r.ok){
+          ui.busy=true;render();
+          await cutin('president','shock','💥 BREAK!','自力でシールド（'+L.byId(L.SHIELDS,t).name+'）を破壊！');
+          ui.busy=false;ui.speaker='president';ui.expr='shock';ui.line='<b>社長</b>「むっ…その事実は無視できんな。」';
+        }else{
+          ui.speaker='president';ui.expr='angry';
+          ui.line=`<b>社長</b>「それでは足りんな。」<br><span style="color:#b3261e">✖ 足りない事実：${r.missing.map(m=>L.TAGS[m].label).join('、')}</span>`;
+        }
+        if(S.phase==='result'){
+          ui.expr=S.verdict==='approved'?'happy':'sad';
+          ui.line=S.verdict==='approved'?'<b>社長</b>「よろしい。<b>プロジェクト承認</b>だ！」':'<b>社長</b>「今回は保留とする。」';
+          if(S.verdict==='approved'){ui.busy=true;render();await cutin('president','happy','🎉 プロジェクト承認！','根回しと事実で、全シールドを突破した！');ui.busy=false;}
+        }else{
+          const first=L.SHIELDS.find(x=>!S.broken[x.id]);ui.target=first?first.id:null;
+        }
+        render();
+      }
+    }
+  }
+  reset('full');
+})();}
+</script>
+</body>
+</html>
