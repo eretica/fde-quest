@@ -8,6 +8,7 @@ import type {
   ExecutiveGrade,
   HearingSessionState,
   MeetingCandidateCard,
+  MeetingAgreement,
   MeetingChoice,
   MeetingPlayResult,
   MeetingStance,
@@ -83,6 +84,9 @@ export function createInitialNemawashiState(
     executiveResults: [],
     softenedIds: [],
     executivePlays: {},
+    hitHookIds: {},
+    assistedBy: {},
+    agreements: [],
     logs: [],
   };
 }
@@ -558,6 +562,7 @@ export function buildNemawashiFinalSummary(
     rank,
     alliedCount,
     comboCount,
+    agreements: state.agreements,
     reflection: buildReflection(state, scenario, config, hearing),
     transferQuiz: config.transferQuiz,
   };
@@ -600,11 +605,14 @@ const MAX_LOCKED_CANDIDATES = 2;
  * 1) 相手の反論語句に刺さる手持ちカード  2) 刺さるはずだったが未解放の事実を🔒未獲得カードで（最大2枚）
  * 3) 不足分を、刺さらない手持ちカードのダミーで補う。並びは決定的シャッフルで正解位置が固定されない。
  * シナリオの candidateCardIds があれば、刺さる候補の母集団としてそちらを優先する。
+ * hookId を渡すと、その光るワード1つに刺さるカード中心にピックアップする（ワード押下でカードが展開される用）。
+ * 社長向けの候補にお墨付きは含めない（味方は二の矢で自分から助け舟を出す）。
  */
 export function getRecommendedMeetingCards(
   scenario: CaseScenario,
   state: NemawashiSessionState,
-  target: MeetingTarget
+  target: MeetingTarget,
+  hookId?: string
 ): MeetingCandidateCard[] {
   const config = requireConfig(scenario);
   const meeting =
@@ -613,18 +621,27 @@ export function getRecommendedMeetingCards(
       : config.executiveQuestions.find((q) => q.id === target.id)?.meeting;
   if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
 
-  const owned = listMeetingCardIds(state, scenario);
+  const endorsementIds = endorsementIdSet(config);
+  const isOwnable = (id: string) => target.kind !== 'executive' || !endorsementIds.has(id);
+  const owned = listMeetingCardIds(state, scenario).filter(isOwnable);
   const ownedSet = new Set(owned);
+  const focusHook = hookId ? meeting.hooks.find((h) => h.id === hookId) : undefined;
+  if (hookId && !focusHook) throw new Error(`未定義の反論語句です: ${hookId}`);
+  const hooksInScope = focusHook ? [focusHook] : meeting.hooks;
   const relevant = [
-    ...new Set(meeting.candidateCardIds ?? meeting.hooks.flatMap((h) => h.fitCardIds)),
-  ];
+    ...new Set(
+      focusHook
+        ? focusHook.fitCardIds
+        : (meeting.candidateCardIds ?? meeting.hooks.flatMap((h) => h.fitCardIds))
+    ),
+  ].filter(isOwnable);
   const panelIds = new Set(scenario.panels.map((p) => p.id));
 
   const lockedIds = relevant
     .filter((id) => panelIds.has(id) && !ownedSet.has(id))
     .slice(0, MAX_LOCKED_CANDIDATES);
   // どの反論語句にも最低1枚は刺さる手持ちを残す（詰まり防止）→ 残りの刺さる手持ち → ダミーの順で埋める
-  const cover = meeting.hooks
+  const cover = hooksInScope
     .map((h) => h.fitCardIds.find((id) => ownedSet.has(id)))
     .filter((id): id is string => Boolean(id));
   const fitPool = [...new Set([...cover, ...relevant.filter((id) => ownedSet.has(id))])];
@@ -640,7 +657,7 @@ export function getRecommendedMeetingCards(
     MAX_MEETING_CANDIDATES - used,
     Math.max(MIN_MEETING_CANDIDATES - used, 1)
   );
-  const dummyIds = shuffleOptionsDeterministic(dummyPool, scenario.id, `${target.id}:dummy`).slice(
+  const dummyIds = shuffleOptionsDeterministic(dummyPool, scenario.id, `${target.id}${focusHook ? `:${focusHook.id}` : ''}:dummy`).slice(
     0,
     dummyCount
   );
@@ -648,7 +665,7 @@ export function getRecommendedMeetingCards(
   const picked = shuffleOptionsDeterministic(
     [...lockedIds, ...fitIds, ...dummyIds],
     scenario.id,
-    `${target.id}:cards`
+    `${target.id}${focusHook ? `:${focusHook.id}` : ''}:cards`
   );
 
   return picked.map((cardId) => {
@@ -664,6 +681,36 @@ export function getRecommendedMeetingCards(
       recoveryStakeholderId: recoverer?.id,
     };
   });
+}
+
+function withHitHook(
+  state: NemawashiSessionState,
+  targetKey: string,
+  hookId: string
+): Record<string, string[]> {
+  const prev = state.hitHookIds[targetKey] ?? [];
+  return prev.includes(hookId)
+    ? state.hitHookIds
+    : { ...state.hitHookIds, [targetKey]: [...prev, hookId] };
+}
+
+/** 合意書の条項は相手ごとに最新の1行（再挑戦で条件付き→全面に昇格したら差し替える） */
+function upsertAgreement(
+  list: MeetingAgreement[],
+  next: MeetingAgreement
+): MeetingAgreement[] {
+  const idx = list.findIndex((a) => a.sourceId === next.sourceId);
+  if (idx === -1) return [...list, next];
+  return list.map((a, i) => (i === idx ? next : a));
+}
+
+/** お墨付きカードかどうか（社長への切り返しには使えない） */
+function endorsementIdSet(config: NemawashiConfig): Set<string> {
+  return new Set(
+    config.stakeholders.flatMap((s) =>
+      s.approaches.flatMap((a) => (a.endorsement ? [a.endorsement.id] : []))
+    )
+  );
 }
 
 function cardPitch(config: NemawashiConfig, cardId: string): string {
@@ -688,7 +735,6 @@ function rejectedPlay(
     reaction: reason,
     coaching: reason,
     interrupted: false,
-    comboTriggered: false,
     rejectedReason: reason,
   };
 }
@@ -730,7 +776,6 @@ export function playCardOnStakeholder(
       reaction: hook.missReaction,
       coaching: hook.missCoaching,
       interrupted: false,
-      comboTriggered: false,
     };
   }
 
@@ -743,13 +788,17 @@ export function playCardOnStakeholder(
     usedSpareAction: false,
   };
   return {
-    state: { ...state, softenedIds: [...state.softenedIds, stakeholderId], logs: [...state.logs, log] },
+    state: {
+      ...state,
+      softenedIds: [...state.softenedIds, stakeholderId],
+      hitHookIds: withHitHook(state, stakeholderId, hookId),
+      logs: [...state.logs, log],
+    },
     outcome: 'hit',
     playerLine,
     reaction: meeting.hitReaction,
     coaching: '',
     interrupted: false,
-    comboTriggered: false,
   };
 }
 
@@ -818,9 +867,20 @@ export function resolveStakeholderChoice(
     coaching,
     isRevisit
   );
+  const agreements =
+    committed.status === 'allied' || committed.status === 'conditional'
+      ? upsertAgreement(committed.state.agreements, {
+          sourceId: stakeholderId,
+          kind: 'stakeholder',
+          partyLabel: stakeholder.departmentLabel,
+          clause: choice.label,
+          seal: committed.status === 'allied' ? 'full' : 'conditional',
+        })
+      : committed.state.agreements;
   return {
     state: {
       ...committed.state,
+      agreements,
       softenedIds: committed.state.softenedIds.filter((id) => id !== stakeholderId),
     },
     ok: true,
@@ -834,8 +894,9 @@ export function resolveStakeholderChoice(
 }
 
 /**
- * 社長の懸念の反論語句に手札をぶつける。関連する部長が反対のままだと横槍が入る。
- * 味方のお墨付きをぶつけると合体技カットインが発動する。根拠カードは最大 MAX_EXECUTIVE_EVIDENCE 枚。
+ * 社長の懸念の反論語句に事実カードをぶつける。刺さっても社長はすぐ折れず、二の矢（厳しいツッコミ）を返す。
+ * 関連する部長が味方なら助け舟アシストが入るが、自動クリアにはならない（最後の決め手は3択で自力選択）。
+ * 関連する部長が反対のままだと横槍が入る。お墨付きカードは社長への切り返しには使えない。根拠は最大 MAX_EXECUTIVE_EVIDENCE 枚。
  */
 export function playCardOnExecutive(
   state: NemawashiSessionState,
@@ -858,6 +919,13 @@ export function playCardOnExecutive(
   if (!listMeetingCardIds(state, scenario).includes(cardId)) {
     return rejectedPlay(state, 'そのカードは手札にありません。', playerLine);
   }
+  if (endorsementIdSet(config).has(cardId)) {
+    return rejectedPlay(
+      state,
+      'お墨付きは決裁者に投げるカードではありません。味方なら、二の矢のときに自分から助け舟を出してくれます。',
+      playerLine
+    );
+  }
   if (played.includes(cardId)) {
     return rejectedPlay(state, 'そのカードはすでにぶつけています。', playerLine);
   }
@@ -877,25 +945,32 @@ export function playCardOnExecutive(
       reaction: hook.missReaction,
       coaching: hook.missCoaching,
       interrupted: false,
-      comboTriggered: false,
     };
   }
 
-  const blocker = getMeetingStance(state, meeting.blockerStakeholderId) === 'oppose';
-  const endorsement = state.endorsements.find((e) => e.endorsementId === cardId);
-  const comboPolicy =
-    endorsement && !endorsement.conditional
-      ? question.policies.find((p) => p.synergyEndorsementIds?.includes(cardId))
-      : undefined;
+  const blockerStatus = getMeetingStance(state, meeting.blockerStakeholderId);
+  const blocker = blockerStatus === 'oppose';
+  const assisted = blockerStatus === 'ally';
+  const assist = assisted
+    ? { stakeholderId: meeting.blockerStakeholderId, line: meeting.secondStrike.assistLine }
+    : undefined;
+  const coaching = blocker
+    ? meeting.interjectionCoaching
+    : assisted
+      ? ''
+      : meeting.secondStrike.noAssistCoaching;
 
   const log: NemawashiTurnLog = {
     kind: 'card_play',
     targetId: questionId,
-    summary: `${question.order}問目の反論語句に切り返し${comboPolicy ? '（合体技）' : ''}`,
+    summary: `${question.order}問目の反論語句に切り返し→二の矢${assisted ? '（助け舟アシスト）' : ''}`,
     dialogue: meeting.hitReaction,
-    coaching: blocker ? meeting.interjectionCoaching : '',
+    coaching,
     usedSpareAction: false,
   };
+  const nextAssistedBy = { ...state.assistedBy };
+  if (assisted) nextAssistedBy[questionId] = meeting.blockerStakeholderId;
+  else delete nextAssistedBy[questionId];
   return {
     state: {
       ...state,
@@ -903,17 +978,19 @@ export function playCardOnExecutive(
         ? state.softenedIds
         : [...state.softenedIds, questionId],
       executivePlays: { ...state.executivePlays, [questionId]: [...played, cardId] },
+      hitHookIds: withHitHook(state, questionId, hookId),
+      assistedBy: nextAssistedBy,
       logs: [...state.logs, log],
     },
     outcome: 'hit',
     playerLine,
     reaction: meeting.hitReaction,
-    coaching: blocker ? meeting.interjectionCoaching : '',
+    coaching,
     interrupted: blocker,
     interjectorId: blocker ? meeting.blockerStakeholderId : undefined,
-    comboTriggered: Boolean(comboPolicy),
-    comboAllyCharacterId: comboPolicy?.comboAllyCharacterId,
-    comboLine: comboPolicy?.comboDialogue,
+    secondStrike: meeting.secondStrike.challenge,
+    assist,
+    noAssistCoaching: assisted ? undefined : meeting.secondStrike.noAssistCoaching,
   };
 }
 
@@ -937,8 +1014,9 @@ export function openExecutiveWithoutEvidence(
 }
 
 /**
- * 社長の勝負どころ3択。ぶつけたカードを根拠にして answerExecutiveQuestion で判定し、
- * 反対のままの部長がいる場合は「全面承認」を条件付きに落とす（横槍のペナルティ）。
+ * 社長の勝負どころ3択（二の矢への最後の決め手）。ぶつけた事実カードを根拠にして answerExecutiveQuestion で判定する。
+ * 完全突破（perfect）は「味方の助け舟を受けた」うえで、自力で最善の決め手を選んだときだけ。
+ * 味方がいなければ good / conditional_pass 止まり。反対のままの部長がいる場合は good も条件付きに落とす（横槍のペナルティ）。
  */
 export function resolveExecutiveChoice(
   state: NemawashiSessionState,
@@ -955,23 +1033,18 @@ export function resolveExecutiveChoice(
   const policy = question.policies.find((p) => p.id === policyId);
   if (!policy) throw new Error(`未定義の方針です: ${policyId}`);
 
-  const played = state.executivePlays[questionId] ?? [];
-  const alliedEndorsementIds = new Set(
-    state.endorsements.filter((e) => !e.conditional).map((e) => e.endorsementId)
-  );
-  // お墨付きは現場の裏取りでもある: 添えた場合、この質問で問われる解放済み事実を根拠に補う
-  let evidence = [...played];
-  if (played.some((id) => state.endorsements.some((e) => e.endorsementId === id))) {
-    const backing = question.policies
-      .flatMap((p) => p.requiredPanelIds)
-      .filter((id) => state.panelStates[id] === 'unlocked' && !evidence.includes(id));
-    evidence = [...new Set([...backing, ...evidence])];
-    // 上限を超える場合は、合体判定に必要なお墨付きを優先して残す
-    while (evidence.length > MAX_EXECUTIVE_EVIDENCE) {
-      const drop = evidence.findIndex((id) => !alliedEndorsementIds.has(id));
-      evidence.splice(drop === -1 ? 0 : drop, 1);
-    }
-  }
+  // 助け舟を出した味方がいるときだけ、その部長のお墨付きを根拠に添える（プレイヤーが投げるのではない）
+  const assistEndorsementIds =
+    state.assistedBy[questionId] !== undefined
+      ? state.endorsements
+          .filter((e) => !e.conditional && e.stakeholderId === state.assistedBy[questionId])
+          .map((e) => e.endorsementId)
+      : [];
+  const required = new Set(policy.requiredPanelIds);
+  const facts = [...(state.executivePlays[questionId] ?? [])]
+    .sort((a, b) => Number(required.has(b)) - Number(required.has(a)))
+    .slice(0, MAX_EXECUTIVE_EVIDENCE - assistEndorsementIds.length);
+  const evidence = [...facts, ...assistEndorsementIds];
 
   const output = answerExecutiveQuestion(state, questionId, policyId, evidence, scenario);
   let { result } = output;
@@ -987,11 +1060,23 @@ export function resolveExecutiveChoice(
     };
   }
 
+  const agreements =
+    result.grade === 'fail'
+      ? output.state.agreements
+      : upsertAgreement(output.state.agreements, {
+          sourceId: questionId,
+          kind: 'executive',
+          partyLabel: `${EXEC_THEME_LABEL[question.theme]}（決裁）`,
+          clause: policy.label,
+          seal: result.grade === 'conditional_pass' ? 'conditional' : 'full',
+        });
+
   const logs = output.state.logs.slice(0, -1);
   const lastLog = output.state.logs[output.state.logs.length - 1];
   return {
     state: {
       ...output.state,
+      agreements,
       executiveResults: [...state.executiveResults, result],
       softenedIds: state.softenedIds.filter((id) => id !== questionId),
       logs: lastLog
@@ -1001,6 +1086,12 @@ export function resolveExecutiveChoice(
     result,
   };
 }
+
+const EXEC_THEME_LABEL: Record<string, string> = {
+  investment: '投資',
+  execution: '実行',
+  governance: '統制',
+};
 
 /** 最終決裁を仰ぐ。未決着の懸念は「切り返せないまま」の失敗として埋め、決着後の状態を返す */
 export function concludeMeeting(

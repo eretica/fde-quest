@@ -234,6 +234,89 @@ class SfxEngine {
     });
   }
 
+  /** スロット回転中の「ルルル…」という軽快なクリック音（間引き呼び出し前提） */
+  public playSlotTick(): void {
+    const jitter = 0.97 + Math.random() * 0.06;
+    this.playTone({
+      type: 'square',
+      frequency: 880 * jitter,
+      endFrequency: 700 * jitter,
+      duration: 0.03,
+      gain: 0.035,
+      attack: 0.002,
+    });
+    this.playNoise({
+      duration: 0.015,
+      gain: 0.02,
+      highpassHz: 2400,
+    });
+  }
+
+  /** 高ランク（S / A）確定: 「ポンッ！」＋明るい和音ファンファーレ */
+  public playRankHigh(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 520,
+      endFrequency: 1040,
+      duration: 0.09,
+      gain: 0.16,
+      attack: 0.003,
+    });
+    this.playNoise({
+      duration: 0.04,
+      gain: 0.06,
+      highpassHz: 2000,
+    });
+    // C major → 高めのC6 まで駆け上がる和音
+    const chord = [523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((freq, idx) => {
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        duration: idx === chord.length - 1 ? 0.5 : 0.24,
+        delay: 0.1 + idx * 0.06,
+        gain: 0.1,
+      });
+    });
+    [523.25, 659.25, 783.99].forEach((freq) => {
+      this.playTone({
+        type: 'sawtooth',
+        frequency: freq,
+        duration: 0.42,
+        delay: 0.36,
+        gain: 0.04,
+      });
+    });
+  }
+
+  /** 低ランク（D / F）確定: 「ドゥーン…」という低い下降ベース＆不協和音 */
+  public playRankLow(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 140,
+      endFrequency: 45,
+      duration: 0.7,
+      gain: 0.2,
+      attack: 0.01,
+    });
+    // 半音でぶつかる不協和音
+    [196, 207.65].forEach((freq) => {
+      this.playTone({
+        type: 'sawtooth',
+        frequency: freq,
+        endFrequency: freq * 0.8,
+        duration: 0.55,
+        delay: 0.03,
+        gain: 0.05,
+      });
+    });
+    this.playNoise({
+      duration: 0.12,
+      gain: 0.07,
+      lowpassHz: 600,
+    });
+  }
+
   /** FDE主人公が質問吹き出しを出すときの爽やかな2音ポップ＆出現SE */
   public playPlayerSpeak(): void {
     this.playNoise({
@@ -689,6 +772,15 @@ export const sfx = {
   },
   playTypeTick(pitch?: number): void {
     engine.playTypeTick(pitch);
+  },
+  playSlotTick(): void {
+    engine.playSlotTick();
+  },
+  playRankHigh(): void {
+    engine.playRankHigh();
+  },
+  playRankLow(): void {
+    engine.playRankLow();
   },
   playPlayerSpeak(): void {
     engine.playPlayerSpeak();

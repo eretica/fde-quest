@@ -52,3 +52,9 @@ export {
   CARD_THROW_DURATION_MS,
   type CardThrowOverlayProps,
 } from './CardThrowOverlay';
+export {
+  RankSlotReveal,
+  playRankSettleSfx,
+  planSlotDelays,
+  type RankSlotRevealProps,
+} from './RankSlotReveal';

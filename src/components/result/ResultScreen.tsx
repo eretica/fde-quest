@@ -29,7 +29,12 @@ import {
 import { buildDebriefReport, getLevelInfo, getSRankBlockers } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
-import { GlossaryText, LevelUpModal, SkillCardView } from '@/components/common';
+import {
+  GlossaryText,
+  LevelUpModal,
+  RankSlotReveal,
+  SkillCardView,
+} from '@/components/common';
 import type { FourAxisScore, ProposalSlotGrade, ResultRank } from '@/types';
 
 const RANK_META: Record<
@@ -140,11 +145,11 @@ export function ResultScreen() {
 
   useEffect(() => {
     if (!result || epilogueStage !== 'done') return;
-    sfx.playStamp();
+    // ランク確定SEは RankSlotReveal（スロット停止時）が鳴らす。ここでは停止後の演出を遅らせて重ねる
     const timers: number[] = [];
 
     if (result.abortedReason === 'trust_depleted') {
-      timers.push(window.setTimeout(() => sfx.playBurnout(), 360));
+      timers.push(window.setTimeout(() => sfx.playBurnout(), 1500));
     }
     const leveledUp = result.newLevel > result.previousLevel;
     if (leveledUp) {
@@ -152,7 +157,7 @@ export function ResultScreen() {
         window.setTimeout(() => {
           setLevelUpOpen(true);
           sfx.playLevelUp();
-        }, 420)
+        }, 1900)
       );
     }
 
@@ -415,19 +420,11 @@ export function ResultScreen() {
               {scenario.title}
             </h1>
 
-            <motion.div
-              initial={{ scale: 2.2, rotate: -18, opacity: 0 }}
-              animate={{ scale: 1, rotate: -6, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-              className={`w-36 h-36 sm:w-44 sm:h-44 rounded-3xl border-4 border-ink shadow-pop-lg flex flex-col items-center justify-center ${rankMeta.bg}`}
-            >
-              <span className="text-xs sm:text-sm font-black tracking-widest text-ink">
-                RANK
-              </span>
-              <span className="text-7xl sm:text-8xl font-black leading-none text-ink">
-                {result.rank}
-              </span>
-            </motion.div>
+            <RankSlotReveal
+              rank={result.rank}
+              active={epilogueStage === 'done'}
+              className={rankMeta.bg}
+            />
 
             <div className="space-y-1">
               <div className="text-xl font-black text-ink flex items-center justify-center gap-2">

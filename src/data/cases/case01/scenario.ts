@@ -1939,9 +1939,9 @@ export const CASE_01_SCENARIO: CaseScenario = {
             {
               id: 'c1_mh_eq1_why',
               text: 'なぜそこに投資する',
-              fitCardIds: ['c1_p_root', 'c1_p_metric', 'c1_en_veteran'],
+              fitCardIds: ['c1_p_root', 'c1_p_metric'],
               missReaction: 'いや、聞きたいのは投資する理由だ。その話は今は関係ないだろう。',
-              missCoaching: '投資の理由には、真因と成果の数字、現場の支持が効く。',
+              missCoaching: '投資の理由には、真因と成果の数字が効く。',
             },
             {
               id: 'c1_mh_eq1_auto',
@@ -1957,6 +1957,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
             '鈴木課長「ちょっと待ってください、社長！現場はまだ納得していません！」',
           interjectionCoaching:
             '現場のベテランが反対のままだと、社長の前で横槍が入り全面承認になりにくい。先に鈴木課長を味方にしておく。',
+          secondStrike: {
+            challenge:
+              '社長「理由は分かった。だが、現場は本当についてくるのか？作って終わりにならん保証はあるのか？」',
+            assistLine:
+              '鈴木課長「社長、現行Excelのまま検索支援から始めれば、現場は俺がまとめます！使われなくなる心配はありません！」',
+            noAssistCoaching:
+              '味方の鈴木課長がいないため、現場の定着を自力で示すしかない。先に現場のベテランを味方にしておけば、二の矢に助け舟が入る。',
+          },
         },
         policies: [
           {
@@ -1967,7 +1975,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             requiredPanelIds: ['c1_p_root'],
             synergyEndorsementIds: ['c1_en_veteran'],
             comboDialogue:
-              '【お墨付き合体】鈴木課長「現行Excelのまま検索支援を試す話なら、俺が現場をまとめる。」',
+              '【助け舟アシスト】鈴木課長「現行Excelのまま検索支援を試す話なら、俺が現場をまとめる。」',
             comboAllyCharacterId: 'c1_veteran',
             passDialogue:
               '高橋社長「時間が溶けている所に絞るのか。筋が通っている。そこに投資しよう。」',
@@ -2020,16 +2028,16 @@ export const CASE_01_SCENARIO: CaseScenario = {
             {
               id: 'c1_mh_eq2_data',
               text: '10年分のデータ',
-              fitCardIds: ['c1_p_data_mine', 'c1_en_it'],
+              fitCardIds: ['c1_p_data_mine'],
               missReaction: 'そうじゃない。そのデータが本当に使えるのかを聞いているんだ。',
-              missCoaching: 'データの話には、共有フォルダの実態か、環境構築を担う情シスのお墨付きが効く。',
+              missCoaching: 'データの話には、共有フォルダの実態を押さえた事実が効く。',
             },
             {
               id: 'c1_mh_eq2_unused',
               text: '使われなくなる',
-              fitCardIds: ['c1_p_field_mine', 'c1_en_veteran'],
+              fitCardIds: ['c1_p_field_mine'],
               missReaction: 'それは別の話だ。現場が使い続ける理由を聞かせてくれ。',
-              missCoaching: '使われなくなる不安には、現場の本音を押さえた事実かベテランのお墨付きで答える。',
+              missCoaching: '使われなくなる不安には、現場の本音を押さえた事実で答える。',
             },
           ],
           hitReaction: 'ほう…実態を踏まえているのか。では、どう実行する？',
@@ -2038,6 +2046,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
             '田村さん「社長、お待ちください！環境構築の話は、まだ私は了承していません！」',
           interjectionCoaching:
             '情シスが反対のままだと、実行の裏付けが崩れる。先に田村さんを味方にして、環境構築の協力を取り付けておく。',
+          secondStrike: {
+            challenge:
+              '社長「実態は分かった。だが、本当に実行できるのか？環境構築で詰まったら誰が責任を取る？」',
+            assistLine:
+              '田村さん「社長、直近2年のExcelに絞れば環境構築は私が引き受けます！責任を持って回します！」',
+            noAssistCoaching:
+              '味方の田村さんがいないため、実行の裏付けを自力で示すしかない。先に情シスを味方にしておけば、二の矢に助け舟が入る。',
+          },
         },
         policies: [
           {
@@ -2048,7 +2064,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             requiredPanelIds: ['c1_p_data_mine'],
             synergyEndorsementIds: ['c1_en_it'],
             comboDialogue:
-              '【お墨付き合体】田村さん「直近2年のExcelなら環境構築は私が引き受けます。」',
+              '【助け舟アシスト】田村さん「直近2年のExcelなら環境構築は私が引き受けます。」',
             comboAllyCharacterId: 'c1_it_staff',
             passDialogue:
               '高橋社長「データの実態を見たうえで範囲を絞ったのか。実行できる計画だ。」',
@@ -2101,16 +2117,16 @@ export const CASE_01_SCENARIO: CaseScenario = {
             {
               id: 'c1_mh_eq3_stop',
               text: 'いつ止める',
-              fitCardIds: ['c1_p_budget', 'c1_en_sales', 'c1_p_metric'],
+              fitCardIds: ['c1_p_budget', 'c1_p_metric'],
               missReaction: 'そこじゃない。止める基準が何かを聞いているんだ。',
               missCoaching: '止め時の問いには、予算と期限の上限、成果の判定基準が効く。',
             },
             {
               id: 'c1_mh_eq3_limit',
               text: '予算の上限も期限も',
-              fitCardIds: ['c1_p_budget', 'c1_en_sales'],
+              fitCardIds: ['c1_p_budget'],
               missReaction: 'いや、金と期限の話をしてくれ。その事実では決められん。',
-              missCoaching: '上限と期限の問いには、予算と期限の制約か、検証枠を確保した営業部長のお墨付きが効く。',
+              missCoaching: '上限と期限の問いには、予算と期限の制約という事実が効く。',
             },
           ],
           hitReaction: 'ふむ…数字で語れるようだな。では、どう決める？',
@@ -2119,6 +2135,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
             '佐藤部長「社長、少しよろしいですか！検証枠の話は、まだ私の中で固まっていません！」',
           interjectionCoaching:
             '依頼主の営業部長が反対のままだと、検証枠の裏付けがなく全面承認にならない。先に佐藤部長を味方にしておく。',
+          secondStrike: {
+            challenge:
+              '社長「数字は分かった。だが、本当に止められるのか？期限を過ぎても続けて傷が広がったら誰が責任を取る？」',
+            assistLine:
+              '佐藤部長「社長、5週間の検証枠は営業部で確保済みです！止める基準も私たちが一緒に守ります！」',
+            noAssistCoaching:
+              '味方の佐藤部長がいないため、止め時の裏付けを自力で示すしかない。先に営業部長を味方にしておけば、二の矢に助け舟が入る。',
+          },
         },
         policies: [
           {
@@ -2129,7 +2153,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             requiredPanelIds: ['c1_p_budget'],
             synergyEndorsementIds: ['c1_en_sales'],
             comboDialogue:
-              '【お墨付き合体】佐藤部長「5週間の検証枠は営業部で確保しました。止める基準も一緒に守ります。」',
+              '【助け舟アシスト】佐藤部長「5週間の検証枠は営業部で確保しました。止める基準も一緒に守ります。」',
             comboAllyCharacterId: 'c1_sales_mgr',
             passDialogue:
               '高橋社長「期限・予算・止める基準が揃った。承認する。」',

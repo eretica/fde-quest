@@ -13,6 +13,8 @@ import {
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar } from '@/components/common';
+import { useTypewriter } from '@/hooks/useTypewriter';
+import { AgreementSheet } from './AgreementSheet';
 import type {
   CharacterProfile,
   ExecutiveGrade,
@@ -42,7 +44,7 @@ const THEME_SHORT: Record<ExecutiveTheme, string> = {
 const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
   oppose: { label: '😠 反対', cls: 'bg-rose-200 text-rose-900 border-rose-500' },
   wait: { label: '🟡 様子見', cls: 'bg-amber-200 text-amber-900 border-amber-500' },
-  ally: { label: '🤝 味方（援護待機中）', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
+  ally: { label: '🤝 味方（助け舟待機中）', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
 };
 
 const STATUS_EXPRESSION: Record<StakeholderStatus, Expression> = {
@@ -78,7 +80,7 @@ const ROLE_BADGE: Record<PanelCategory, { label: string; cls: string }> = {
 
 const EXECUTIVE_KEY = 'president';
 
-type Tone = 'player' | 'target' | 'coach';
+type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach';
 
 interface Exchange {
   id: number;
@@ -88,7 +90,7 @@ interface Exchange {
 
 interface Cutin {
   id: number;
-  kind: 'ally' | 'combo' | 'interject';
+  kind: 'ally' | 'assist' | 'interject';
   character: CharacterProfile;
   title: string;
   text: string;
@@ -99,43 +101,167 @@ function quoteLine(text: string): string {
   return text.includes('「') ? text : `「${text}」`;
 }
 
-function renderStatement(
-  statement: string,
-  hooks: MeetingHook[],
-  selectedHookId: string | null,
-  disabled: boolean,
-  onPick: (hookId: string) => void
-): ReactNode[] {
-  const spots = hooks
-    .map((h) => ({ hook: h, start: statement.indexOf(h.text) }))
-    .filter((x) => x.start >= 0)
-    .sort((a, b) => a.start - b.start);
+type HookSeal = 'full' | 'conditional';
+
+/** 1文字ずつ送る相手のセリフ。送り終わると光るワードがふわっと現れてクリックできる（クリックで即全文） */
+function Statement({
+  text,
+  hooks,
+  selectedHookId,
+  sealByHookId,
+  disabled,
+  instant,
+  pitch,
+  onTyped,
+  onPick,
+}: {
+  text: string;
+  hooks: MeetingHook[];
+  selectedHookId: string | null;
+  sealByHookId: Record<string, HookSeal>;
+  disabled: boolean;
+  instant: boolean;
+  pitch: number;
+  onTyped: () => void;
+  onPick: (hookId: string) => void;
+}) {
+  const { shown, done, skip } = useTypewriter(text, { instant, pitch, onDone: onTyped });
   const nodes: ReactNode[] = [];
-  let cursor = 0;
-  for (const { hook, start } of spots) {
-    if (start < cursor) continue;
-    if (start > cursor) nodes.push(statement.slice(cursor, start));
-    const on = selectedHookId === hook.id;
-    nodes.push(
-      <button
-        key={hook.id}
-        type="button"
-        disabled={disabled}
-        aria-pressed={on}
-        onClick={() => onPick(hook.id)}
-        className={`mx-0.5 px-1.5 py-0.5 rounded-md border-b-4 font-black transition-transform ${
-          on
-            ? 'bg-amber-300 border-rose-500 ring-2 ring-ink scale-105'
-            : 'bg-yellow-200 border-amber-500 hover:bg-amber-200 hover:-translate-y-0.5'
-        } disabled:opacity-60 disabled:hover:translate-y-0`}
-      >
-        {hook.text}
-      </button>
-    );
-    cursor = start + hook.text.length;
+  if (!done) {
+    nodes.push(shown);
+  } else {
+    const spots = hooks
+      .map((h) => ({ hook: h, start: text.indexOf(h.text) }))
+      .filter((x) => x.start >= 0)
+      .sort((a, b) => a.start - b.start);
+    let cursor = 0;
+    for (const { hook, start } of spots) {
+      if (start < cursor) continue;
+      if (start > cursor) nodes.push(text.slice(cursor, start));
+      const on = selectedHookId === hook.id;
+      const seal = sealByHookId[hook.id];
+      nodes.push(
+        <motion.button
+          key={hook.id}
+          type="button"
+          disabled={disabled}
+          aria-pressed={on}
+          onClick={() => onPick(hook.id)}
+          initial={instant ? false : { opacity: 0, scale: 0.85 }}
+          animate={
+            seal
+              ? { opacity: 1, scale: 1 }
+              : {
+                  opacity: 1,
+                  scale: on ? 1.05 : 1,
+                  boxShadow: on
+                    ? '0 0 0 0 rgba(251,191,36,0)'
+                    : [
+                        '0 0 0 0 rgba(251,191,36,0)',
+                        '0 0 14px 4px rgba(251,191,36,0.75)',
+                        '0 0 0 0 rgba(251,191,36,0)',
+                      ],
+                }
+          }
+          transition={{
+            duration: 0.5,
+            boxShadow: { duration: 1.6, repeat: on || seal ? 0 : Infinity },
+          }}
+          className={`mx-0.5 px-1.5 py-0.5 rounded-md border-b-4 font-black ${
+            seal
+              ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
+              : on
+                ? 'bg-amber-300 border-rose-500 ring-2 ring-ink'
+                : 'bg-yellow-200 border-amber-500 hover:bg-amber-200'
+          } disabled:cursor-default`}
+        >
+          {hook.text}
+          {seal && (
+            <span className="ml-1 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5">
+              {seal === 'full' ? '✅ 合意済み' : '△ 条件付き合意'}
+            </span>
+          )}
+        </motion.button>
+      );
+      cursor = start + hook.text.length;
+    }
+    if (cursor < text.length) nodes.push(text.slice(cursor));
   }
-  if (cursor < statement.length) nodes.push(statement.slice(cursor));
-  return nodes;
+  return (
+    <div
+      onClick={() => {
+        if (!done) skip();
+      }}
+      className={`relative rounded-2xl border-[3px] border-ink bg-sticky-yellow/40 px-3.5 py-2.5 text-base sm:text-lg font-bold leading-[1.9] shadow-[3px_3px_0_#1F2430] ${
+        done ? '' : 'cursor-pointer'
+      }`}
+      title={done ? undefined : 'クリックで全文を表示'}
+    >
+      「{nodes}」
+      {!done && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            skip();
+          }}
+          className="absolute right-2 bottom-1.5 text-[11px] font-black rounded-full border-2 border-ink bg-white px-2 py-0.5"
+        >
+          ⏭ 全文表示
+        </button>
+      )}
+    </div>
+  );
+}
+
+const FEED_CLASS: Record<Tone, string> = {
+  player:
+    'self-end max-w-[88%] rounded-2xl border-2 border-sky-500 bg-sky-50 px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line',
+  target:
+    'self-start max-w-[88%] rounded-2xl border-2 border-ink bg-white px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line',
+  strike:
+    'self-start max-w-[88%] rounded-2xl border-[3px] border-rose-500 bg-rose-50 px-3.5 py-2 text-sm sm:text-base font-black whitespace-pre-line',
+  assist:
+    'self-end max-w-[88%] rounded-2xl border-[3px] border-emerald-600 bg-emerald-50 px-3.5 py-2 text-sm sm:text-base font-black whitespace-pre-line',
+  coach:
+    'text-xs sm:text-sm font-bold text-ink/80 bg-board-subtle rounded-lg px-2.5 py-1.5 whitespace-pre-line',
+};
+
+/** 会話ログの1吹き出し。相手の発言（target / strike / assist）はタイプライターで送る */
+function FeedBubble({
+  entry,
+  instant,
+  pitch,
+  onTyped,
+}: {
+  entry: Exchange;
+  instant: boolean;
+  pitch: number;
+  onTyped: () => void;
+}) {
+  const typed = entry.tone === 'target' || entry.tone === 'strike' || entry.tone === 'assist';
+  const { shown, skip, done } = useTypewriter(entry.text, {
+    instant: instant || !typed,
+    pitch,
+    onDone: onTyped,
+  });
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      onClick={() => {
+        if (!done) skip();
+      }}
+      className={`${FEED_CLASS[entry.tone]} ${done ? '' : 'cursor-pointer'}`}
+    >
+      {shown}
+    </motion.div>
+  );
+}
+
+/** タイプライターの所要時間の目安（シーケンスの待ち合わせ用。長文でも上限を設ける） */
+function typeMs(text: string, cap = 1600): number {
+  return Math.min(Array.from(text).length * 20, cap);
 }
 
 export function NemawashiScreen() {
@@ -166,12 +292,27 @@ export function NemawashiScreen() {
 
   const seq = useRef(0);
   const timers = useRef<number[]>([]);
+  /** 一度送り終えたセリフ／吹き出し（再表示時はタイプライターを省略する） */
+  const seen = useRef<Set<string>>(new Set());
   useEffect(
     () => () => {
       timers.current.forEach((t) => window.clearTimeout(t));
     },
     []
   );
+
+  // 合意書に条項が増えたら、少し遅れて「ドンッ！」とハンコ音
+  const agreementCount = nemawashi?.agreements.length ?? 0;
+  const prevAgreementCount = useRef(agreementCount);
+  useEffect(() => {
+    if (agreementCount <= prevAgreementCount.current) {
+      prevAgreementCount.current = agreementCount;
+      return;
+    }
+    prevAgreementCount.current = agreementCount;
+    const t = window.setTimeout(() => sfx.playStamp(), 700);
+    return () => window.clearTimeout(t);
+  }, [agreementCount]);
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
@@ -272,7 +413,6 @@ export function NemawashiScreen() {
   const handlePlay = () => {
     if (!hookId || !cardId || busy || stageClosed || softened) return;
     const key = targetKey;
-    const targetCharacter = activeCharacter;
     sfx.playCardPlay();
     const play = playMeetingCard(isExecutive ? 'executive' : 'stakeholder', key, hookId, cardId);
     setHookId(null);
@@ -298,40 +438,55 @@ export function NemawashiScreen() {
       sfx.playCardImpact();
       react(key, 'impressed');
       push(key, 'target', quoteLine(play.reaction));
-      if (play.comboTriggered && play.comboAllyCharacterId) {
-        const ally = characterOf(play.comboAllyCharacterId);
-        if (ally) {
-          later(() => {
-            sfx.playCombo();
-            showCutin({
-              kind: 'combo',
-              character: ally,
-              title: '🔥 合体技 援護カットイン！',
-              text: play.comboLine ?? '私もこの案を支持します！',
-            });
-          }, 350);
-        }
+      if (!isExecutive || !play.secondStrike || !question) {
+        setBusy(false);
+        return;
       }
-      if (play.interrupted && play.interjectorId && isExecutive && question) {
-        const blocker = characterOf(
-          config.stakeholders.find((s) => s.id === play.interjectorId)?.characterId ?? ''
-        );
-        if (blocker) {
-          later(() => {
-            sfx.playNewStatement();
-            react(key, 'sweating');
+
+      // 事実カードが刺さっても決裁者はすぐ折れない: 二の矢 → 味方の助け舟 or 横槍 → 自力で決め手を選ぶ
+      const strikeAt = typeMs(play.reaction) + 450;
+      later(() => {
+        sfx.playNewStatement();
+        react(key, 'sweating', false);
+        push(key, 'strike', `⚡ 二の矢！ ${quoteLine(play.secondStrike ?? '')}`);
+      }, strikeAt);
+      const followAt = strikeAt + typeMs(play.secondStrike) + 600;
+      later(() => {
+        const assistCharacter = play.assist
+          ? characterOf(
+              config.stakeholders.find((s) => s.id === play.assist?.stakeholderId)?.characterId ?? ''
+            )
+          : undefined;
+        if (play.assist && assistCharacter) {
+          sfx.playCombo();
+          showCutin({
+            kind: 'assist',
+            character: assistCharacter,
+            title: '🤝 助け舟アシスト！',
+            text: play.assist.line,
+          });
+          push(key, 'assist', `🤝 助け舟アシスト！ ${quoteLine(play.assist.line)}`);
+          push(key, 'coach', '🧭 助け舟は出た。でも決め手は自分で選ぶ。ここで最善の一手を選べば完全突破。');
+        } else if (play.interrupted && play.interjectorId) {
+          const blocker = characterOf(
+            config.stakeholders.find((s) => s.id === play.interjectorId)?.characterId ?? ''
+          );
+          sfx.playNewStatement();
+          react(key, 'sweating');
+          if (blocker) {
             showCutin({
               kind: 'interject',
               character: blocker,
               title: '⚡ 横槍カットイン！',
               text: question.meeting.interjection,
             });
-            push(key, 'coach', `🧭 ${play.coaching}`);
-          }, 350);
+          }
+          push(key, 'coach', `🧭 ${play.coaching}`);
+        } else {
+          push(key, 'coach', `🧭 ${play.noAssistCoaching ?? ''}`);
         }
-      }
-      void targetCharacter;
-      setBusy(false);
+        later(() => setBusy(false), 700);
+      }, followAt);
     }, 520);
   };
 
@@ -441,13 +596,23 @@ export function NemawashiScreen() {
     return q ? THEME_SHORT[q.theme] : '';
   };
 
-  const candidates = getRecommendedMeetingCards(scenario, nemawashi, {
-    kind: isExecutive ? 'executive' : 'stakeholder',
-    id: targetKey,
-  });
+  const candidates = hookId
+    ? getRecommendedMeetingCards(
+        scenario,
+        nemawashi,
+        { kind: isExecutive ? 'executive' : 'stakeholder', id: targetKey },
+        hookId
+      )
+    : [];
   const visibleLockedIds = new Set(candidates.filter((c) => c.locked).map((c) => c.cardId));
   const otherRecoverables = recoverables.filter((s) => !visibleLockedIds.has(s.recovery.panelId));
   const stepNow: 1 | 2 | 3 = softened ? 3 : hookId ? 2 : 1;
+  const agreementOfTarget = nemawashi.agreements.find((a) => a.sourceId === targetKey);
+  const sealByHookId: Record<string, HookSeal> = {};
+  if (agreementOfTarget) {
+    for (const id of nemawashi.hitHookIds[targetKey] ?? []) sealByHookId[id] = agreementOfTarget.seal;
+  }
+  const agreementTotal = config.stakeholders.length + config.executiveQuestions.length;
 
   const renderCandidate = (cand: MeetingCandidateCard) => {
     const id = cand.cardId;
@@ -536,9 +701,9 @@ export function NemawashiScreen() {
   };
 
   const STEPS: Array<{ n: 1 | 2 | 3; title: string; body: string }> = [
-    { n: 1, title: 'STEP 1', body: '相手の光る反論語句をタップ' },
-    { n: 2, title: 'STEP 2', body: '刺さる証拠カードをぶつける' },
-    { n: 3, title: 'STEP 3', body: '勝負どころの3択で決める' },
+    { n: 1, title: 'STEP 1', body: '相手の言葉の光るワードをクリック' },
+    { n: 2, title: 'STEP 2', body: '開いた証拠カードをぶつける' },
+    { n: 3, title: 'STEP 3', body: '二の矢には自力で決め手を選ぶ' },
   ];
 
   return (
@@ -580,11 +745,11 @@ export function NemawashiScreen() {
               </span>
               {stance !== 'ally' ? (
                 <span className="text-[11px] font-bold leading-snug rounded-lg bg-amber-50 border border-amber-400 px-2 py-1">
-                  味方にすると：🤝 お墨付き獲得（{s.meeting.allyBenefit}）＆本人の『{theme}』追及で援護！
+                  味方にすると：🤝 お墨付き獲得（{s.meeting.allyBenefit}）＆『{theme}』の二の矢で助け舟アシスト！
                 </span>
               ) : (
                 <span className="text-[11px] font-bold leading-snug rounded-lg bg-emerald-50 border border-emerald-500 px-2 py-1">
-                  『{theme}』の追及でお墨付きカードを切ろう
+                  『{theme}』の二の矢で助け舟を出してくれる
                 </span>
               )}
             </button>
@@ -685,215 +850,253 @@ export function NemawashiScreen() {
         })}
       </section>
 
-      {/* ===== 対話ステージ ===== */}
-      <section
-        aria-label="対話ステージ"
-        className="rounded-3xl border-[3px] border-ink bg-white p-3 grid gap-3 lg:grid-cols-[180px_1fr] lg:flex-1 lg:min-h-[220px] lg:overflow-y-auto shadow-[4px_4px_0_#1F2430]"
-      >
-        <div className="flex lg:flex-col items-center gap-3 lg:justify-start">
-          <motion.div
-            key={shakeKey}
-            animate={shakeKey > 0 ? { x: [0, -10, 10, -8, 8, -3, 0] } : { x: 0 }}
-            transition={{ duration: 0.45 }}
-            className="shrink-0 scale-100 lg:scale-110 lg:my-3"
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        <div className="flex flex-col gap-2 min-w-0">
+          {/* ===== 対話ステージ ===== */}
+          <section
+            aria-label="対話ステージ"
+            className="rounded-3xl border-[3px] border-ink bg-white p-3 grid gap-3 lg:grid-cols-[180px_1fr] lg:flex-1 lg:min-h-[220px] lg:overflow-y-auto shadow-[4px_4px_0_#1F2430]"
           >
-            <CharacterAvatar
-              character={activeCharacter}
-              expression={activeExpression}
-              size="lg"
-              speaking
-            />
-          </motion.div>
-          <div className="lg:text-center">
-            <div className="text-lg font-black">{activeCharacter.name}</div>
-            <div className="text-xs font-bold text-ink/70">
-              {isExecutive && question
-                ? `${activeCharacter.title}（${THEME_LABEL[question.theme]}の懸念）`
-                : activeCharacter.title}
+            <div className="flex lg:flex-col items-center gap-3 lg:justify-start">
+              <motion.div
+                key={shakeKey}
+                animate={shakeKey > 0 ? { x: [0, -10, 10, -8, 8, -3, 0] } : { x: 0 }}
+                transition={{ duration: 0.45 }}
+                className="shrink-0 scale-100 lg:scale-110 lg:my-3"
+              >
+                <CharacterAvatar
+                  character={activeCharacter}
+                  expression={activeExpression}
+                  size="lg"
+                  speaking
+                />
+              </motion.div>
+              <div className="lg:text-center">
+                <div className="text-lg font-black">{activeCharacter.name}</div>
+                <div className="text-xs font-bold text-ink/70">
+                  {isExecutive && question
+                    ? `${activeCharacter.title}（${THEME_LABEL[question.theme]}の懸念）`
+                    : activeCharacter.title}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div className="flex flex-col gap-3 min-w-0">
-          <div className="relative rounded-2xl border-[3px] border-ink bg-sticky-yellow/40 px-3.5 py-2.5 text-base sm:text-lg font-bold leading-[1.9] shadow-[3px_3px_0_#1F2430]">
-            「
-            {renderStatement(
-              meeting.statement,
-              meeting.hooks,
-              hookId,
-              stageClosed || softened || busy,
-              (id) => {
-                sfx.playClick();
-                setHookId((cur) => (cur === id ? null : id));
-              }
-            )}
-            」
-          </div>
+            <div className="flex flex-col gap-3 min-w-0">
+              <Statement
+                key={`${targetKey}:${meeting.statement}`}
+                text={meeting.statement}
+                hooks={meeting.hooks}
+                selectedHookId={hookId}
+                sealByHookId={sealByHookId}
+                disabled={stageClosed || softened || busy}
+                instant={seen.current.has(`s:${targetKey}`)}
+                pitch={isExecutive ? 0.8 : 1.1}
+                onTyped={() => seen.current.add(`s:${targetKey}`)}
+                onPick={(id) => {
+                  sfx.playClick();
+                  setCardId(null);
+                  setHookId((cur) => (cur === id ? null : id));
+                }}
+              />
 
-          {log.length > 0 && (
-            <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1" aria-live="polite">
-              {log.map((e) => (
+              {log.length > 0 && (
+                <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1" aria-live="polite">
+                  {log.map((e) => (
+                    <FeedBubble
+                      key={e.id}
+                      entry={e}
+                      instant={seen.current.has(`e:${e.id}`)}
+                      pitch={isExecutive ? 0.8 : 1.1}
+                      onTyped={() => seen.current.add(`e:${e.id}`)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* 勝負どころ3択 */}
+              {softened && !stageClosed && !busy && (
                 <motion.div
-                  key={e.id}
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-2xl border-[3px] border-rose-500 bg-rose-50 p-3"
+                >
+                  <div className="text-base font-black mb-2">
+                    {isExecutive
+                      ? '⚔️ 二の矢への決め手！最後は自分で選ぶ'
+                      : '⚔️ 勝負どころ！どう進める？'}
+                  </div>
+                  <div className="grid gap-2.5 md:grid-cols-3">
+                    {choiceList.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
+                        }
+                        className="sticky-note text-left p-3 bg-white hover:bg-sticky-yellow disabled:opacity-60"
+                      >
+                        <div className="font-black text-sm sm:text-base">{c.label}</div>
+                        {c.summary && <div className="text-xs mt-1">{c.summary}</div>}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+
+              {isExecutive && !softened && !stageClosed && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    sfx.playClick();
+                    openExecutiveFloor(concernId);
+                    push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
+                  }}
+                  className="self-start text-xs font-black underline underline-offset-4 text-ink/70 hover:text-ink"
+                >
+                  🙇 刺さるカードがない…未確認を明示して答える
+                </button>
+              )}
+
+              {stageClosed && !isExecutive && stakeholderAllied && (
+                <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-black">
+                  🤝 {activeCharacter.name}は味方になりました。『{benefitFor(activeId)}』の二の矢で助け舟アシストが入ります。
+                </div>
+              )}
+              {stageClosed && !isExecutive && !stakeholderAllied && (
+                <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
+                  予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
+                </div>
+              )}
+              {stageClosed && isExecutive && resolvedResult && (
+                <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-black">
+                  {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ===== 証拠カード（光るワードをクリックすると展開） ===== */}
+          <section aria-label="証拠カード" className="shrink-0">
+            <AnimatePresence mode="wait" initial={false}>
+              {!hookId || !selectedHook ? (
+                <motion.div
+                  key="waiting"
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={
-                    e.tone === 'player'
-                      ? 'self-end max-w-[88%] rounded-2xl border-2 border-sky-500 bg-sky-50 px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line'
-                      : e.tone === 'target'
-                        ? 'self-start max-w-[88%] rounded-2xl border-2 border-ink bg-white px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line'
-                        : 'text-xs sm:text-sm font-bold text-ink/80 bg-board-subtle rounded-lg px-2.5 py-1.5 whitespace-pre-line'
-                  }
+                  exit={{ opacity: 0, y: -6 }}
+                  className="rounded-2xl border-[3px] border-dashed border-ink/50 bg-white/70 px-4 py-5 text-center"
                 >
-                  {e.text}
+                  <div className="text-base sm:text-lg font-black">
+                    {stageClosed || softened
+                      ? '🃏 証拠カードの出番は終わりました。決め手の選択に集中しよう。'
+                      : '👆 相手の言葉の中で引っかかるワードをクリックすると、ぶつける証拠カードが開きます'}
+                  </div>
+                  <div className="mt-1 text-xs font-bold text-ink/60">
+                    手札{cardIds.length}枚・予備の1手 残り{nemawashi.spareActionsLeft}回
+                  </div>
                 </motion.div>
-              ))}
+              ) : (
+                <motion.div
+                  key={`cards:${hookId}`}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.28 }}
+                  className="overflow-hidden"
+                >
+                  <div className="flex flex-wrap items-end justify-between gap-2 mb-1">
+                    <div>
+                      <div className="text-base font-black">
+                        🃏 『{selectedHook.text}』にぶつけられそうな証拠カード
+                      </div>
+                      <div className="text-xs font-bold text-ink/70">
+                        {isExecutive ? `根拠は最大2枚（${playedIds.length}/2）。` : ''}
+                        🔒 のカードは、前半で深掘りできなかった事実です。別のワードを押すとカードが切り替わります。
+                      </div>
+                    </div>
+                    <div className="text-xs font-black rounded-full border-2 border-ink bg-white px-3 py-1">
+                      予備の1手：残り{nemawashi.spareActionsLeft}回
+                    </div>
+                  </div>
+                  <div className="grid items-stretch auto-rows-fr gap-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 p-1">
+                    <AnimatePresence>{candidates.map((cand) => renderCandidate(cand))}</AnimatePresence>
+                  </div>
+
+                  {otherRecoverables.length > 0 && nemawashi.spareActionsLeft > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {otherRecoverables.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRecover(s.id)}
+                          className="btn-pop px-3 py-1.5 rounded-lg bg-white text-xs font-black inline-flex items-center gap-1.5"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          🔍 予備1手で追加確認（残り{nemawashi.spareActionsLeft}回）：{s.recovery.promptLabel}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+
+          {/* ===== 使用前プレビュー帯 ===== */}
+          <section
+            aria-label="使用前プレビュー"
+            className="rounded-2xl border-[3px] border-ink bg-sky-50 px-3 py-1.5 flex flex-wrap items-center gap-3 shrink-0 shadow-[3px_3px_0_#1F2430]"
+          >
+            <div className="flex-1 min-w-[240px] text-sm font-bold leading-snug whitespace-normal break-words">
+              {selectedHook && selectedFace ? (
+                <>
+                  <div className="text-xs font-black text-ink/70">狙う語句：{selectedHook.text}</div>
+                  💬 このカードで切り返す：『{selectedFace.pitch}』
+                </>
+              ) : (
+                <span className="text-ink/70">
+                  {stageClosed || softened
+                    ? '勝負どころの3択に集中しよう。'
+                    : '光るワードとカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
+                </span>
+              )}
             </div>
-          )}
-
-          {/* 勝負どころ3択 */}
-          {softened && !stageClosed && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="rounded-2xl border-[3px] border-rose-500 bg-rose-50 p-3"
+            <button
+              type="button"
+              disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
+              onClick={handlePlay}
+              className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
             >
-              <div className="text-base font-black mb-2">⚔️ 勝負どころ！どう進める？</div>
-              <div className="grid gap-2.5 md:grid-cols-3">
-                {choiceList.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
-                    }
-                    className="sticky-note text-left p-3 bg-white hover:bg-sticky-yellow disabled:opacity-60"
-                  >
-                    <div className="font-black text-sm sm:text-base">{c.label}</div>
-                    {c.summary && <div className="text-xs mt-1">{c.summary}</div>}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
+              🗣️ ぶつける！
+            </button>
+          </section>
 
-          {isExecutive && !softened && !stageClosed && (
+          {/* ===== 最終決裁 ===== */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
+            <div className="text-xs sm:text-sm font-bold">
+              決裁者の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
+              {!allResolved && '（未決着のまま仰ぐと不利になります）'}
+            </div>
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
-                sfx.playClick();
-                openExecutiveFloor(concernId);
-                push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
-              }}
-              className="self-start text-xs font-black underline underline-offset-4 text-ink/70 hover:text-ink"
+              onClick={handleFinish}
+              className={`btn-pop px-5 py-1.5 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
+                allResolved ? 'bg-accent-success text-white animate-pulse' : 'bg-white'
+              }`}
             >
-              🙇 刺さるカードがない…未確認を明示して答える
+              <Gavel className="w-4 h-4" /> 🏛️ 最終決裁を仰ぐ
             </button>
-          )}
-
-          {stageClosed && !isExecutive && stakeholderAllied && (
-            <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-black">
-              🤝 {activeCharacter.name}は味方になりました。『{benefitFor(activeId)}』の追及でお墨付きカードを切ろう。
-            </div>
-          )}
-          {stageClosed && !isExecutive && !stakeholderAllied && (
-            <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
-              予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
-            </div>
-          )}
-          {stageClosed && isExecutive && resolvedResult && (
-            <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-black">
-              {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ===== 証拠カード（厳選） ===== */}
-      <section aria-label="証拠カード" className="shrink-0">
-        <div className="flex flex-wrap items-end justify-between gap-2 mb-1">
-          <div>
-            <div className="text-base font-black">
-              🃏 いまの相手に使えそうな証拠カード（手札{cardIds.length}枚から厳選）
-            </div>
-            <div className="text-xs font-bold text-ink/70">
-              {isExecutive ? `根拠は最大2枚（${playedIds.length}/2）。` : ''}
-              🔒 のカードは、前半で深掘りできなかった事実です。
-            </div>
-          </div>
-          <div className="text-xs font-black rounded-full border-2 border-ink bg-white px-3 py-1">
-            予備の1手：残り{nemawashi.spareActionsLeft}回
           </div>
         </div>
-        <div className="grid items-stretch auto-rows-fr gap-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-          <AnimatePresence>{candidates.map((cand) => renderCandidate(cand))}</AnimatePresence>
-        </div>
 
-        {otherRecoverables.length > 0 && nemawashi.spareActionsLeft > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {otherRecoverables.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                disabled={busy}
-                onClick={() => handleRecover(s.id)}
-                className="btn-pop px-3 py-1.5 rounded-lg bg-white text-xs font-black inline-flex items-center gap-1.5"
-              >
-                <Search className="w-3.5 h-3.5" />
-                🔍 予備1手で追加確認（残り{nemawashi.spareActionsLeft}回）：{s.recovery.promptLabel}
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ===== 使用前プレビュー帯 ===== */}
-      <section
-        aria-label="使用前プレビュー"
-        className="rounded-2xl border-[3px] border-ink bg-sky-50 px-3 py-1.5 flex flex-wrap items-center gap-3 shrink-0 shadow-[3px_3px_0_#1F2430]"
-      >
-        <div className="flex-1 min-w-[240px] text-sm font-bold leading-snug whitespace-normal break-words">
-          {selectedHook && selectedFace ? (
-            <>
-              <div className="text-xs font-black text-ink/70">狙う語句：{selectedHook.text}</div>
-              💬 このカードで切り返す：『{selectedFace.pitch}』
-            </>
-          ) : (
-            <span className="text-ink/70">
-              {stageClosed || softened
-                ? '勝負どころの3択に集中しよう。'
-                : '語句とカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
-            </span>
-          )}
-        </div>
-        <button
-          type="button"
-          disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
-          onClick={handlePlay}
-          className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
-        >
-          🗣️ ぶつける！
-        </button>
-      </section>
-
-      {/* ===== 最終決裁 ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
-        <div className="text-xs sm:text-sm font-bold">
-          決裁者の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
-          {!allResolved && '（未決着のまま仰ぐと不利になります）'}
-        </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleFinish}
-          className={`btn-pop px-5 py-1.5 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
-            allResolved ? 'bg-accent-success text-white animate-pulse' : 'bg-white'
-          }`}
-        >
-          <Gavel className="w-4 h-4" /> 🏛️ 最終決裁を仰ぐ
-        </button>
+        {/* ===== 📜 プロジェクト合意書（右ペイン） ===== */}
+        <aside className="lg:sticky lg:top-0">
+          <AgreementSheet agreements={nemawashi.agreements} totalCount={agreementTotal} />
+        </aside>
       </div>
 
       {/* ===== カットイン ===== */}
@@ -904,7 +1107,7 @@ export function NemawashiScreen() {
             className={`fixed inset-0 z-50 pointer-events-none flex items-center justify-center ${
               cutin.kind === 'interject'
                 ? 'bg-rose-400/40'
-                : cutin.kind === 'combo'
+                : cutin.kind === 'assist'
                   ? 'bg-amber-300/50'
                   : 'bg-emerald-300/40'
             }`}

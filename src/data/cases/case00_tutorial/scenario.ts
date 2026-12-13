@@ -1749,9 +1749,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             {
               id: 'c0_mh_eq1_time',
               text: '4週間しかない',
-              fitCardIds: ['c0_p_budget', 'c0_en_it'],
+              fitCardIds: ['c0_p_budget'],
               missReaction: 'いや、聞きたいのは期限内に収まるかどうかだ。その話では判断できない。',
-              missCoaching: '期限の問いには、残り期間と予算の上限、運用を引き受ける情シスのお墨付きが効く。',
+              missCoaching: '期限の問いには、残り期間と予算の上限という事実が効く。',
             },
             {
               id: 'c0_mh_eq1_effect',
@@ -1767,6 +1767,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             '高橋リーダー「本部長、お待ちください！運用の手間については、まだ私は納得していません！」',
           interjectionCoaching:
             '運用を担う情シスが反対のままだと、本部長の前で横槍が入り、全面承認になりにくい。先に高橋リーダーを味方にしておく。',
+          secondStrike: {
+            challenge:
+              '青山本部長「待て。数字は分かった。だが、現場は本当に回るのか？運用で詰まったら誰が責任を取る？」',
+            assistLine:
+              '高橋リーダー「本部長、定型3ジャンルに絞れば情シス2名で十分回せます！運用は私たちが引き受けます！」',
+            noAssistCoaching:
+              '味方の高橋リーダーがいないため、運用の裏付けを自力で示すしかない。先に情シスを味方にしておけば、二の矢に助け舟が入る。',
+          },
         },
         policies: [
           {
@@ -1777,7 +1785,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             requiredPanelIds: ['c0_p_budget'],
             synergyEndorsementIds: ['c0_en_it'],
             comboDialogue:
-              '【お墨付き合体】高橋リーダー「定型3ジャンルの参照専用なら、運用は私たち情シスで回せます。」',
+              '【助け舟アシスト】高橋リーダー「定型3ジャンルの参照専用なら、運用は私たち情シスで回せます。」',
             comboAllyCharacterId: 'c0_it_lead',
             passDialogue:
               '青山本部長「期限と予算の枠内に収めるのか。現実的だ。進めてくれ。」',
@@ -1838,9 +1846,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             {
               id: 'c0_mh_eq2_owner',
               text: '誰が責任を取る',
-              fitCardIds: ['c0_en_hr', 'c0_p_scope_fit'],
+              fitCardIds: ['c0_p_scope_fit'],
               missReaction: 'それも大事だが、責任の所在をどう決めるのかが聞きたいんだ。',
-              missCoaching: '責任の所在には、内容確認を担う人事総務のお墨付きか、参照専用に絞る方針が効く。',
+              missCoaching: '責任の所在には、初回の範囲を参照専用に絞る方針が効く。',
             },
           ],
           hitReaction: 'ふむ…そこまで押さえているのか。では、どう決める？',
@@ -1849,6 +1857,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             '中村マネージャー「本部長、待ってください！権限分離の件は、まだ私は了承していません！」',
           interjectionCoaching:
             '人事総務が反対のままだと、機密の統制に裏付けがなく、全面承認になりにくい。先に中村マネージャーを味方にしておく。',
+          secondStrike: {
+            challenge:
+              '青山本部長「事実は分かった。だが、機密の統制は本当に守れるのか？権限分離に2週間かかる間、誰が見張る？」',
+            assistLine:
+              '中村マネージャー「本部長、権限分離の2週間は人事側でも承認を短縮する前提で合意済みです！内容の確認も私たちが担います！」',
+            noAssistCoaching:
+              '味方の中村マネージャーがいないため、統制の裏付けを自力で示すしかない。先に人事総務を味方にしておけば、二の矢に助け舟が入る。',
+          },
         },
         policies: [
           {
@@ -1859,7 +1875,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             requiredPanelIds: ['c0_p_data_mine'],
             synergyEndorsementIds: ['c0_en_hr'],
             comboDialogue:
-              '【お墨付き合体】中村マネージャー「公開用フォルダだけに分けるなら、人事総務として私が責任を持って確認します。」',
+              '【助け舟アシスト】中村マネージャー「公開用フォルダだけに分けるなら、人事総務として私が責任を持って確認します。」',
             comboAllyCharacterId: 'c0_hr_mgr',
             passDialogue:
               '青山本部長「機密を先に切り分けたのか。統制として筋が通っている。承認する。」',

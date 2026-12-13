@@ -90,10 +90,21 @@ export interface ExecutiveMeeting {
   hitReaction: string;
   /** 候補カードを手動指定する場合のID。未指定なら自動で3〜4枚に絞る */
   candidateCardIds?: string[];
-  /** 反対のままだと横槍を入れる部長ID */
+  /** 反対のままだと横槍を入れ、味方なら助け舟アシストを出す部長ID */
   blockerStakeholderId: string;
   interjection: string;
   interjectionCoaching: string;
+  /** 事実カードが刺さった直後に決裁者が返す二の矢（厳しいツッコミ）と、味方の助け舟 */
+  secondStrike: ExecutiveSecondStrike;
+}
+
+export interface ExecutiveSecondStrike {
+  /** 決裁者の二の矢（例: 現場は本当に回るのか？責任は誰が取る？）。鉤括弧つきの話者入り台詞でも平文でもよい */
+  challenge: string;
+  /** blockerStakeholderId の部長が味方（allied）のときに横から入る助け舟の台詞 */
+  assistLine: string;
+  /** 助け舟がない（味方でない）ときに出すコーチング */
+  noAssistCoaching: string;
 }
 
 export interface NemawashiStakeholder {
@@ -188,7 +199,25 @@ export interface NemawashiSessionState {
   softenedIds: string[];
   /** 社長質問ごとにぶつけた根拠カードID（最大 MAX_EXECUTIVE_EVIDENCE） */
   executivePlays: Record<string, string[]>;
+  /** 相手（部長ID／社長の質問ID）ごとに「刺さった」光るワードID。合意済みバッジの表示に使う */
+  hitHookIds: Record<string, string[]>;
+  /** 社長の質問ID → 二の矢に助け舟を出した味方の部長ID（味方がいなければ未設定） */
+  assistedBy: Record<string, string>;
+  /** 勝ち取った『プロジェクト合意書』の条項（相手ごとに最新の1行） */
+  agreements: MeetingAgreement[];
   logs: NemawashiTurnLog[];
+}
+
+/** 合意書の1条項。full は赤ハンコ（印）、conditional は条件付き（△）の押印 */
+export interface MeetingAgreement {
+  /** 部長ID／社長の質問ID */
+  sourceId: string;
+  kind: 'stakeholder' | 'executive';
+  /** 誰との合意か（表示用の短いラベル。例: 情シス / 🛡️統制） */
+  partyLabel: string;
+  /** 合意した条件（プレイヤーが選んだ決め手の文面） */
+  clause: string;
+  seal: 'full' | 'conditional';
 }
 
 /** 会議で「いま見ている相手」の指定（部長ID／社長の質問ID） */
@@ -224,10 +253,12 @@ export interface MeetingPlayResult {
   /** 社長への切り返しで、反対の部長が横槍を入れたか */
   interrupted: boolean;
   interjectorId?: string;
-  /** お墨付きによる合体技カットインが発動したか */
-  comboTriggered: boolean;
-  comboAllyCharacterId?: string;
-  comboLine?: string;
+  /** 社長に事実カードが刺さったあとの二の矢（厳しいツッコミ）。部長への切り返しでは未設定 */
+  secondStrike?: string;
+  /** 味方の部長が二の矢に入れる助け舟。味方がいなければ未設定（自動クリアにはならない） */
+  assist?: { stakeholderId: string; line: string };
+  /** 助け舟がなかったときのコーチング */
+  noAssistCoaching?: string;
   rejectedReason?: string;
 }
 
@@ -254,6 +285,7 @@ export interface ExecutiveAnswerResult {
   policyId: string;
   scopeKind: ExecutiveScopeKind;
   grade: ExecutiveGrade;
+  /** 味方の助け舟を受けて完全突破（perfect）した */
   comboTriggered: boolean;
   comboAllyCharacterId?: string;
   dialogue: string;
@@ -285,6 +317,8 @@ export interface NemawashiFinalSummary {
   rank: NemawashiRank;
   alliedCount: number;
   comboCount: number;
+  /** 勝ち取った『プロジェクト合意書』 */
+  agreements: MeetingAgreement[];
   reflection: CausalReflection;
   transferQuiz: TransferMiniQuiz;
 }

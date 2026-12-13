@@ -1,0 +1,76 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import type { MeetingAgreement } from '@/types';
+
+export interface AgreementSheetProps {
+  agreements: MeetingAgreement[];
+  /** 合意が取れる見込みの総数（部長＋決裁者の懸念）。進捗表示用 */
+  totalCount?: number;
+  /** 最終結果画面などで、条項を最初から並べて見せる */
+  compact?: boolean;
+}
+
+const SEAL: Record<MeetingAgreement['seal'], { mark: string; label: string; cls: string }> = {
+  full: { mark: '印', label: '合意', cls: 'border-rose-600 text-rose-600' },
+  conditional: { mark: '△', label: '条件付き', cls: 'border-amber-600 text-amber-700' },
+};
+
+/** 『📜 プロジェクト合意書』。懸念を1つ解決するたびに、合意条件が赤いハンコ付きで1行ずつ増える */
+export function AgreementSheet({ agreements, totalCount, compact = false }: AgreementSheetProps) {
+  return (
+    <section
+      aria-label="プロジェクト合意書"
+      className="rounded-2xl border-[3px] border-ink bg-[#fffdf5] p-3 shadow-[4px_4px_0_#1F2430] flex flex-col gap-2"
+    >
+      <div className="flex items-center justify-between gap-2 border-b-2 border-ink/60 pb-1.5">
+        <h2 className="text-base font-black">📜 プロジェクト合意書</h2>
+        {totalCount !== undefined && (
+          <span className="text-xs font-black rounded-full border-2 border-ink bg-white px-2 py-0.5">
+            {agreements.length}/{totalCount} 条
+          </span>
+        )}
+      </div>
+
+      {agreements.length === 0 ? (
+        <div className="rounded-xl border-2 border-dashed border-ink/40 px-3 py-6 text-center text-sm font-bold text-ink/60">
+          まだ合意が取れていません…
+          <div className="mt-1 text-xs">懸念を1つ解決するたびに、ここへ条件とハンコが入ります。</div>
+        </div>
+      ) : (
+        <ol className="flex flex-col gap-2" aria-live="polite">
+          <AnimatePresence initial={compact ? false : true}>
+            {agreements.map((a, i) => {
+              const seal = SEAL[a.seal];
+              return (
+                <motion.li
+                  key={a.sourceId}
+                  layout
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ type: 'spring', stiffness: 240, damping: 20 }}
+                  className="relative rounded-xl border-2 border-ink/70 bg-white px-2.5 py-2 pr-14"
+                >
+                  <div className="text-[11px] font-black text-ink/60">
+                    第{i + 1}条 ／ {a.partyLabel}
+                  </div>
+                  <div className="text-sm font-bold leading-snug">{a.clause}</div>
+                  <motion.div
+                    initial={{ scale: 3, rotate: -30, opacity: 0 }}
+                    animate={{ scale: 1, rotate: -12, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 14, delay: compact ? 0 : 0.25 }}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full border-[3px] flex flex-col items-center justify-center font-black leading-none bg-white/70 ${seal.cls}`}
+                    aria-label={seal.label}
+                  >
+                    <span className="text-base">{seal.mark}</span>
+                    <span className="text-[9px]">{a.seal === 'full' ? '✅' : seal.label}</span>
+                  </motion.div>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export default AgreementSheet;

@@ -172,6 +172,46 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(useGameStore.getState().nemawashiSummary).toBeNull();
   });
 
+  it('決裁会議: 味方の助け舟つき二の矢→自力の決め手で完全突破 → 合意書がサマリーまで引き継がれる（case00_tutorial）', () => {
+    useProgressStore.getState().resetProgress();
+    const id = 'case00_tutorial';
+    const sc = SCENARIOS_BY_ID[id]!;
+    useGameStore.getState().returnToTitle();
+    useGameStore.getState().selectScenario(id);
+    useGameStore.getState().startHearing(useProgressStore.getState().getStageDeck(id));
+    useGameStore.getState().proceedToProposal();
+    const initial = useGameStore.getState().nemawashi!;
+    useGameStore.setState({
+      nemawashi: {
+        ...initial,
+        panelStates: Object.fromEntries(sc.panels.map((p) => [p.id, 'unlocked' as const])),
+      },
+    });
+
+    const game = () => useGameStore.getState();
+    expect(game().nemawashi!.agreements).toEqual([]);
+
+    // 反対の担当者を説得 → 合意書が1行増える
+    const hit = game().playMeetingCard('stakeholder', 'c0_nm_it', 'c0_mh_it_load', 'c0_p_root')!;
+    expect(hit.outcome).toBe('hit');
+    expect(game().chooseStakeholderPolicy('c0_nm_it', 'c0_mc_it_best')!.status).toBe('allied');
+    expect(game().nemawashi!.agreements).toHaveLength(1);
+
+    // 本部長: 事実カード → 二の矢＋助け舟（自動クリアではない）→ 自力で決め手
+    const play = game().playMeetingCard('executive', 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget')!;
+    expect(play.secondStrike).toBeTruthy();
+    expect(play.assist?.stakeholderId).toBe('c0_nm_it');
+    expect(game().nemawashi!.executiveResults).toHaveLength(0);
+    const result = game().chooseExecutivePolicy('c0_eq1', 'c0_eq1_best')!;
+    expect(result.grade).toBe('perfect');
+    expect(game().nemawashi!.agreements).toHaveLength(2);
+
+    game().finishMeeting();
+    const summary = game().nemawashiSummary!;
+    expect(summary.agreements.map((a) => a.sourceId)).toEqual(['c0_nm_it', 'c0_eq1']);
+    expect(game().phase).toBe('executive_boss');
+  });
+
   it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {
     useProgressStore.getState().resetProgress();
     const id = 'case02';
