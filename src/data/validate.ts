@@ -697,6 +697,36 @@ export function validateGameData(params: {
             if (c.grade !== 'best' && !c.dialogueOverride?.trim()) {
               errors.push(`${cCtx} ${c.grade} には dialogueOverride が必要です`);
             }
+            if (c.recoveryChoices) {
+              if (c.grade !== 'ok') {
+                errors.push(`${cCtx} recoveryChoices は ok のみ定義できます`);
+              }
+              const rcs = c.recoveryChoices;
+              if (rcs.length !== 2 || rcs.filter((r) => r.isCorrect).length !== 1) {
+                errors.push(`${cCtx} recoveryChoices は正解1・不正解1の2択にしてください`);
+              }
+              const rcIds = new Set<string>();
+              for (const r of rcs) {
+                const rCtx = `${cCtx}[recovery:${r.id}]`;
+                if (rcIds.has(r.id)) errors.push(`${rCtx} id が重複しています`);
+                rcIds.add(r.id);
+                if (!r.utterance.trim() || !r.dialogue.trim() || !r.coachingFeedback.trim()) {
+                  errors.push(`${rCtx} utterance / dialogue / coachingFeedback が空です`);
+                }
+                if (startsWithOpenQuote(r.utterance) || r.dialogue.includes('「「') || r.dialogue.includes('」」')) {
+                  errors.push(`${rCtx} 二重カギカッコ／外側の「があります`);
+                }
+                if (r.isCorrect && (r.trustDelta < 0 || r.trustDelta > 2)) {
+                  errors.push(`${rCtx} 成功の trustDelta は 0〜+2 にしてください`);
+                }
+                if (!r.isCorrect && (r.trustDelta > -2 || r.trustDelta < -4)) {
+                  errors.push(`${rCtx} 失敗の trustDelta は -2〜-4 にしてください`);
+                }
+                if (!r.isCorrect && r.revealTo && r.revealTo !== 'hinted') {
+                  errors.push(`${rCtx} 失敗の revealTo は hinted（省略可）にしてください`);
+                }
+              }
+            }
             if (c.grade === 'ok' && c.revealOverride === 'unlocked') {
               errors.push(`${cCtx} ok は unlocked にできません（hinted 止まり）`);
             }

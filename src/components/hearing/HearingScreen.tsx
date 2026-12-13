@@ -310,7 +310,8 @@ export function HearingScreen() {
       statementId?: string,
       targetId?: string,
       targetPhrase?: string,
-      questionChoiceId?: string
+      questionChoiceId?: string,
+      recoveryChoiceId?: string
     ) => {
       if (!hearing || !scenario || isResolvingTurn || modalBusy) return;
       if (isThrowingRef.current || hearing.pendingInterrupt) return;
@@ -340,7 +341,7 @@ export function HearingScreen() {
       let outcome: HearingTurnOutcome | null | undefined;
       try {
         [outcome] = await Promise.all([
-          playHearingCard(cardId, statementId, targetId, questionChoiceId),
+          playHearingCard(cardId, statementId, targetId, questionChoiceId, recoveryChoiceId),
           new Promise<void>((resolve) =>
             window.setTimeout(resolve, CARD_THROW_DURATION_MS)
           ),
@@ -392,11 +393,11 @@ export function HearingScreen() {
   );
 
   const handleQuestionChoose = useCallback(
-    (choice: QuestionChoice) => {
+    (choice: QuestionChoice, recoveryChoiceId?: string) => {
       if (!pendingChoice) return;
       const { card, statementId, targetId, phrase } = pendingChoice;
       setPendingChoice(null);
-      void executeCardPlay(card.id, statementId, targetId, phrase, choice.id);
+      void executeCardPlay(card.id, statementId, targetId, phrase, choice.id, recoveryChoiceId);
     },
     [pendingChoice, executeCardPlay]
   );

@@ -14,6 +14,7 @@ import {
   getLevelInfo,
   getInterruptChoicesForDisplay,
   getQuestionChoices,
+  resolveChoiceRecovery,
   getSRankBlockers,
   isProposalOptionUnlocked,
   normalizeDialogueBody,
@@ -312,6 +313,28 @@ const MOCK_SCENARIO: CaseScenario = {
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback: '範囲が広すぎて「いろいろ」で終わりました。期間や工程を区切りましょう。',
+                recoveryChoices: [
+                  {
+                    id: 'rc_root_hit',
+                    utterance: '『いろいろ』を区切らせてください。先週1週間で、見積のどの工程に何時間かかりましたか？',
+                    isCorrect: true,
+                    dialogue: '先週なら、過去案件の検索だけで週8時間かかっていました。',
+                    expression: 'impressed',
+                    trustDelta: 1,
+                    revealTo: 'unlocked',
+                    coachingFeedback: '相手の「いろいろ」を拾って期間と工程で区切り直せました。',
+                  },
+                  {
+                    id: 'rc_root_miss',
+                    utterance: '手間なのは分かります。ツールを入れれば楽になりませんか？',
+                    isCorrect: false,
+                    dialogue: 'ツールの話の前に、今の状況を整理させてください……。',
+                    expression: 'guarded',
+                    trustDelta: -3,
+                    revealTo: 'hinted',
+                    coachingFeedback: '相手の「いろいろ」を拾えず、解決策に飛びました。',
+                  },
+                ],
               },
               {
                 id: 'qc_root_bad',
@@ -1494,6 +1517,62 @@ describe('勝負どころの聞き方3択（QuestionChoice）', () => {
     const ok = await playCard(start(), MOCK_SCENARIO, input('qc_root_ok'));
     const retry = await playCard(ok.next, MOCK_SCENARIO, input('qc_root_best'));
     expect(retry.next.panelStates.p_root).toBe('unlocked');
+  });
+});
+
+describe('△→言い直しリカバリー（RecoveryChoice）', () => {
+  const start = () => createInitialHearingState(MOCK_SCENARIO, ALL_MOCK_IDS);
+  const run = async (questionChoiceId: string, recoveryChoiceId?: string) =>
+    playCard(start(), MOCK_SCENARIO, {
+      mode: 'card',
+      cardId: 'probe_detail',
+      statementId: 'st_1',
+      targetId: 't_root',
+      questionChoiceId,
+      recoveryChoiceId,
+    });
+
+  it('成功: パネル確定・信頼は一発◎より低くokよりは高い・APは追加消費なし', async () => {
+    const best = await run('qc_root_best');
+    const ok = await run('qc_root_ok');
+    const rec = await run('qc_root_ok', 'rc_root_hit');
+    expect(rec.outcome.recovery).toEqual({ choiceId: 'rc_root_hit', success: true });
+    expect(rec.outcome.questionChoiceGrade).toBe('ok');
+    expect(rec.next.panelStates.p_root).toBe('unlocked');
+    expect(rec.outcome.trustDelta).toBe(1);
+    expect(rec.outcome.trustDelta).toBeLessThan(best.outcome.trustDelta);
+    expect(rec.outcome.trustDelta).toBeGreaterThan(ok.outcome.trustDelta);
+    expect(rec.outcome.apCost).toBe(ok.outcome.apCost);
+    expect(rec.next.remainingAp).toBe(ok.next.remainingAp);
+    expect(rec.outcome.clientReply.dialogue).toContain('週8時間');
+  });
+
+  it('失敗: ok止まり（hinted・信頼マイナス）', async () => {
+    const rec = await run('qc_root_ok', 'rc_root_miss');
+    expect(rec.outcome.recovery).toEqual({ choiceId: 'rc_root_miss', success: false });
+    expect(rec.next.panelStates.p_root).toBe('hinted');
+    expect(rec.outcome.trustDelta).toBe(-3);
+  });
+
+  it('✕(bad)・◎(best)はリカバリー指定を無視する／不明IDは従来のokのまま', async () => {
+    const bad = await run('qc_root_bad', 'rc_root_hit');
+    expect(bad.outcome.recovery).toBeUndefined();
+    expect(bad.outcome.trustDelta).toBe(-14);
+    expect(bad.next.panelStates.p_root).toBe('locked');
+    const best = await run('qc_root_best', 'rc_root_hit');
+    expect(best.outcome.recovery).toBeUndefined();
+    const unknown = await run('qc_root_ok', 'nope');
+    expect(unknown.outcome.recovery).toBeUndefined();
+    expect(unknown.outcome.trustDelta).toBe(-2);
+  });
+
+  it('recoveryChoices 未定義のokは resolveChoiceRecovery が null（後方互換）', () => {
+    const choices = getQuestionChoices(MOCK_SCENARIO, 'st_1', 't_root', 'probe_detail')!;
+    const base = { dialogue: 'x', expression: 'neutral', trustDelta: 5, revealTo: 'unlocked', feedbackTag: 'critical' } as const;
+    const noRec = { ...choices.find((c) => c.id === 'qc_root_ok')!, recoveryChoices: undefined };
+    expect(resolveChoiceRecovery(noRec, 'rc_root_hit', base, 's')).toBeNull();
+    const bad = choices.find((c) => c.id === 'qc_root_bad')!;
+    expect(resolveChoiceRecovery(bad, 'rc_root_hit', base, 's')).toBeNull();
   });
 });
 

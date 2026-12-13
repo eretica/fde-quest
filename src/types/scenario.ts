@@ -120,6 +120,25 @@ export interface HighRiskSafeCondition {
   minTrust?: number;
 }
 
+/**
+ * 勝負どころ3択で △（ok）を選んだときだけ出る「言い直し」2択の1つ（正解1・不正解1）。
+ * 相手の違和感（ok の dialogueOverride）を拾えたかで決まり、AP は追加消費しない。
+ */
+export interface RecoveryChoice {
+  id: string;
+  /** 言い直しのセリフ（外側の「」なし。語句の引用は『』） */
+  utterance: string;
+  /** 相手の引っかかりを拾えた正解なら true */
+  isCorrect: boolean;
+  dialogue: string;
+  expression: Expression;
+  /** 成功: 0〜+2（一発◎より低く） / 失敗: -2〜-4 */
+  trustDelta: number;
+  /** 成功時は 'unlocked' を指定可（元反応の解放段階＝◎相当を超えない範囲に丸める） */
+  revealTo?: PanelRevealState;
+  coachingFeedback: string;
+}
+
 /** 勝負どころで提示する「具体的な聞き方」3択の1つ */
 export interface QuestionChoice {
   id: string;
@@ -139,6 +158,8 @@ export interface QuestionChoice {
   /** この聞き方がなぜプロだったか / 惜しかったか / NGだったかのFDEコーチング */
   coachingFeedback: string;
   cutInOverride?: string;
+  /** grade='ok' のときのみ有効。相手の反応を踏まえた「言い直し」2択（未定義なら従来どおり ok で終了） */
+  recoveryChoices?: RecoveryChoice[];
 }
 
 export interface AmbiguousTarget {

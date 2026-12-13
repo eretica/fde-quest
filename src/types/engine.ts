@@ -21,6 +21,8 @@ export type HearingInput =
       targetId?: string;
       /** 勝負どころの具体的な聞き方3択で選んだ QuestionChoice.id */
       questionChoiceId?: string;
+      /** 3択で △（ok）を選んだ後の「言い直し」2択で選んだ RecoveryChoice.id */
+      recoveryChoiceId?: string;
     }
   | {
       mode: 'free_text';
@@ -82,6 +84,8 @@ export interface HearingTurnOutcome {
   hotWindowBonus?: { bonusTrust: number; apRefund: number; label: string };
   /** 具体的な聞き方3択を選んだ場合の評価 */
   questionChoiceGrade?: 'best' | 'ok' | 'bad';
+  /** △→言い直しリカバリーを経た場合の結果（成功／失敗） */
+  recovery?: { choiceId: string; success: boolean };
   /** このターンの結果で💡ひらめき、待機から手札へ飛び込んだカードID */
   inspiredCardIds: string[];
   feedbackTag: FeedbackTag;

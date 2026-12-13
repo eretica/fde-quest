@@ -742,13 +742,63 @@ function buildChoiceReaction(
   };
 }
 
+/**
+ * △（ok）選択後の「言い直し」2択を決定論的に解決する純粋関数。
+ * 成功: 元反応の追加証言を引き継ぎ、解放段階は一発◎（元反応）を超えない。失敗: ok 止まり。
+ */
+export function resolveChoiceRecovery(
+  choice: QuestionChoice,
+  recoveryChoiceId: string,
+  base: TargetCardReaction,
+  fallbackSpeakerId: string
+): { reaction: TargetCardReaction; success: boolean } | null {
+  if (choice.grade !== 'ok') return null;
+  const rc = choice.recoveryChoices?.find((r) => r.id === recoveryChoiceId);
+  if (!rc) return null;
+  const common = {
+    playerQuestion: rc.utterance,
+    speakerId: base.speakerId ?? fallbackSpeakerId,
+    dialogue: rc.dialogue,
+    expression: rc.expression,
+    coachingFeedback: rc.coachingFeedback,
+  };
+  if (!rc.isCorrect) {
+    return {
+      success: false,
+      reaction: {
+        ...common,
+        trustDelta: rc.trustDelta,
+        revealTo: rc.revealTo ?? 'hinted',
+        feedbackTag: 'partial',
+      },
+    };
+  }
+  const wanted = rc.revealTo ?? base.revealTo;
+  const revealTo =
+    wanted && base.revealTo && REVEAL_ORDER[wanted] > REVEAL_ORDER[base.revealTo]
+      ? base.revealTo
+      : wanted;
+  return {
+    success: true,
+    reaction: {
+      ...common,
+      trustDelta: rc.trustDelta,
+      revealTo,
+      unlockStatementIds: revealTo === 'unlocked' ? base.unlockStatementIds : undefined,
+      feedbackTag: 'partial',
+      cutInText: '🔄 軌道修正成功！',
+    },
+  };
+}
+
 function resolveTargetedCardTurn(
   state: HearingSessionState,
   card: SkillCard,
   scenario: CaseScenario,
   statementId: string,
   targetId: string,
-  questionChoiceId?: string
+  questionChoiceId?: string,
+  recoveryChoiceId?: string
 ): HearingTurnOutcome {
   const statement = scenario.statements.find((s) => s.id === statementId);
   const target = statement?.targets.find((t) => t.id === targetId);
@@ -900,6 +950,7 @@ function resolveTargetedCardTurn(
     ? target.questionChoices?.[card.id]?.find((c) => c.id === questionChoiceId)
     : undefined;
   let choiceGrade: QuestionChoice['grade'] | undefined;
+  let recovery: HearingTurnOutcome['recovery'];
   if (choice) {
     choiceGrade = choice.grade;
     // 整理・合意形成の誤爆（locked先打ち・既解放無駄撃ち）や根拠不足ハイリスクは本来の反応を優先
@@ -923,7 +974,16 @@ function resolveTargetedCardTurn(
           };
         }
       } else {
-        reaction = buildChoiceReaction(choice, reaction, fallbackSpeakerId);
+        const recovered =
+          recoveryChoiceId !== undefined
+            ? resolveChoiceRecovery(choice, recoveryChoiceId, reaction, fallbackSpeakerId)
+            : null;
+        if (recovered) {
+          recovery = { choiceId: recoveryChoiceId!, success: recovered.success };
+          reaction = recovered.reaction;
+        } else {
+          reaction = buildChoiceReaction(choice, reaction, fallbackSpeakerId);
+        }
       }
     }
   }
@@ -1008,6 +1068,7 @@ function resolveTargetedCardTurn(
     trustDelta: totalTrustDelta,
     comboTriggered,
     questionChoiceGrade: choiceGrade,
+    recovery,
     feedbackTag: reaction.feedbackTag,
     cutInText: reaction.cutInText,
     coachingFeedback,
@@ -1164,7 +1225,8 @@ export const cardHearingEngine: HearingEngineAdapter = {
             scenario,
             input.statementId,
             input.targetId,
-            input.questionChoiceId
+            input.questionChoiceId,
+            input.recoveryChoiceId
           );
 
     const hotApplied = applyHotWindowBonus(state, input, baseOutcome);

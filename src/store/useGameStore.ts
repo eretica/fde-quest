@@ -91,7 +91,8 @@ export interface GameStoreActions {
     cardId: string,
     statementId?: string,
     targetId?: string,
-    questionChoiceId?: string
+    questionChoiceId?: string,
+    recoveryChoiceId?: string
   ) => Promise<HearingTurnOutcome | null>;
   /** Phase 2: AI×音声／テキスト自由対話の1ターンを実行 */
   submitAiHearingUtterance: (
@@ -228,7 +229,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     });
   },
 
-  playHearingCard: async (cardId, statementId, targetId, questionChoiceId) => {
+  playHearingCard: async (cardId, statementId, targetId, questionChoiceId, recoveryChoiceId) => {
     const { selectedScenarioId, hearing, isResolvingTurn } = get();
     if (!selectedScenarioId || !hearing || isResolvingTurn) return null;
 
@@ -249,6 +250,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         statementId,
         targetId,
         questionChoiceId,
+        recoveryChoiceId,
       };
       const outcome = await cardHearingEngine.resolveTurn(
         hearing,

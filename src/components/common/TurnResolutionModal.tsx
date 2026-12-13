@@ -437,9 +437,19 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
 
                   {outcome.questionChoiceGrade && (
                     <span
-                      className={`hidden sm:inline-flex shrink-0 items-center rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold text-ink ${CHOICE_GRADE_BADGE[outcome.questionChoiceGrade].color}`}
+                      className={`hidden sm:inline-flex shrink-0 items-center rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold text-ink ${
+                        outcome.recovery
+                          ? outcome.recovery.success
+                            ? 'bg-sky-200'
+                            : 'bg-amber-200'
+                          : CHOICE_GRADE_BADGE[outcome.questionChoiceGrade].color
+                      }`}
                     >
-                      {CHOICE_GRADE_BADGE[outcome.questionChoiceGrade].label}
+                      {outcome.recovery
+                        ? outcome.recovery.success
+                          ? '🔄 軌道修正成功！'
+                          : '🔄 言い直しは噛み合わず'
+                        : CHOICE_GRADE_BADGE[outcome.questionChoiceGrade].label}
                     </span>
                   )}
                 </div>

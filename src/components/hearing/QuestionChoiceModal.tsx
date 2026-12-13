@@ -1,7 +1,11 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Target, X } from 'lucide-react';
-import { shuffleQuestionChoicesForDisplay, wrapDialogueQuote } from '@/engine';
+import { RefreshCw, Target, X } from 'lucide-react';
+import {
+  shuffleOptionsDeterministic,
+  shuffleQuestionChoicesForDisplay,
+  wrapDialogueQuote,
+} from '@/engine';
 import { sfx } from '@/audio/sfx';
 import { SUMMARIZE_CARD_IDS } from '@/data/commonCards';
 import { GlossaryText } from '@/components/common';
@@ -20,7 +24,8 @@ export interface QuestionChoiceModalProps {
   } | null;
   /** シャッフル用の決定論シード要素（hearing.turn） */
   turn: number;
-  onChoose: (choice: QuestionChoice) => void;
+  /** △で言い直しリカバリーを経た場合は recoveryChoiceId も渡す */
+  onChoose: (choice: QuestionChoice, recoveryChoiceId?: string) => void;
   /** Esc／「選び直す」。選択状態は維持したままモーダルだけ閉じる */
   onCancel: () => void;
 }
@@ -45,6 +50,38 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
 
   const open = Boolean(pending);
 
+  // △（ok）を選んだ後の「言い直し」ステップ。相手の反応を見た後なので、キャンセルで巻き戻せないようにする
+  const [recovering, setRecovering] = useState<QuestionChoice | null>(null);
+  useEffect(() => {
+    if (!pending) setRecovering(null);
+  }, [pending]);
+
+  const recoveryOrdered = useMemo(() => {
+    if (!pending || !recovering?.recoveryChoices) return [];
+    return shuffleOptionsDeterministic(
+      recovering.recoveryChoices,
+      pending.statementId,
+      `recovery:${pending.targetId}:${recovering.id}:${turn}`
+    );
+  }, [pending, recovering, turn]);
+
+  const handleChoose = (choice: QuestionChoice) => {
+    if (choice.grade === 'ok' && choice.recoveryChoices && choice.recoveryChoices.length > 0) {
+      sfx.playClick();
+      setRecovering(choice);
+      return;
+    }
+    onChoose(choice);
+  };
+
+  const handleRecover = (recoveryId: string) => {
+    if (!recovering) return;
+    const picked = recovering.recoveryChoices?.find((r) => r.id === recoveryId);
+    if (picked?.isCorrect) sfx.playPanelUnlock();
+    else sfx.playBadHit();
+    onChoose(recovering, recoveryId);
+  };
+
   useEffect(() => {
     if (!open) return;
     sfx.playModalPop();
@@ -53,6 +90,14 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (recovering) {
+        const ridx = ['1', '2'].indexOf(e.key);
+        if (ridx >= 0 && recoveryOrdered[ridx]) {
+          e.preventDefault();
+          handleRecover(recoveryOrdered[ridx].id);
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         sfx.playClick();
@@ -62,12 +107,13 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx >= 0 && ordered[idx]) {
         e.preventDefault();
-        onChoose(ordered[idx]);
+        handleChoose(ordered[idx]);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, ordered, onChoose, onCancel]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, ordered, recovering, recoveryOrdered, onChoose, onCancel]);
 
   return (
     <AnimatePresence>
@@ -78,7 +124,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onCancel}
+          onClick={recovering ? undefined : onCancel}
         >
           <motion.div
             role="dialog"
@@ -100,6 +146,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                     : '🎯 勝負どころ！ 具体的にどう切り出す？'}
                 </span>
               </h2>
+              {!recovering && (
               <button
                 type="button"
                 aria-label="閉じる"
@@ -111,6 +158,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
               >
                 <X className="w-4 h-4" />
               </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-extrabold text-ink">
@@ -123,12 +171,50 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
               </span>
             </div>
 
+            {recovering ? (
+              <div className="space-y-3">
+                <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2.5 space-y-1.5">
+                  <p className="text-sm font-bold leading-relaxed text-ink break-words">
+                    {wrapDialogueQuote(recovering.dialogueOverride ?? '')}
+                  </p>
+                  <span className="inline-flex items-center rounded-lg border-2 border-ink bg-sticky-yellow px-2 py-0.5 text-xs font-black text-ink">
+                    💡 相手の反応から軌道修正できる！
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-sm font-black text-ink">
+                  <RefreshCw className="w-4 h-4 text-accent-primary shrink-0" strokeWidth={2.6} />
+                  <span>🔄 言い直して軌道修正する（2択）</span>
+                </div>
+                <div className="space-y-2">
+                  {recoveryOrdered.map((r, idx) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => handleRecover(r.id)}
+                      className="btn-pop w-full flex items-start gap-3 rounded-xl border-2 border-ink bg-board-surface px-3 py-2.5 text-left"
+                    >
+                      <span className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-lg border-2 border-ink bg-board-subtle font-mono text-sm font-black text-ink">
+                        {LABELS[idx]}
+                      </span>
+                      <span className="min-w-0 flex-1 text-sm font-bold leading-relaxed text-ink break-words">
+                        <GlossaryText text={wrapDialogueQuote(r.utterance)} />
+                      </span>
+                      <span className="hidden sm:inline shrink-0 font-mono text-[10px] font-bold text-ink-muted">
+                        [{idx + 1}]
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs font-bold text-ink-muted">1〜2キーでも選べます ／ 言い直しは1回だけ（AP消費なし）</p>
+              </div>
+            ) : (
+              <>
             <div className="space-y-2">
               {ordered.map((choice, idx) => (
                 <button
                   key={choice.id}
                   type="button"
-                  onClick={() => onChoose(choice)}
+                  onClick={() => handleChoose(choice)}
                   className="btn-pop w-full flex items-start gap-3 rounded-xl border-2 border-ink bg-board-surface px-3 py-2.5 text-left"
                 >
                   <span className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-lg border-2 border-ink bg-board-subtle font-mono text-sm font-black text-ink">
@@ -157,6 +243,8 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                 選び直す
               </button>
             </div>
+              </>
+            )}
           </motion.div>
         </motion.div>
       )}

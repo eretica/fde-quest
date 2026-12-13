@@ -6,6 +6,7 @@ export {
   resolveInterruptChoice,
   getInterruptChoicesForDisplay,
   getQuestionChoices,
+  resolveChoiceRecovery,
   previewHearingQuestion,
   type HearingQuestionPreview,
   shuffleQuestionChoicesForDisplay,
