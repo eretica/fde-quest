@@ -459,7 +459,7 @@ export function NemawashiScreen() {
         <motion.div
           key={id}
           layout
-          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-2.5 flex flex-col gap-1.5 text-slate-600 min-h-[132px]"
+          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-2.5 flex flex-col gap-1.5 text-slate-600 min-h-[132px] w-full h-full"
           aria-label="未獲得カード"
         >
           <div className="inline-flex items-center gap-1 self-start text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-300 text-slate-800">
@@ -516,20 +516,21 @@ export function NemawashiScreen() {
           sfx.playClick();
           setCardId((cur) => (cur === id ? null : id));
         }}
-        className={`relative text-left rounded-2xl border-[3px] p-2.5 min-h-[132px] flex flex-col gap-1.5 ${base} ${
+        className={`relative text-left rounded-2xl border-[3px] p-2.5 min-h-[132px] w-full h-full flex flex-col gap-1.5 ${base} ${
           on
             ? 'ring-4 ring-ink shadow-[6px_8px_0_#1F2430]'
             : 'shadow-[4px_4px_0_#1F2430] hover:-translate-y-1 hover:shadow-[5px_6px_0_#1F2430]'
         } ${used ? 'opacity-50' : ''} ${fresh ? 'ring-4 ring-amber-400' : ''} disabled:cursor-not-allowed`}
       >
         {!panel && <Sparkles className="absolute top-2 right-2 w-5 h-5 text-amber-600" aria-hidden />}
-        <div className="text-[11px] font-black leading-tight pr-6">{roleLabel}</div>
-        <div className="text-base font-black leading-snug break-words">{face.headline}</div>
+        <div className="shrink-0 text-[11px] font-black leading-tight pr-6 min-h-[1.4em]">{roleLabel}</div>
+        <div className="text-base font-black leading-snug break-words min-h-[2.6em]">{face.headline}</div>
         <div className="mt-auto text-[11px] font-bold leading-snug opacity-80 line-clamp-2">
           {panel?.summary ?? `${info?.owner.meeting.allyBenefit ?? ''}と言ってくれたお墨付き`}
         </div>
-        {on && <div className="text-xs font-black">✔ このカードで切り返す</div>}
-        {used && <div className="text-xs font-black">✔ ぶつけ済み</div>}
+        <div className="shrink-0 min-h-[1.25rem] text-xs font-black">
+          {used ? '✔ ぶつけ済み' : on ? '✔ このカードで切り返す' : ''}
+        </div>
       </motion.button>
     );
   };
@@ -826,7 +827,7 @@ export function NemawashiScreen() {
             予備の1手：残り{nemawashi.spareActionsLeft}回
           </div>
         </div>
-        <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-stretch auto-rows-fr gap-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           <AnimatePresence>{candidates.map((cand) => renderCandidate(cand))}</AnimatePresence>
         </div>
 

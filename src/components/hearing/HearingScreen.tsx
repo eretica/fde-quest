@@ -1569,7 +1569,7 @@ export function HearingScreen() {
         </div>
 
         {/* 横スクロール完全廃止：6枚〜10枚すべて一覧で目に入るグリッド表示 */}
-        <div className={`grid gap-1.5 ${cardGridColsClass}`}>
+        <div className={`grid items-stretch auto-rows-fr gap-1.5 ${cardGridColsClass}`}>
           <AnimatePresence mode="popLayout" initial={false}>
           {deckCards.map((card) => {
             const check = cardHearingEngine.canPlayCard?.(hearing, card, scenario) ?? {
@@ -1595,14 +1595,14 @@ export function HearingScreen() {
                 animate={{ opacity: 1, rotateY: 0, y: 0 }}
                 exit={{ opacity: 0, rotateY: -90, y: -10 }}
                 transition={{ duration: 0.28 }}
-                className="min-w-0 flex flex-col"
+                className="min-w-0 h-full w-full flex flex-col"
                 onMouseEnter={() => setHoveredCardId(card.id)}
                 onMouseLeave={() =>
                   setHoveredCardId((prev) => (prev === card.id ? null : prev))
                 }
               >
                 <div
-                  className={`relative rounded-xl ${
+                  className={`relative flex flex-col flex-1 h-full w-full rounded-xl ${
                     recentlyInspiredCardIds.includes(card.id)
                       ? 'animate-bounce ring-4 ring-amber-300 shadow-[0_0_16px_4px_rgba(251,191,36,0.85)]'
                       : ''

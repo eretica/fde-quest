@@ -247,7 +247,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         transition={{ type: 'spring', stiffness: 430, damping: 25 }}
         aria-pressed={selected}
         title={`${card.name}（AP${card.apCost}）: ${previewText}`}
-        className={`group relative flex flex-col justify-between text-left rounded-xl border-2 bg-board-surface overflow-hidden select-none transition-shadow min-h-[88px] h-full w-full ${
+        className={`group relative flex flex-col flex-1 text-left rounded-xl border-2 bg-board-surface overflow-hidden select-none transition-shadow min-h-[88px] h-full w-full ${
           selected
             ? 'z-20 border-accent-primary shadow-[4px_5px_0px_#2563EB] ring-4 ring-accent-primary/30'
             : 'border-ink shadow-pop-sm'
@@ -259,7 +259,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
       >
         {/* 上帯：アイコン＋短縮名＋APコスト */}
         <div
-          className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 shrink-0 ${theme.bandBg}`}
+          className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 shrink-0 min-h-[2.4rem] ${theme.bandBg}`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-md border-[1.5px] border-ink bg-white text-ink shrink-0">
@@ -284,7 +284,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
 
         {/* 中央・下部：何を確認するか（actionPreview）＋バッジ */}
         <div
-          className={`flex-1 flex flex-col justify-between gap-0.5 px-2 py-1 min-h-0 ${
+          className={`flex-1 flex flex-col gap-0.5 px-2 py-1 min-h-0 ${
             isHighRisk ? 'bg-hazard-stripe' : ''
           }`}
         >
@@ -292,9 +292,9 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
             <GlossaryText text={previewText} interactive={false} />
           </p>
 
-          <SituationTagRow tags={card.situationTags} />
+          <SituationTagRow tags={card.situationTags} className="mt-auto" />
 
-          <div className="flex items-center gap-1 flex-wrap">
+          <div className={`flex items-center gap-1 flex-wrap min-h-[1.25rem] ${card.situationTags?.length ? '' : 'mt-auto'}`}>
             {selected && (
               <span className="inline-flex items-center rounded-full border border-ink bg-accent-primary px-1.5 py-0.5 text-xs font-extrabold text-white leading-none">
                 選択中
@@ -370,7 +370,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         transition={{ type: 'spring', stiffness: 420, damping: 24 }}
         aria-pressed={selected}
         title={`${card.name}（AP${card.apCost}）: ${card.effectSummary}`}
-        className={`group relative flex flex-col justify-between text-left rounded-2xl border-2 bg-board-surface overflow-hidden select-none transition-shadow min-h-[138px] h-full w-full ${
+        className={`group relative flex flex-col flex-1 text-left rounded-2xl border-2 bg-board-surface overflow-hidden select-none transition-shadow min-h-[138px] h-full w-full ${
           selected
             ? 'z-20 border-accent-primary shadow-[5px_6px_0px_#2563EB] ring-4 ring-accent-primary/30'
             : 'border-ink shadow-pop'
@@ -382,7 +382,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
       >
         {/* 上帯：アイコン＋カード名＋APコスト */}
         <div
-          className={`flex items-center justify-between gap-1.5 border-b-2 border-ink px-2.5 py-1.5 shrink-0 ${theme.bandBg}`}
+          className={`flex items-center justify-between gap-1.5 border-b-2 border-ink px-2.5 py-1.5 shrink-0 min-h-[2.5rem] ${theme.bandBg}`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg border-2 border-ink bg-white text-ink shrink-0">
@@ -407,17 +407,17 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
 
         {/* 中央・下部：効果要約＋ステータスバッジ */}
         <div
-          className={`flex-1 flex flex-col justify-between gap-1.5 px-2.5 py-2 min-h-0 ${
+          className={`flex-1 flex flex-col gap-1.5 px-2.5 py-2 min-h-0 ${
             isHighRisk ? 'bg-hazard-stripe' : ''
           }`}
         >
-          <p className="text-xs md:text-[13px] font-bold text-ink leading-snug line-clamp-3">
+          <p className="text-xs md:text-[13px] font-bold text-ink leading-snug line-clamp-3 min-h-[3.6em]">
             <GlossaryText text={previewText} interactive={false} />
           </p>
 
-          <SituationTagRow tags={card.situationTags} />
+          <SituationTagRow tags={card.situationTags} className="mt-auto" />
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className={`flex items-center gap-1.5 flex-wrap min-h-[1.25rem] ${card.situationTags?.length ? '' : 'mt-auto'}`}>
             {selected ? (
               <span className="inline-flex items-center rounded-full border border-ink bg-accent-primary px-2 py-0.5 text-xs font-extrabold text-white leading-none">
                 選択中
