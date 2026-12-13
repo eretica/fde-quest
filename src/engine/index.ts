@@ -52,6 +52,15 @@ export {
   type AdvanceTurnResult,
 } from './liveMeetingDirector';
 export {
+  computeVoiceStyle,
+  seedUnit,
+  VOICE_STYLE_LIMITS,
+  type SpeechStylePreset,
+  type TtsProviderKind,
+  type VoiceStyle,
+  type VoiceStyleInput,
+} from './voiceStyleEngine';
+export {
   detectPhraseHabits,
   buildHabitRephrases,
   PHRASE_HABIT_PATTERNS,

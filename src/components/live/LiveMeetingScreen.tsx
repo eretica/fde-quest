@@ -227,16 +227,44 @@ function HabitCheck({ playerUtterances }: { playerUtterances: string[] }) {
   );
 }
 
+const HINTS_STORAGE_KEY = 'fde-quest-live-show-hints';
+
+function readShowHints(): boolean {
+  try {
+    return window.localStorage.getItem(HINTS_STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function HintToggle({ showHints, onToggle }: { showHints: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={showHints}
+      className="w-full rounded-xl border-2 border-ink/40 bg-white px-2.5 py-1 text-[11px] font-black text-ink hover:bg-sticky-yellow/30"
+    >
+      🧭 ヒント表示: {showHints ? 'ON（クリックで実戦モード＝非表示）' : 'OFF（実戦モード・クリックで再表示）'}
+    </button>
+  );
+}
+
 function WhisperPane({
   whisper,
   playerUtterances,
+  showHints,
+  onToggleHints,
 }: {
   whisper: MentorWhisper | null;
   playerUtterances: string[];
+  showHints: boolean;
+  onToggleHints: () => void;
 }) {
   if (!whisper) {
     return (
       <div className="space-y-3">
+        <HintToggle showHints={showHints} onToggle={onToggleHints} />
         <div className="text-xs font-bold text-ink-muted p-2">
           最初の発話をすると、メンターの囁きがここに届きます。
         </div>
@@ -246,6 +274,7 @@ function WhisperPane({
   }
   return (
     <div className="space-y-3">
+      <HintToggle showHints={showHints} onToggle={onToggleHints} />
       <HabitCheck playerUtterances={playerUtterances} />
       <div className="space-y-1">
         <div className="text-[11px] font-black text-ink-muted">👀 今クライアントが受けた印象</div>
@@ -272,10 +301,10 @@ function WhisperPane({
           </div>
         ))}
       </div>
-      {whisper.focusHint && (
-        <details className="rounded-xl border-2 border-dashed border-ink/40 px-2.5 py-1.5">
+      {whisper.focusHint && showHints && (
+        <details open className="rounded-xl border-2 border-dashed border-ink/40 px-2.5 py-1.5">
           <summary className="cursor-pointer text-[11px] font-black text-ink-muted">
-            🧭 次の観点ヒント（裏オプション）— 詰まったら開く
+            🧭 次の観点ヒント
           </summary>
           <p className="mt-1.5 rounded-xl bg-sticky-yellow/40 border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
             {whisper.focusHint}
@@ -459,6 +488,17 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [forceOffline, setForceOffline] = useState(false);
   const [fellBack, setFellBack] = useState(false);
   const tts = useSpeechSynthesis();
+  const [showHints, setShowHints] = useState<boolean>(readShowHints);
+  const toggleHints = useCallback(() => {
+    setShowHints((v) => {
+      try {
+        window.localStorage.setItem(HINTS_STORAGE_KEY, String(!v));
+      } catch {
+        /* localStorage 不可でもセッション内では切替可能 */
+      }
+      return !v;
+    });
+  }, []);
 
   const meetingRef = useRef(meeting);
   meetingRef.current = meeting;
@@ -499,8 +539,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   }, [listening, cancelTts]);
 
   const speakClient = useCallback(
-    (text: string, expression: Expression) =>
-      speakTts(text, { seed: scenario.persona.avatarSeed, expression }),
+    (text: string, expression: Expression, trust: number) =>
+      speakTts(text, { seed: scenario.persona.avatarSeed, expression, trust }),
     [speakTts, scenario.persona.avatarSeed]
   );
 
@@ -564,7 +604,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         },
       ]);
       sfx.playPanelHint();
-      speakClient(out.result.text, 'neutral');
+      speakClient(out.result.text, 'neutral', out.state.trust);
     } finally {
       setBusy(false);
       setTimerKey((k) => k + 1);
@@ -603,7 +643,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           forceOffline: forceOfflineRef.current,
         });
         if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
-        speakClient(out.result.clientReply, out.expression);
+        speakClient(out.result.clientReply, out.expression, out.state.trust);
         setPrevTrust(before.trust);
         setMeeting(out.state);
         setRecapCovered(out.result.coveredTopicIds);
@@ -646,7 +686,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         forceOffline: forceOfflineRef.current,
       });
       if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
-      speakClient(out.clientDialogue, out.expression);
+      speakClient(out.clientDialogue, out.expression, out.state.trust);
       setPrevTrust(before.trust);
       setMeeting(out.state);
       setExchanges((prev) => [
@@ -1255,7 +1295,12 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               {rightTab === 'board' ? (
                 <WhiteboardPane scenario={scenario} state={meeting} highlightIds={highlightIds} />
               ) : (
-                <WhisperPane whisper={whisper} playerUtterances={playerUtterances} />
+                <WhisperPane
+                  whisper={whisper}
+                  playerUtterances={playerUtterances}
+                  showHints={showHints}
+                  onToggleHints={toggleHints}
+                />
               )}
             </div>
           </div>

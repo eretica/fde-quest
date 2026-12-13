@@ -13,6 +13,7 @@ import {
   evaluateOralRecap,
   handleSilenceTrigger,
 } from '../liveMeetingDirector';
+import { computeVoiceStyle } from '../voiceStyleEngine';
 import { buildHabitRephrases, detectPhraseHabits } from '../phraseHabit';
 
 function say(
@@ -256,5 +257,46 @@ describe('言い回しクセ検知', () => {
   it('ウィンドウ外の重複や1回だけの表現は検知しない', () => {
     expect(detectPhraseHabits(['具体的に', '具体的に', 'A', 'B', 'C'])).toEqual([]);
     expect(detectPhraseHabits(['現場の状況は？', 'ご担当は？'])).toEqual([]);
+  });
+});
+
+describe('computeVoiceStyle', () => {
+  const base = { avatarSeed: 'seed-a', speechStyle: 'standard' as const };
+
+  it('同一入力では常に同一結果（決定論）', () => {
+    const a = computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 });
+    expect(computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 })).toEqual(a);
+  });
+
+  it('高信頼＋impressed は低信頼＋guarded より明るく速い', () => {
+    const hi = computeVoiceStyle({ ...base, expression: 'impressed', trust: 85 });
+    const lo = computeVoiceStyle({ ...base, expression: 'guarded', trust: 20 });
+    expect(hi.pitch).toBeGreaterThan(lo.pitch);
+    expect(hi.rate).toBeGreaterThan(lo.rate);
+    expect(hi.pauseMs).toBeLessThan(lo.pauseMs);
+  });
+
+  it('信頼度75+は neutral 基準より rate/pitch が +0.05', () => {
+    const mid = computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 });
+    const hi = computeVoiceStyle({ ...base, expression: 'neutral', trust: 80 });
+    expect(hi.rate - mid.rate).toBeCloseTo(0.05, 2);
+    expect(hi.pitch - mid.pitch).toBeCloseTo(0.05, 2);
+  });
+
+  it('範囲外の入力でも安全範囲にクランプされる', () => {
+    for (const trust of [-50, 0, 100, 999, NaN]) {
+      for (const expression of ['neutral', 'impressed', 'guarded', 'sweating', 'angry'] as const) {
+        for (const speechStyle of ['standard', 'kansai', 'energetic', 'calm'] as const) {
+          const v = computeVoiceStyle({ avatarSeed: 'x', expression, trust, speechStyle });
+          expect(v.pitch).toBeGreaterThanOrEqual(0.5);
+          expect(v.pitch).toBeLessThanOrEqual(2);
+          expect(v.rate).toBeGreaterThanOrEqual(0.7);
+          expect(v.rate).toBeLessThanOrEqual(1.5);
+          expect(v.volume).toBeGreaterThanOrEqual(0.6);
+          expect(v.volume).toBeLessThanOrEqual(1);
+          expect(v.pauseMs).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
   });
 });

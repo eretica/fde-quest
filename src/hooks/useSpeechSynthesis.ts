@@ -1,48 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Expression } from '@/types';
+import { computeVoiceStyle, seedUnit, type SpeechStylePreset } from '@/engine/voiceStyleEngine';
 
 export interface SpeakOptions {
   /** キャラ固有の声質を決める種（avatarSeed など） */
   seed?: string;
   expression?: Expression;
+  /** 現在の信頼度 0〜100 */
+  trust?: number;
+  speechStyle?: SpeechStylePreset;
 }
 
-/** 文字列から 0〜1 の決定論的な値を作る */
-function seedUnit(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return (h % 1000) / 1000;
-}
-
-/** キャラ（seed）と感情から pitch / rate を決める（純関数） */
-export function resolveVoiceParams(opts: SpeakOptions): { pitch: number; rate: number } {
-  // キャラごとの基準値: pitch 0.9〜1.3 / rate 0.95〜1.05
-  let pitch = 0.9 + seedUnit(opts.seed ?? '') * 0.4;
-  let rate = 0.95 + seedUnit(`${opts.seed ?? ''}:rate`) * 0.1;
-  switch (opts.expression) {
-    case 'impressed':
-      pitch += 0.12;
-      rate += 0.06;
-      break;
-    case 'guarded':
-      pitch -= 0.08;
-      rate -= 0.06;
-      break;
-    case 'sweating':
-      pitch -= 0.05;
-      rate -= 0.12;
-      break;
-    case 'angry':
-      pitch -= 0.1;
-      rate += 0.04;
-      break;
-    default:
-      break;
-  }
-  return {
-    pitch: Math.min(2, Math.max(0.5, pitch)),
-    rate: Math.min(1.5, Math.max(0.7, rate)),
-  };
+/** キャラ（seed）・感情・信頼度から pitch / rate / volume を決める（純関数） */
+export function resolveVoiceParams(opts: SpeakOptions): { pitch: number; rate: number; volume: number } {
+  const { pitch, rate, volume } = computeVoiceStyle({
+    avatarSeed: opts.seed,
+    expression: opts.expression,
+    trust: opts.trust ?? 50,
+    speechStyle: opts.speechStyle,
+  });
+  return { pitch, rate, volume };
 }
 
 const isSupported = () =>
@@ -71,9 +48,10 @@ export function useSpeechSynthesis() {
     synth.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'ja-JP';
-    const { pitch, rate } = resolveVoiceParams(opts);
+    const { pitch, rate, volume } = resolveVoiceParams(opts);
     u.pitch = pitch;
     u.rate = rate;
+    u.volume = volume;
     const ja = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith('ja'));
     if (ja.length > 0) u.voice = ja[Math.floor(seedUnit(opts.seed ?? '') * ja.length)] ?? ja[0] ?? null;
     u.onstart = () => setSpeaking(true);
