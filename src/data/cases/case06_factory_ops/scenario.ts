@@ -582,10 +582,10 @@ export const CASE_06_SCENARIO: CaseScenario = {
               {
                 id: 'c6_t3_c06_failure_log_best',
                 utterance:
-                  'AIに自動で止めてもらうには、学習のもとになる重大故障の記録が必要だと思います。過去にどのくらいの件数があり、間違って止めたときは1時間でどのくらいの損失になりますか？',
+                  'AIに自動で止めてもらうには、学習のもとになる重大故障の記録が必要だと思います。過去にどのくらいの件数があり、実際に止めるとなったとき、現場にはどんな影響が出ますか？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：自動停止の前提になる「故障の記録の件数」と「誤報で止めた時の損失」を、構想を否定せずにセットで確認しています。予知AIの現実性を、事実で一緒に確かめる姿勢が伝わります。',
+                  'プロの聞き方：自動停止の前提になる「故障の記録の件数」と「止めた時の現場への影響」を、構想を否定せずにセットで確認しています。予知AIの現実性を、事実で一緒に確かめる姿勢が伝わります。',
               },
               {
                 id: 'c6_t3_c06_failure_log_ok',
@@ -598,7 +598,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：「十分にありますか？」と聞くと、「あるはず」で返されて具体的な件数や損失が出ません。「何件あるか」と「誤報で止めた時の損失」を名指しで聞くとベストです。',
+                  '惜しい点：「十分にありますか？」と聞くと、「あるはず」で返されて具体的な件数や影響が出ません。「何件あるか」と「止めた時の現場への影響」を名指しで聞くとベストです。',
               },
               {
                 id: 'c6_t3_c06_failure_log_bad',
@@ -610,14 +610,14 @@ export const CASE_06_SCENARIO: CaseScenario = {
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -12,
                 coachingFeedback:
-                  'NGの理由：記録の件数も聞かないまま「成り立たない」「無理筋」と結論を先に突きつけたため、室長は構想を否定されたと受け取り防御に回りました。事実を断定せず、「記録は何件あって、誤報の時の損失はどのくらいですか」と質問の形にしましょう。',
+                  'NGの理由：記録の件数も聞かないまま「成り立たない」「無理筋」と結論を先に突きつけたため、室長は構想を否定されたと受け取り防御に回りました。事実を断定せず、「記録は何件あって、止めた時に現場はどうなりますか」と質問の形にしましょう。',
               },
             ],
           },
           reactions: {
             c06_failure_log: {
               playerQuestion:
-                'AIに自動で止めてもらうには、重大故障の記録が何件あるか、間違って止めたときに1時間でいくらの損失になるか、確認させてもらえますか？',
+                'AIに自動で止めてもらうには、重大故障の記録が何件あるか、そして実際に止めるとなったときの現場への影響がどうなるか、確認させてもらえますか？',
               speakerId: 'c6_otsuka',
               dialogue:
                 '誤報でラインを止めると、1時間で数百万円の損失になります。だから現場は、AIに任せて止めるのは正直怖いんです。故障の記録の件数は、設備の梶原の方が詳しいと思います。',
@@ -698,7 +698,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
           chainReactions: {
             c06_failure_log: {
               playerQuestion:
-                '梶原さん、重大故障の記録は過去に何件あって、AIに学ばせるのに足りる量でしょうか？ 誤報で止めた時の損失も教えてください。',
+                '梶原さん、重大故障の記録は過去に何件あって、AIに学ばせるのに足りる量でしょうか？ 止めた時の影響についても教えてください。',
               speakerId: 'c6_kajiwara',
               dialogue:
                 '重大故障は過去5年で12件、年に2〜3件です。AIに学ばせるには全く足りません。しかも誤報で止めれば1時間あたり約300万円の損失です。自動停止ではなく、兆候のアラートと班長の判断が現実的です。',
@@ -763,7 +763,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '期限の背景（投資枠の申請）が少し見えました。次は「予算と期限は？」で、具体的な予算・対象範囲・工事の制限を確定させよう。',
+                '期限の背景（投資枠の申請）が少し見えました。次は「予算と期限は？」か「数字・頻度を聞く」で、具体的な枠（予算・対象範囲・工事の制限）を確定させよう。',
             },
             card_concrete: {
               playerQuestion:
@@ -775,7 +775,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！3ヶ月後の姿の期待感は見えてきました。さらに確定させるには「予算と期限は？」や「整理・合意形成」へ繋ごう！',
+                '筋の良い確認です！3ヶ月後の姿の期待感は見えてきました。枠（対象ライン・予算・工事の制限）を確定させるには、「予算と期限は？」を当てるか、別の切り口を一手挟んでから「数字・頻度を聞く」でもう一度枠を確認しよう（連続使用は尋問疲れ）。「整理・合意形成」は方向性の確認のみで確定はしません。',
             },
             default_miss: {
               playerQuestion: '3ヶ月という期間について確認させてください。',
@@ -789,6 +789,40 @@ export const CASE_06_SCENARIO: CaseScenario = {
             },
           },
           chainReactions: {
+            card_concrete: {
+              playerQuestion:
+                '3ヶ月で形にするための枠として、最初に試す対象のラインと、使える予算、工事ができる時期の制限を具体的に教えてください。',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                'まずはボトルネックの第3ライン1本に絞ってください。予算は1,000万円、期間は3ヶ月です。24時間動いているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めない作業に限られます。',
+              expression: 'neutral',
+              trustDelta: 10,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '背景から枠を確定！',
+              coachingFeedback:
+                '「期限の背景→具体的な数字」の流れで制約（C-01）を確定！予算と期限のカードがなくても、数字・頻度を聞くで枠を引き出せました。AP返却ボーナスも獲得！',
+              comboTrigger: {
+                group: 'constraint',
+                apRefund: 1,
+                bonusTrust: 5,
+                label: '制約確定チェイン！',
+              },
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理させてください。3ヶ月で形にしたいという期限の背景は見えましたが、対象範囲や使える枠はまだ具体的に聞けていない、という理解で合っていますか？',
+              speakerId: 'c6_otsuka',
+              dialogue:
+                'ええ、その通りです。期限のイメージはありますが、枠の話はこれから詰めましょう。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '現状を整理！',
+              coachingFeedback:
+                '聞けた範囲（期限の背景）に絞って整理できたのは良い判断です。ただ、枠の中身はまだ未聴取です。「予算と期限は？」か「数字・頻度を聞く」で、対象範囲・予算・工事の制限を確認して確定させよう。',
+            },
             card_budget_deadline: {
               playerQuestion:
                 '期間と予算の枠を前提に、最初に試す対象のラインと、工事ができる時期の制限まで確定させてください。',

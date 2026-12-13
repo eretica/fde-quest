@@ -1430,6 +1430,7 @@ export function resolveInterruptChoice(
     pendingInterrupt: null,
     interruptResolved: true,
     lastInterruptResult: result,
+    lastPlayedCardId: null,
   };
 }
 

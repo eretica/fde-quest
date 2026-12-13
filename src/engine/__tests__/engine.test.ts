@@ -911,6 +911,44 @@ describe('interrogation fatigue (card_concrete)', () => {
     targetId: 't_root',
   };
 
+  it('resets lastPlayedCardId after an interrupt so card_concrete is not penalized', async () => {
+    let state = createInitialHearingState(MOCK_SCENARIO, Object.keys(cards));
+    const out1 = await cardHearingEngine.resolveTurn(state, concreteInput, MOCK_SCENARIO, cards);
+    state = applyHearingOutcome(state, concreteInput, out1, cards, MOCK_SCENARIO);
+    expect(state.lastPlayedCardId).toBe('card_concrete');
+
+    const resolved = resolveInterruptChoice(
+      {
+        ...state,
+        pendingInterrupt: {
+          id: 'ev',
+          triggerAfterTurn: 1,
+          speakerId: 'yamada',
+          title: 't',
+          promptDialogue: 'p',
+          choices: [
+            {
+              id: 'c1',
+              label: 'l',
+              utterance: 'u',
+              grade: 'best',
+              replyDialogue: 'r',
+              replyExpression: 'impressed',
+              trustDelta: 0,
+              apDelta: 0,
+              coachingFeedback: 'c',
+            },
+          ],
+        },
+      },
+      MOCK_SCENARIO,
+      'c1'
+    );
+    expect(resolved.lastPlayedCardId).toBeNull();
+    const out2 = await cardHearingEngine.resolveTurn(resolved, concreteInput, MOCK_SCENARIO, cards);
+    expect(out2.coachingFeedback).not.toContain('尋問疲れ');
+  });
+
   it('applies -8 trust and coaching when card_concrete is used two turns in a row', async () => {
     let state = createInitialHearingState(MOCK_SCENARIO, Object.keys(cards));
     const out1 = await cardHearingEngine.resolveTurn(state, concreteInput, MOCK_SCENARIO, cards);
