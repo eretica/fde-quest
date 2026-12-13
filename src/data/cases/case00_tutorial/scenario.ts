@@ -197,11 +197,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       title: '方針：自動実行は初回スコープ外—Slackで「根拠リンク付き回答」に絞り、申請・承認・実行は既存の担当者に残す',
       summary:
         'アカウント発行や承認の自動実行まで入れると基幹権限連携が必要になり、初回の期限・予算枠を大幅に超える恐れがある。初回MVPは「マニュアルの該当箇所リンク付きでSlack回答（参照専用）」に絞り、申請は各社員・承認は各部門の承認者・作成は情シスという既存の担当を残す。自動化は捨てずに、運用負荷と必要な権限を確認してから次の検証後に判断する。承認待ちの間は仮データで実装を進め、承認が遅れたら入社日は既存FAQの案内で受け入れる。',
-      proposalExcerpt: 'MVP方針：自動実行をスコープ外とし、Slack根拠リンク付き回答（参照専用）に特化',
+      proposalExcerpt: 'MVP方針：自動実行をスコープ外とし、Slack根拠リンク付き回答（参照専用）に特化。承認待ちの間は仮データで並行し、遅れたら既存FAQで受け入れ',
       comboGroup: 'tech',
       aiCriteria: {
         discoveryCriteria:
-          '自動アカウント発行や申請承認は初回MVPから外し、既存の担当者に残したうえで、根拠リンク付き回答（参照専用）に絞ると合意した。自動化は条件を確認してから再判断する。',
+          '自動アカウント発行や申請承認は初回MVPから外し、既存の担当者に残したうえで、根拠リンク付き回答（参照専用）に絞ると合意した。あわせて、人事部の承認待ち（約2週間）の間は仮データで並行実装し、承認が遅れたら入社日は既存FAQの案内で受け入れる代替運用に合意した。自動化は条件を確認してから再判断する。',
         hintCriteria: '自動実行機能が初回から本当に必要かどうかを確認した。',
         forbiddenSpoiler:
           '高橋リーダーは将来の理想として自動実行を口にする。FDE側からスコープ切り分けの提案を受けて納得する。',
@@ -232,15 +232,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               {
                 id: 'c0_t1_card_volume_best',
                 utterance:
-                  '直近1か月のDMとメールを合わせると、問い合わせは何件で、同じ手順を案内したものは何割ほどですか？',
+                  '直近1か月で、問い合わせは月に何件ほど発生していて、特に多いものはどれくらいを占めていますか？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：曖昧語『同じような』を拾って、「件数」と「同じ手順を案内した割合」を、DMとメールの両方を合わせた同じ期間でそろえて尋ねています。集計の抜けがなく、全体の優先度を数字で決められます。中身（どんな内容か）は「中身・具体例を聞く」で補うと、規模と中身が揃います。',
+                  'プロの聞き方：曖昧語『同じような』を拾って、「件数」と「多いものの占める割合」を素直に数字で尋ねています。答えの形を先に決めつけないので、相手の集計の仕方（DMとメールの扱いなど）も自然に引き出せ、全体の優先度を数字で決められます。中身（どんな内容か）は「中身・具体例を聞く」で補うと、規模と中身が揃います。',
               },
               {
                 id: 'c0_t1_card_volume_ok',
                 utterance:
-                  'まず集計しやすいSlackの問い合わせで、直近1か月の件数と、同じ手順を案内した割合を確認できますか？',
+                  'まず集計しやすいSlackの問い合わせで、直近1か月の件数と、特に多いものの割合を確認できますか？',
                 grade: 'ok',
                 dialogueOverride:
                   'Slackなら手元の集計ですぐ出せます。ただ、メールでも同じような問い合わせが来ているので、Slackだけだと全体の割合とはズレるかもしれません。メール分は別の集計になりますが、含めますか？',
@@ -309,7 +309,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             card_volume: {
               playerQuestion:
-                '『同じような問い合わせ』とのことですが、DMとメールを合わせて月に何件ほどで、同じ手順を案内したものは全体のどれくらいですか？',
+                '『同じような問い合わせ』とのことですが、月に何件ほど発生していて、特に多いものはどれくらいを占めていますか？',
               dialogue:
                 '先月、DMとメールを合わせて数えたところ、問い合わせは月120件ほどで、そのうち7割くらいが同じ手順を案内する質問でした。ただ、具体的に何の質問が多いのかは、まだ整理できていなくて…。',
               expression: 'neutral',
@@ -802,7 +802,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '自動アカウント発行や申請承認って本当に初回からやる必要ありますか？ 削るべきでは？',
               dialogue:
-                'うーん、たしかに少し欲張りすぎたかもしれませんが…そもそも今どんな問い合わせが多くて、期限や予算がどうなっているのかを見てから範囲を決めませんか？',
+                'うーん、まだ判断材料が足りない気がします。もう少し状況をお話ししてから範囲を決めませんか？',
               expression: 'sweating',
               trustDelta: -12,
               feedbackTag: 'miss',
@@ -996,7 +996,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '権限分離の承認で2週間',
           panelId: 'c0_p_scope_fit',
           effectiveCardIds: ['c00_scope_check'],
-          partialCardIds: ['card_conditions', 'card_volume', 'card_details', 'c00_folder_check'],
+          partialCardIds: ['card_conditions', 'card_volume', 'card_details', 'c00_folder_check', 'card_goal'],
           badCardIds: ['card_align'],
           highRiskSafeCondition: {
             requiredHintedPanelIds: ['c0_p_root', 'c0_p_budget'],
@@ -1006,7 +1006,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '承認に2週間かかるなら、初回の範囲はもっと削るべきではないですか？',
               dialogue:
-                'うーん、削る方向なのは分かるんですが……そもそも今どんな問い合わせが多くて、期限や予算がどうなっているのかを見てから、何を残すか決めませんか？',
+                'うーん、まだ判断材料が足りない気がします。もう少し状況をお話ししてから範囲を決めませんか？',
               expression: 'sweating',
               trustDelta: -12,
               feedbackTag: 'miss',
@@ -1085,7 +1085,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '承認待ちの間は仮データで実装を進めて、承認後に接続と権限テストをしませんか。承認が遅れたら、入社日は既存FAQの案内で受け入れる形でいかがでしょうか？',
               dialogue:
-                'なるほど、その工程なら現実的ですね！ 承認待ちの2週間は仮データで実装を進めて、承認が下りてから接続と権限テスト。もし遅れたら、入社日は既存FAQの案内で受け入れる。承認の期間が読めない不安が、だいぶ軽くなりました。',
+                'なるほど、その工程なら現実的ですね！ 初回は回答だけに絞る前提なので、承認待ちの2週間は仮データで並行して実装を進めて、承認が下りてから接続と権限テスト。もし遅れたら、入社日は既存FAQの案内で受け入れる。承認の期間が読めない不安が、だいぶ軽くなりました。',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -1144,9 +1144,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 'ここまでの内容を整理して、分離を前提に進める形で合意してよろしいでしょうか？',
               dialogue:
-                'いや、承認待ちの2週間の間に何を進めて、遅れたらどう着地するのかがまだ決まっていないので、今まとめるのは早計です。',
-              expression: 'guarded',
-              trustDelta: -4,
+                '論点の整理はありがたいのですが、まだ承認待ちの2週間をどう進めるかの案が決まっていないので、そこから詰めたいです。',
+              expression: 'neutral',
+              trustDelta: -1,
               feedbackTag: 'miss',
               coachingFeedback:
                 'ズレた原因：「整理・合意形成」は、論点が出そろってから使う締めの一手です。承認待ちの2週間をどう使うか、遅れたらどう着地するかがまだ決まっていない段階でまとめると、早計に聞こえます。先に工程と期限を詰めよう！',
@@ -1155,17 +1155,18 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '承認を急ぐ背景や目的を、もう一度確認させてください。',
               dialogue:
-                '目的の話は今は置いておいて大丈夫です。承認待ちの2週間を、どう使うかの話をしたいです。',
+                '新入社員の受け入れまでに間に合わせて、情シスの負担を減らしたい狙いは変わりません。ただ、承認待ちの2週間をどう吸収するかが悩みどころです。',
               expression: 'neutral',
-              trustDelta: -2,
-              feedbackTag: 'miss',
+              trustDelta: 0,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                'ズレた原因：新しい壁は「承認待ちの2週間をどう使うか」という工程の話です。目的の再確認では前に進みません。工程や期限に関わるカードで確認しよう！',
+                '目的は変わらないと確認できました。ただ、新しい壁は「承認待ちの2週間をどう使うか」という工程の話です。次は工程や期限に関わるカードで、承認待ちの間にできることと、遅れた場合の着地を詰めよう！',
             },
             default_miss: {
               playerQuestion: '権限分離にかかる期間について確認させてください。',
               dialogue:
-                '承認待ちの2週間があるので、その間に何を進めるのかを一緒に決めたいんです。その点をもう少し詰めてもらえますか。',
+                'すみません、少し意図が掴みづらくて…。承認待ちの2週間をどう扱うか、もう少し具体的な観点で聞かせていただけますか？',
               expression: 'neutral',
               trustDelta: -4,
               feedbackTag: 'miss',
@@ -1950,6 +1951,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             requiredAnyPanelIds: ['c0_p_data_mine', 'c0_p_scope_fit'],
+            capIfMissingPanelIds: ['c0_p_data_mine'],
             synergyEndorsementIds: ['c0_en_hr'],
             agreementClause:
               '公開対象は人事（中村）が承認、接続と監視は情シス（高橋）が担当。公開前の確認を必須とし、疑わしい回答は情シス判断で停止する。',

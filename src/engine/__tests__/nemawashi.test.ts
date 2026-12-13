@@ -908,6 +908,16 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () =
     expect(summary.rank).toBe('S');
   });
 
+  it('P1: LM-01（機密PDF混在）が未解放なら、統制の問いに最善策でも全面承認にならず conditional_pass 止まり', () => {
+    const allied = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const state = { ...allied, panelStates: { ...allied.panelStates, c0_p_data_mine: 'hinted' as PanelRevealState } };
+    const p = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_owner', 'c0_p_scope_fit', sc);
+    expect(p.outcome).toBe('hit');
+    const o = resolveExecutiveChoice(p.state, 'c0_eq2', 'c0_eq2_best', sc);
+    expect(o.result.grade).toBe('conditional_pass');
+    expect(o.result.comboTriggered).toBe(false);
+  });
+
   it('P0-1: 助け舟のお墨付きは事実カード2枚の枠を消費しない（事実2枚＋助け舟で完全突破）', () => {
     const state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
     const a = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);

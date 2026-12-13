@@ -138,6 +138,8 @@ export interface ExecutivePolicyOption {
   isDangerous?: boolean;
   /** 根拠がそろっていても、この方針の評価が超えない上限（実務上1点抜けのある△案など） */
   maxGrade?: ExecutiveGrade;
+  /** これらのパネルが未解放なら、根拠が他にそろっていても conditional_pass 止まり（重大地雷の未確認での全面承認を防ぐ） */
+  capIfMissingPanelIds?: string[];
   /** 合意書に載せる短い条項文（未指定なら label） */
   agreementClause?: string;
   /** 合意書の条項見出し */

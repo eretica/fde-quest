@@ -366,6 +366,15 @@ export function answerExecutiveQuestion(
     dialogue = policy.failDialogue;
   }
 
+  // 重大地雷の確認が未了なら、他の根拠がそろっていても全面承認にはしない
+  const capMissing = (policy.capIfMissingPanelIds ?? []).some((id) => state.panelStates[id] !== 'unlocked');
+  if (capMissing && !policy.isDangerous && GRADE_ORDER[grade] > GRADE_ORDER.conditional_pass) {
+    grade = 'conditional_pass';
+    comboTriggered = false;
+    cappedByPolicy = true;
+    dialogue = policy.partialDialogue || dialogue;
+  }
+
   // 実務上1点抜けのある案は、根拠がそろっていても上限評価までに留める
   if (
     policy.maxGrade &&
