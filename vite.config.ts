@@ -5,6 +5,17 @@ import { defineConfig } from 'vitest/config';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
+const apiProxy = {
+  '/api/ai-hearing': {
+    target: 'http://127.0.0.1:8787',
+    changeOrigin: true,
+  },
+  '/api/live-meeting': {
+    target: 'http://127.0.0.1:8787',
+    changeOrigin: true,
+  },
+};
+
 export default defineConfig({
   base: './',
   plugins: [react()],
@@ -14,16 +25,10 @@ export default defineConfig({
     },
   },
   server: {
-    proxy: {
-      '/api/ai-hearing': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: true,
-      },
-      '/api/live-meeting': {
-        target: 'http://127.0.0.1:8787',
-        changeOrigin: true,
-      },
-    },
+    proxy: apiProxy,
+  },
+  preview: {
+    proxy: apiProxy,
   },
   test: {
     environment: 'node',

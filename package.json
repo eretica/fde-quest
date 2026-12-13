@@ -7,6 +7,7 @@
     "dev": "vite",
     "server:ai": "node server/aiHearingServer.mjs",
     "dev:ai": "bash scripts/dev-ai.sh",
+    "play:stable": "bash scripts/play-stable.sh",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

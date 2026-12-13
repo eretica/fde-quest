@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提案・反論フェーズ再設計 比較モック</title>
+<style>
+:root{--bg:#0f1420;--card:#192034;--line:#2c3656;--tx:#e8ecf8;--mu:#93a0c4;--ok:#2fd27a;--ng:#ff4d5e;--wr:#ffb020;--ac:#6ea8ff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--tx);line-height:1.55}
+header{padding:14px 20px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:18px}
+header p{margin:4px 0 0;color:var(--mu);font-size:13px}
+nav{display:flex;gap:6px;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{background:var(--card);color:var(--tx);border:1px solid var(--line);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:14px}
+nav button.on{border-color:var(--ac);background:#22305a}
+main{padding:16px 20px;max-width:1100px;margin:auto}
+.tab{display:none}.tab.on{display:block}
+.lead{color:var(--mu);font-size:13px;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.box h3{margin:0 0 8px;font-size:14px;color:var(--mu)}
+.ev{display:block;width:100%;text-align:left;background:#222c48;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;cursor:pointer;font-size:13px}
+.ev b{color:var(--ac)}
+.ev.sel{border-color:var(--wr);box-shadow:0 0 0 2px #ffb02055}
+.ev.used{opacity:.45}
+.plans{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.plans button,.btn{background:#222c48;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
+.plans button.on{border-color:var(--ac);background:#22305a}
+.btn:hover,.plans button:hover{border-color:var(--ac)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.warn{border-color:var(--wr)}.btn.danger{border-color:var(--ng)}.btn.good{border-color:var(--ok)}
+.sock{min-height:46px;border:2px dashed var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px;cursor:pointer;color:var(--mu);transition:.2s}
+.sock.ok{border:2px solid var(--ok);background:#12301f;color:var(--tx);box-shadow:0 0 10px #2fd27a66}
+.sock.ng{border:2px solid var(--ng);background:#3a1219;color:var(--tx);animation:shake .35s}
+.sock.filled{border-style:solid;color:var(--tx)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.gauge{height:16px;border-radius:8px;background:#2a1519;overflow:hidden;border:1px solid var(--line)}
+.gauge i{display:block;height:100%;transition:.4s}
+.lamps{display:flex;gap:8px;align-items:center}
+.lamp{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#000;transition:.3s}
+.lamp.r{background:var(--ng)}.lamp.g{background:var(--ok)}
+.msg{margin-top:10px;padding:10px;border-radius:8px;background:#222c48;font-size:13px;min-height:42px}
+.msg.good{border-left:4px solid var(--ok)}.msg.bad{border-left:4px solid var(--ng)}.msg.warn{border-left:4px solid var(--wr)}
+.speech{background:#2a2140;border:1px solid #4a3a7a;border-radius:10px;padding:12px;margin:8px 0;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.meter{font-size:13px;margin:4px 0}
+.chap{padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#222c48;font-size:13px;cursor:pointer}
+.chap:hover{border-color:var(--ac)}
+.chap.hit{border-color:var(--ok);background:#12301f}
+.chap.miss{border-color:var(--ng);background:#3a1219}
+.chap small{color:var(--mu);display:block}
+.blk{display:inline-block;margin:4px;padding:9px 12px;border:2px solid var(--line);border-radius:8px;background:#222c48;cursor:pointer;font-size:13px;user-select:none}
+.blk.on{border-color:var(--ac);background:#22305a}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+th{background:#222c48;color:var(--mu)}
+.t-ok{color:var(--ok)}.t-ng{color:var(--ng)}.t-wr{color:var(--wr)}
+.hide{display:none}
+.steps{display:flex;gap:6px;margin-bottom:10px;font-size:12px}
+.steps span{padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mu)}
+.steps span.on{border-color:var(--wr);color:var(--tx)}
+.steps span.done{border-color:var(--ok);color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>提案・反論フェーズ再設計 比較モック</h1>
+  <p>題材：製造業の見積自動化（スキャンPDF地雷 ＋ AI計算ミス地雷 ＋ 2ヶ月予算制約）。4タブで操作感を比較してください。</p>
+</header>
+<nav id="nav"></nav>
+<main>
+
+<section class="tab" id="tab0">
+  <p class="lead">案A：左の発掘済みパネルをクリックで選択 → 右のソケットをクリックで差し込み。案を切り替えると前提が再評価されます。</p>
+  <div class="cols">
+    <div class="box"><h3>発掘済みパネル</h3><div id="a-ev"></div></div>
+    <div class="box">
+      <h3>提案書の章：方式</h3>
+      <div class="plans" id="a-plans"></div>
+      <div id="a-socks"></div>
+      <div class="meter">決裁者の懸念ゲージ <span id="a-pct"></span></div>
+      <div class="gauge"><i id="a-gauge"></i></div>
+      <div class="msg" id="a-msg">パネルを選んでソケットに差してください。</div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" id="tab1">
+  <p class="lead">案B：章を読み上げると決裁者が割り込みます。3つのアクションで反応の違いを体感してください。</p>
+  <div class="box">
+    <div class="meter">信頼 <b id="b-trust">3</b> ／ 炎上フラグ <b id="b-fire" class="t-ng">0</b> ／ 章 <span id="b-idx"></span></div>
+    <div class="speech" id="b-chap"></div>
+    <div class="speech" id="b-obj" style="background:#3a1219;border-color:#7a2a35"></div>
+    <div class="row" id="b-acts"></div>
+    <div class="msg" id="b-msg"></div>
+    <div class="row"><button class="btn" id="b-next" disabled>次の章へ ▶</button><button class="btn" id="b-reset">最初から</button></div>
+  </div>
+</section>
+
+<section class="tab" id="tab2">
+  <p class="lead">案C：開発余力10ptの中で機能とリスク対策を配置。ブロックをクリックでON/OFF。</p>
+  <div class="box">
+    <div class="meter">開発余力 <b id="c-used">0</b> / 10pt</div>
+    <div class="gauge"><i id="c-gauge"></i></div>
+    <h3 style="margin-top:12px">機能ブロック</h3><div id="c-feat"></div>
+    <h3>リスク対策ブロック</h3><div id="c-risk"></div>
+    <div class="msg" id="c-msg"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab3">
+  <p class="lead">🏆 最推し：Step1 証拠で提案書を組む → Step2 本番で反論を自分の章で論破 → Step3 帰結を確認。</p>
+  <div class="steps" id="h-steps"></div>
+
+  <div id="h-s1">
+    <div class="cols">
+      <div class="box"><h3>発掘済みパネル</h3><div id="h-ev"></div></div>
+      <div class="box">
+        <h3>提案書：方式と前提</h3>
+        <div class="plans" id="h-plans"></div>
+        <div id="h-socks"></div>
+        <div class="meter">決裁者の懸念</div>
+        <div class="lamps" id="h-lamps"></div>
+        <div class="row"><button class="btn good" id="h-go">本番プレゼンへ ▶</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="h-s2" class="hide">
+    <div class="cols">
+      <div class="box"><h3>あなたの提案書（章をクリックして反論に答える）</h3><div id="h-chaps"></div></div>
+      <div class="box">
+        <h3>決裁者</h3>
+        <div class="speech" id="h-obj"></div>
+        <div class="row"><button class="btn warn" id="h-fix" disabled>✏️ その場修正（残り1回）</button></div>
+        <div class="msg" id="h-msg"></div>
+        <div class="row"><button class="btn" id="h-next" disabled>次の反論へ ▶</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="h-s3" class="hide">
+    <div class="box">
+      <h3>懸念 × カバー表</h3>
+      <div id="h-table"></div>
+      <div class="msg" id="h-end"></div>
+      <div class="row"><button class="btn" id="h-restart">最初から</button></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  // ---- 共通データ ----
+  var EVS = [
+    { id: 'P-01',  label: '検索週8時間',       note: '過去見積の検索に週8時間' },
+    { id: 'LM-01', label: 'スキャンPDF地獄',   note: '図面・過去見積の多くがスキャンPDF' },
+    { id: 'LM-02', label: 'AI計算ミス赤字',    note: 'AIの計算ミスで赤字受注の前例' },
+    { id: 'C-01',  label: '2ヶ月予算枠',       note: '予算・期間は2ヶ月まで' }
+  ];
+  var PLANS = [
+    { id: 'danger', name: 'AI全自動計算',               compat: { 'P-01': 'ok', 'LM-01': 'bad', 'LM-02': 'bad', 'C-01': 'bad' } },
+    { id: 'rag',    name: '類似検索RAGのみ',            compat: { 'P-01': 'ok', 'LM-01': 'bad', 'LM-02': 'ok',  'C-01': 'ok' } },
+    { id: 'hybrid', name: 'ハイブリッド（単価ルール式＋類似検索＋PDF除外）', compat: { 'P-01': 'ok', 'LM-01': 'ok', 'LM-02': 'ok', 'C-01': 'ok' } }
+  ];
+  var CONCERNS = [
+    { ev: 'P-01',  name: '現場の検索負担は減るのか', chap: 0, hint: '背景・課題' },
+    { ev: 'LM-01', name: 'スキャンPDFは読めるのか',   chap: 1, hint: '方式・スコープ' },
+    { ev: 'LM-02', name: '計算ミスで赤字にならないか', chap: 2, hint: '品質・リスク対策' },
+    { ev: 'C-01',  name: '2ヶ月で終わるのか',         chap: 3, hint: '予算・期間' }
+  ];
+  var CHAPS = ['背景・課題', '方式・スコープ', '品質・リスク対策', '予算・期間'];
+
+  function planOf(id) { return PLANS.filter(function (p) { return p.id === id; })[0]; }
+  function evOf(id) { return EVS.filter(function (e) { return e.id === id; })[0]; }
+  function covered(planId, slots, evId) {
+    return slots.indexOf(evId) >= 0 && planOf(planId).compat[evId] === 'ok';
+  }
+
+  // ---- タブ切替 ----
+  var TABS = ['案A 証拠直結ボード', '案B ライブ提案会議', '案C スコープ＆リスク配分', '🏆 最推しハイブリッド（A×B）'];
+  TABS.forEach(function (t, i) {
+    var b = document.createElement('button');
+    b.textContent = t;
+    b.onclick = function () { show(i); };
+    $('nav').appendChild(b);
+  });
+  function show(n) {
+    Array.prototype.forEach.call($('nav').children, function (b, i) { b.className = i === n ? 'on' : ''; });
+    for (var i = 0; i < TABS.length; i++) $('tab' + i).className = 'tab' + (i === n ? ' on' : '');
+  }
+
+  // ---- 証拠ソケットボード（案A・ハイブリッドStep1で共用） ----
+  function makeBoard(o) {
+    var st = { plan: 'danger', slots: [null, null, null, null], sel: null };
+    function render() {
+      o.evBox.innerHTML = '';
+      EVS.forEach(function (e) {
+        var b = document.createElement('button');
+        b.className = 'ev' + (st.sel === e.id ? ' sel' : '') + (st.slots.indexOf(e.id) >= 0 ? ' used' : '');
+        b.innerHTML = '<b>' + e.id + '</b> ' + esc(e.label) + '<br><small>' + esc(e.note) + '</small>';
+        b.onclick = function () { st.sel = st.sel === e.id ? null : e.id; render(); };
+        o.evBox.appendChild(b);
+      });
+      o.planBox.innerHTML = '';
+      PLANS.forEach(function (p) {
+        var b = document.createElement('button');
+        b.className = st.plan === p.id ? 'on' : '';
+        b.textContent = p.name;
+        b.onclick = function () { st.plan = p.id; render(); o.onChange && o.onChange(st, null); };
+        o.planBox.appendChild(b);
+      });
+      o.sockBox.innerHTML = '';
+      st.slots.forEach(function (v, i) {
+        var d = document.createElement('div');
+        var cls = 'sock';
+        var txt = '前提ソケット ' + (i + 1) + '（ここに差す）';
+        if (v) {
+          var bad = planOf(st.plan).compat[v] === 'bad';
+          cls += ' filled' + (o.reveal ? (bad ? ' ng' : ' ok') : '');
+          txt = '<b>' + v + '</b> ' + esc(evOf(v).label) + (o.reveal ? (bad ? '<br>⚠️ 事実と設計が衝突！' : '<br>✅ 整合') : '') + '　<small>(クリックで外す)</small>';
+        }
+        d.className = cls;
+        d.innerHTML = txt;
+        d.onclick = function () {
+          if (v) { st.slots[i] = null; } else if (st.sel) { st.slots[i] = st.sel; st.sel = null; }
+          render();
+          o.onChange && o.onChange(st, i);
+        };
+        o.sockBox.appendChild(d);
+      });
+    }
+    render();
+    return { st: st, render: render };
+  }
+
+  // ---- タブ1：案A ----
+  var A = makeBoard({
+    evBox: $('a-ev'), planBox: $('a-plans'), sockBox: $('a-socks'), reveal: true,
+    onChange: function (st) {
+      var ok = 0, bad = 0;
+      st.slots.forEach(function (v) {
+        if (!v) return;
+        if (planOf(st.plan).compat[v] === 'ok') ok++; else bad++;
+      });
+      var pct = Math.round(ok / 4 * 100);
+      var g = $('a-gauge');
+      g.style.width = Math.max(pct, 6) + '%';
+      g.style.background = pct >= 100 ? 'var(--ok)' : pct >= 50 ? 'var(--wr)' : 'var(--ng)';
+      $('a-pct').textContent = '解消率 ' + pct + '%';
+      var m = $('a-msg');
+      if (bad > 0) { m.className = 'msg bad'; m.textContent = '⚠️ 事実と設計が衝突！ この案は発掘した事実と矛盾しています。案を見直しましょう。'; }
+      else if (ok === 4) { m.className = 'msg good'; m.textContent = '✅ 全ての懸念が根拠付きで解消。決裁者ゲージが緑に！'; }
+      else { m.className = 'msg'; m.textContent = 'まだ根拠が足りません（' + ok + '/4）。'; }
+    }
+  });
+  A.render();
+  (function () { var g = $('a-gauge'); g.style.width = '6%'; g.style.background = 'var(--ng)'; $('a-pct').textContent = '解消率 0%'; })();
+
+  // ---- タブ2：案B ----
+  var BC = [
+    { chap: '第1章：現場の検索負担を減らします。過去見積の検索を自動化します。',
+      obj: '「異議あり！ 本当に8時間も掛かってるのか？ 根拠は？」',
+      acts: [
+        { k: 'point', t: '👉 提案書の一行を指さす', r: '「…なるほど、週8時間の実測が載っているな。続けてくれ」', ty: 'good', trust: 1, fire: 0 },
+        { k: 'fix',   t: '✏️ その場で修正する',     r: '「数字を直すのか。まあ正直でいい。ただ準備不足だな」', ty: 'warn', trust: 0, fire: 0 },
+        { k: 'push',  t: '🔥 押し切る',             r: '「根拠なしで進めるのか？ …不信感が残ったぞ」', ty: 'bad', trust: -1, fire: 1 }] },
+    { chap: '第2章：AIが過去のPDF図面を全て自動で読み取ります。',
+      obj: '「異議あり！ うちの図面はほとんどスキャンPDFだ。本当に読めるのか？」',
+      acts: [
+        { k: 'point', t: '👉 提案書の一行を指さす', r: '「…『PDF除外スコープ』の行か。…範囲を限定するなら筋が通る」', ty: 'good', trust: 1, fire: 0 },
+        { k: 'fix',   t: '✏️ その場で修正する',     r: '「スコープから外す？ 最初から書いてくれ。だが判断は早い」', ty: 'warn', trust: 0, fire: 0 },
+        { k: 'push',  t: '🔥 押し切る',             r: '「読めない前提で進めるのか！ 炎上するぞ」', ty: 'bad', trust: -1, fire: 1 }] },
+    { chap: '第3章：見積金額はAIが全自動で計算します。',
+      obj: '「異議あり！ 過去にAIの計算ミスで赤字を出した。誰が責任を取る？」',
+      acts: [
+        { k: 'point', t: '👉 提案書の一行を指さす', r: '「…『赤字防止チェック』が入っているのか。人の確認を挟むなら安心だ」', ty: 'good', trust: 1, fire: 0 },
+        { k: 'fix',   t: '✏️ その場で修正する',     r: '「単価ルール式に変えるのか。大胆だが筋は良い」', ty: 'warn', trust: 0, fire: 0 },
+        { k: 'push',  t: '🔥 押し切る',             r: '「赤字の責任を曖昧にしたな。炎上フラグだ」', ty: 'bad', trust: -2, fire: 1 }] }
+  ];
+  var bs = { i: 0, trust: 3, fire: 0, done: false };
+  function bRender() {
+    var c = BC[bs.i];
+    $('b-idx').textContent = (bs.i + 1) + ' / ' + BC.length;
+    $('b-trust').textContent = bs.trust;
+    $('b-fire').textContent = bs.fire;
+    $('b-chap').textContent = '📖 ' + c.chap;
+    $('b-obj').textContent = '🗣️ ' + c.obj;
+    $('b-acts').innerHTML = '';
+    c.acts.forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'btn ' + (a.k === 'push' ? 'danger' : a.k === 'fix' ? 'warn' : 'good');
+      b.textContent = a.t;
+      b.disabled = bs.done;
+      b.onclick = function () {
+        bs.done = true;
+        bs.trust += a.trust; bs.fire += a.fire;
+        $('b-trust').textContent = bs.trust; $('b-fire').textContent = bs.fire;
+        var m = $('b-msg'); m.className = 'msg ' + a.ty; m.textContent = a.r;
+        Array.prototype.forEach.call($('b-acts').children, function (x) { x.disabled = true; });
+        $('b-next').disabled = bs.i >= BC.length - 1;
+        if (bs.i >= BC.length - 1) {
+          m.textContent += '　【終了】信頼 ' + bs.trust + '／炎上フラグ ' + bs.fire + (bs.fire >= 2 ? ' → 炎上リスク大' : bs.fire === 1 ? ' → 火種あり' : ' → 無傷');
+        }
+      };
+      $('b-acts').appendChild(b);
+    });
+    $('b-msg').className = 'msg'; $('b-msg').textContent = 'アクションを選んでください。';
+  }
+  $('b-next').onclick = function () { bs.i++; bs.done = false; $('b-next').disabled = true; bRender(); };
+  $('b-reset').onclick = function () { bs = { i: 0, trust: 3, fire: 0, done: false }; $('b-next').disabled = true; bRender(); };
+  bRender();
+
+  // ---- タブ3：案C ----
+  var CF = [
+    { id: 'auto', n: '全自動計算', p: 5 },
+    { id: 'rag',  n: '類似検索RAG', p: 3 },
+    { id: 'rule', n: '単価ルール式', p: 2 }
+  ];
+  var CR = [
+    { id: 'pdf',  n: 'PDF除外スコープ', p: 2 },
+    { id: 'loss', n: '赤字防止チェック', p: 2 }
+  ];
+  var cOn = {};
+  function cRender() {
+    [['c-feat', CF], ['c-risk', CR]].forEach(function (pair) {
+      var box = $(pair[0]); box.innerHTML = '';
+      pair[1].forEach(function (x) {
+        var d = document.createElement('span');
+        d.className = 'blk' + (cOn[x.id] ? ' on' : '');
+        d.textContent = x.n + ' ' + x.p + 'pt';
+        d.onclick = function () { cOn[x.id] = !cOn[x.id]; cRender(); };
+        box.appendChild(d);
+      });
+    });
+    var used = 0;
+    CF.concat(CR).forEach(function (x) { if (cOn[x.id]) used += x.p; });
+    $('c-used').textContent = used;
+    var g = $('c-gauge');
+    g.style.width = Math.min(used / 10 * 100, 100) + '%';
+    g.style.background = used > 10 ? 'var(--ng)' : used >= 8 ? 'var(--wr)' : 'var(--ac)';
+    var notes = [], cls = 'good';
+    if (used > 10) { notes.push('💸 予算オーバー！ 2ヶ月では終わりません。'); cls = 'bad'; }
+    if ((cOn.auto || cOn.rag) && !cOn.pdf) { notes.push('💥 リスク発火：スキャンPDFが読めず機能が空振り（PDF除外スコープ漏れ）。'); cls = 'bad'; }
+    if (cOn.auto && !cOn.loss) { notes.push('💥 リスク発火：AI計算ミスで赤字受注（赤字防止チェック漏れ）。'); cls = 'bad'; }
+    if (!cOn.auto && !cOn.rag && !cOn.rule) { notes.push('機能が未選択です。'); cls = 'warn'; }
+    if (!notes.length) notes.push('✅ 予算内で、地雷を踏まない配置です。');
+    $('c-msg').className = 'msg ' + cls;
+    $('c-msg').innerHTML = notes.map(esc).join('<br>');
+  }
+  cRender();
+
+  // ---- タブ4：ハイブリッド ----
+  var H = { step: 1, qi: 0, fixLeft: 1, res: [], answered: false };
+  function hSteps() {
+    var s = $('h-steps'); s.innerHTML = '';
+    ['Step1 証拠で組む', 'Step2 本番で論破', 'Step3 帰結'].forEach(function (t, i) {
+      var e = document.createElement('span');
+      e.className = H.step === i + 1 ? 'on' : (H.step > i + 1 ? 'done' : '');
+      e.textContent = t;
+      s.appendChild(e);
+    });
+  }
+  function hLamps(st) {
+    var l = $('h-lamps'); l.innerHTML = '';
+    CONCERNS.forEach(function (c, i) {
+      var s = document.createElement('span');
+      s.className = 'lamp ' + (covered(st.plan, st.slots, c.ev) ? 'g' : 'r');
+      s.textContent = i + 1;
+      l.appendChild(s);
+    });
+  }
+  var HB = makeBoard({
+    evBox: $('h-ev'), planBox: $('h-plans'), sockBox: $('h-socks'), reveal: false,
+    onChange: function (st) { hLamps(st); }
+  });
+  hLamps(HB.st);
+
+  function hShow(n) {
+    H.step = n; hSteps();
+    $('h-s1').className = n === 1 ? '' : 'hide';
+    $('h-s2').className = n === 2 ? '' : 'hide';
+    $('h-s3').className = n === 3 ? '' : 'hide';
+  }
+  function hQuestion() {
+    var c = CONCERNS[H.qi];
+    H.answered = false;
+    $('h-obj').textContent = '🗣️ 「' + (H.qi + 1) + '. ' + c.name + '？」';
+    $('h-msg').className = 'msg'; $('h-msg').textContent = '該当する章を選んでください。';
+    $('h-next').disabled = true; $('h-fix').disabled = true;
+    $('h-next').textContent = H.qi >= CONCERNS.length - 1 ? '結果を見る ▶' : '次の反論へ ▶';
+    hChaps();
+  }
+  function hChaps(hitIdx, missIdx) {
+    var st = HB.st, box = $('h-chaps'); box.innerHTML = '';
+    CHAPS.forEach(function (name, i) {
+      var cn = CONCERNS[i];
+      var has = st.slots.indexOf(cn.ev) >= 0;
+      var d = document.createElement('div');
+      d.className = 'chap' + (hitIdx === i ? ' hit' : '') + (missIdx === i ? ' miss' : '');
+      d.innerHTML = '章' + (i + 1) + '：' + esc(name) + '<small>' + (has ? '根拠：' + cn.ev + ' ' + esc(evOf(cn.ev).label) : '（根拠の記載なし）') + '　／　方式：' + esc(planOf(st.plan).name) + '</small>';
+      d.onclick = function () { hAnswer(i); };
+      box.appendChild(d);
+    });
+  }
+  function hAnswer(i) {
+    if (H.answered) return;
+    var c = CONCERNS[H.qi], st = HB.st, m = $('h-msg');
+    if (i !== c.chap) {
+      hChaps(null, i);
+      m.className = 'msg warn'; m.textContent = 'その章は的外れです。別の章で答えられますか？';
+      return;
+    }
+    H.answered = true;
+    if (covered(st.plan, st.slots, c.ev)) {
+      H.res[H.qi] = 'win';
+      hChaps(i);
+      m.className = 'msg good'; m.textContent = '⚡ 一撃論破！ 章の根拠がそのまま答えになりました。';
+      $('h-next').disabled = false;
+    } else {
+      H.res[H.qi] = 'clash';
+      hChaps(null, i);
+      m.className = 'msg bad';
+      m.textContent = '😰 この章では根拠が足りない／設計と衝突しています。' + (H.fixLeft > 0 ? '「その場修正」を1回だけ使えます。' : '修正の機会はもうありません。');
+      $('h-fix').disabled = H.fixLeft <= 0;
+      $('h-next').disabled = false;
+    }
+  }
+  $('h-fix').onclick = function () {
+    if (H.fixLeft <= 0 || H.res[H.qi] !== 'clash') return;
+    H.fixLeft--; H.res[H.qi] = 'fixed';
+    $('h-fix').disabled = true;
+    $('h-msg').className = 'msg warn';
+    $('h-msg').textContent = '✏️ その場で修正。しのぎましたが、準備不足の印象は残ります。';
+  };
+  $('h-go').onclick = function () {
+    H.qi = 0; H.fixLeft = 1; H.res = [];
+    hShow(2); hQuestion();
+  };
+  $('h-next').onclick = function () {
+    if (H.qi >= CONCERNS.length - 1) { hResult(); return; }
+    H.qi++; hQuestion();
+  };
+  function hResult() {
+    hShow(3);
+    var rows = '<table><tr><th>懸念</th><th>担当章</th><th>結果</th></tr>';
+    var clash = [];
+    CONCERNS.forEach(function (c, i) {
+      var r = H.res[i];
+      var lab = r === 'win' ? '<span class="t-ok">論破</span>' : r === 'fixed' ? '<span class="t-wr">その場修正</span>' : '<span class="t-ng">衝突</span>';
+      if (r !== 'win' && r !== 'fixed') clash.push(c);
+      rows += '<tr><td>' + (i + 1) + '. ' + esc(c.name) + '</td><td>' + esc(CHAPS[c.chap]) + '</td><td>' + lab + '</td></tr>';
+    });
+    $('h-table').innerHTML = rows + '</table>';
+    var e = $('h-end');
+    if (clash.length === 0 && H.res.every(function (r) { return r === 'win'; })) {
+      e.className = 'msg good'; e.textContent = '🎉 無傷リリース：全ての懸念を根拠付きで論破。計画通りリリースできます。';
+    } else if (clash.length === 0) {
+      e.className = 'msg warn'; e.textContent = '🩹 リリースは可能ですが、その場修正した箇所が後工程の火種として残ります。';
+    } else {
+      e.className = 'msg bad';
+      e.textContent = '🔥 炎上：' + clash.map(function (c) { return '「' + c.name + '」'; }).join('、') + 'の衝突箇所から、リリース後に問題が噴出します。';
+    }
+  }
+  $('h-restart').onclick = function () {
+    HB.st.slots = [null, null, null, null]; HB.st.sel = null; HB.st.plan = 'danger';
+    HB.render(); hLamps(HB.st); hShow(1);
+  };
+  hSteps();
+
+  show(0);
+})();
+</script>
+</body>
+</html>
