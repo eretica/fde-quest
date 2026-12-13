@@ -39,3 +39,14 @@ export {
   type AlternativeApproachHint,
   type ModelRouteStep,
 } from './debriefAnalyzer';
+export {
+  createInitialLiveMeetingState,
+  classifyUtteranceOffline,
+  classifyRecapOffline,
+  advanceMeetingTurn,
+  handleSilenceTrigger,
+  evaluateOralRecap,
+  buildLiveMeetingReview,
+  buildAllowedFacts,
+  type AdvanceTurnResult,
+} from './liveMeetingDirector';

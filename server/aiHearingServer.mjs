@@ -427,6 +427,602 @@ async function callLocalLlm(prompt, requestedEngine) {
   );
 }
 
+// ===========================================================================
+// AIライブ商談ルーム (/api/live-meeting/*)
+// 3層分離: ①意味抽出(LLM) → ②決定論ルールで許可事実を確定 → ③演技＆メンター囁き(LLM)
+// ※ ②は src/engine/liveMeetingDirector.ts の JS 版ミラー。クライアント側 Director が正本で、
+//    サーバーは「未開示事実を演技LLMへ渡さない」ための保守的フィルタとして動く。
+// ===========================================================================
+
+const LM_LOG_DIR_REL = '.ai-reports/live-meeting-logs';
+const LM_LOG_DIR = join(REPO_ROOT, LM_LOG_DIR_REL);
+const LM_INTENTS = [
+  'ask_workflow',
+  'quantify',
+  'probe_slip',
+  'check_constraint',
+  'check_data_permission',
+  'translate_jargon',
+  'use_heavy_jargon',
+  'premature_solution',
+  'overpromise',
+  'confirm_understanding',
+  'ask_stakeholder',
+  'cite_material',
+  'vague_open',
+];
+const LM_INTENT_GUIDE = {
+  ask_workflow: '業務の流れ・普段の困りごとを尋ねている',
+  quantify: '件数・頻度・時間など数字を尋ねている',
+  probe_slip: '相手がポロッと漏らした一言（未回収の伏線）を掘り下げている',
+  check_constraint: '制約・ルール・資料の状態を確認している',
+  check_data_permission: 'データの範囲・権限・機密の扱いを確認している',
+  translate_jargon: '専門用語を相手の言葉に噛み砕いて説明している',
+  use_heavy_jargon: '相手のITリテラシーに対して専門用語を噛み砕かず連発している',
+  premature_solution: '課題の把握前・確認前に解決策を押し付けている',
+  overpromise: '未確認のまま期限や成果を断言・約束している（否定・留保は含めない）',
+  confirm_understanding: '相手の話を言い換えて理解を確認している',
+  ask_stakeholder: '承認者・関係部署・他部署の関与を確認している',
+  cite_material: '共有資料の特定行を引用している',
+  vague_open: '対象のない丸投げ質問（「具体的に教えて」等）',
+};
+const LM_VALID_EXPRESSIONS = new Set(['neutral', 'guarded', 'sweating', 'impressed', 'angry']);
+
+function lmNorm(text) {
+  return normalizeVoiceUtterance(String(text || ''))
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/g, '');
+}
+
+function lmValidateScenario(scenario) {
+  return Boolean(
+    scenario &&
+      typeof scenario.id === 'string' &&
+      scenario.persona &&
+      Array.isArray(scenario.facts) &&
+      Array.isArray(scenario.slips)
+  );
+}
+
+function lmBadRequest(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+function lmSanitizeClassification(raw, scenario, utterance) {
+  const factIds = new Set(scenario.facts.map((f) => f.id));
+  const slipIds = new Set(scenario.slips.map((s) => s.id));
+  const intents = Array.isArray(raw?.intents)
+    ? [...new Set(raw.intents.filter((i) => LM_INTENTS.includes(i)))]
+    : [];
+  const matchedFactIds = Array.isArray(raw?.matchedFactIds)
+    ? [...new Set(raw.matchedFactIds.filter((id) => factIds.has(id)))]
+    : [];
+  const probedSlipId =
+    typeof raw?.probedSlipId === 'string' && slipIds.has(raw.probedSlipId)
+      ? raw.probedSlipId
+      : null;
+  if (probedSlipId && !intents.includes('probe_slip')) intents.push('probe_slip');
+  return {
+    utterance,
+    intents,
+    matchedFactIds,
+    probedSlipId,
+    citedLineId: typeof raw?.citedLineId === 'string' ? raw.citedLineId : null,
+    jargonTerms: Array.isArray(raw?.jargonTerms)
+      ? raw.jargonTerms.filter((t) => typeof t === 'string').slice(0, 10)
+      : [],
+  };
+}
+
+/** ② 決定論ルール: 今ターンで演技LLMに渡してよい事実IDと、混ぜるべき伏線を確定する */
+function lmResolveAllowed(scenario, state, classification) {
+  const nextTurn = (state?.turn ?? 0) + 1;
+  const trust = state?.trust ?? scenario.initialTrust ?? 50;
+  const revealedBefore = new Set(state?.revealedFactIds || []);
+  const revealed = new Set(revealedBefore);
+  const slipRecords = Array.isArray(state?.slips) ? state.slips : [];
+  const recoveredSlipIds = [];
+
+  for (const rec of slipRecords) {
+    if (rec.status !== 'open') continue;
+    const slip = scenario.slips.find((s) => s.id === rec.slipId);
+    if (
+      slip &&
+      classification.probedSlipId === slip.id &&
+      nextTurn - rec.firedAtTurn <= slip.recoveryWindowTurns
+    ) {
+      recoveredSlipIds.push(slip.id);
+      revealed.add(slip.linksFactId);
+    }
+  }
+
+  const landmineFired = (scenario.landmines || []).some(
+    (lm) =>
+      lm.triggerIntents.some((i) => classification.intents.includes(i)) &&
+      !(
+        (lm.unlessFactIds || []).length > 0 &&
+        lm.unlessFactIds.every((id) => revealedBefore.has(id))
+      )
+  );
+
+  if (!landmineFired) {
+    let count = 0;
+    for (const fact of scenario.facts) {
+      if (count >= 2) break;
+      if (revealed.has(fact.id)) continue;
+      const ok =
+        (fact.requiresFactIds || []).every((id) => revealedBefore.has(id)) &&
+        trust >= (fact.minTrust || 0) &&
+        classification.matchedFactIds.includes(fact.id) &&
+        fact.revealIntents.some((i) => classification.intents.includes(i));
+      if (ok) {
+        revealed.add(fact.id);
+        count += 1;
+      }
+    }
+  }
+
+  const fired = new Set(slipRecords.map((s) => s.slipId));
+  const dueSlip =
+    scenario.slips.find((slip) => {
+      if (fired.has(slip.id) || revealed.has(slip.linksFactId)) return false;
+      if (slip.trigger?.type === 'turn') return nextTurn >= slip.trigger.turn;
+      if (slip.trigger?.type === 'after_fact') return revealed.has(slip.trigger.factId);
+      return false;
+    }) || null;
+
+  return {
+    allowedFactIds: scenario.facts.filter((f) => revealed.has(f.id)).map((f) => f.id),
+    recoveredSlipIds,
+    dueSlip,
+    landmineFired,
+  };
+}
+
+function lmBuildClassifyPrompt(body, scenario, utterance) {
+  const state = body.state || {};
+  const openSlips = (state.slips || [])
+    .filter((r) => r.status === 'open')
+    .map((r) => scenario.slips.find((s) => s.id === r.slipId))
+    .filter(Boolean);
+  const cited = body.citedMaterialLine
+    ? `「${body.citedMaterialLine.text}」（行ID: ${body.citedMaterialLine.lineId}）`
+    : 'なし';
+  return `あなたは商談発話の「意味抽出器」です。FDE（プレイヤー）の発話を分類し、純粋なJSONのみを返してください。クライアントの返答は書かないこと。
+
+# 相手のプロフィール
+- ${scenario.persona.name}（${scenario.persona.title}）ITリテラシー: ${scenario.persona.techLiteracy}
+- 噛み砕かれていない専門用語候補: ${(scenario.jargonTerms || []).join(', ') || 'なし'}
+
+# 意図カテゴリ（intents はこの中から該当するものだけ選ぶ。該当なしなら空配列）
+${LM_INTENTS.map((i) => `- ${i}: ${LM_INTENT_GUIDE[i]}`).join('\n')}
+
+# 事実の候補（内容は非公開。タイトルとキーワードのみ。発話が触れている事実IDを matchedFactIds に）
+${scenario.facts.map((f) => `- ${f.id}: ${f.title} / keywords: ${(f.keywords || []).join(', ')}`).join('\n')}
+
+# 未回収の伏線（発話がこれを掘り下げていれば probedSlipId に伏線IDを入れる）
+${openSlips.length ? openSlips.map((s) => `- ${s.id}: 「${s.text}」 keywords: ${s.keywords.join(', ')}`).join('\n') : 'なし'}
+
+# プレイヤーが引用した資料行
+${cited}
+
+# 判定の注意
+- 音声認識ノイズ（文字間スペース・誤変換）は補正して解釈する。
+- use_heavy_jargon は、専門用語を説明なしで並べた場合のみ。説明付きなら translate_jargon。
+- overpromise は「〜します」「必ず」等の断言のみ。「お約束できません」「確認してから」は含めない。
+
+# プレイヤーの発話
+「${utterance}」
+
+# 出力JSON
+{"intents": ["..."], "matchedFactIds": ["..."], "probedSlipId": null, "jargonTerms": ["..."]}`;
+}
+
+function lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts) {
+  const p = scenario.persona;
+  const state = body.state || {};
+  const recent = (state.events || [])
+    .filter((e) => e.kind === 'turn' && e.utterance)
+    .slice(-6)
+    .map((e) => `Turn ${e.turn}: [FDE] 「${e.utterance}」`)
+    .join('\n');
+  const recentReplies = Array.isArray(body.recentReplies)
+    ? body.recentReplies
+        .slice(-4)
+        .map((r) => `- ${String(r).slice(0, 120)}`)
+        .join('\n')
+    : '';
+  const materials = (scenario.materials || [])
+    .map((m) => `■${m.title}\n${m.lines.map((l) => `  - ${l.text}`).join('\n')}`)
+    .join('\n');
+
+  return `あなたは商談ロールプレイの「クライアント演技」と「メンター囁き」を同時に担当します。純粋なJSONのみを返してください。
+
+# あなたが演じる人物
+- ${p.name}（${p.title} / ${p.department}）
+- 性格: ${p.personality}
+- ITリテラシー: ${p.techLiteracy}（low=専門用語が苦手 / medium=基本語は分かる / high=詳しい）
+- 協力度: ${p.helpfulness}
+- 答えられる領域: ${p.domainKnowledge.join(' / ')}
+- 【盲点】知らない・判断できない領域: ${p.blindSpots.join(' / ')}
+  → 盲点について聞かれたら、分かったふりをせず「それは私では判断できず、〇〇に確認が必要です」と正直に答える。
+- 【専門用語への反応指針】${p.jargonReactionStyle}
+  → 今回の発話で相手が使った専門用語: ${classification.jargonTerms.join(', ') || 'なし'} / 状況: ${resolved.landmineFired ? '専門用語の連発や早計な約束により、戸惑い・警戒している' : '通常'}
+
+# 絶対ルール（情報の境界）
+1. 返答で語ってよい事実は、下の「開示許可済みの事実」だけです。ここに無い内容（数字・制約・本音・機密の存在など）を推測・示唆・先回りして話してはいけません。
+2. 聞かれていないことは話さない。質問に直接答える範囲で、2〜4文の自然な話し言葉にする。
+3. 「事実」「パネル」「開示」「ゲーム」などメタ表現は禁止。
+4. techLiteracy に応じて、専門用語には自然に反応する（分かったふりはしない）。
+
+# 開示許可済みの事実（これだけが使える）
+${allowedFacts.length ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n') : '（まだ何も開示されていない。挨拶・状況説明の範囲で答える）'}
+
+# 今ターンで混ぜる「ポロッと一言」
+${resolved.dueSlip ? `返答の最後に、ふと思い出したように次の一言を自然に添える（ほぼそのまま）: 「${resolved.dueSlip.text}」` : 'なし（混ぜない）'}
+
+# 事前共有資料（双方が知っている）
+${materials}
+
+# 最近の会話
+${recent || '（初手）'}
+${recentReplies ? `\n# 直近のあなたの返答（言い回しを重複させない）\n${recentReplies}` : ''}
+
+# プレイヤー（FDE）の今回の発話
+「${utterance}」
+（意味抽出: intents=${classification.intents.join(',') || 'なし'}）
+
+# メンター囁きのルール
+- clientImpression: 今の発話でクライアントが受けた印象を1行。
+- rephraseOptions: プレイヤーの直前発話を、プロFDEならどう言うかの言い換え。style "soft"（相手の言葉で柔らかく）と "structured"（目的→質問の構造化）の2例。未開示の事実の内容は入れない。
+- focusHint: 次に見るべき観点を1行。答え（未開示の事実の中身）を直接言わない。
+
+# 出力JSON
+{
+  "reply": {
+    "speakerId": "${p.id}",
+    "dialogue": "クライアントの返答（2〜4文）",
+    "expression": "neutral | guarded | sweating | impressed | angry のいずれか"
+  },
+  "whisper": {
+    "clientImpression": "...",
+    "rephraseOptions": [
+      {"style": "soft", "label": "やわらかく", "text": "..."},
+      {"style": "structured", "label": "構造化して", "text": "..."}
+    ],
+    "focusHint": "..."
+  }
+}`;
+}
+
+function lmSanitizeWhisper(raw) {
+  const w = raw && typeof raw === 'object' ? raw : {};
+  const opts = Array.isArray(w.rephraseOptions) ? w.rephraseOptions : [];
+  const pick = (style, label) => {
+    const o = opts.find(
+      (x) => x?.style === style && typeof x.text === 'string' && x.text.trim()
+    );
+    return o
+      ? { style, label: String(o.label || label).slice(0, 20), text: String(o.text).slice(0, 220) }
+      : null;
+  };
+  return {
+    clientImpression: String(w.clientImpression || '').slice(0, 120),
+    rephraseOptions: [pick('soft', 'やわらかく'), pick('structured', '構造化して')].filter(Boolean),
+    ...(w.focusHint ? { focusHint: String(w.focusHint).slice(0, 120) } : {}),
+  };
+}
+
+/** 未開示事実の内容が返答/囁きに漏れていないか、連続10文字一致で検査する */
+function lmDetectLeak(texts, scenario, allowedFactIds) {
+  const allowed = new Set(allowedFactIds);
+  const joined = lmNorm(texts.join('\n'));
+  const leaked = [];
+  for (const fact of scenario.facts) {
+    if (allowed.has(fact.id)) continue;
+    const c = lmNorm(fact.content);
+    for (let i = 0; i + 10 <= c.length; i += 2) {
+      if (joined.includes(c.slice(i, i + 10))) {
+        leaked.push(fact.id);
+        break;
+      }
+    }
+  }
+  return leaked;
+}
+
+const LM_SAFE_REPLY =
+  'えっと、すみません、そこはすぐにはお答えできないので、整理してからお話しさせてください。';
+
+function appendLiveLog(kind, body, outcome) {
+  try {
+    mkdirSync(LM_LOG_DIR, { recursive: true });
+    const scenarioId =
+      String(body?.scenario?.id || 'unknown').replace(/[^A-Za-z0-9_-]/g, '_') || 'unknown';
+    const entry = {
+      timestamp: new Date().toISOString(),
+      kind,
+      scenarioId,
+      turn: body?.state?.turn ?? null,
+      trustBefore: body?.state?.trust ?? null,
+      rawUtterance: String(body?.utterance || '').trim(),
+      ok: outcome.ok,
+      engine: outcome.engine ?? null,
+      latencyMs: outcome.latencyMs,
+      result: outcome.result ?? null,
+      error: outcome.error ?? null,
+    };
+    appendFileSync(
+      join(LM_LOG_DIR, `${localDateStamp()}_${scenarioId}.jsonl`),
+      `${JSON.stringify(entry)}\n`,
+      'utf8'
+    );
+  } catch (logErr) {
+    console.warn(
+      `[live-meeting] log write failed: ${logErr instanceof Error ? logErr.message : logErr}`
+    );
+  }
+}
+
+async function handleLiveMeetingTurn(body) {
+  const scenario = body?.scenario;
+  if (!lmValidateScenario(scenario)) throw lmBadRequest('scenario is required');
+  const rawUtterance = String(body?.utterance || '').trim();
+  if (!rawUtterance) throw lmBadRequest('utterance is required');
+  const utterance = normalizeVoiceUtterance(rawUtterance);
+  const state = body.state || {};
+
+  // ① 意味抽出（クライアントが分類済みならLLM呼び出しを省略 → 全体で1回）
+  let engine = null;
+  let classification;
+  if (body.classification && Array.isArray(body.classification.intents)) {
+    classification = lmSanitizeClassification(body.classification, scenario, utterance);
+  } else {
+    const out = await callLocalLlm(lmBuildClassifyPrompt(body, scenario, utterance), body.engine);
+    engine = out.engine;
+    classification = lmSanitizeClassification(out.parsed, scenario, utterance);
+  }
+
+  // ② 決定論ルールで許可事実を確定
+  const resolved = lmResolveAllowed(scenario, state, classification);
+  const allowedFacts = scenario.facts.filter((f) => resolved.allowedFactIds.includes(f.id));
+
+  // ③ 演技＆メンター囁き
+  const acting = await callLocalLlm(
+    lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts),
+    body.engine
+  );
+  engine = engine ? `${engine}+${acting.engine}` : acting.engine;
+
+  const reply = acting.parsed?.reply || {};
+  let dialogue = String(reply.dialogue || '').trim();
+  const whisper = lmSanitizeWhisper(acting.parsed?.whisper);
+  const leaked = lmDetectLeak(
+    [
+      dialogue,
+      whisper.clientImpression,
+      whisper.focusHint || '',
+      ...whisper.rephraseOptions.map((o) => o.text),
+    ],
+    scenario,
+    resolved.allowedFactIds
+  );
+  const leakGuard = { triggered: leaked.length > 0, factIds: leaked };
+  if (leakGuard.triggered) {
+    dialogue = LM_SAFE_REPLY;
+    whisper.rephraseOptions = [];
+    delete whisper.focusHint;
+  }
+  if (!dialogue) dialogue = LM_SAFE_REPLY;
+
+  return {
+    engine,
+    result: {
+      classification,
+      allowedFactIds: resolved.allowedFactIds,
+      recoveredSlipIds: resolved.recoveredSlipIds,
+      dueSlipId: resolved.dueSlip ? resolved.dueSlip.id : null,
+      reply: {
+        speakerId: scenario.persona.id,
+        dialogue,
+        expression: LM_VALID_EXPRESSIONS.has(reply.expression) ? reply.expression : 'neutral',
+      },
+      whisper,
+      leakGuard,
+    },
+  };
+}
+
+/** LLM失敗時のオフライン判定（Director の classifyRecapOffline のミラー） */
+function lmRecapFallback(scenario, utterance) {
+  const spec = scenario.closing;
+  const hay = lmNorm(utterance);
+  const hits = (terms) => terms.filter((t) => hay.includes(lmNorm(t))).length;
+  const coveredTopicIds = spec.requiredTopics
+    .filter((t) => hits(t.keywords) >= Math.min(2, t.keywords.length))
+    .map((t) => t.id);
+  const sentences = String(utterance).split(/[。！？!?\n]/).filter(Boolean);
+  const negated = /(約束は?でき(ま)?せん|確約でき|お約束でき|断言でき|保証でき|ではなく|ません)/;
+  const violatedPromises = spec.forbiddenPromises.filter((_, idx) => {
+    const src = (spec.forbiddenPromisePatterns || [])[idx];
+    if (!src) return false;
+    const re = new RegExp(src);
+    return sentences.some(
+      (s) => !negated.test(s) && re.test(s.normalize('NFKC').toLowerCase())
+    );
+  });
+  return { coveredTopicIds, violatedPromises };
+}
+
+function lmBuildRecapPrompt(scenario, utterance, allowedFacts) {
+  const spec = scenario.closing;
+  return `あなたは商談の口頭リキャップを判定する「意味抽出器」兼クライアント役です。純粋なJSONのみを返してください。
+
+# クライアント
+${scenario.persona.name}（${scenario.persona.title}）／ITリテラシー: ${scenario.persona.techLiteracy}／盲点: ${scenario.persona.blindSpots.join(' / ')}
+
+# 押さえるべき論点（coveredTopicIds には、発話が実質的に述べている論点IDのみ）
+${spec.requiredTopics.map((t) => `- ${t.id}: ${t.label} … ${t.description}`).join('\n')}
+
+# NG約束（未確認のまま約束するとクライアントが異議を出す。発話が「断言・約束」している場合のみ番号を violatedPromiseIndexes に。「約束できない」「確認してから」は含めない）
+${spec.forbiddenPromises.map((p, i) => `- ${i}: ${p}`).join('\n')}
+
+# クライアントが既に話した事実（これ以外の新情報は返答に出さない）
+${allowedFacts.map((f) => `- ${f.title}: ${f.content}`).join('\n') || '（なし）'}
+
+# プレイヤーの口頭リキャップ
+「${utterance}」
+
+# 出力JSON
+{
+  "coveredTopicIds": ["..."],
+  "violatedPromiseIndexes": [0],
+  "clientReplyIfAgreed": "合意するクライアントの一言（1〜2文）",
+  "clientReplyIfObjection": "NG約束があればその点をリアルに訂正・異議し、直して再提示を求める一言（2文程度。無ければ不足論点を穏やかに指摘）",
+  "mentorComment": "メンターの講評（2文以内。未開示の答えは言わない）"
+}`;
+}
+
+async function handleLiveMeetingRecap(body) {
+  const scenario = body?.scenario;
+  if (!lmValidateScenario(scenario) || !scenario.closing) {
+    throw lmBadRequest('scenario with closing spec is required');
+  }
+  const rawUtterance = String(body?.utterance || '').trim();
+  if (!rawUtterance) throw lmBadRequest('utterance is required');
+  const utterance = normalizeVoiceUtterance(rawUtterance);
+  const spec = scenario.closing;
+  const revealed = new Set(body?.state?.revealedFactIds || []);
+  const allowedFacts = scenario.facts.filter((f) => revealed.has(f.id));
+
+  let engine = 'offline-fallback';
+  let llm = null;
+  try {
+    const out = await callLocalLlm(lmBuildRecapPrompt(scenario, utterance, allowedFacts), body.engine);
+    engine = out.engine;
+    llm = out.parsed;
+  } catch (err) {
+    console.warn(
+      `[live-meeting] recap LLM failed, offline fallback: ${err instanceof Error ? err.message : err}`
+    );
+  }
+
+  const topicIds = new Set(spec.requiredTopics.map((t) => t.id));
+  let coveredTopicIds;
+  let violatedPromises;
+  if (llm) {
+    coveredTopicIds = [...new Set((llm.coveredTopicIds || []).filter((id) => topicIds.has(id)))];
+    violatedPromises = [
+      ...new Set(
+        (llm.violatedPromiseIndexes || []).map((i) => spec.forbiddenPromises[i]).filter(Boolean)
+      ),
+    ];
+  } else {
+    ({ coveredTopicIds, violatedPromises } = lmRecapFallback(scenario, utterance));
+  }
+
+  // 合否は常に決定論（LLMの文言には依存しない）
+  const agreed = violatedPromises.length === 0 && coveredTopicIds.length >= spec.passTopicCount;
+  const missingTopicIds = spec.requiredTopics
+    .map((t) => t.id)
+    .filter((id) => !coveredTopicIds.includes(id));
+  const objectionPoints = violatedPromises.length
+    ? violatedPromises.map((p) => `「${p}」はまだ確認が取れておらず、そのままは約束できません`)
+    : missingTopicIds.map(
+        (id) => `「${spec.requiredTopics.find((t) => t.id === id)?.label}」の整理がまだ足りません`
+      );
+
+  const defaultAgree = 'はい、その整理でお願いします。私の理解とも合っています。';
+  const defaultObjection = `ちょっと待ってください。${objectionPoints[0] || ''}。直した形でもう一度まとめていただけますか？`;
+  const rawReply = agreed
+    ? String(llm?.clientReplyIfAgreed || defaultAgree)
+    : String(llm?.clientReplyIfObjection || defaultObjection);
+  const mentorComment = String(llm?.mentorComment || '').slice(0, 240);
+
+  const leaked = lmDetectLeak([rawReply, mentorComment], scenario, [...revealed]);
+  const leakGuard = { triggered: leaked.length > 0, factIds: leaked };
+  return {
+    engine,
+    result: {
+      agreed,
+      coveredTopicIds,
+      missingTopicIds,
+      violatedPromises,
+      objectionPoints,
+      clientReply: leakGuard.triggered ? (agreed ? defaultAgree : defaultObjection) : rawReply,
+      mentorComment: leakGuard.triggered ? '' : mentorComment,
+      leakGuard,
+    },
+  };
+}
+
+/** 沈黙: LLM不要の決定論。未発火の伏線 → 締め催促 → 逆質問（Director の handleSilenceTrigger のミラー） */
+function handleLiveMeetingSilence(body) {
+  const scenario = body?.scenario;
+  if (!lmValidateScenario(scenario)) throw lmBadRequest('scenario is required');
+  const state = body.state || {};
+  const revealed = new Set(state.revealedFactIds || []);
+  const fired = new Set((state.slips || []).map((s) => s.slipId));
+  const n = state.silenceCount || 0;
+  const turn = state.turn || 0;
+
+  const candidates = scenario.slips.filter((s) => !fired.has(s.id) && !revealed.has(s.linksFactId));
+  const slip =
+    candidates.find((s) => s.trigger?.type === 'silence') ||
+    candidates.find((s) => s.trigger?.type === 'after_fact' && revealed.has(s.trigger.factId)) ||
+    candidates
+      .filter((s) => s.trigger?.type === 'turn')
+      .sort((a, b) => a.trigger.turn - b.trigger.turn)[0];
+
+  if (slip) {
+    return { kind: 'slip', speakerId: slip.speakerId, text: slip.text, slipId: slip.id };
+  }
+  const nudges = scenario.silence?.closingNudges || [];
+  const nudgeTime =
+    revealed.size >= scenario.facts.length - 1 || turn >= (scenario.maxTurns || 12) - 2;
+  if (nudgeTime && nudges.length) {
+    return { kind: 'closing_nudge', speakerId: scenario.persona.id, text: nudges[n % nudges.length] };
+  }
+  const qs = scenario.silence?.counterQuestions || [];
+  return {
+    kind: 'counter_question',
+    speakerId: scenario.persona.id,
+    text: qs.length ? qs[n % qs.length] : 'どう進めましょうか？',
+  };
+}
+
+async function routeLiveMeeting(req, res, pathname) {
+  const startedAt = Date.now();
+  let body = null;
+  const kind = pathname.endsWith('/turn') ? 'turn' : pathname.endsWith('/recap') ? 'recap' : 'silence';
+  try {
+    body = await readJsonBody(req);
+    if (kind === 'silence') {
+      const result = handleLiveMeetingSilence(body);
+      sendJson(
+        res,
+        200,
+        { ok: true, engine: 'offline', latencyMs: Date.now() - startedAt, result },
+        req
+      );
+      return;
+    }
+    const out =
+      kind === 'turn' ? await handleLiveMeetingTurn(body) : await handleLiveMeetingRecap(body);
+    const latencyMs = Date.now() - startedAt;
+    appendLiveLog(kind, body, { ok: true, engine: out.engine, latencyMs, result: out.result });
+    sendJson(res, 200, { ok: true, engine: out.engine, latencyMs, result: out.result }, req);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const status = err && typeof err === 'object' && err.status === 400 ? 400 : 502;
+    if (body && kind !== 'silence') {
+      appendLiveLog(kind, body, { ok: false, latencyMs: Date.now() - startedAt, error: message });
+    }
+    sendJson(res, status, { ok: false, error: message, latencyMs: Date.now() - startedAt }, req);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     const allowedOrigin = resolveAllowedOrigin(req);
@@ -520,6 +1116,18 @@ const server = http.createServer(async (req, res) => {
         req
       );
     }
+    return;
+  }
+
+  if (
+    req.method === 'POST' &&
+    [
+      '/api/live-meeting/turn',
+      '/api/live-meeting/recap',
+      '/api/live-meeting/silence',
+    ].includes(url.pathname)
+  ) {
+    await routeLiveMeeting(req, res, url.pathname);
     return;
   }
 
