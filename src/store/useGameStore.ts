@@ -453,7 +453,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       scenarioId: scenario.id,
       rank: summary.rank,
       totalScore: summary.score,
-      cleared: summary.rank !== 'F',
+      // 追加調査止まり・保留（C/F）は「前進」ではあっても、教材修了（クリア）にはしない
+      cleared: summary.rank === 'S' || summary.rank === 'A' || summary.rank === 'B',
       axes: {
         discovery,
         landmineAvoidance: Math.round(

@@ -50,7 +50,7 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
                   className="relative rounded-xl border-2 border-ink/70 bg-white px-2.5 py-2 pr-14"
                 >
                   <div className="text-[11px] font-black text-ink/60">
-                    第{i + 1}条 ／ {a.partyLabel}
+                    第{i + 1}条 ／ {a.articleTitle ? `${a.articleTitle}（${a.partyLabel}）` : a.partyLabel}
                   </div>
                   <div className="text-sm font-bold leading-snug">{a.clause}</div>
                   <motion.div

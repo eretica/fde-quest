@@ -68,6 +68,10 @@ export interface MeetingChoice {
   quality: MeetingChoiceQuality;
   reply: string;
   coaching: string;
+  /** 合意書に載せる短い条項文（未指定なら label）。選んだ決め手そのものが「仕事へ持ち帰れる合意内容」になる */
+  agreementClause?: string;
+  /** 合意書の条項見出し（例: 目的・測定と初回範囲） */
+  articleTitle?: string;
 }
 
 export interface StakeholderMeeting {
@@ -127,9 +131,17 @@ export interface ExecutivePolicyOption {
   summary: string;
   scopeKind: ExecutiveScopeKind;
   requiredPanelIds: string[];
+  /** 会議で刺さったカードのうち、いずれか1枚あればよい根拠（光るワードごとに刺さるカードが違う懸念向け） */
+  requiredAnyPanelIds?: string[];
   /** 添えると合体演出が発動するお墨付きID（すべて allied で獲得し、根拠として提示する） */
   synergyEndorsementIds?: string[];
   isDangerous?: boolean;
+  /** 根拠がそろっていても、この方針の評価が超えない上限（実務上1点抜けのある△案など） */
+  maxGrade?: ExecutiveGrade;
+  /** 合意書に載せる短い条項文（未指定なら label） */
+  agreementClause?: string;
+  /** 合意書の条項見出し */
+  articleTitle?: string;
   comboDialogue?: string;
   comboAllyCharacterId?: string;
   passDialogue: string;
@@ -217,6 +229,8 @@ export interface MeetingAgreement {
   partyLabel: string;
   /** 合意した条件（プレイヤーが選んだ決め手の文面） */
   clause: string;
+  /** 条項の見出し（例: 公開条件）。未設定のときは相手ラベルだけを出す */
+  articleTitle?: string;
   seal: 'full' | 'conditional';
 }
 

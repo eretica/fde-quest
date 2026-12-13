@@ -981,9 +981,9 @@ describe('interrogation fatigue (card_concrete)', () => {
     state = applyHearingOutcome(state, concreteInput, out1, cards, MOCK_SCENARIO);
 
     const out2 = await cardHearingEngine.resolveTurn(state, concreteInput, MOCK_SCENARIO, cards);
-    expect(out2.coachingFeedback).toContain('尋問疲れ');
+    expect(out2.coachingFeedback).toContain('同じ質問の繰り返し');
     expect(out2.cutInText).toContain('尋問疲れ');
-    expect(out2.clientReply.dialogue).toContain('尋問されている気分');
+    expect(out2.clientReply.dialogue).toContain('詰められている気分');
     expect(out2.trustDelta).toBe(
       (await cardHearingEngine.resolveTurn(
         { ...state, lastPlayedCardId: null },
@@ -2233,13 +2233,66 @@ describe('新カード体系 共通5型 × CASE-01（case00_tutorial）', () => 
     expect(trusts['ok']).toBeGreaterThan(trusts['bad']!);
   });
 
-  it('数字・工数の2連続は尋問疲れ（信頼-8）で、中身→数字は疲れない', async () => {
+  it('別の論点への数字確認を続けても尋問扱いにならない（件数→工数は普通の業務把握）', async () => {
     const s0 = createInitialHearingState(scenario, deck);
     const first = await play(s0, 'card_volume', 'c0_t2');
     const second = await play(first.next, 'card_volume', 'c0_t1');
-    expect(second.outcome.coachingFeedback).toContain('尋問疲れ');
-    const ok = await play(first.next, 'card_details', 'c0_t1');
-    expect(ok.outcome.coachingFeedback ?? '').not.toContain('尋問疲れ');
+    expect(second.outcome.coachingFeedback).not.toContain('詰問');
+    expect(second.outcome.clientReply.dialogue).not.toContain('詰められている');
+    expect(second.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+    expect(second.next.panelStates['c0_p_root']).toBe('hinted');
+  });
+
+  it('同じ発言に同じカードを続けても、聞いていない事実は出ず、軽く別観点へ促されるだけ（P0-2）', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    // 中身→中身: 月120件・7割を勝手に引用して真因確定してはいけない
+    const d1 = await play(s0, 'card_details', 'c0_t1');
+    const d2 = await play(d1.next, 'card_details', 'c0_t1');
+    expect(d2.outcome.isRepeatProbe).toBe(true);
+    expect(d2.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(d2.outcome.apRefund).toBe(0);
+    expect(d2.outcome.playerQuestion).not.toMatch(/120|7割/);
+    expect(d2.outcome.clientReply.dialogue).not.toMatch(/120|7割|84/);
+    expect(d2.outcome.clientReply.dialogue).toContain('先ほど');
+    expect(d2.outcome.coachingFeedback).not.toContain('チェイン');
+    expect(d2.next.confirmedFactIds).not.toContain('c0_f_root_volume');
+    // 異なる観点（数字）なら補完チェインが成立する
+    const v = await play(d2.next, 'card_volume', 'c0_t1');
+    expect(v.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(v.outcome.apRefund).toBe(1);
+
+    // 目的→目的: 未確認の月40時間でKPI確定してはいけない
+    const g1 = await play(s0, 'card_goal', 'c0_t2');
+    const g2 = await play(g1.next, 'card_goal', 'c0_t2');
+    expect(g2.outcome.isRepeatProbe).toBe(true);
+    expect(g2.next.panelStates['c0_p_metric']).toBe('hinted');
+    expect(g2.outcome.clientReply.dialogue).not.toMatch(/40時間|20時間/);
+    const n = await play(g2.next, 'card_volume', 'c0_t2');
+    expect(n.next.panelStates['c0_p_metric']).toBe('unlocked');
+  });
+
+  it('△の聞き方で数字を聞けていないときは、後から中身を聞いても数字入りチェインにならない', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    const ok = await play(s0, 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok');
+    expect(ok.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(ok.next.confirmedFactIds ?? []).not.toContain('c0_f_root_volume');
+    const d = await play(ok.next, 'card_details', 'c0_t1');
+    expect(d.outcome.clientReply.dialogue).not.toMatch(/120|7割|84/);
+    expect(d.next.panelStates['c0_p_root']).toBe('hinted');
+  });
+
+  it('スコープ線引きは、未確認の数字（7割・4週間・150万円）を引用して成功しない（P0-2）', async () => {
+    const s0 = createInitialHearingState(scenario, deck);
+    // 中身(t1)＋目的(t4)だけで両パネルは hinted。数字は誰も聞いていない
+    const a = await play(s0, 'card_details', 'c0_t1');
+    const b = await play(a.next, 'card_goal', 'c0_t4');
+    expect(b.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(b.next.panelStates['c0_p_budget']).toBe('hinted');
+    for (const g of ['best', 'ok', 'bad']) {
+      const r = await play(b.next, 'c00_scope_check', 'c0_t5', `c0_t5_c00_scope_check_${g}`);
+      expect(r.outcome.playerQuestion).not.toMatch(/7割|4週間|150万/);
+      expect(r.outcome.clientReply.dialogue).not.toMatch(/7割|4週間|150万/);
+    }
   });
 
   it('全カードのプレビューに二重カギカッコが出ない', () => {
@@ -2252,5 +2305,171 @@ describe('新カード体系 共通5型 × CASE-01（case00_tutorial）', () => 
         }
       }
     }
+  });
+});
+
+
+describe('Astra監査 回帰: CASE-01（case00_tutorial）ヒアリングの会話整合', () => {
+  const scenario = CASE_00_TUTORIAL_SCENARIO;
+  const cardsById: Record<string, SkillCard> = Object.fromEntries(
+    [
+      ...scenario.commonCardIds.map((id) => COMMON_CARDS_BY_ID[id]!),
+      ...scenario.caseCards,
+    ].map((c) => [c.id, c])
+  );
+  const deck = Object.values(cardsById).map((c) => c.id);
+
+  const play = async (
+    state: HearingSessionState,
+    cardId: string,
+    targetId: string,
+    questionChoiceId?: string,
+    recoveryChoiceId?: string
+  ) => {
+    const st = scenario.statements.find((s) => s.targets.some((t) => t.id === targetId))!;
+    const input: HearingInput = {
+      mode: 'card',
+      cardId,
+      statementId: st.id,
+      targetId,
+      questionChoiceId,
+      recoveryChoiceId,
+    };
+    const outcome = await cardHearingEngine.resolveTurn(state, input, scenario, cardsById);
+    return { outcome, next: applyHearingOutcome(state, input, outcome, cardsById, scenario) };
+  };
+  const fresh = () => createInitialHearingState(scenario, deck);
+
+  it('P1-2: △（Slackだけ）から正しく言い直すと、聞いた数字を忘れずに次の中身質問でチェイン確定する', async () => {
+    const ok = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok');
+    expect(ok.outcome.questionChoiceGrade).toBe('ok');
+    expect(ok.outcome.clientReply.dialogue).toContain('メール');
+    expect(ok.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(ok.next.confirmedFactIds ?? []).not.toContain('c0_f_root_volume');
+
+    const rec = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok', 'c0_t1_rec_ok');
+    expect(rec.outcome.recovery?.success).toBe(true);
+    expect(rec.outcome.clientReply.dialogue).toMatch(/120件/);
+    expect(rec.next.confirmedFactIds).toContain('c0_f_root_volume');
+    // 言い直し後は「既知の数字」を前提に、中身を聞けば真因が確定する（既知情報を忘れない）
+    const chain = await play(rec.next, 'card_details', 'c0_t1');
+    expect(chain.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(chain.outcome.apRefund).toBe(1);
+
+    // 惜しい言い直しは、相手の違和感（メール分の抜け）を解消できず確定しない
+    const miss = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok', 'c0_t1_rec_miss');
+    expect(miss.outcome.recovery?.success).toBe(false);
+    expect(miss.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(miss.next.confirmedFactIds ?? []).not.toContain('c0_f_root_volume');
+  });
+
+  it('P1-2: 4組の△すべてに、相手の引っかかりを拾う正解の言い直しと、惜しい言い直しがある', () => {
+    for (const st of scenario.statements) {
+      for (const t of st.targets) {
+        for (const [cardId, choices] of Object.entries(t.questionChoices ?? {})) {
+          const ok = choices.find((c) => c.grade === 'ok')!;
+          expect(ok.recoveryChoices, `${t.id}/${cardId}`).toHaveLength(2);
+          expect(ok.recoveryChoices!.filter((r) => r.isCorrect)).toHaveLength(1);
+          // 言い直しは、元の△発言とは別の文面で、相手の違和感に応答している
+          for (const r of ok.recoveryChoices!) expect(r.utterance).not.toBe(ok.utterance);
+          expect(ok.dialogueOverride).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('P1-3: 追加証言の2週間は新しい制約として扱われ、先に範囲合意があっても「確認済み」と叱られない', async () => {
+    let state: HearingSessionState = {
+      ...fresh(),
+      remainingAp: 8,
+      panelStates: {
+        ...fresh().panelStates,
+        c0_p_root: 'hinted',
+        c0_p_budget: 'hinted',
+        c0_p_scope_fit: 'unlocked',
+        c0_p_data_mine: 'unlocked',
+      },
+    };
+    state = { ...state, visibleStatementIds: [...state.visibleStatementIds, 'c0_s4'] };
+    const align = await play(state, 'card_align', 'c0_t6');
+    expect(align.outcome.clientReply.dialogue).not.toContain('先ほど確認済み');
+    expect(align.outcome.clientReply.dialogue).toContain('承認待ち');
+    const scope = await play(state, 'c00_scope_check', 'c0_t6', 'c0_t6_c00_scope_check_best');
+    expect(scope.outcome.clientReply.dialogue).toContain('承認');
+    expect(scope.outcome.trustDelta).toBeGreaterThan(0);
+    // フォルダ・権限カードは「中身をもう一度確認」と叱られず、権限変更の担当確認として自然に返る
+    const folder = await play(state, 'c00_folder_check', 'c0_t6');
+    expect(folder.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+    expect(folder.outcome.clientReply.dialogue).toContain('権限');
+  });
+
+  it('P1-3: 自然な具体例質問（申請・承認・実行は誰か）はミス扱いにならない', async () => {
+    const r = await play(fresh(), 'card_details', 'c0_t5');
+    expect(r.outcome.feedbackTag).toBe('partial');
+    expect(r.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+    expect(r.outcome.clientReply.dialogue).toMatch(/申請|承認/);
+  });
+
+  it('P1-3: 質問プレビューが確定表示のとき、実際に投げる質問と一致する', async () => {
+    const s0 = fresh();
+    for (const st of scenario.statements) {
+      for (const t of st.targets) {
+        for (const id of deck) {
+          const card = cardsById[id]!;
+          const preview = previewHearingQuestion(s0, card, scenario, st.id, t.id);
+          if (preview.kind !== 'exact') continue;
+          const { outcome } = await play(s0, id, t.id);
+          expect(outcome.playerQuestion, `${t.id}/${id}`).toBe(preview.text);
+        }
+      }
+    }
+  });
+
+  it('P1-4: 件数→工数のように論点が違う数字確認は、続けても信頼が下がらず相手も詰問と言わない', async () => {
+    const a = await play(fresh(), 'card_volume', 'c0_t1');
+    const b = await play(a.next, 'card_volume', 'c0_t2');
+    expect(b.outcome.trustDelta).toBeGreaterThanOrEqual(0);
+    expect(b.outcome.clientReply.dialogue).not.toMatch(/詰め|尋問/);
+    expect(b.outcome.clientReply.dialogue).not.toContain('数字・工数');
+  });
+
+  it('P1-6: 数字は「数えていません」と言った直後に「先月数えた」と食い違わない', () => {
+    const t1 = scenario.statements.find((s) => s.id === 'c0_s1')!.targets[0]!;
+    const details = t1.reactions['card_details']!.dialogue;
+    expect(details).not.toContain('数えていません');
+    const ok = t1.questionChoices!['card_volume']!.find((c) => c.grade === 'ok')!;
+    expect(ok.dialogueOverride).not.toContain('ちゃんと数えて');
+    expect(ok.recoveryChoices!.find((r) => r.isCorrect)!.dialogue).not.toContain('先月ちょうど数えた');
+  });
+
+  it('P1-6: 突発見積もりの◎は、人事確認前の実装費を「確定」と約束しない', () => {
+    const ev = scenario.interruptEvent!;
+    const best = ev.choices.find((c) => c.grade === 'best')!;
+    expect(best.utterance).not.toMatch(/実装費も確定/);
+    expect(best.utterance).toContain('前提付き概算');
+    const ok = ev.choices.find((c) => c.grade === 'ok')!;
+    expect(ok.utterance).toContain('確定します');
+    expect(ok.trustDelta).toBeLessThan(0);
+  });
+
+  it('P0-6: 機密混在は「新しく起きる危険」ではなく、すでに全社員が閲覧できる設定として扱い、閲覧制限の連絡を促す', async () => {
+    const panel = scenario.panels.find((p) => p.id === 'c0_p_data_mine')!;
+    expect(panel.summary).toContain('ボットを入れる前から見える');
+    expect(panel.summary).toMatch(/閲覧制限/);
+    expect(panel.title + panel.summary).not.toContain('給与規程');
+    const r = await play(fresh(), 'c00_folder_check', 'c0_t3', 'c0_t3_c00_folder_check_best');
+    expect(r.outcome.clientReply.dialogue).toMatch(/個人別/);
+    expect(r.outcome.clientReply.dialogue).toContain('閲覧制限');
+    expect(r.outcome.clientReply.dialogue).toContain('中村');
+  });
+
+  it('P0-2: スコープ合意とは別の判断として、分離2週間（t6）を新しい制約の反応で扱う（スコープ線引きの数字を引用しない）', async () => {
+    const base: HearingSessionState = {
+      ...fresh(),
+      panelStates: { ...fresh().panelStates, c0_p_root: 'hinted', c0_p_budget: 'hinted' },
+    };
+    const r = await play(base, 'c00_scope_check', 'c0_t6', 'c0_t6_c00_scope_check_best');
+    expect(r.outcome.playerQuestion).not.toMatch(/7割|150万/);
+    expect(r.outcome.clientReply.dialogue).not.toMatch(/7割|150万/);
   });
 });

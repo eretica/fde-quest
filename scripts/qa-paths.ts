@@ -810,10 +810,17 @@ function runExecutive(
     let bestEvidence: string[] = [];
     for (const policy of q.policies) {
       const alliedEndorse = state.endorsements.filter((e) => !e.conditional).map((e) => e.endorsementId);
-      const req = policy.requiredPanelIds.filter((id) => state.panelStates[id] === 'unlocked');
+      const anyOfUnlocked = (policy.requiredAnyPanelIds ?? []).filter(
+        (id) => state.panelStates[id] === 'unlocked'
+      );
+      const req = [
+        ...policy.requiredPanelIds.filter((id) => state.panelStates[id] === 'unlocked'),
+        ...anyOfUnlocked.slice(0, 1),
+      ];
       const syn = (policy.synergyEndorsementIds ?? []).filter((id) => alliedEndorse.includes(id));
+      // 事実カードの上限は MAX_EXECUTIVE_EVIDENCE 枚。助け舟のお墨付きは枠を消費しない
       const candidates = [
-        [...req, ...syn].slice(0, MAX_EXECUTIVE_EVIDENCE),
+        [...req.slice(0, MAX_EXECUTIVE_EVIDENCE), ...syn],
         req.slice(0, MAX_EXECUTIVE_EVIDENCE),
       ];
       for (const ev of candidates) {

@@ -38,6 +38,13 @@ const STATUS_RANK: Record<StakeholderStatus, number> = {
   allied: 3,
 };
 
+const GRADE_ORDER: Record<ExecutiveGrade, number> = {
+  fail: 0,
+  conditional_pass: 1,
+  good: 2,
+  perfect: 3,
+};
+
 const GRADE_POINTS: Record<ExecutiveGrade, number> = {
   perfect: 100,
   good: 80,
@@ -60,6 +67,11 @@ function findStakeholder(config: NemawashiConfig, stakeholderId: string): Nemawa
 
 function panelTitle(scenario: CaseScenario, panelId: string): string {
   return scenario.panels.find((p) => p.id === panelId)?.title ?? panelId;
+}
+
+/** 決裁者の肩書き（例: コーポレート本部長）。汎用の「社長」ではなく、案件の登場人物に合わせて表示する */
+function executiveTitle(scenario: CaseScenario, config: NemawashiConfig): string {
+  return scenario.characters.find((c) => c.id === config.executiveCharacterId)?.title ?? '決裁者';
 }
 
 function departmentLabel(config: NemawashiConfig, stakeholderId: string): string {
@@ -304,7 +316,9 @@ export function answerExecutiveQuestion(
     throw new Error(`質問 ${questionId} には回答済みです`);
   }
   const evidenceIds = [...new Set(selectedEvidenceIds)];
-  if (evidenceIds.length > MAX_EXECUTIVE_EVIDENCE) {
+  // 上限は事実カード（パネル）の枚数。助け舟のお墨付きは枠を消費しない
+  const endorsementIds = endorsementIdSet(config);
+  if (evidenceIds.filter((id) => !endorsementIds.has(id)).length > MAX_EXECUTIVE_EVIDENCE) {
     throw new RangeError(`根拠は最大${MAX_EXECUTIVE_EVIDENCE}枚までです`);
   }
 
@@ -318,7 +332,11 @@ export function answerExecutiveQuestion(
   const presentedAllied = evidenceIds.filter((id) => alliedEndorsements.has(id));
   const presentedOwned = evidenceIds.filter((id) => ownedEndorsements.has(id));
 
-  const missingPanelIds = policy.requiredPanelIds.filter((id) => !validPanels.has(id));
+  const anyOf = policy.requiredAnyPanelIds ?? [];
+  const missingPanelIds = [
+    ...policy.requiredPanelIds.filter((id) => !validPanels.has(id)),
+    ...(anyOf.length > 0 && !anyOf.some((id) => validPanels.has(id)) ? [anyOf[0]!] : []),
+  ];
   const panelsMet = missingPanelIds.length === 0;
   const synergyIds = policy.synergyEndorsementIds ?? [];
   const synergyMet =
@@ -327,11 +345,13 @@ export function answerExecutiveQuestion(
   let grade: ExecutiveGrade;
   let dialogue: string;
   let comboTriggered = false;
+  let cappedByPolicy = false;
 
   if (policy.isDangerous) {
     grade = 'fail';
     dialogue = policy.failDialogue;
-  } else if (panelsMet && synergyMet) {
+  } else if (panelsMet && synergyMet && policy.scopeKind === 'full_launch') {
+    // 追加調査・限定試行は全面承認ではないため、完全突破（合体）にはならない
     grade = 'perfect';
     comboTriggered = true;
     dialogue = [policy.comboDialogue, policy.passDialogue].filter(Boolean).join('\n');
@@ -346,6 +366,18 @@ export function answerExecutiveQuestion(
     dialogue = policy.failDialogue;
   }
 
+  // 実務上1点抜けのある案は、根拠がそろっていても上限評価までに留める
+  if (
+    policy.maxGrade &&
+    !policy.isDangerous &&
+    GRADE_ORDER[grade] > GRADE_ORDER[policy.maxGrade]
+  ) {
+    grade = policy.maxGrade;
+    comboTriggered = false;
+    cappedByPolicy = true;
+    dialogue = policy.partialDialogue || dialogue;
+  }
+
   const result: ExecutiveAnswerResult = {
     questionId,
     policyId,
@@ -356,7 +388,8 @@ export function answerExecutiveQuestion(
     dialogue,
     coaching: policy.coaching,
     isDangerous: Boolean(policy.isDangerous),
-    missingPanelIds: grade === 'perfect' || grade === 'good' ? [] : missingPanelIds,
+    missingPanelIds:
+      grade === 'perfect' || grade === 'good' || cappedByPolicy ? [] : missingPanelIds,
     evidenceIds: [...validPanels, ...presentedOwned],
     score: policy.isDangerous ? 0 : GRADE_POINTS[grade],
   };
@@ -380,8 +413,22 @@ export function answerExecutiveQuestion(
   };
 }
 
-/** 大局回答75点満点 ＋ 根回し25点満点（味方1人あたり約8点、条件付きは4点） */
-function computeMeetingScore(state: NemawashiSessionState, config: NemawashiConfig): number {
+/** 主要パネル（severity が bonus 以外）のうち、会議の時点で解放済みの割合。ヒアリングで何を押さえたかの目安 */
+export function keyPanelCoverage(
+  state: NemawashiSessionState,
+  scenario: CaseScenario
+): number {
+  const key = scenario.panels.filter((p) => p.severity !== 'bonus');
+  if (key.length === 0) return 1;
+  return key.filter((p) => state.panelStates[p.id] === 'unlocked').length / key.length;
+}
+
+/** 大局回答75点満点（主要パネルの発掘率で最大半分まで目減り） ＋ 根回し25点満点（味方1人あたり約8点、条件付きは4点） */
+function computeMeetingScore(
+  state: NemawashiSessionState,
+  config: NemawashiConfig,
+  coverage: number
+): number {
   const results = state.executiveResults;
   const stakeholderCount = Math.max(config.stakeholders.length, 1);
   const alliedCount = config.stakeholders.filter(
@@ -396,7 +443,8 @@ function computeMeetingScore(state: NemawashiSessionState, config: NemawashiConf
       : results.reduce((sum, r) => sum + r.score, 0) / config.executiveQuestions.length;
   const allyPoints =
     (alliedCount * 25) / stakeholderCount + (conditionalCount * 12.5) / stakeholderCount;
-  return Math.min(100, Math.max(0, Math.round(answerAvg * 0.75 + allyPoints)));
+  const answerPoints = answerAvg * 0.75 * (0.5 + 0.5 * coverage);
+  return Math.min(100, Math.max(0, Math.round(answerPoints + allyPoints)));
 }
 
 /** 会議中の決裁承認メーター（0〜100）。最終スコアと同じ式で現在地を返す */
@@ -404,18 +452,34 @@ export function previewApprovalPercent(
   state: NemawashiSessionState,
   scenario: CaseScenario
 ): number {
-  return computeMeetingScore(state, requireConfig(scenario));
+  return computeMeetingScore(state, requireConfig(scenario), keyPanelCoverage(state, scenario));
 }
 
+/**
+ * 最終決裁は「回答の出来」ではなく「承認された実施範囲」で決める。
+ * 追加調査・限定試行を選んだ懸念があれば、評価が良くても全面承認にはならない。
+ * 統制（governance）の懸念が通らなかったときは、他の質問の成功で限定試行へ救済しない。
+ */
 function decide(
   results: ExecutiveAnswerResult[],
-  questionCount: number
+  config: NemawashiConfig
 ): NemawashiDecision {
-  const failCount = results.filter((r) => r.grade === 'fail').length;
-  if (results.length < questionCount || failCount >= 2) return 'hold';
-  const conditional = results.filter((r) => r.grade === 'conditional_pass');
-  if (conditional.some((r) => r.scopeKind === 'investigation')) return 'investigation';
-  if (failCount === 1 || conditional.length > 0) return 'limited_pilot';
+  const questionCount = config.executiveQuestions.length;
+  const failed = results.filter((r) => r.grade === 'fail');
+  if (results.length < questionCount || failed.length >= 2) return 'hold';
+  const governanceFailed = failed.some(
+    (r) => config.executiveQuestions.find((q) => q.id === r.questionId)?.theme === 'governance'
+  );
+  if (governanceFailed) return 'hold';
+  const passed = results.filter((r) => r.grade !== 'fail');
+  if (passed.some((r) => r.scopeKind === 'investigation')) return 'investigation';
+  if (
+    passed.some((r) => r.scopeKind === 'limited_pilot') ||
+    failed.length === 1 ||
+    passed.some((r) => r.grade === 'conditional_pass')
+  ) {
+    return 'limited_pilot';
+  }
   return 'approved';
 }
 
@@ -431,6 +495,7 @@ function buildReflection(
   hearing: HearingSessionState | null
 ): CausalReflection {
   const candidates: ReflectionCandidate[] = [];
+  const exec = executiveTitle(scenario, config);
   const alliedNames = config.stakeholders
     .filter((s) => state.stakeholderStates[s.id] === 'allied')
     .map((s) => s.departmentLabel);
@@ -483,7 +548,11 @@ function buildReflection(
         reflection: {
           headline: `${s.departmentLabel}の協力が条件付きに留まった`,
           whatHappened: approach?.conditionalDialogue ?? '',
-          betterMove: `先に${priorNames.join('・') || '前提となる相手'}を味方にしてから訪問すれば、一度で全面協力を得られた。`,
+          betterMove:
+            priorNames.length > 0
+              ? `先に${priorNames.join('・')}を味方にしてから訪問すれば、一度で全面協力を得られた。`
+              : approach?.coachingOnConditional ??
+                `${s.departmentLabel}の懸念に答える根拠と具体的な進め方を示せていれば、全面協力を得られた。`,
           whatWorked: workedBase,
         },
       });
@@ -494,7 +563,7 @@ function buildReflection(
           headline:
             status === 'hold'
               ? `${s.departmentLabel}への根回しが保留になった`
-              : `${s.departmentLabel}に根回しできないまま社長に臨んだ`,
+              : `${s.departmentLabel}に根回しできないまま${exec}に臨んだ`,
           whatHappened:
             status === 'hold' ? approach?.holdDialogue ?? '' : s.openingConcern,
           betterMove:
@@ -513,8 +582,8 @@ function buildReflection(
   candidates.push({
     weight: 10,
     reflection: {
-      headline: combo ? 'お墨付きと事実の合体が社長を動かした' : '根回しと大局回答がかみ合った',
-      whatHappened: combo?.dialogue ?? '主要な論点で社長の懸念に答えられた。',
+      headline: combo ? `お墨付きと事実の合体が${exec}を動かした` : '根回しと大局回答がかみ合った',
+      whatHappened: combo?.dialogue ?? `主要な論点で${exec}の懸念に答えられた。`,
       betterMove: '次は予備の1手を温存したまま最高評価を狙い、判断の余白を残す。',
       whatWorked: `${workedBase}${hearingNote}`,
     },
@@ -530,8 +599,7 @@ export function buildNemawashiFinalSummary(
 ): NemawashiFinalSummary {
   const config = requireConfig(scenario);
   const results = state.executiveResults;
-  const questionCount = config.executiveQuestions.length;
-  const decision = decide(results, questionCount);
+  const decision = decide(results, config);
 
   const alliedCount = config.stakeholders.filter(
     (s) => state.stakeholderStates[s.id] === 'allied'
@@ -539,21 +607,27 @@ export function buildNemawashiFinalSummary(
   const comboCount = results.filter((r) => r.comboTriggered).length;
   const failCount = results.filter((r) => r.grade === 'fail').length;
 
-  const score = computeMeetingScore(state, config);
+  const coverage = keyPanelCoverage(state, scenario);
+  const score = computeMeetingScore(state, config, coverage);
 
+  // 「前進できた」「案件が承認された」「学習目標を達成した」を分ける。
+  // 追加調査止まり・根拠ゼロは前進として扱うが、教材修了（B以上）にはしない。
   let rank: NemawashiRank;
   if (decision === 'hold') {
     rank = score >= 30 ? 'C' : 'F';
+  } else if (decision === 'investigation') {
+    rank = coverage === 0 && alliedCount === 0 ? 'F' : 'C';
   } else if (
     decision === 'approved' &&
+    coverage >= 1 &&
     alliedCount === config.stakeholders.length &&
     results.every((r) => r.grade === 'perfect')
   ) {
     rank = 'S';
-  } else if (failCount === 0 && score >= 70) {
+  } else if (decision === 'approved' && failCount === 0 && score >= 70) {
     rank = 'A';
   } else {
-    rank = 'B';
+    rank = coverage >= 0.4 ? 'B' : 'C';
   }
 
   return {
@@ -867,13 +941,15 @@ export function resolveStakeholderChoice(
     coaching,
     isRevisit
   );
+  // 却下された案（保留）では、すでに成立している合意を書き換えない
   const agreements =
-    committed.status === 'allied' || committed.status === 'conditional'
+    reached !== 'hold' && (committed.status === 'allied' || committed.status === 'conditional')
       ? upsertAgreement(committed.state.agreements, {
           sourceId: stakeholderId,
           kind: 'stakeholder',
           partyLabel: stakeholder.departmentLabel,
-          clause: choice.label,
+          clause: choice.agreementClause ?? choice.label,
+          articleTitle: choice.articleTitle,
           seal: committed.status === 'allied' ? 'full' : 'conditional',
         })
       : committed.state.agreements;
@@ -1040,14 +1116,32 @@ export function resolveExecutiveChoice(
           .filter((e) => !e.conditional && e.stakeholderId === state.assistedBy[questionId])
           .map((e) => e.endorsementId)
       : [];
-  const required = new Set(policy.requiredPanelIds);
+  const required = new Set([...policy.requiredPanelIds, ...(policy.requiredAnyPanelIds ?? [])]);
+  // 助け舟のお墨付きは事実カードの枠を消費しない（事実2枚＋助け舟が両立する）
   const facts = [...(state.executivePlays[questionId] ?? [])]
     .sort((a, b) => Number(required.has(b)) - Number(required.has(a)))
-    .slice(0, MAX_EXECUTIVE_EVIDENCE - assistEndorsementIds.length);
+    .slice(0, MAX_EXECUTIVE_EVIDENCE);
   const evidence = [...facts, ...assistEndorsementIds];
 
   const output = answerExecutiveQuestion(state, questionId, policyId, evidence, scenario);
   let { result } = output;
+  // 的確な切り返し（事実カードが刺さった）のあとに、必要な根拠が別だったというだけで失敗にはしない。
+  // 不足している根拠はコーチングで示し、条件付きの前進として扱う。
+  if (
+    result.grade === 'fail' &&
+    !policy.isDangerous &&
+    policy.scopeKind === 'full_launch' &&
+    facts.length > 0
+  ) {
+    const lacking = result.missingPanelIds.map((id) => panelTitle(scenario, id));
+    result = {
+      ...result,
+      grade: 'conditional_pass',
+      dialogue: policy.partialDialogue || result.dialogue,
+      coaching: `${policy.coaching}${lacking.length > 0 ? `（まだ出せていない根拠: ${lacking.join(' / ')}）` : ''}`,
+      score: GRADE_POINTS.conditional_pass,
+    };
+  }
   const interrupted =
     getMeetingStance(state, question.meeting.blockerStakeholderId) === 'oppose';
   if (interrupted && result.grade === 'good') {
@@ -1067,7 +1161,8 @@ export function resolveExecutiveChoice(
           sourceId: questionId,
           kind: 'executive',
           partyLabel: `${EXEC_THEME_LABEL[question.theme]}（決裁）`,
-          clause: policy.label,
+          clause: policy.agreementClause ?? policy.label,
+          articleTitle: policy.articleTitle,
           seal: result.grade === 'conditional_pass' ? 'conditional' : 'full',
         });
 
@@ -1115,7 +1210,7 @@ export function concludeMeeting(
     scopeKind: 'investigation' as const,
     grade: 'fail' as const,
     comboTriggered: false,
-    dialogue: `社長の${THEME[q.theme] ?? ''}の懸念に切り返せないまま、決裁の場に入った。`,
+    dialogue: `${executiveTitle(scenario, config)}の${THEME[q.theme] ?? ''}の懸念に切り返せないまま、決裁の場に入った。`,
     coaching: `${THEME[q.theme] ?? ''}の懸念には、事実カードかお墨付きで切り返してから決裁を仰ぐ。`,
     isDangerous: false,
     missingPanelIds: [],

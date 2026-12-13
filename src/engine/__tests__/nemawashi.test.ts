@@ -6,6 +6,7 @@ import {
   buildNemawashiFinalSummary,
   concludeMeeting,
   createInitialNemawashiState,
+  keyPanelCoverage,
   getMeetingStance,
   getRecommendedMeetingCards,
   listMeetingCardIds,
@@ -162,7 +163,8 @@ describe('根回し＆社長ボス戦エンジン (case01)', () => {
     }
     const summary = buildNemawashiFinalSummary(state, scenario, null);
     expect(summary.decision).toBe('investigation');
-    expect(summary.rank).not.toBe('F');
+    // 根拠ゼロの調査合意は「前進」ではあるが、教材修了（B以上）ではない
+    expect(['C', 'F']).toContain(summary.rank);
     expect(summary.reflection.headline.length).toBeGreaterThan(0);
   });
 
@@ -504,7 +506,7 @@ describe('最終決裁会議 (case01)', () => {
     }
     const summary = buildNemawashiFinalSummary(concludeMeeting(state, scenario), scenario, null);
     expect(summary.decision).toBe('investigation');
-    expect(summary.rank).not.toBe('F');
+    expect(['C', 'F']).toContain(summary.rank);
   });
 
   it('最終決裁を仰ぐと未決着の懸念は失敗として埋められ、全未決着は保留になる', () => {
@@ -833,5 +835,302 @@ describe('CASE-01 チュートリアルのコンパクト最終決裁会議 (cas
     expect(recovered.ok).toBe(true);
     const after = getRecommendedMeetingCards(sc, recovered.state, { kind: 'stakeholder', id: IT_ID });
     expect(after.some((c) => c.locked)).toBe(false);
+  });
+});
+
+
+describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () => {
+  const sc = CASE_00_SCENARIO;
+  const config = sc.nemawashi!;
+  const IT_ID = 'c0_nm_it';
+  const HR_ID = 'c0_nm_hr';
+  const allUnlocked = (except: string[] = []): Record<string, PanelRevealState> =>
+    Object.fromEntries(
+      sc.panels.map((p) => [p.id, except.includes(p.id) ? ('locked' as const) : ('unlocked' as const)])
+    );
+
+  const ally = (state: NemawashiSessionState, id: string, hook: string, card: string, choice: string) => {
+    const play = playCardOnStakeholder(state, id, hook, card, sc);
+    expect(play.outcome).toBe('hit');
+    return resolveStakeholderChoice(play.state, id, choice, sc);
+  };
+  const allyBoth = (state: NemawashiSessionState, hrFirst = false) => {
+    const steps: Array<[string, string, string, string]> = [
+      [IT_ID, 'c0_mh_it_load', 'c0_p_root', 'c0_mc_it_best'],
+      [HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mc_hr_best'],
+    ];
+    let s = state;
+    for (const [id, hook, card, choice] of hrFirst ? [...steps].reverse() : steps) {
+      const r = ally(s, id, hook, card, choice);
+      expect(r.status).toBe('allied');
+      s = r.state;
+    }
+    return s;
+  };
+
+  it('P0-1: 全ての光るワード×刺さるカードで、的確に切り返したあとの最善手は失敗にならない（味方なしでも）', () => {
+    for (const q of config.executiveQuestions) {
+      const bests = q.policies.filter((p) => !p.isDangerous && p.scopeKind === 'full_launch');
+      expect(bests.length).toBeGreaterThan(0);
+      for (const hook of q.meeting.hooks) {
+        for (const card of hook.fitCardIds) {
+          const base = createInitialNemawashiState(sc, allUnlocked());
+          const play = playCardOnExecutive(base, q.id, hook.id, card, sc);
+          expect(play.outcome, `${q.id}/${hook.id}/${card}`).toBe('hit');
+          for (const policy of bests) {
+            const out = resolveExecutiveChoice(play.state, q.id, policy.id, sc);
+            expect(out.result.grade, `${q.id}/${hook.id}/${card}/${policy.id}`).not.toBe('fail');
+          }
+        }
+      }
+    }
+  });
+
+  it('P0-1: 第1問「現場の時間」に工数カード・第2問「責任」にスコープカードがヒットしても、味方の助け舟つきで最善突破できる', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const p1 = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_effect', 'c0_p_metric', sc);
+    expect(p1.outcome).toBe('hit');
+    expect(p1.assist?.stakeholderId).toBe(IT_ID);
+    const o1 = resolveExecutiveChoice(p1.state, 'c0_eq1', 'c0_eq1_best', sc);
+    expect(o1.result.grade).toBe('perfect');
+    expect(o1.result.comboTriggered).toBe(true);
+    state = o1.state;
+
+    const p2 = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_owner', 'c0_p_scope_fit', sc);
+    expect(p2.outcome).toBe('hit');
+    expect(p2.assist?.stakeholderId).toBe(HR_ID);
+    const o2 = resolveExecutiveChoice(p2.state, 'c0_eq2', 'c0_eq2_best', sc);
+    expect(o2.result.grade).toBe('perfect');
+    state = o2.state;
+
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(summary.decision).toBe('approved');
+    expect(summary.rank).toBe('S');
+  });
+
+  it('P0-1: 助け舟のお墨付きは事実カード2枚の枠を消費しない（事実2枚＋助け舟で完全突破）', () => {
+    const state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const a = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);
+    const b = playCardOnExecutive(a.state, 'c0_eq1', 'c0_mh_eq1_effect', 'c0_p_metric', sc);
+    expect(b.outcome).toBe('hit');
+    // 3枚目の事実は受け付けない
+    expect(playCardOnExecutive(b.state, 'c0_eq1', 'c0_mh_eq1_effect', 'c0_p_root', sc).outcome).toBe('rejected');
+    const out = resolveExecutiveChoice(b.state, 'c0_eq1', 'c0_eq1_best', sc);
+    expect(out.result.grade).toBe('perfect');
+    expect(out.result.evidenceIds).toEqual(
+      expect.arrayContaining(['c0_p_budget', 'c0_p_metric', 'c0_en_it'])
+    );
+  });
+
+  it('P0-1: 最初の根拠が別の論点でも、追加の根拠を重ねれば最善の決め手に届く（case01）', () => {
+    let state = createInitialNemawashiState(scenario, panelStates());
+    state = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_root', 'c1_mc_vet_best').state;
+    const first = playCardOnExecutive(state, 'c1_eq1', 'c1_mh_eq1_auto', 'c1_p_ai_mine', scenario);
+    expect(first.outcome).toBe('hit');
+    // 根拠が別でも失敗にはならず、足りない根拠を示された条件付きの前進になる
+    const early = resolveExecutiveChoice(first.state, 'c1_eq1', 'c1_eq1_best', scenario);
+    expect(early.result.grade).toBe('conditional_pass');
+    // 追加提示で、決め手の前に必要な根拠を重ねられる
+    const second = playCardOnExecutive(first.state, 'c1_eq1', HOOK.eq1Why, 'c1_p_root', scenario);
+    expect(second.outcome).toBe('hit');
+    const out = resolveExecutiveChoice(second.state, 'c1_eq1', 'c1_eq1_best', scenario);
+    expect(out.result.grade).toBe('perfect');
+  });
+
+  it('逆順（人事→情シス、第2問→第1問）でも同じ結果になる', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked()), true);
+    for (const [q, hook, card, policy] of [
+      ['c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', 'c0_eq2_best'],
+      ['c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', 'c0_eq1_best'],
+    ] as const) {
+      const play = playCardOnExecutive(state, q, hook, card, sc);
+      state = resolveExecutiveChoice(play.state, q, policy, sc).state;
+    }
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(summary.decision).toBe('approved');
+    expect(summary.rank).toBe('S');
+  });
+
+  it('P0-3: 根拠ゼロ・全パネル未取得で調査合意に逃げても、B以上（教材修了）にはならない', () => {
+    let state = createInitialNemawashiState(sc, allUnlocked(sc.panels.map((p) => p.id)));
+    expect(keyPanelCoverage(state, sc)).toBe(0);
+    for (const [q, policy] of [
+      ['c0_eq1', 'c0_eq1_investigate'],
+      ['c0_eq2', 'c0_eq2_pilot'],
+    ] as const) {
+      state = openExecutiveWithoutEvidence(state, q, sc);
+      state = resolveExecutiveChoice(state, q, policy, sc).state;
+    }
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(['S', 'A', 'B']).not.toContain(summary.rank);
+    expect(summary.rank).toBe('F');
+    expect(summary.score).toBeLessThan(40);
+  });
+
+  it('P0-3: KPI（月40時間）を確認していなければ、ほかが完璧でもSランクにならない', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked(['c0_p_metric'])));
+    expect(keyPanelCoverage(state, sc)).toBeLessThan(1);
+    for (const [q, hook, card, policy] of [
+      ['c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', 'c0_eq1_best'],
+      ['c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', 'c0_eq2_best'],
+    ] as const) {
+      const play = playCardOnExecutive(state, q, hook, card, sc);
+      const out = resolveExecutiveChoice(play.state, q, policy, sc);
+      expect(out.result.grade).toBe('perfect');
+      state = out.state;
+    }
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(summary.decision).toBe('approved');
+    expect(summary.rank).not.toBe('S');
+  });
+
+  it('P0-4: 追加調査・限定試行を選べば、評価が高くても全面承認（approved／S・A）に昇格しない', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const p1 = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);
+    const o1 = resolveExecutiveChoice(p1.state, 'c0_eq1', 'c0_eq1_investigate', sc);
+    expect(o1.result.scopeKind).toBe('investigation');
+    state = o1.state;
+    const p2 = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', sc);
+    state = resolveExecutiveChoice(p2.state, 'c0_eq2', 'c0_eq2_pilot', sc).state;
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(summary.decision).not.toBe('approved');
+    expect(['S', 'A']).not.toContain(summary.rank);
+
+    // 限定試行だけでも approved にはならない
+    let s2 = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const q1 = playCardOnExecutive(s2, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);
+    s2 = resolveExecutiveChoice(q1.state, 'c0_eq1', 'c0_eq1_best', sc).state;
+    const q2 = playCardOnExecutive(s2, 'c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', sc);
+    s2 = resolveExecutiveChoice(q2.state, 'c0_eq2', 'c0_eq2_pilot', sc).state;
+    const pilot = buildNemawashiFinalSummary(concludeMeeting(s2, sc), sc, null);
+    expect(pilot.decision).toBe('limited_pilot');
+    expect(['S', 'A']).not.toContain(pilot.rank);
+  });
+
+  it('P0-4: 却下された案（保留）では、すでに成立した条件付き合意の条項を書き換えない', () => {
+    const base = createInitialNemawashiState(sc, allUnlocked());
+    const cond = ally(base, HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mc_hr_ok');
+    expect(cond.status).toBe('conditional');
+    const clause = cond.state.agreements.find((a) => a.sourceId === HR_ID)!.clause;
+    const rejected = ally(cond.state, HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mc_hr_bad');
+    expect(rejected.dialogue).toContain('認められません');
+    const after = rejected.state.agreements.find((a) => a.sourceId === HR_ID)!;
+    expect(after.clause).toBe(clause);
+    expect(after.clause).not.toContain('全部');
+    expect(after.seal).toBe('conditional');
+  });
+
+  it('P0-4: 統制（機密）の失敗は、ほかの質問の成功で限定試行へ救済しない', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    const a = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);
+    state = resolveExecutiveChoice(a.state, 'c0_eq1', 'c0_eq1_best', sc).state;
+    const b = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', sc);
+    const danger = resolveExecutiveChoice(b.state, 'c0_eq2', 'c0_eq2_danger', sc);
+    expect(danger.result.grade).toBe('fail');
+    const summary = buildNemawashiFinalSummary(concludeMeeting(danger.state, sc), sc, null);
+    expect(summary.decision).toBe('hold');
+    expect(['S', 'A', 'B']).not.toContain(summary.rank);
+  });
+
+  it('P1: ◎と△は根拠がそろっていても同じ扱いにならない（△は上限が条件付き）で、合意書には抜けが残る', () => {
+    const state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    for (const [q, hook, card, flawed] of [
+      ['c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', 'c0_eq1_flawed'],
+      ['c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', 'c0_eq2_flawed'],
+    ] as const) {
+      const play = playCardOnExecutive(state, q, hook, card, sc);
+      const out = resolveExecutiveChoice(play.state, q, flawed, sc);
+      expect(out.result.grade).toBe('conditional_pass');
+      expect(out.result.comboTriggered).toBe(false);
+      expect(out.state.agreements.at(-1)!.seal).toBe('conditional');
+    }
+  });
+
+  it('P1: 主要な3択（ヒアリング4組・関係者2組・本部長2組）は◎と△の長さ・丁寧さがそろい、長さで答えが分からない', () => {
+    const ratio = (a: string, b: string) => Math.max(a.length, b.length) / Math.min(a.length, b.length);
+    for (const st of sc.statements) {
+      for (const t of st.targets) {
+        for (const choices of Object.values(t.questionChoices ?? {})) {
+          const best = choices.find((c) => c.grade === 'best')!;
+          const ok = choices.find((c) => c.grade === 'ok')!;
+          expect(ratio(best.utterance, ok.utterance), t.id).toBeLessThan(1.3);
+          // どちらも丁寧語で、数字やフォルダ名に頼った見分けがつかない
+          expect(best.utterance).toMatch(/[。？]$/);
+          expect(ok.utterance).toMatch(/[。？]$/);
+        }
+      }
+    }
+    for (const s of config.stakeholders) {
+      const best = s.meeting.choices.find((c) => c.quality === 'best')!;
+      const ok = s.meeting.choices.find((c) => c.quality === 'ok')!;
+      expect(ratio(best.label, ok.label), s.id).toBeLessThan(1.3);
+    }
+    for (const q of config.executiveQuestions) {
+      const best = q.policies.find((p) => p.id.endsWith('_best'))!;
+      const flawed = q.policies.find((p) => p.id.endsWith('_flawed'))!;
+      expect(ratio(best.label, flawed.label), q.id).toBeLessThan(1.3);
+    }
+  });
+
+  it('P0-5: 高橋は合意済みの方針を初耳のように蒸し返さず、中村の助け舟は未合意の承認短縮を約束しない', () => {
+    const it = config.stakeholders.find((s) => s.id === IT_ID)!;
+    expect(it.meeting.statement).not.toContain('自動でやってほしい');
+    expect(it.meeting.statement).toContain('賛成');
+    for (const q of config.executiveQuestions) {
+      expect(q.meeting.secondStrike.assistLine).not.toMatch(/短縮|合意済み/);
+    }
+  });
+
+  it('P2: 合意書は条項が重複せず、見出し付きの持ち帰れる内容になる（全面合意の通し）', () => {
+    let state = allyBoth(createInitialNemawashiState(sc, allUnlocked()));
+    for (const [q, hook, card, policy] of [
+      ['c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', 'c0_eq1_best'],
+      ['c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', 'c0_eq2_best'],
+    ] as const) {
+      const play = playCardOnExecutive(state, q, hook, card, sc);
+      state = resolveExecutiveChoice(play.state, q, policy, sc).state;
+    }
+    expect(state.agreements).toHaveLength(4);
+    const clauses = state.agreements.map((a) => a.clause);
+    expect(new Set(clauses).size).toBe(4);
+    expect(state.agreements.every((a) => Boolean(a.articleTitle))).toBe(true);
+    const titles = state.agreements.map((a) => a.articleTitle);
+    expect(new Set(titles).size).toBe(4);
+    expect(clauses.join('')).toMatch(/KPI|総対応時間|半減/);
+    expect(clauses.join('')).toMatch(/一般社員のアカウント/);
+    expect(clauses.join('')).toMatch(/既存FAQ|限定公開/);
+    expect(clauses.join('')).toMatch(/停止/);
+  });
+
+  it('P2: 用語は案件の役職に合わせる（社長ではなく本部長）。反省コメントに存在しない前提順序が出ない', () => {
+    const state = createInitialNemawashiState(sc, allUnlocked());
+    const concluded = concludeMeeting(state, sc);
+    expect(concluded.executiveResults.every((r) => !r.dialogue.includes('社長'))).toBe(true);
+    expect(concluded.executiveResults[0]!.dialogue).toContain('コーポレート本部長');
+    const summary = buildNemawashiFinalSummary(concluded, sc, null);
+    const r = summary.reflection;
+    for (const text of [r.headline, r.whatHappened, r.betterMove, r.whatWorked]) {
+      expect(text).not.toContain('社長');
+    }
+    // 条件付き協力の反省に、設定されていない「先に前提となる相手」が出ない
+    const cond = ally(state, IT_ID, 'c0_mh_it_load', 'c0_p_root', 'c0_mc_it_ok');
+    const sum2 = buildNemawashiFinalSummary(
+      concludeMeeting(cond.state, sc),
+      sc,
+      null
+    );
+    expect(JSON.stringify(sum2.reflection)).not.toContain('前提となる相手');
+  });
+
+  it('P2: 10秒応用問題は本編の正解文の再選択ではなく、新条件の応用になっている', () => {
+    const quiz = config.transferQuiz;
+    expect(quiz.choices.filter((c) => c.isCorrect)).toHaveLength(1);
+    const mainLabels = [
+      ...config.stakeholders.flatMap((s) => s.meeting.choices.map((c) => c.label)),
+      ...config.executiveQuestions.flatMap((q) => q.policies.map((p) => p.label)),
+    ];
+    for (const c of quiz.choices) expect(mainLabels).not.toContain(c.label);
+    expect(quiz.prompt).toContain('閲覧');
+    expect(quiz.choices.find((c) => c.isCorrect)!.explanation).toContain('閲覧できる');
   });
 });

@@ -160,6 +160,12 @@ export interface HearingSessionState {
   logs: HearingLogEntry[];
   /** 直前ターンで使用したカードID（「数字・頻度を聞く」連続使用＝尋問疲れ判定用） */
   lastPlayedCardId?: string | null;
+  /** 直前ターンで質問した発言ターゲットID（同じ質問の繰り返し判定用） */
+  lastPlayedTargetId?: string | null;
+  /** 相手から聞き出せた事実ID（チェイン発火条件。パネルの hinted 状態とは別に「何を聞いたか」を持つ） */
+  confirmedFactIds?: string[];
+  /** 発言ターゲットID → すでに有効な回答を得たカードID（同じカードの再質問で新事実が生えないようにする） */
+  probedCardIdsByTarget?: Record<string, string[]>;
   /** 現在手札に常時オープンで並んでいるカードID（inspireWhen 未設定のカード＋ひらめき済みカード） */
   handCardIds: string[];
   /** 💡ひらめき待機中のカードID（inspireWhen の条件達成で自動的に handCardIds へ移動） */

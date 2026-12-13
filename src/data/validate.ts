@@ -117,6 +117,8 @@ const targetCardReactionSchema = z.object({
       label: z.string().min(1),
     })
     .optional(),
+  providesFactIds: z.array(z.string().min(1)).optional(),
+  requiresFactIds: z.array(z.string().min(1)).optional(),
 });
 
 /** 提案カードの中立ラベルに含めてはいけない、正解を示唆する語 */

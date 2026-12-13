@@ -111,6 +111,10 @@ export interface TargetCardReaction {
   coachingFeedback?: string;
   /** この反応でコンボ／チェインが発動した場合のボーナス */
   comboTrigger?: ComboTrigger;
+  /** この反応で相手から実際に聞き出せる事実ID（案件内の任意の識別子） */
+  providesFactIds?: string[];
+  /** チェイン反応の発火に必要な事実ID。未取得なら通常反応にフォールバックし、聞いていない情報は出さない */
+  requiresFactIds?: string[];
 }
 
 /** ハイリスクカード（例: それ本当にAI要ります？）を安全に成功させる根拠条件 */
@@ -136,6 +140,8 @@ export interface RecoveryChoice {
   trustDelta: number;
   /** 成功時は 'unlocked' を指定可（元反応の解放段階＝◎相当を超えない範囲に丸める） */
   revealTo?: PanelRevealState;
+  /** 成功時に聞き出せたことになる事実ID（TargetCardReaction.providesFactIds と同じ） */
+  providesFactIds?: string[];
   coachingFeedback: string;
 }
 

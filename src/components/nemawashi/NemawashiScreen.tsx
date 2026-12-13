@@ -7,6 +7,7 @@ import {
   getMeetingStance,
   getRecommendedMeetingCards,
   listMeetingCardIds,
+  MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
   shuffleOptionsDeterministic,
 } from '@/engine';
@@ -364,6 +365,10 @@ export function NemawashiScreen() {
     ? Boolean(resolvedResult)
     : stakeholderAllied || (outOfRetries && !softened);
   const playedIds = isExecutive ? nemawashi.executivePlays[concernId] ?? [] : [];
+  // 決裁者には、最初に刺さった根拠のあとも、別の光るワードへ事実カードを重ねられる（最大枚数まで）
+  const canAddEvidence =
+    isExecutive && softened && !stageClosed && playedIds.length < MAX_EXECUTIVE_EVIDENCE;
+  const cardsLocked = stageClosed || (softened && !canAddEvidence);
 
   const approval = previewApprovalPercent(nemawashi, scenario);
   const resolvedCount = results.length;
@@ -411,7 +416,7 @@ export function NemawashiScreen() {
   };
 
   const handlePlay = () => {
-    if (!hookId || !cardId || busy || stageClosed || softened) return;
+    if (!hookId || !cardId || busy || cardsLocked) return;
     const key = targetKey;
     sfx.playCardPlay();
     const play = playMeetingCard(isExecutive ? 'executive' : 'stakeholder', key, hookId, cardId);
@@ -439,6 +444,12 @@ export function NemawashiScreen() {
       react(key, 'impressed');
       push(key, 'target', quoteLine(play.reaction));
       if (!isExecutive || !play.secondStrike || !question) {
+        setBusy(false);
+        return;
+      }
+      if (softened) {
+        // 二の矢のあとに根拠を重ねた2枚目。二の矢と助け舟は繰り返さず、決め手の選択へ戻す
+        push(key, 'coach', '🧭 根拠を1枚追加した。これで決め手を選ぼう。');
         setBusy(false);
         return;
       }
@@ -675,7 +686,7 @@ export function NemawashiScreen() {
         initial={fresh ? { y: -120, scale: 1.4, opacity: 0 } : false}
         animate={{ y: on ? -8 : 0, scale: on ? 1.03 : 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 220, damping: 16 }}
-        disabled={used || busy || stageClosed || softened}
+        disabled={used || busy || cardsLocked}
         aria-pressed={on}
         onClick={() => {
           sfx.playClick();
@@ -888,7 +899,7 @@ export function NemawashiScreen() {
                 hooks={meeting.hooks}
                 selectedHookId={hookId}
                 sealByHookId={sealByHookId}
-                disabled={stageClosed || softened || busy}
+                disabled={cardsLocked || busy}
                 instant={seen.current.has(`s:${targetKey}`)}
                 pitch={isExecutive ? 0.8 : 1.1}
                 onTyped={() => seen.current.add(`s:${targetKey}`)}
@@ -925,6 +936,12 @@ export function NemawashiScreen() {
                       ? '⚔️ 二の矢への決め手！最後は自分で選ぶ'
                       : '⚔️ 勝負どころ！どう進める？'}
                   </div>
+                  {canAddEvidence && (
+                    <div className="mb-2 text-xs font-bold leading-snug text-rose-700">
+                      💡 まだ別の光るワードにも事実カードを重ねられます（{playedIds.length}/
+                      {MAX_EXECUTIVE_EVIDENCE}）。裏付けが足りないと感じたら、決め手を選ぶ前にもう1枚ぶつけよう。
+                    </div>
+                  )}
                   <div className="grid gap-2.5 md:grid-cols-3">
                     {choiceList.map((c) => (
                       <button
@@ -989,7 +1006,7 @@ export function NemawashiScreen() {
                   className="rounded-2xl border-[3px] border-dashed border-ink/50 bg-white/70 px-4 py-5 text-center"
                 >
                   <div className="text-base sm:text-lg font-black">
-                    {stageClosed || softened
+                    {cardsLocked
                       ? '🃏 証拠カードの出番は終わりました。決め手の選択に集中しよう。'
                       : '👆 相手の言葉の中で引っかかるワードをクリックすると、ぶつける証拠カードが開きます'}
                   </div>
@@ -1058,7 +1075,7 @@ export function NemawashiScreen() {
                 </>
               ) : (
                 <span className="text-ink/70">
-                  {stageClosed || softened
+                  {cardsLocked
                     ? '勝負どころの3択に集中しよう。'
                     : '光るワードとカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
                 </span>
@@ -1066,7 +1083,7 @@ export function NemawashiScreen() {
             </div>
             <button
               type="button"
-              disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
+              disabled={!selectedHook || !selectedFace || busy || cardsLocked}
               onClick={handlePlay}
               className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
             >

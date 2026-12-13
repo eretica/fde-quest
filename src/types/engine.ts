@@ -88,6 +88,10 @@ export interface HearingTurnOutcome {
   recovery?: { choiceId: string; success: boolean };
   /** このターンの結果で💡ひらめき、待機から手札へ飛び込んだカードID */
   inspiredCardIds: string[];
+  /** このターンで相手から実際に聞き出せた事実ID（TargetCardReaction.providesFactIds）。ミス・再質問では空 */
+  providedFactIds?: string[];
+  /** 同じ発言に同じカードをもう一度使った再質問（新しい事実は出ない） */
+  isRepeatProbe?: boolean;
   feedbackTag: FeedbackTag;
   cutInText?: string;
   /** 毎ターンのFDEコーチングフィードバック（良かった理由・ダメだった理由＆改善ヒント） */

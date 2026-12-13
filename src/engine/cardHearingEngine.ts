@@ -785,9 +785,48 @@ export function resolveChoiceRecovery(
       trustDelta: rc.trustDelta,
       revealTo,
       unlockStatementIds: revealTo === 'unlocked' ? base.unlockStatementIds : undefined,
+      providesFactIds: rc.providesFactIds,
       feedbackTag: 'partial',
       cutInText: '🔄 軌道修正成功！',
     },
+  };
+}
+
+/** 聞き出し済みの事実がそろっているときだけ、2段階深掘りチェイン反応を返す（未聴取の事実を先回りしない） */
+function pickChainReaction(
+  state: HearingSessionState,
+  target: AmbiguousTarget,
+  cardId: string
+): TargetCardReaction | undefined {
+  const chain = target.chainReactions?.[cardId];
+  if (!chain) return undefined;
+  const confirmed = state.confirmedFactIds ?? [];
+  const ok = (chain.requiresFactIds ?? []).every((id) => confirmed.includes(id));
+  return ok ? chain : undefined;
+}
+
+/** 同じ発言に同じカードをもう一度使ったとき。新しい事実は出さず、別の観点へ誘導するだけの軽い返し */
+/** 事実の聞き取りを追跡するターゲットか（チェインに requiresFactIds を持つ）。同じカードの再質問検知はここだけに適用する */
+function tracksFacts(target: AmbiguousTarget): boolean {
+  return Object.values(target.chainReactions ?? {}).some(
+    (r) => (r.requiresFactIds ?? []).length > 0
+  );
+}
+
+function buildRepeatProbeReaction(
+  target: AmbiguousTarget,
+  fallbackSpeakerId: string
+): TargetCardReaction {
+  return {
+    playerQuestion: `『${target.phrase}』の件、もう一度確認させてください。`,
+    dialogue:
+      'その点は先ほどお伝えした通りです。別の観点から確認してもらえると、もう少し具体的にお話しできると思います。',
+    speakerId: fallbackSpeakerId,
+    expression: 'neutral',
+    trustDelta: -2,
+    feedbackTag: 'miss',
+    coachingFeedback:
+      '同じ発言に同じカードを重ねても、新しい事実は出ません。先ほど聞けた内容を踏まえて、まだ聞けていない観点（件数なら中身、現状なら目的、など）のカードに切り替えましょう。',
   };
 }
 
@@ -836,9 +875,16 @@ function resolveTargetedCardTurn(
   let isChainHit = false;
   let isUnsafeHighRisk = false;
   let isGenericUnsafe = false;
+  const isRepeatProbe =
+    !isSummarizeCard(card) &&
+    tracksFacts(target) &&
+    (state.probedCardIdsByTarget?.[target.id] ?? []).includes(card.id);
 
+  // 0a. 同じ発言に同じカードの再質問: 新しい事実は出さない
+  if (isRepeatProbe) {
+    reaction = buildRepeatProbeReaction(target, fallbackSpeakerId);
+  } else if (isSummarizeCard(card)) {
   // 0. 整理・合意形成カードのターゲット指定特別ルール（hinted時のみ言語化確定、lockedは逆効果！）
-  if (isSummarizeCard(card)) {
     const targetPanel = scenario.panels.find((p) => p.id === target.panelId);
     if (currentPanelState === 'hinted') {
       if (target.chainReactions?.[card.id]) {
@@ -885,6 +931,9 @@ function resolveTargetedCardTurn(
             'まだ詳しく聞いていない（未確認の）論点に「整理・合意形成」を使ってしまいました。まずは発掘系・専門確認カードで手がかり（輪郭）を引き出してから言語化確認に使いましょう！',
         };
       }
+    } else if (!statement.initiallyVisible && target.reactions[card.id]) {
+      // 追加証言（新しい壁）は同じパネルを共有していても新しい制約として扱い、専用の反応を返す
+      reaction = target.reactions[card.id]!;
     } else {
       reaction = {
         playerQuestion: `『${target.phrase}』の件をもう一度確認させてください。`,
@@ -931,10 +980,10 @@ function resolveTargetedCardTurn(
       }
     } else if (
       currentPanelState === 'hinted' &&
-      target.chainReactions?.[card.id]
+      pickChainReaction(state, target, card.id)
     ) {
-      // 2. hinted 状態に対する 2段階深掘りチェイン反応を最優先
-      reaction = target.chainReactions[card.id]!;
+      // 2. hinted 状態に対する 2段階深掘りチェイン反応（必要な事実を聞き出し済みのときだけ）
+      reaction = pickChainReaction(state, target, card.id)!;
       isChainHit = true;
     } else if (target.reactions[card.id]) {
       // 3. シナリオ定義済みの固有反応
@@ -946,9 +995,10 @@ function resolveTargetedCardTurn(
   }
 
   // 勝負どころの「具体的な聞き方3択」: 選んだ言い回しの質で反応・信頼・解放段階が変わる
-  const choice = questionChoiceId
-    ? target.questionChoices?.[card.id]?.find((c) => c.id === questionChoiceId)
-    : undefined;
+  const choice =
+    questionChoiceId && !isRepeatProbe
+      ? target.questionChoices?.[card.id]?.find((c) => c.id === questionChoiceId)
+      : undefined;
   let choiceGrade: QuestionChoice['grade'] | undefined;
   let recovery: HearingTurnOutcome['recovery'];
   if (choice) {
@@ -1073,6 +1123,9 @@ function resolveTargetedCardTurn(
     cutInText: reaction.cutInText,
     coachingFeedback,
     inspiredCardIds: [],
+    providedFactIds:
+      isRepeatProbe || reaction.feedbackTag === 'miss' ? [] : [...(reaction.providesFactIds ?? [])],
+    isRepeatProbe,
     isTrustDepleted,
     shouldAdvanceToProposal: !isTrustDepleted && nextAp <= 0,
   };
@@ -1080,17 +1133,23 @@ function resolveTargetedCardTurn(
 
 const INTERROGATION_FATIGUE_PENALTY = -8;
 const INTERROGATION_FATIGUE_COACHING =
-  '【尋問疲れ注意】「数字を聞く」系カードを2ターン連続で使うと相手が詰問されていると感じて信頼が下がります（信頼-8）。1回定量化したら、次は案件特化カードや「整理・合意形成」で切り口を変えよう！';
+  '【同じ質問の繰り返し】同じ発言に同じ「数字を聞く」系の確認を続けると、詰問されていると感じて信頼が下がります（信頼-8）。違う論点の数字確認は普通の業務把握なのでOK。同じ論点は、切り口を変えるか「整理・合意形成」でまとめよう！';
 
 /** 「数字・頻度を聞く」を2ターン連続で使った場合の尋問疲れペナルティを適用する */
 function applyInterrogationFatigue(
   state: HearingSessionState,
   card: SkillCard,
-  outcome: HearingTurnOutcome
+  outcome: HearingTurnOutcome,
+  targetId?: string
 ): HearingTurnOutcome {
+  // 新カード体系（card_volume）では、別の論点への数字確認は通常の業務把握。同じ発言に重ねたときだけ詰問とみなす
+  // （旧カード体系の案件は、従来どおり連続使用そのものを尋問疲れとして扱う）
+  const sameTarget = (targetId ?? null) === (state.lastPlayedTargetId ?? null);
   if (
     !VOLUME_CARD_IDS.includes(card.id) ||
-    state.lastPlayedCardId !== card.id
+    state.lastPlayedCardId !== card.id ||
+    (card.id === 'card_volume' && !sameTarget) ||
+    outcome.isRepeatProbe
   ) {
     return outcome;
   }
@@ -1107,7 +1166,7 @@ function applyInterrogationFatigue(
     clientReply: {
       ...outcome.clientReply,
       expression,
-      dialogue: `少し『${card.shortName}』と立て続けに詰められていて尋問されている気分になりますが……${outcome.clientReply.dialogue}`,
+      dialogue: `同じ確認が続いて、詰められている気分になりますが……${outcome.clientReply.dialogue}`,
     },
     trustDelta: outcome.trustDelta + INTERROGATION_FATIGUE_PENALTY,
     cutInText: cutIn ? `尋問疲れ…（信頼-8）／${cutIn}` : '尋問疲れ…（信頼-8）',
@@ -1230,7 +1289,7 @@ export const cardHearingEngine: HearingEngineAdapter = {
           );
 
     const hotApplied = applyHotWindowBonus(state, input, baseOutcome);
-    const fatigued = applyInterrogationFatigue(state, card, hotApplied);
+    const fatigued = applyInterrogationFatigue(state, card, hotApplied, input.targetId);
     const refreshed = refreshOutcomeFlags(state, fatigued);
 
     // 💡ひらめき: このターンの結果（パネル・新証言・信頼）で条件を満たした待機カードが手札へ
@@ -1371,6 +1430,20 @@ export function applyHearingOutcome(
     hotWindowLabel: outcome.hotWindowBonus?.label,
   };
 
+  // 同じ発言への再質問検知: 新しい情報（パネル更新・事実）が出たカードだけを記録する（△止まりの聞き方は言い直し可能）
+  const nextProbed: Record<string, string[]> = { ...(state.probedCardIdsByTarget ?? {}) };
+  if (
+    input.mode === 'card' &&
+    input.targetId &&
+    !outcome.isRepeatProbe &&
+    (outcome.panelUpdates.length > 0 || (outcome.providedFactIds ?? []).length > 0) &&
+    !(outcome.questionChoiceGrade === 'ok' && !outcome.recovery?.success) &&
+    outcome.questionChoiceGrade !== 'bad'
+  ) {
+    const prev = nextProbed[input.targetId] ?? [];
+    if (!prev.includes(input.cardId)) nextProbed[input.targetId] = [...prev, input.cardId];
+  }
+
   // 手札は常時オープン（使ったカードも手札に残る）。💡ひらめいたカードだけ待機から手札へ飛び込む
   const inspiredIds = outcome.inspiredCardIds.filter((id) =>
     state.reserveCardIds.includes(id)
@@ -1440,6 +1513,11 @@ export function applyHearingOutcome(
     activeSpeakerId: outcome.clientReply.speakerId,
     logs: [...state.logs, logEntry],
     lastPlayedCardId: input.mode === 'card' ? input.cardId : null,
+    lastPlayedTargetId: input.mode === 'card' ? (input.targetId ?? null) : null,
+    confirmedFactIds: [
+      ...new Set([...(state.confirmedFactIds ?? []), ...(outcome.providedFactIds ?? [])]),
+    ],
+    probedCardIdsByTarget: nextProbed,
     handCardIds: nextHand,
     reserveCardIds: nextReserve,
     hotTargetIds: Array.from(hotTargetSet),
@@ -1579,9 +1657,13 @@ export function previewHearingQuestion(
     const r = unsafe
       ? (target.unsafeReactions?.[card.id] ??
         (target.badCardIds?.includes(card.id) ? target.reactions[card.id] : undefined))
-      : panelState === 'hinted' && target.chainReactions?.[card.id]
-        ? target.chainReactions[card.id]
+      : panelState === 'hinted' && pickChainReaction(state, target, card.id)
+        ? pickChainReaction(state, target, card.id)
         : target.reactions[card.id];
+    const alreadyProbed = (state.probedCardIdsByTarget?.[target.id] ?? []).includes(card.id);
+    if (alreadyProbed && tracksFacts(target) && !isSummarizeCard(card)) {
+      return exact(buildRepeatProbeReaction(target, '').playerQuestion) ?? generic();
+    }
     return exact(r?.playerQuestion) ?? generic();
   }
 

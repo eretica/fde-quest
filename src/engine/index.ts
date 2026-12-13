@@ -93,6 +93,7 @@ export {
   answerExecutiveQuestion,
   buildNemawashiFinalSummary,
   concludeMeeting,
+  keyPanelCoverage,
   getMeetingStance,
   getRecommendedMeetingCards,
   listMeetingCardIds,
