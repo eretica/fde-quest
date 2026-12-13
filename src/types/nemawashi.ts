@@ -76,6 +76,8 @@ export interface StakeholderMeeting {
   hooks: MeetingHook[];
   /** 的確なカードをぶつけられたときの軟化リアクション */
   hitReaction: string;
+  /** 候補カードを手動指定する場合のID（パネルID／お墨付きID）。未指定なら刺さるカード＋ダミーから自動で3〜4枚に絞る */
+  candidateCardIds?: string[];
   /** 味方にするとどうなるか（バッジ表示用の短文） */
   allyBenefit: string;
   choices: MeetingChoice[];
@@ -86,6 +88,8 @@ export interface ExecutiveMeeting {
   statement: string;
   hooks: MeetingHook[];
   hitReaction: string;
+  /** 候補カードを手動指定する場合のID。未指定なら自動で3〜4枚に絞る */
+  candidateCardIds?: string[];
   /** 反対のままだと横槍を入れる部長ID */
   blockerStakeholderId: string;
   interjection: string;
@@ -185,6 +189,22 @@ export interface NemawashiSessionState {
   /** 社長質問ごとにぶつけた根拠カードID（最大 MAX_EXECUTIVE_EVIDENCE） */
   executivePlays: Record<string, string[]>;
   logs: NemawashiTurnLog[];
+}
+
+/** 会議で「いま見ている相手」の指定（部長ID／社長の質問ID） */
+export interface MeetingTarget {
+  kind: 'stakeholder' | 'executive';
+  id: string;
+}
+
+/** 候補枠に並べる1枚。locked は前半で発掘できなかった事実の🔒カード（ぶつけられない） */
+export interface MeetingCandidateCard {
+  cardId: string;
+  locked: boolean;
+  /** locked のとき、カード表面に出す曖昧な見出し（パネルの fogTitle） */
+  fogTitle?: string;
+  /** locked かつ予備1手が残っていて、追加確認で取り戻せる場合の担当者ID */
+  recoveryStakeholderId?: string;
 }
 
 /** 会議テーブルでの立場バッジ */

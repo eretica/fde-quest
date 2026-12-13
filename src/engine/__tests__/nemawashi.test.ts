@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CASE_00_TUTORIAL_SCENARIO as CASE_00_SCENARIO } from '@/data/cases/case00_tutorial';
 import { CASE_01_SCENARIO as scenario } from '@/data/cases/case01';
 import {
   answerExecutiveQuestion,
@@ -6,7 +7,10 @@ import {
   concludeMeeting,
   createInitialNemawashiState,
   getMeetingStance,
+  getRecommendedMeetingCards,
   listMeetingCardIds,
+  MAX_MEETING_CANDIDATES,
+  MIN_MEETING_CANDIDATES,
   openExecutiveWithoutEvidence,
   playCardOnExecutive,
   playCardOnStakeholder,
@@ -469,5 +473,202 @@ describe('最終決裁会議のシナリオデータ整合 (case01)', () => {
       );
       expect(owner?.id).toBe(q.meeting.blockerStakeholderId);
     }
+  });
+});
+
+describe('候補カードのピックアップと🔒未獲得カード (case01)', () => {
+  const targets = [
+    { kind: 'stakeholder' as const, id: VETERAN },
+    { kind: 'stakeholder' as const, id: IT },
+    { kind: 'stakeholder' as const, id: SALES },
+    { kind: 'executive' as const, id: 'c1_eq1' },
+    { kind: 'executive' as const, id: 'c1_eq2' },
+    { kind: 'executive' as const, id: 'c1_eq3' },
+  ];
+
+  it('全手札ではなく、どの相手でも3〜4枚に絞られ、全員が決定論的に同じ並びになる', () => {
+    const state = allyEveryone(createInitialNemawashiState(scenario, panelStates()));
+    expect(listMeetingCardIds(state, scenario).length).toBeGreaterThan(MAX_MEETING_CANDIDATES);
+    for (const target of targets) {
+      const picked = getRecommendedMeetingCards(scenario, state, target);
+      expect(picked.length, target.id).toBeGreaterThanOrEqual(MIN_MEETING_CANDIDATES);
+      expect(picked.length, target.id).toBeLessThanOrEqual(MAX_MEETING_CANDIDATES);
+      expect(new Set(picked.map((c) => c.cardId)).size).toBe(picked.length);
+      expect(getRecommendedMeetingCards(scenario, state, target)).toEqual(picked);
+    }
+  });
+
+  it('各反論語句に刺さる手持ちカードが最低1枚は含まれ、ダミーも混ざる（詰まらない）', () => {
+    const state = allyEveryone(createInitialNemawashiState(scenario, panelStates()));
+    for (const s of scenario.nemawashi!.stakeholders) {
+      const ids = getRecommendedMeetingCards(scenario, state, { kind: 'stakeholder', id: s.id }).map(
+        (c) => c.cardId
+      );
+      for (const hook of s.meeting.hooks) {
+        expect(hook.fitCardIds.some((id) => ids.includes(id)), hook.id).toBe(true);
+      }
+      const relevant = new Set(s.meeting.hooks.flatMap((h) => h.fitCardIds));
+      expect(ids.some((id) => !relevant.has(id)), s.id).toBe(true);
+    }
+  });
+
+  it('正解位置が固定されない: 相手ごとに並び順が変わる', () => {
+    const state = allyEveryone(createInitialNemawashiState(scenario, panelStates()));
+    const orders = new Set(
+      targets.map((t) =>
+        getRecommendedMeetingCards(scenario, state, t)
+          .map((c) => c.cardId)
+          .join(',')
+      )
+    );
+    expect(orders.size).toBeGreaterThan(1);
+  });
+
+  it('前半で未解放の刺さる事実は🔒未獲得カードとして出る。fogTitleを持ち、予備1手で取り戻せる', () => {
+    const state = createInitialNemawashiState(scenario, panelStates(['c1_p_data_mine']));
+    const picked = getRecommendedMeetingCards(scenario, state, { kind: 'stakeholder', id: IT });
+    const locked = picked.filter((c) => c.locked);
+    expect(locked.map((c) => c.cardId)).toEqual(['c1_p_data_mine']);
+    const fog = scenario.panels.find((p) => p.id === 'c1_p_data_mine')!.fogTitle;
+    expect(locked[0]!.fogTitle).toBe(fog);
+    expect(locked[0]!.recoveryStakeholderId).toBeUndefined();
+    expect(picked.length).toBeLessThanOrEqual(MAX_MEETING_CANDIDATES);
+    // 未解放の事実は手札にはなく、ぶつけられない
+    expect(listMeetingCardIds(state, scenario)).not.toContain('c1_p_data_mine');
+    expect(playCardOnStakeholder(state, IT, HOOK.itData, 'c1_p_data_mine', scenario).outcome).toBe(
+      'rejected'
+    );
+  });
+
+  it('🔒カードは、追加確認の担当者がいて予備手が残る時だけ「取りに行ける」。回収後は通常カードに変わる', () => {
+    const state = createInitialNemawashiState(scenario, panelStates(['c1_p_root']));
+    const target = { kind: 'stakeholder' as const, id: VETERAN };
+    const lockedBefore = getRecommendedMeetingCards(scenario, state, target).find((c) => c.locked);
+    expect(lockedBefore?.cardId).toBe('c1_p_root');
+    expect(lockedBefore?.recoveryStakeholderId).toBe(VETERAN);
+
+    const recovered = recoverPanelInNemawashi(state, VETERAN, scenario);
+    const after = getRecommendedMeetingCards(scenario, recovered.state, target);
+    expect(after.some((c) => c.locked)).toBe(false);
+    expect(after.map((c) => c.cardId)).toContain('c1_p_root');
+
+    const noSpare = { ...state, spareActionsLeft: 0 };
+    const lockedNoSpare = getRecommendedMeetingCards(scenario, noSpare, target).find((c) => c.locked);
+    expect(lockedNoSpare?.recoveryStakeholderId).toBeUndefined();
+  });
+});
+
+describe('CASE-01 チュートリアルのコンパクト最終決裁会議 (case00_tutorial)', () => {
+  const sc = CASE_00_SCENARIO;
+  const config = sc.nemawashi!;
+  const IT_ID = 'c0_nm_it';
+  const HR_ID = 'c0_nm_hr';
+  const allUnlocked = (): Record<string, PanelRevealState> =>
+    Object.fromEntries(sc.panels.map((p) => [p.id, 'unlocked' as PanelRevealState]));
+
+  it('高橋（情シス）・中村（人事総務）・青山本部長の構成で、案件の既存パネル5枚と対応している', () => {
+    expect(config.executiveCharacterId).toBe('c0_vp');
+    expect(config.stakeholders.map((s) => s.characterId)).toEqual(['c0_it_lead', 'c0_hr_mgr']);
+    expect(config.executiveQuestions.map((q) => q.theme)).toEqual(['execution', 'governance']);
+    expect(config.executiveQuestions.map((q) => q.meeting.blockerStakeholderId)).toEqual([
+      IT_ID,
+      HR_ID,
+    ]);
+    const panelIds = new Set(sc.panels.map((p) => p.id));
+    const used = new Set<string>();
+    for (const s of config.stakeholders) {
+      for (const h of s.meeting.hooks) for (const id of h.fitCardIds) used.add(id);
+      expect(panelIds.has(s.recovery.panelId)).toBe(true);
+    }
+    for (const q of config.executiveQuestions) {
+      for (const h of q.meeting.hooks) for (const id of h.fitCardIds) used.add(id);
+    }
+    for (const id of panelIds) expect(used.has(id), id).toBe(true);
+    for (const id of [...panelIds, 'c0_en_it', 'c0_en_hr']) {
+      const face = config.cardFaces[id];
+      expect(face, id).toBeDefined();
+      expect(face!.headline.length).toBeLessThanOrEqual(20);
+      for (const text of [face!.headline, face!.pitch]) {
+        expect(text).not.toMatch(/\b[A-Z]{1,2}-\d{2}\b/);
+        expect(text).not.toMatch(/[「」『』]/);
+      }
+    }
+    for (const s of config.stakeholders) {
+      expect(s.meeting.choices.map((c) => c.quality).sort()).toEqual(['bad', 'best', 'ok']);
+      expect(s.meeting.statement).not.toMatch(/[「」『』]/);
+      for (const h of s.meeting.hooks) expect(s.meeting.statement).toContain(h.text);
+    }
+    for (const q of config.executiveQuestions) {
+      expect(q.meeting.statement).not.toMatch(/[「」『』]/);
+      for (const h of q.meeting.hooks) expect(q.meeting.statement).toContain(h.text);
+    }
+  });
+
+  it('通し: 高橋→中村を味方にし、本部長2懸念で合体技が連発して承認＆Sランク', () => {
+    let state = createInitialNemawashiState(sc, allUnlocked());
+
+    for (const [id, hook, card, choice] of [
+      [IT_ID, 'c0_mh_it_load', 'c0_p_root', 'c0_mc_it_best'],
+      [HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mc_hr_best'],
+    ] as const) {
+      const play = playCardOnStakeholder(state, id, hook, card, sc);
+      expect(play.outcome).toBe('hit');
+      const act = resolveStakeholderChoice(play.state, id, choice, sc);
+      expect(act.status).toBe('allied');
+      state = act.state;
+    }
+    expect(listMeetingCardIds(state, sc)).toEqual(
+      expect.arrayContaining(['c0_en_it', 'c0_en_hr'])
+    );
+
+    // [質問, 合体技のお墨付き×語句, 根拠の事実パネル×語句, 方針]
+    for (const [q, combo, fact, policy] of [
+      ['c0_eq1', ['c0_mh_eq1_time', 'c0_en_it'], ['c0_mh_eq1_time', 'c0_p_budget'], 'c0_eq1_best'],
+      ['c0_eq2', ['c0_mh_eq2_owner', 'c0_en_hr'], ['c0_mh_eq2_leak', 'c0_p_data_mine'], 'c0_eq2_best'],
+    ] as const) {
+      const play = playCardOnExecutive(state, q, combo[0], combo[1], sc);
+      expect(play.outcome).toBe('hit');
+      expect(play.interrupted).toBe(false);
+      expect(play.comboTriggered).toBe(true);
+      const withPanel = playCardOnExecutive(play.state, q, fact[0], fact[1], sc);
+      expect(withPanel.outcome).toBe('hit');
+      const out = resolveExecutiveChoice(withPanel.state, q, policy, sc);
+      expect(out.result.grade).toBe('perfect');
+      state = out.state;
+    }
+    expect(previewApprovalPercent(state, sc)).toBe(100);
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
+    expect(summary.decision).toBe('approved');
+    expect(summary.rank).toBe('S');
+    expect(summary.comboCount).toBe(2);
+  });
+
+  it('反対のまま本部長に挑むと、実行は高橋・統制は中村の横槍が入る', () => {
+    const state = createInitialNemawashiState(sc, allUnlocked());
+    const exec = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_effect', 'c0_p_metric', sc);
+    expect(exec.outcome).toBe('hit');
+    expect(exec.interrupted).toBe(true);
+    expect(exec.interjectorId).toBe(IT_ID);
+    const gov = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', sc);
+    expect(gov.interrupted).toBe(true);
+    expect(gov.interjectorId).toBe(HR_ID);
+  });
+
+  it('候補は3〜4枚。前半で金額・工数を掘れていないと🔒が出て、予備1手で回収できる', () => {
+    const states = allUnlocked();
+    states.c0_p_metric = 'hinted';
+    const state = createInitialNemawashiState(sc, states);
+    const picked = getRecommendedMeetingCards(sc, state, { kind: 'stakeholder', id: IT_ID });
+    expect(picked.length).toBeGreaterThanOrEqual(MIN_MEETING_CANDIDATES);
+    expect(picked.length).toBeLessThanOrEqual(MAX_MEETING_CANDIDATES);
+    const locked = picked.find((c) => c.locked);
+    expect(locked?.cardId).toBe('c0_p_metric');
+    expect(locked?.fogTitle).toBe(sc.panels.find((p) => p.id === 'c0_p_metric')!.fogTitle);
+    expect(locked?.recoveryStakeholderId).toBe(IT_ID);
+
+    const recovered = recoverPanelInNemawashi(state, IT_ID, sc);
+    expect(recovered.ok).toBe(true);
+    const after = getRecommendedMeetingCards(sc, recovered.state, { kind: 'stakeholder', id: IT_ID });
+    expect(after.some((c) => c.locked)).toBe(false);
   });
 });

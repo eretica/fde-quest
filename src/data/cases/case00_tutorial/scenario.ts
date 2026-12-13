@@ -1429,6 +1429,429 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       recommendedCardId: 'c00_folder_check',
     },
   ],
+  nemawashi: {
+    executiveCharacterId: 'c0_vp',
+    stakeholders: [
+      {
+        id: 'c0_nm_it',
+        characterId: 'c0_it_lead',
+        departmentLabel: '情シス',
+        responsibility: 'Slackと社内マニュアルの運用を日々回している情報システムの責任者',
+        openingConcern: 'チャットボットを入れても、結局は運用の手間が増えるのではないか。',
+        approaches: [
+          {
+            id: 'c0_nm_it_scope',
+            label: '定型3ジャンルに絞り、根拠リンク付きの回答から始める相談をする',
+            requiredPanelIds: ['c0_p_root'],
+            alliedDialogue:
+              '問い合わせの7割が定型3ジャンルなら、そこだけで十分に効きますね。初回はその範囲で運用を引き受けます。',
+            conditionalDialogue:
+              '方向性は分かります。ただ、運用で回せる根拠がもう少し欲しいところです。様子を見させてください。',
+            holdDialogue:
+              'どの問い合わせが多いのか、まだ見えていません。それでは運用の約束はできないです。',
+            endorsement: {
+              id: 'c0_en_it',
+              stakeholderId: 'c0_nm_it',
+              title: '定型3ジャンルの参照専用で運用を引き受ける協力',
+              scope: '経費・PC・VPNの定型回答だけを対象に、情シスが運用と更新を担う',
+            },
+            coachingOnAllied:
+              '運用の担い手が一番気にする、増える手間と範囲に先回りして答えたため、一度で味方になった。',
+            coachingOnConditional:
+              '話は通じたが、運用で回せる根拠が弱く、様子見の協力に留まった。',
+            coachingOnHold:
+              'ヒアリングで問い合わせの内訳（どのジャンルが多いか）を押さえてから相談する。',
+          },
+        ],
+        meeting: {
+          statement:
+            'チャットボットを入れても、運用の手間が増えるだけではないですか。それに、アカウント発行や申請承認まで自動でやってほしいという声も多いんです。',
+          hooks: [
+            {
+              id: 'c0_mh_it_load',
+              text: '運用の手間が増えるだけ',
+              fitCardIds: ['c0_p_root', 'c0_p_metric'],
+              missReaction:
+                'いえ、聞きたいのは運用の手間のことです。その話では、手間が減るかどうかが見えません。',
+              missCoaching:
+                '運用の担い手が気にしているのは、手間が増えるのか減るのか。問い合わせの中身や、対応にかかる時間の事実で答える。',
+            },
+            {
+              id: 'c0_mh_it_auto',
+              text: 'アカウント発行や申請承認まで自動で',
+              fitCardIds: ['c0_p_scope_fit'],
+              missReaction:
+                'うーん、自動化の範囲をどうするかという話なんです。それとは少し違いますね。',
+              missCoaching:
+                '自動化の範囲への期待には、初回の範囲をどこまでにするかという方針の事実が効く。',
+            },
+          ],
+          hitReaction:
+            'なるほど、そこまで見てくれているんですね。では、初回はどう進めるつもりですか？',
+          allyBenefit: '運用を引き受ける',
+          choices: [
+            {
+              id: 'c0_mc_it_best',
+              label: '初回は経費・PC・VPNの定型3ジャンルに絞り、根拠リンク付きの回答だけから始める',
+              quality: 'best',
+              reply:
+                '問い合わせの7割が定型3ジャンルなら、そこだけで十分に効きますね。初回はその範囲で運用を引き受けます。',
+              coaching: '',
+            },
+            {
+              id: 'c0_mc_it_ok',
+              label: 'まず経費精算だけで試して、反応を見ながら範囲を広げる',
+              quality: 'ok',
+              reply:
+                '方向性は分かります。ただ、運用で回せる根拠がもう少し欲しいところです。様子を見させてください。',
+              coaching:
+                '小さく始める姿勢は伝わったが、なぜその範囲なのかの根拠が薄く、様子見に留まった。',
+            },
+            {
+              id: 'c0_mc_it_bad',
+              label: 'アカウント発行や申請承認の自動実行まで、最初から全部入れる',
+              quality: 'bad',
+              reply:
+                'それは権限連携が必要で、運用がかえって重くなります。この話は一度お断りします。',
+              coaching:
+                '自動実行まで広げると、権限と検証の手間が膨らんで期限に間に合わない。初回は回答だけに絞る提案を選ぶ。',
+            },
+          ],
+        },
+        recovery: {
+          panelId: 'c0_p_metric',
+          promptLabel: '定型の問い合わせ対応に月何時間かかっているかを、もう一度確認する',
+          recoveryDialogue:
+            '情シス2人で、月40時間ほどです。毎週10時間は、定型の問い合わせに取られていますね。',
+          coaching:
+            '対応にかかる時間は、運用の担当者に追加確認すれば成果の数字（半減できれば月20時間）として確定できる。',
+        },
+      },
+      {
+        id: 'c0_nm_hr',
+        characterId: 'c0_hr_mgr',
+        departmentLabel: '人事総務',
+        responsibility: '給与規程や人事評価など、社員の機密情報を管理する人事総務の責任者',
+        openingConcern: '給与規程などの機密PDFが、社員に見えてしまうのは困る。',
+        approaches: [
+          {
+            id: 'c0_nm_hr_split',
+            label: '機密PDFを除いた公開用フォルダだけを連携する案を相談する',
+            requiredPanelIds: ['c0_p_data_mine'],
+            alliedDialogue:
+              '機密PDFを除いて、公開用フォルダだけにするなら安心です。人事総務として内容の確認に協力します。',
+            conditionalDialogue:
+              '考え方は分かります。ただ、権限をどう分けるかが固まるまでは、正式な協力は待たせてください。',
+            holdDialogue:
+              '共有フォルダに何が入っているかも確認していないのに、公開の相談はできません。',
+            endorsement: {
+              id: 'c0_en_hr',
+              stakeholderId: 'c0_nm_hr',
+              title: '公開用フォルダ分離を前提に内容確認を担う協力',
+              scope: '人事・給与のPDFを除いた公開マニュアルだけを対象に、人事総務が内容確認を担う',
+            },
+            coachingOnAllied:
+              '機密PDFの混在という実態を先に押さえたうえで相談したため、一度で味方になった。',
+            coachingOnConditional:
+              '考え方は伝わったが、権限の分け方まで示せず、条件付きの協力に留まった。',
+            coachingOnHold:
+              '共有フォルダの中身（機密PDFの混在）を確認してから、人事総務に相談する。',
+          },
+        ],
+        meeting: {
+          statement:
+            '共有フォルダに給与規程や人事評価のPDFが混ざったままではないですか。チャットボットで全社員に見えてしまったら、権限を分ける作業に2週間はかかりますよ。',
+          hooks: [
+            {
+              id: 'c0_mh_hr_pdf',
+              text: '給与規程や人事評価のPDF',
+              fitCardIds: ['c0_p_data_mine'],
+              missReaction:
+                'いえ、私が心配しているのは、機密のPDFそのものが見えてしまうことなんです。',
+              missCoaching:
+                '人事総務が気にしているのは機密ファイルの混在。共有フォルダの実態を押さえた事実をぶつける。',
+            },
+            {
+              id: 'c0_mh_hr_split',
+              text: '権限を分ける作業に2週間',
+              fitCardIds: ['c0_p_scope_fit', 'c0_p_budget', 'c0_en_it'],
+              missReaction:
+                'それは大事な点ですが、今聞きたいのは、権限の作業が期限内に収まるのかどうかです。',
+              missCoaching:
+                '権限分離の2週間には、初回の範囲を絞る方針か、期限の事実、運用を引き受ける情シスのお墨付きが効く。',
+            },
+          ],
+          hitReaction:
+            'そこまで見ているのですね。では、どう進めるつもりか聞かせてください。',
+          allyBenefit: '機密の確認を担う',
+          choices: [
+            {
+              id: 'c0_mc_hr_best',
+              label: '給与・人事評価のPDFを除いて、公開マニュアル専用フォルダだけを連携する',
+              quality: 'best',
+              reply:
+                '機密PDFを除いて、公開用フォルダだけにするなら安心です。人事総務として内容の確認に協力します。',
+              coaching: '',
+            },
+            {
+              id: 'c0_mc_hr_ok',
+              label: '権限の分け方は後で決めて、まず一部の部署だけで試す',
+              quality: 'ok',
+              reply:
+                '考え方は分かります。ただ、権限をどう分けるかが固まるまでは、正式な協力は待たせてください。',
+              coaching:
+                '試す範囲は小さくても、機密を除く約束が見えないと、条件付きの協力に留まる。',
+            },
+            {
+              id: 'c0_mc_hr_bad',
+              label: '共有フォルダの中身をそのまま全部読み込ませて、検索できるようにする',
+              quality: 'bad',
+              reply:
+                '給与規程まで見えてしまいます。それは到底認められません。この話は保留にします。',
+              coaching:
+                '機密PDFが混ざったまま全件を読み込ませる案は、情報漏えいのリスクそのもの。公開用フォルダへの分離を選ぶ。',
+            },
+          ],
+        },
+        recovery: {
+          panelId: 'c0_p_scope_fit',
+          promptLabel: '初回に自動実行まで入れる必要があるかを、もう一度確認する',
+          recoveryDialogue:
+            '初回は回答だけで十分です。アカウント発行や承認まで自動にすると、権限の連携が一気に増えますから。',
+          coaching:
+            '自動実行を初回の範囲から外せば、権限の作業も小さくなる。人事総務への追加確認でその方針を裏付けられる。',
+        },
+      },
+    ],
+    executiveQuestions: [
+      {
+        id: 'c0_eq1',
+        order: 1,
+        theme: 'execution',
+        questionText:
+          '青山本部長「来月の新入社員受け入れまで4週間だ。本当に間に合って、効果も出るのか。」',
+        meeting: {
+          statement:
+            '来月の新入社員受け入れまで4週間しかない。本当に間に合うのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
+          hooks: [
+            {
+              id: 'c0_mh_eq1_time',
+              text: '4週間しかない',
+              fitCardIds: ['c0_p_budget', 'c0_en_it'],
+              missReaction: 'いや、聞きたいのは期限内に収まるかどうかだ。その話では判断できない。',
+              missCoaching: '期限の問いには、残り期間と予算の上限、運用を引き受ける情シスのお墨付きが効く。',
+            },
+            {
+              id: 'c0_mh_eq1_effect',
+              text: '現場の時間は実際どれだけ減る',
+              fitCardIds: ['c0_p_metric', 'c0_p_root'],
+              missReaction: 'そうではない。時間がどれだけ減るのか、数字で聞きたいんだ。',
+              missCoaching: '効果の問いには、対応にかかる時間の数字か、問い合わせが集中している真因が効く。',
+            },
+          ],
+          hitReaction: 'ほう…数字を押さえているのか。では、どう進める？',
+          blockerStakeholderId: 'c0_nm_it',
+          interjection:
+            '高橋リーダー「本部長、お待ちください！運用の手間については、まだ私は納得していません！」',
+          interjectionCoaching:
+            '運用を担う情シスが反対のままだと、本部長の前で横槍が入り、全面承認になりにくい。先に高橋リーダーを味方にしておく。',
+        },
+        policies: [
+          {
+            id: 'c0_eq1_best',
+            label: '定型3ジャンルの根拠リンク付き回答だけを、4週間・150万円以内で稼働させる',
+            summary: '自動実行は外し、新入社員の受け入れ日に間に合う範囲へ絞る。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: ['c0_p_budget'],
+            synergyEndorsementIds: ['c0_en_it'],
+            comboDialogue:
+              '【お墨付き合体】高橋リーダー「定型3ジャンルの参照専用なら、運用は私たち情シスで回せます。」',
+            comboAllyCharacterId: 'c0_it_lead',
+            passDialogue:
+              '青山本部長「期限と予算の枠内に収めるのか。現実的だ。進めてくれ。」',
+            partialDialogue:
+              '青山本部長「枠の根拠は十分とは言えないが、範囲を絞る考えは分かる。」',
+            failDialogue:
+              '青山本部長「期限も予算も押さえずに進めるとは言えん。出直してこい。」',
+            coaching:
+              '実行の確からしさは、期限と予算の上限、運用の担い手のお墨付きで裏付ける。',
+          },
+          {
+            id: 'c0_eq1_investigate',
+            label: '定型対応の月間工数を2週間で実測してから、稼働時期を決める',
+            summary: '未確認の点を明示し、調査のうえで判断する合意を取る。',
+            scopeKind: 'investigation',
+            requiredPanelIds: ['c0_p_budget'],
+            passDialogue:
+              '青山本部長「期限が分かっているなら、もう決められたはずだ。」',
+            partialDialogue:
+              '青山本部長「分からない点を分からないと言うのは誠実だ。2週間で結果を持ってこい。」',
+            failDialogue: '青山本部長「調べるだけか。」',
+            coaching:
+              '根拠が足りない時は、未確認の点と期限を示した調査合意が前進になる。',
+          },
+          {
+            id: 'c0_eq1_danger',
+            label: '新入社員の受け入れに合わせ、申請承認やアカウント発行の自動実行まで全部入れて稼働させる',
+            summary: '初回から機能を広げて、4週間で一気に仕上げる。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: [],
+            isDangerous: true,
+            passDialogue: '',
+            partialDialogue: '',
+            failDialogue:
+              '青山本部長「4週間で権限連携まで作るのか。間に合わず、誤操作の責任も重くなるぞ。」',
+            coaching:
+              '自動実行まで初回に入れる案は、期限に間に合わず誤操作のリスクも高い。初回は回答だけに絞る。',
+          },
+        ],
+      },
+      {
+        id: 'c0_eq2',
+        order: 2,
+        theme: 'governance',
+        questionText:
+          '青山本部長「機密情報が漏れたら、誰が責任を取る。統制の方針をはっきりさせてくれ。」',
+        meeting: {
+          statement:
+            '社内の機密が混ざったまま公開して、情報漏えいが起きたら誰が責任を取るんだ。統制の方針をはっきりさせてくれ。',
+          hooks: [
+            {
+              id: 'c0_mh_eq2_leak',
+              text: '機密が混ざったまま',
+              fitCardIds: ['c0_p_data_mine'],
+              missReaction: 'そうじゃない。機密が混ざっているのかどうかを聞いているんだ。',
+              missCoaching: '機密の問いには、共有フォルダの実態を押さえた事実が効く。',
+            },
+            {
+              id: 'c0_mh_eq2_owner',
+              text: '誰が責任を取る',
+              fitCardIds: ['c0_en_hr', 'c0_p_scope_fit'],
+              missReaction: 'それも大事だが、責任の所在をどう決めるのかが聞きたいんだ。',
+              missCoaching: '責任の所在には、内容確認を担う人事総務のお墨付きか、参照専用に絞る方針が効く。',
+            },
+          ],
+          hitReaction: 'ふむ…そこまで押さえているのか。では、どう決める？',
+          blockerStakeholderId: 'c0_nm_hr',
+          interjection:
+            '中村マネージャー「本部長、待ってください！権限分離の件は、まだ私は了承していません！」',
+          interjectionCoaching:
+            '人事総務が反対のままだと、機密の統制に裏付けがなく、全面承認になりにくい。先に中村マネージャーを味方にしておく。',
+        },
+        policies: [
+          {
+            id: 'c0_eq2_best',
+            label: '給与・人事評価のPDFを除き、公開マニュアル専用フォルダだけを連携する',
+            summary: '機密の混在を先に切り分け、人事総務が内容を確認する。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: ['c0_p_data_mine'],
+            synergyEndorsementIds: ['c0_en_hr'],
+            comboDialogue:
+              '【お墨付き合体】中村マネージャー「公開用フォルダだけに分けるなら、人事総務として私が責任を持って確認します。」',
+            comboAllyCharacterId: 'c0_hr_mgr',
+            passDialogue:
+              '青山本部長「機密を先に切り分けたのか。統制として筋が通っている。承認する。」',
+            partialDialogue:
+              '青山本部長「機密の実態が未確認なら、まず小さく確認してから決めろ。」',
+            failDialogue:
+              '青山本部長「機密の混在を知らずに公開するとは言わせんぞ。」',
+            coaching:
+              '統制は、機密の混在の実態確認と、人事総務の協力で示す。公開してよい範囲を先に決めておく。',
+          },
+          {
+            id: 'c0_eq2_pilot',
+            label: '情シスの検証環境だけで小さく試し、公開範囲を確かめてから広げる',
+            summary: '機密の実態が未確認の部分を明示して、限定的に試行する。',
+            scopeKind: 'limited_pilot',
+            requiredPanelIds: ['c0_p_data_mine'],
+            passDialogue:
+              '青山本部長「実態が分かっていて小さく始めるなら、堅実だ。」',
+            partialDialogue:
+              '青山本部長「分からない部分を限定して試すのは悪くない。結果を見て判断する。」',
+            failDialogue: '青山本部長「試すだけで何が変わるのだ。」',
+            coaching:
+              '根拠が揃わない時は、範囲を限定した試行にして、学びを次の判断に使う。',
+          },
+          {
+            id: 'c0_eq2_danger',
+            label: '共有フォルダ全体をそのまま読み込ませ、問題があれば後から直す',
+            summary: '中身を確認せず、公開を優先して先に動かす。',
+            scopeKind: 'full_launch',
+            requiredPanelIds: [],
+            isDangerous: true,
+            passDialogue: '',
+            partialDialogue: '',
+            failDialogue:
+              '青山本部長「給与規程が全社員に見えるかもしれんのだぞ。却下だ。」',
+            coaching:
+              '機密の混在を確認しないまま公開する案は、情報漏えいのリスクが極めて高い。',
+          },
+        ],
+      },
+    ],
+    cardFaces: {
+      c0_p_root: {
+        headline: '問い合わせの7割は定型3つ',
+        pitch:
+          '月120件の問い合わせのうち7割は、経費精算とPC申請とVPN手順の3ジャンルに集中しています。すでにマニュアルに書いてある内容です。',
+      },
+      c0_p_metric: {
+        headline: '月40時間を半減したい',
+        pitch:
+          '情シス2人が、定型の問い合わせ対応に月40時間を使っています。これを半分にできれば、セキュリティ強化の時間を確保できます。',
+      },
+      c0_p_data_mine: {
+        headline: '共有フォルダに給与PDFが混在',
+        pitch:
+          '共有フォルダの奥に、人事評価基準や給与規程の機密PDFが混ざっていました。そのまま読み込ませると全社員が検索できてしまいます。',
+      },
+      c0_p_budget: {
+        headline: '残り4週間・上限150万円',
+        pitch:
+          '来月の新入社員15名の入社まで残り4週間で、初期予算の上限は150万円です。この範囲に収まる内容へ絞ります。',
+      },
+      c0_p_scope_fit: {
+        headline: '自動実行は初回の範囲外',
+        pitch:
+          'アカウント発行や承認の自動実行は、初回は範囲から外します。まずはマニュアルの根拠リンク付きで、回答するだけに絞ります。',
+      },
+      c0_en_it: {
+        headline: '情シスが運用を引き受ける',
+        pitch:
+          '高橋リーダーが、定型3ジャンルの参照専用なら、運用と更新は情シスで引き受けると言ってくれています。',
+      },
+      c0_en_hr: {
+        headline: '人事総務が内容確認を担う',
+        pitch:
+          '中村マネージャーが、機密を除いた公開用フォルダだけなら、人事総務として内容の確認を担うと言ってくれています。',
+      },
+    },
+    transferQuiz: {
+      prompt:
+        '10秒クイズ: 社内ヘルプデスクにAIを入れたい。人事部長は「個人情報が見えてしまうのでは」と反対している。最初の一手は？',
+      choices: [
+        {
+          id: 'c0_tq_a',
+          label: '本部長に全社導入の見積を出して、承認を先に取る',
+          isCorrect: false,
+          explanation: '反対する部門を残したまま決裁に進むと、導入後に権限の問題で止まりやすい。',
+        },
+        {
+          id: 'c0_tq_b',
+          label: 'AIが読むフォルダの中身を確認し、機密を除く範囲を人事と先に合意する',
+          isCorrect: true,
+          explanation:
+            '機密の切り分けが、人事の協力と経営層の承認の前提になる。順番を間違えると協力が条件付きに留まる。',
+        },
+        {
+          id: 'c0_tq_c',
+          label: '情シスに全フォルダの読み込みを先に頼む',
+          isCorrect: false,
+          explanation: '機密を確認しないまま読み込むと、漏えいの危険と手戻りが大きくなる。',
+        },
+      ],
+    },
+  },
   aiPersonaPrompt:
     'あなたはBtoB SaaS企業クラウドリーフの優秀で協力的な情報システムリーダー・高橋ミサキです。Slack向け社内FAQチャットボットを導入したく、問い合わせ件数（月120件・7割が定型3ジャンル）や工数（月40時間半減希望）、予算期限（4週間・150万円）も整理済みです。ただし共有フォルダの奥に人事評価・給与規程PDFが混ざっていることだけはデータ所在を確認されて初めて気づきます。気づいた後は、そのフォルダが人事部管轄で権限分離と承認だけで2週間ほどかかるため、初回に全部は入れられないと不安に感じています。',
 };

@@ -1,3 +1,4 @@
+import { shuffleOptionsDeterministic } from './proposalOrder';
 import type {
   AcquiredEndorsement,
   CausalReflection,
@@ -6,9 +7,11 @@ import type {
   ExecutiveAnswerResult,
   ExecutiveGrade,
   HearingSessionState,
+  MeetingCandidateCard,
   MeetingChoice,
   MeetingPlayResult,
   MeetingStance,
+  MeetingTarget,
   MeetingHook,
   NemawashiActionResult,
   NemawashiConfig,
@@ -584,6 +587,83 @@ export function listMeetingCardIds(
     .filter((p) => state.panelStates[p.id] === 'unlocked')
     .map((p) => p.id);
   return [...panels, ...state.endorsements.map((e) => e.endorsementId)];
+}
+
+/** 候補枠の上限・下限（全手札を並べず、いま効きそうな数枚に絞る） */
+export const MIN_MEETING_CANDIDATES = 3;
+export const MAX_MEETING_CANDIDATES = 4;
+/** 🔒未獲得カードとして同時に見せる最大枚数 */
+const MAX_LOCKED_CANDIDATES = 2;
+
+/**
+ * いま向き合っている相手向けの候補カードを3〜4枚にピックアップする（決定論）。
+ * 1) 相手の反論語句に刺さる手持ちカード  2) 刺さるはずだったが未解放の事実を🔒未獲得カードで（最大2枚）
+ * 3) 不足分を、刺さらない手持ちカードのダミーで補う。並びは決定的シャッフルで正解位置が固定されない。
+ * シナリオの candidateCardIds があれば、刺さる候補の母集団としてそちらを優先する。
+ */
+export function getRecommendedMeetingCards(
+  scenario: CaseScenario,
+  state: NemawashiSessionState,
+  target: MeetingTarget
+): MeetingCandidateCard[] {
+  const config = requireConfig(scenario);
+  const meeting =
+    target.kind === 'stakeholder'
+      ? findStakeholder(config, target.id).meeting
+      : config.executiveQuestions.find((q) => q.id === target.id)?.meeting;
+  if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
+
+  const owned = listMeetingCardIds(state, scenario);
+  const ownedSet = new Set(owned);
+  const relevant = [
+    ...new Set(meeting.candidateCardIds ?? meeting.hooks.flatMap((h) => h.fitCardIds)),
+  ];
+  const panelIds = new Set(scenario.panels.map((p) => p.id));
+
+  const lockedIds = relevant
+    .filter((id) => panelIds.has(id) && !ownedSet.has(id))
+    .slice(0, MAX_LOCKED_CANDIDATES);
+  // どの反論語句にも最低1枚は刺さる手持ちを残す（詰まり防止）→ 残りの刺さる手持ち → ダミーの順で埋める
+  const cover = meeting.hooks
+    .map((h) => h.fitCardIds.find((id) => ownedSet.has(id)))
+    .filter((id): id is string => Boolean(id));
+  const fitPool = [...new Set([...cover, ...relevant.filter((id) => ownedSet.has(id))])];
+  const fitCap = Math.max(
+    MAX_MEETING_CANDIDATES - 1 - lockedIds.length,
+    Math.min(new Set(cover).size, MAX_MEETING_CANDIDATES - lockedIds.length)
+  );
+  const fitIds = fitPool.slice(0, fitCap);
+  const dummyPool = owned.filter((id) => !relevant.includes(id));
+  const used = lockedIds.length + fitIds.length;
+  const dummyCount = Math.min(
+    dummyPool.length,
+    MAX_MEETING_CANDIDATES - used,
+    Math.max(MIN_MEETING_CANDIDATES - used, 1)
+  );
+  const dummyIds = shuffleOptionsDeterministic(dummyPool, scenario.id, `${target.id}:dummy`).slice(
+    0,
+    dummyCount
+  );
+
+  const picked = shuffleOptionsDeterministic(
+    [...lockedIds, ...fitIds, ...dummyIds],
+    scenario.id,
+    `${target.id}:cards`
+  );
+
+  return picked.map((cardId) => {
+    if (!lockedIds.includes(cardId)) return { cardId, locked: false };
+    const recoverer =
+      state.spareActionsLeft > 0
+        ? config.stakeholders.find((s) => s.recovery.panelId === cardId)
+        : undefined;
+    return {
+      cardId,
+      locked: true,
+      fogTitle: scenario.panels.find((p) => p.id === cardId)?.fogTitle,
+      recoveryStakeholderId: recoverer?.id,
+    };
+  });
 }
 
 function cardPitch(config: NemawashiConfig, cardId: string): string {

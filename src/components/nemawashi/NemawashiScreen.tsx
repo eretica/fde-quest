@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Gavel, Search, Sparkles } from 'lucide-react';
+import { Gavel, Lock, Search, Sparkles } from 'lucide-react';
 import { SCENARIOS_BY_ID } from '@/data';
 import {
   getMeetingStance,
+  getRecommendedMeetingCards,
   listMeetingCardIds,
   previewApprovalPercent,
   shuffleOptionsDeterministic,
@@ -17,6 +18,7 @@ import type {
   ExecutiveGrade,
   ExecutiveTheme,
   Expression,
+  MeetingCandidateCard,
   MeetingHook,
   MeetingStance,
   PanelCategory,
@@ -305,7 +307,7 @@ export function NemawashiScreen() {
               kind: 'combo',
               character: ally,
               title: '🔥 合体技 援護カットイン！',
-              text: play.comboLine ?? '社長、私もこの案を支持します！',
+              text: play.comboLine ?? '私もこの案を支持します！',
             });
           }, 350);
         }
@@ -439,10 +441,112 @@ export function NemawashiScreen() {
     return q ? THEME_SHORT[q.theme] : '';
   };
 
+  const candidates = getRecommendedMeetingCards(scenario, nemawashi, {
+    kind: isExecutive ? 'executive' : 'stakeholder',
+    id: targetKey,
+  });
+  const visibleLockedIds = new Set(candidates.filter((c) => c.locked).map((c) => c.cardId));
+  const otherRecoverables = recoverables.filter((s) => !visibleLockedIds.has(s.recovery.panelId));
+  const stepNow: 1 | 2 | 3 = softened ? 3 : hookId ? 2 : 1;
+
+  const renderCandidate = (cand: MeetingCandidateCard) => {
+    const id = cand.cardId;
+    if (cand.locked) {
+      const recoverer = cand.recoveryStakeholderId
+        ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
+        : undefined;
+      return (
+        <motion.div
+          key={id}
+          layout
+          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-3 flex flex-col gap-2 text-slate-600 min-h-[168px]"
+          aria-label="未獲得カード"
+        >
+          <div className="inline-flex items-center gap-1 self-start text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-300 text-slate-800">
+            <Lock className="w-3 h-3" aria-hidden /> 🔒 未獲得
+          </div>
+          <div className="text-sm font-black leading-snug text-slate-700 blur-[0.4px]">
+            {cand.fogTitle ?? '前半で確認できなかった事実'}に関する裏付け
+          </div>
+          <div className="text-[11px] font-bold leading-snug">
+            前半で深掘りできなかった事実です。ここに刺さる証拠だったかもしれません。
+          </div>
+          {recoverer ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleRecover(recoverer.id)}
+              className="btn-pop mt-auto px-2.5 py-1.5 rounded-lg bg-white text-ink text-xs font-black inline-flex items-center justify-center gap-1.5"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden />
+              🔍 予備1手で今すぐ取りに行く（残り{nemawashi.spareActionsLeft}回）
+            </button>
+          ) : (
+            <div className="mt-auto text-[11px] font-black text-slate-500">
+              予備の1手がないため、今回は取り戻せません
+            </div>
+          )}
+        </motion.div>
+      );
+    }
+    const face = faceOf(id);
+    if (!face) return null;
+    const panel = scenario.panels.find((p) => p.id === id);
+    const info = panel ? null : endorsementInfo(id);
+    const on = cardId === id;
+    const used = playedIds.includes(id);
+    const fresh = freshCardIds.includes(id);
+    const base = panel
+      ? ROLE_BADGE[panel.category].cls
+      : 'bg-gradient-to-br from-amber-200 via-yellow-100 to-amber-300 border-amber-600 text-amber-950';
+    const roleLabel = panel
+      ? ROLE_BADGE[panel.category].label
+      : `🤝 ${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`;
+    return (
+      <motion.button
+        key={id}
+        type="button"
+        layout
+        initial={fresh ? { y: -120, scale: 1.4, opacity: 0 } : false}
+        animate={{ y: on ? -8 : 0, scale: on ? 1.03 : 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+        disabled={used || busy || stageClosed || softened}
+        aria-pressed={on}
+        onClick={() => {
+          sfx.playClick();
+          setCardId((cur) => (cur === id ? null : id));
+        }}
+        className={`relative text-left rounded-2xl border-[3px] p-3 min-h-[168px] flex flex-col gap-2 ${base} ${
+          on
+            ? 'ring-4 ring-ink shadow-[6px_8px_0_#1F2430]'
+            : 'shadow-[4px_4px_0_#1F2430] hover:-translate-y-1 hover:shadow-[5px_6px_0_#1F2430]'
+        } ${used ? 'opacity-50' : ''} ${fresh ? 'ring-4 ring-amber-400' : ''} disabled:cursor-not-allowed`}
+      >
+        {!panel && <Sparkles className="absolute top-2 right-2 w-5 h-5 text-amber-600" aria-hidden />}
+        <div className="text-[11px] font-black leading-tight pr-6">{roleLabel}</div>
+        <div className="text-base font-black leading-snug break-words">{face.headline}</div>
+        <div className="mt-auto text-[11px] font-bold leading-snug opacity-80 line-clamp-2">
+          {panel?.summary ?? `${info?.owner.meeting.allyBenefit ?? ''}と言ってくれたお墨付き`}
+        </div>
+        {on && <div className="text-xs font-black">✔ このカードで切り返す</div>}
+        {used && <div className="text-xs font-black">✔ ぶつけ済み</div>}
+      </motion.button>
+    );
+  };
+
+  const STEPS: Array<{ n: 1 | 2 | 3; title: string; body: string }> = [
+    { n: 1, title: 'STEP 1', body: '相手の光る反論語句をタップ' },
+    { n: 2, title: 'STEP 2', body: '刺さる証拠カードをぶつける' },
+    { n: 3, title: 'STEP 3', body: '勝負どころの3択で決める' },
+  ];
+
   return (
-    <div className="relative p-3 sm:p-4 flex flex-col gap-3 lg:h-full lg:overflow-y-auto">
-      {/* ===== 会議テーブル ===== */}
-      <section aria-label="会議テーブル" className="grid gap-2 grid-cols-2 lg:grid-cols-4 shrink-0">
+    <div className="relative mx-auto w-full max-w-[1400px] p-3 sm:p-5 flex flex-col gap-4 lg:h-full lg:overflow-y-auto">
+      {/* ===== 会議メンバーバー ===== */}
+      <section
+        aria-label="会議テーブル"
+        className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.35fr] shrink-0"
+      >
         {config.stakeholders.map((s) => {
           const ch = characterOf(s.characterId);
           if (!ch) return null;
@@ -450,33 +554,36 @@ export function NemawashiScreen() {
           const badge = STANCE_BADGE[stance];
           const on = !isExecutive && activeId === s.id;
           const theme = benefitFor(s.id);
-          const expression = exprOverride[s.id] ?? STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited'];
+          const expression =
+            exprOverride[s.id] ?? STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited'];
           return (
             <button
               key={s.id}
               type="button"
               onClick={() => selectTarget(s.id)}
-              className={`text-left rounded-xl border-2 border-ink p-2 flex flex-col gap-1.5 transition-transform ${
-                on ? 'bg-sticky-yellow ring-2 ring-ink -translate-y-0.5' : 'bg-white hover:bg-board-subtle'
+              className={`text-left rounded-2xl border-[3px] border-ink p-3 flex flex-col gap-2 transition-all ${
+                on
+                  ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-1 shadow-[5px_6px_0_#1F2430]'
+                  : 'bg-white hover:bg-board-subtle shadow-[3px_3px_0_#1F2430]'
               }`}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <CharacterAvatar character={ch} expression={expression} size="sm" speaking={on} />
                 <div className="min-w-0">
-                  <div className="text-sm font-black truncate">{ch.name}</div>
-                  <div className="text-[11px] font-bold text-ink/70 truncate">{ch.title}</div>
+                  <div className="text-base font-black truncate">{ch.name}</div>
+                  <div className="text-xs font-bold text-ink/70 truncate">{ch.title}</div>
                 </div>
               </div>
-              <span className={`self-start text-[11px] font-black px-1.5 py-0.5 rounded-full border-2 ${badge.cls}`}>
+              <span className={`self-start text-xs font-black px-2 py-0.5 rounded-full border-2 ${badge.cls}`}>
                 {badge.label}
               </span>
               {stance !== 'ally' ? (
-                <span className="text-[10px] font-bold leading-snug rounded-md bg-amber-50 border border-amber-400 px-1.5 py-1">
-                  味方にすると：🤝 お墨付き獲得（{s.meeting.allyBenefit}）＆社長の『{theme}』追及で援護！
+                <span className="text-[11px] font-bold leading-snug rounded-lg bg-amber-50 border border-amber-400 px-2 py-1.5">
+                  味方にすると：🤝 お墨付き獲得（{s.meeting.allyBenefit}）＆本人の『{theme}』追及で援護！
                 </span>
               ) : (
-                <span className="text-[10px] font-bold leading-snug rounded-md bg-emerald-50 border border-emerald-500 px-1.5 py-1">
-                  社長の『{theme}』追及でお墨付きカードを切ろう
+                <span className="text-[11px] font-bold leading-snug rounded-lg bg-emerald-50 border border-emerald-500 px-2 py-1.5">
+                  『{theme}』の追及でお墨付きカードを切ろう
                 </span>
               )}
             </button>
@@ -485,14 +592,16 @@ export function NemawashiScreen() {
 
         {executive && (
           <div
-            className={`rounded-xl border-2 border-ink p-2 flex flex-col gap-1.5 ${
-              isExecutive ? 'bg-sticky-yellow ring-2 ring-ink -translate-y-0.5' : 'bg-white'
+            className={`rounded-2xl border-[3px] border-ink p-3 flex flex-col gap-2 sm:col-span-2 lg:col-span-1 ${
+              isExecutive
+                ? 'bg-sticky-yellow ring-4 ring-ink/80 -translate-y-1 shadow-[5px_6px_0_#1F2430]'
+                : 'bg-white shadow-[3px_3px_0_#1F2430]'
             }`}
           >
             <button
               type="button"
               onClick={() => selectTarget(EXECUTIVE_KEY)}
-              className="flex items-center gap-2 text-left"
+              className="flex items-center gap-3 text-left"
             >
               <CharacterAvatar
                 character={executive}
@@ -501,18 +610,16 @@ export function NemawashiScreen() {
                 speaking={isExecutive}
               />
               <div className="min-w-0">
-                <div className="text-sm font-black truncate">{executive.name}</div>
-                <div className="text-[11px] font-bold text-ink/70 truncate">
-                  {executive.title}（決裁者）
-                </div>
+                <div className="text-base font-black truncate">{executive.name}</div>
+                <div className="text-xs font-bold text-ink/70 truncate">{executive.title}（決裁者）</div>
               </div>
             </button>
             <div>
-              <div className="flex justify-between text-[10px] font-black">
-                <span>決裁承認メーター</span>
+              <div className="flex justify-between text-xs font-black">
+                <span>🏛️ 決裁承認メーター</span>
                 <span>{approval}%</span>
               </div>
-              <div className="h-2.5 rounded-full border-2 border-ink bg-white overflow-hidden">
+              <div className="h-3.5 rounded-full border-2 border-ink bg-white overflow-hidden">
                 <motion.div
                   className="h-full bg-accent-success"
                   initial={false}
@@ -521,7 +628,7 @@ export function NemawashiScreen() {
                 />
               </div>
             </div>
-            <div className="flex gap-1">
+            <div className="flex gap-1.5">
               {config.executiveQuestions.map((q) => {
                 const r = results.find((x) => x.questionId === q.id);
                 const open = nemawashi.softenedIds.includes(q.id);
@@ -538,7 +645,7 @@ export function NemawashiScreen() {
                       setHookId(null);
                       setCardId(null);
                     }}
-                    className={`flex-1 text-[10px] font-black rounded-md border-2 px-1 py-0.5 ${
+                    className={`flex-1 text-xs font-black rounded-lg border-2 px-1.5 py-1 ${
                       chosen ? 'border-ink bg-white' : 'border-ink/40 bg-board-subtle'
                     }`}
                     title={`${THEME_LABEL[q.theme]}の懸念`}
@@ -552,17 +659,42 @@ export function NemawashiScreen() {
         )}
       </section>
 
-      {/* ===== 中央ステージ ===== */}
+      {/* ===== STEPガイド ===== */}
+      <section
+        aria-label="遊び方ガイド"
+        className="shrink-0 rounded-2xl border-[3px] border-ink bg-ink text-white px-3 py-2.5 grid gap-2 sm:grid-cols-3"
+      >
+        {STEPS.map((st) => {
+          const now = !stageClosed && stepNow === st.n;
+          return (
+            <div
+              key={st.n}
+              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 border-2 ${
+                now
+                  ? 'bg-sticky-yellow text-ink border-amber-400 shadow-[0_0_0_3px_rgba(251,191,36,0.5)]'
+                  : 'bg-white/10 border-white/20 text-white/80'
+              }`}
+            >
+              <span className={`text-xs font-black px-2 py-0.5 rounded-full ${now ? 'bg-ink text-white' : 'bg-white/20'}`}>
+                {st.title}
+              </span>
+              <span className="text-sm font-black leading-snug">{st.body}</span>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* ===== 対話ステージ ===== */}
       <section
         aria-label="対話ステージ"
-        className="rounded-2xl border-2 border-ink bg-white p-3 flex flex-col gap-3 shrink-0"
+        className="rounded-3xl border-[3px] border-ink bg-white p-4 sm:p-5 grid gap-4 lg:grid-cols-[260px_1fr] shrink-0 shadow-[5px_5px_0_#1F2430]"
       >
-        <div className="flex items-start gap-3">
+        <div className="flex lg:flex-col items-center gap-3 lg:justify-start">
           <motion.div
             key={shakeKey}
             animate={shakeKey > 0 ? { x: [0, -10, 10, -8, 8, -3, 0] } : { x: 0 }}
             transition={{ duration: 0.45 }}
-            className="shrink-0"
+            className="shrink-0 scale-100 lg:scale-125 lg:my-6"
           >
             <CharacterAvatar
               character={activeCharacter}
@@ -571,203 +703,136 @@ export function NemawashiScreen() {
               speaking
             />
           </motion.div>
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-black mb-1">
+          <div className="lg:text-center">
+            <div className="text-lg font-black">{activeCharacter.name}</div>
+            <div className="text-xs font-bold text-ink/70">
               {isExecutive && question
-                ? `🏛️ ${activeCharacter.name}（${THEME_LABEL[question.theme]}の懸念）`
-                : `🗣️ ${activeCharacter.name}（${activeCharacter.title}）`}
+                ? `${activeCharacter.title}（${THEME_LABEL[question.theme]}の懸念）`
+                : activeCharacter.title}
             </div>
-            <div className="rounded-xl border-2 border-ink bg-sticky-yellow/40 px-3 py-2.5 font-bold leading-loose">
-              「
-              {renderStatement(
-                meeting.statement,
-                meeting.hooks,
-                hookId,
-                stageClosed || softened || busy,
-                (id) => {
-                  sfx.playClick();
-                  setHookId((cur) => (cur === id ? null : id));
-                }
-              )}
-              」
-            </div>
-            {!stageClosed && !softened && (
-              <div className="text-[11px] font-bold text-ink/70 mt-1">
-                ① 光っている語句をタップ → ② 手札のカードを選んでぶつけよう
-              </div>
-            )}
           </div>
         </div>
 
-        {log.length > 0 && (
-          <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto pr-1" aria-live="polite">
-            {log.map((e) => (
-              <motion.div
-                key={e.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={
-                  e.tone === 'player'
-                    ? 'self-end max-w-[85%] rounded-xl border-2 border-sky-500 bg-sky-50 px-3 py-1.5 text-sm font-bold whitespace-pre-line'
-                    : e.tone === 'target'
-                      ? 'self-start max-w-[85%] rounded-xl border-2 border-ink bg-white px-3 py-1.5 text-sm font-bold whitespace-pre-line'
-                      : 'text-xs font-bold text-ink/80 bg-board-subtle rounded-lg px-2 py-1 whitespace-pre-line'
-                }
-              >
-                {e.text}
-              </motion.div>
-            ))}
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="relative rounded-2xl border-[3px] border-ink bg-sticky-yellow/40 px-4 py-4 text-lg sm:text-xl font-bold leading-[2.1] shadow-[3px_3px_0_#1F2430]">
+            「
+            {renderStatement(
+              meeting.statement,
+              meeting.hooks,
+              hookId,
+              stageClosed || softened || busy,
+              (id) => {
+                sfx.playClick();
+                setHookId((cur) => (cur === id ? null : id));
+              }
+            )}
+            」
           </div>
-        )}
 
-        {/* 勝負どころ3択 */}
-        {softened && !stageClosed && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="rounded-xl border-[3px] border-rose-500 bg-rose-50 p-2.5"
-          >
-            <div className="text-sm font-black mb-1.5">⚔️ 勝負どころ！どう進める？</div>
-            <div className="grid gap-2 md:grid-cols-3">
-              {choiceList.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
+          {log.length > 0 && (
+            <div className="flex flex-col gap-2 max-h-60 overflow-y-auto pr-1" aria-live="polite">
+              {log.map((e) => (
+                <motion.div
+                  key={e.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={
+                    e.tone === 'player'
+                      ? 'self-end max-w-[88%] rounded-2xl border-2 border-sky-500 bg-sky-50 px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line'
+                      : e.tone === 'target'
+                        ? 'self-start max-w-[88%] rounded-2xl border-2 border-ink bg-white px-3.5 py-2 text-sm sm:text-base font-bold whitespace-pre-line'
+                        : 'text-xs sm:text-sm font-bold text-ink/80 bg-board-subtle rounded-lg px-2.5 py-1.5 whitespace-pre-line'
                   }
-                  className="sticky-note text-left p-2.5 bg-white hover:bg-sticky-yellow disabled:opacity-60"
                 >
-                  <div className="font-black text-sm">{c.label}</div>
-                  {c.summary && <div className="text-xs mt-0.5">{c.summary}</div>}
-                </button>
+                  {e.text}
+                </motion.div>
               ))}
             </div>
-          </motion.div>
-        )}
+          )}
 
-        {isExecutive && !softened && !stageClosed && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              sfx.playClick();
-              openExecutiveFloor(concernId);
-              push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
-            }}
-            className="self-start text-xs font-black underline underline-offset-4 text-ink/70 hover:text-ink"
-          >
-            🙇 刺さるカードがない…未確認を明示して答える
-          </button>
-        )}
-
-        {stageClosed && !isExecutive && stakeholderAllied && (
-          <div className="rounded-lg border-2 border-emerald-600 bg-emerald-50 px-3 py-1.5 text-sm font-black">
-            🤝 {activeCharacter.name}は味方になりました。社長の『{benefitFor(activeId)}』追及でお墨付きカードを切ろう。
-          </div>
-        )}
-        {stageClosed && !isExecutive && !stakeholderAllied && (
-          <div className="rounded-lg border-2 border-ink bg-board-subtle px-3 py-1.5 text-sm font-bold">
-            予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
-          </div>
-        )}
-        {stageClosed && isExecutive && resolvedResult && (
-          <div className="rounded-lg border-2 border-ink bg-board-subtle px-3 py-1.5 text-sm font-black">
-            {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
-          </div>
-        )}
-      </section>
-
-      {/* ===== 使用前プレビュー帯 ===== */}
-      <section
-        aria-label="使用前プレビュー"
-        className="rounded-xl border-2 border-ink bg-sky-50 px-3 py-2 flex flex-wrap items-start gap-3 shrink-0"
-      >
-        <div className="flex-1 min-w-[220px] text-sm font-bold whitespace-normal break-words">
-          {selectedHook && selectedFace ? (
-            <>
-              <div className="text-[11px] font-black text-ink/70">
-                狙う語句：{selectedHook.text}
+          {/* 勝負どころ3択 */}
+          {softened && !stageClosed && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="rounded-2xl border-[3px] border-rose-500 bg-rose-50 p-3"
+            >
+              <div className="text-base font-black mb-2">⚔️ 勝負どころ！どう進める？</div>
+              <div className="grid gap-2.5 md:grid-cols-3">
+                {choiceList.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
+                    }
+                    className="sticky-note text-left p-3 bg-white hover:bg-sticky-yellow disabled:opacity-60"
+                  >
+                    <div className="font-black text-sm sm:text-base">{c.label}</div>
+                    {c.summary && <div className="text-xs mt-1">{c.summary}</div>}
+                  </button>
+                ))}
               </div>
-              💬 このカードで切り返す：『{selectedFace.pitch}』
-            </>
-          ) : (
-            <span className="text-ink/70">
-              {stageClosed || softened
-                ? '勝負どころの3択に集中しよう。'
-                : '語句とカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
-            </span>
+            </motion.div>
+          )}
+
+          {isExecutive && !softened && !stageClosed && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                sfx.playClick();
+                openExecutiveFloor(concernId);
+                push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
+              }}
+              className="self-start text-xs font-black underline underline-offset-4 text-ink/70 hover:text-ink"
+            >
+              🙇 刺さるカードがない…未確認を明示して答える
+            </button>
+          )}
+
+          {stageClosed && !isExecutive && stakeholderAllied && (
+            <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-black">
+              🤝 {activeCharacter.name}は味方になりました。『{benefitFor(activeId)}』の追及でお墨付きカードを切ろう。
+            </div>
+          )}
+          {stageClosed && !isExecutive && !stakeholderAllied && (
+            <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
+              予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
+            </div>
+          )}
+          {stageClosed && isExecutive && resolvedResult && (
+            <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-black">
+              {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
+            </div>
           )}
         </div>
-        <button
-          type="button"
-          disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
-          onClick={handlePlay}
-          className="btn-pop px-4 py-2 rounded-lg bg-sticky-yellow font-black text-sm disabled:opacity-50 inline-flex items-center gap-1.5"
-        >
-          🗣️ ぶつける！
-        </button>
       </section>
 
-      {/* ===== 手札 ===== */}
-      <section aria-label="手札" className="shrink-0">
-        <div className="flex items-center justify-between mb-1">
-          <div className="text-xs font-black">
-            🃏 手札（事実カード・お墨付きカード）
-            {isExecutive && ` ／ 根拠は最大2枚（${playedIds.length}/2）`}
+      {/* ===== 証拠カード（厳選） ===== */}
+      <section aria-label="証拠カード" className="shrink-0">
+        <div className="flex flex-wrap items-end justify-between gap-2 mb-2">
+          <div>
+            <div className="text-base font-black">
+              🃏 いまの相手に使えそうな証拠カード（手札{cardIds.length}枚から厳選）
+            </div>
+            <div className="text-xs font-bold text-ink/70">
+              {isExecutive ? `根拠は最大2枚（${playedIds.length}/2）。` : ''}
+              🔒 のカードは、前半で深掘りできなかった事実です。
+            </div>
           </div>
-          <div className="text-[11px] font-bold">予備の1手：残り{nemawashi.spareActionsLeft}回</div>
+          <div className="text-xs font-black rounded-full border-2 border-ink bg-white px-3 py-1">
+            予備の1手：残り{nemawashi.spareActionsLeft}回
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <AnimatePresence>
-            {cardIds.map((id) => {
-              const face = faceOf(id);
-              if (!face) return null;
-              const panel = scenario.panels.find((p) => p.id === id);
-              const info = panel ? null : endorsementInfo(id);
-              const on = cardId === id;
-              const used = playedIds.includes(id);
-              const fresh = freshCardIds.includes(id);
-              const base = panel
-                ? ROLE_BADGE[panel.category].cls
-                : 'bg-gradient-to-br from-amber-200 via-yellow-100 to-amber-300 border-amber-600 text-amber-950';
-              const roleLabel = panel
-                ? ROLE_BADGE[panel.category].label
-                : `🤝 ${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`;
-              return (
-                <motion.button
-                  key={id}
-                  type="button"
-                  layout
-                  initial={fresh ? { y: -120, scale: 1.4, opacity: 0 } : false}
-                  animate={{ y: 0, scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 16 }}
-                  disabled={used || busy}
-                  onClick={() => {
-                    sfx.playClick();
-                    setCardId((cur) => (cur === id ? null : id));
-                  }}
-                  title={panel?.summary ?? info?.owner.meeting.allyBenefit}
-                  className={`relative w-[170px] text-left rounded-xl border-2 p-2 shadow-[3px_3px_0_#1F2430] ${base} ${
-                    on ? 'ring-4 ring-ink -translate-y-1' : 'hover:-translate-y-0.5'
-                  } ${used ? 'opacity-50' : ''} ${fresh ? 'ring-4 ring-amber-400' : ''}`}
-                >
-                  {!panel && (
-                    <Sparkles className="absolute top-1 right-1 w-4 h-4 text-amber-600" aria-hidden />
-                  )}
-                  <div className="text-[10px] font-black leading-tight">{roleLabel}</div>
-                  <div className="text-sm font-black leading-snug mt-1 break-words">{face.headline}</div>
-                  {used && <div className="text-[10px] font-black mt-1">✔ ぶつけ済み</div>}
-                </motion.button>
-              );
-            })}
-          </AnimatePresence>
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+          <AnimatePresence>{candidates.map((cand) => renderCandidate(cand))}</AnimatePresence>
         </div>
 
-        {recoverables.length > 0 && nemawashi.spareActionsLeft > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {recoverables.map((s) => (
+        {otherRecoverables.length > 0 && nemawashi.spareActionsLeft > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {otherRecoverables.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -783,17 +848,46 @@ export function NemawashiScreen() {
         )}
       </section>
 
+      {/* ===== 使用前プレビュー帯 ===== */}
+      <section
+        aria-label="使用前プレビュー"
+        className="rounded-2xl border-[3px] border-ink bg-sky-50 px-4 py-3 flex flex-wrap items-center gap-3 shrink-0 shadow-[3px_3px_0_#1F2430]"
+      >
+        <div className="flex-1 min-w-[240px] text-sm sm:text-base font-bold whitespace-normal break-words">
+          {selectedHook && selectedFace ? (
+            <>
+              <div className="text-xs font-black text-ink/70">狙う語句：{selectedHook.text}</div>
+              💬 このカードで切り返す：『{selectedFace.pitch}』
+            </>
+          ) : (
+            <span className="text-ink/70">
+              {stageClosed || softened
+                ? '勝負どころの3択に集中しよう。'
+                : '語句とカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={!selectedHook || !selectedFace || busy || stageClosed || softened}
+          onClick={handlePlay}
+          className="btn-pop px-6 py-3 rounded-xl bg-sticky-yellow font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
+        >
+          🗣️ ぶつける！
+        </button>
+      </section>
+
       {/* ===== 最終決裁 ===== */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 shrink-0">
-        <div className="text-xs font-bold">
-          社長の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
+        <div className="text-xs sm:text-sm font-bold">
+          決裁者の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
           {!allResolved && '（未決着のまま仰ぐと不利になります）'}
         </div>
         <button
           type="button"
           disabled={busy}
           onClick={handleFinish}
-          className={`btn-pop px-5 py-2 rounded-lg font-black text-sm inline-flex items-center gap-1.5 ${
+          className={`btn-pop px-6 py-2.5 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
             allResolved ? 'bg-accent-success text-white animate-pulse' : 'bg-white'
           }`}
         >

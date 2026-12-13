@@ -174,7 +174,7 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
 
   it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {
     useProgressStore.getState().resetProgress();
-    const id = 'case00_tutorial';
+    const id = 'case02';
     const game = useGameStore.getState();
     game.returnToTitle();
     game.selectScenario(id);
