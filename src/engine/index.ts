@@ -20,6 +20,7 @@ export {
   S_RANK_MIN_SCORE,
   type LevelInfo,
 } from './progression';
+export { buildBalancedDeckFromCards } from './deckBuilder';
 export { shuffleOptionsDeterministic } from './proposalOrder';
 export { normalizeDialogueBody, wrapDialogueQuote } from './dialogueQuote';
 export {

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "PRINT_EVAL_REPORT=1 vitest run src/data/__tests__/eval.test.ts",
+    "playtest": "node scripts/playtest-cli.mjs",
     "verify": "bash scripts/verify-content.sh",
     "audit:claude": "bash scripts/claude-audit.sh",
     "eval:llm": "bash scripts/llm-eval.sh",
