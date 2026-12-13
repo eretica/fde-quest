@@ -19,6 +19,7 @@ import { getScenarioCardsById, SCENARIOS_BY_ID } from '@/data';
 import {
   cardHearingEngine,
   getQuestionChoices,
+  previewHearingQuestion,
   normalizeDialogueBody,
   wrapDialogueQuote,
 } from '@/engine';
@@ -671,6 +672,16 @@ export function HearingScreen() {
   const selectedCard = selectedCardId ? scenarioCardsById[selectedCardId] : undefined;
   const hoveredCard = hoveredCardId ? scenarioCardsById[hoveredCardId] : undefined;
   const previewCard = selectedCard ?? hoveredCard;
+  const questionPreview =
+    previewCard && hearing && (selectedTarget || previewCard.canUseWithoutTarget)
+      ? previewHearingQuestion(
+          hearing,
+          previewCard,
+          scenario,
+          selectedTarget?.statementId,
+          selectedTarget?.targetId
+        )
+      : null;
   const globalCards = deckCards.filter((c) => c.canUseWithoutTarget);
   const isApEmpty = hearing.remainingAp <= 0 && hearing.trust > 0;
   const isTrustZero = hearing.trust <= 0;
@@ -1399,29 +1410,38 @@ export function HearingScreen() {
         className="relative shrink-0 card-pop-sm bg-board-manila px-3 py-2 space-y-1.5"
       >
         <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1.5 min-h-[40px]">
-          <div className="flex items-center gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
+          <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
             {previewCard ? (
               <>
                 <Search className="w-4 h-4 text-accent-primary shrink-0" />
-                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-start gap-x-2 gap-y-1 min-w-0 flex-1">
                   <span className="px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black shrink-0 text-xs">
                     {previewCard.name}
                   </span>
-                  <span
-                    className="font-extrabold text-ink break-words"
-                    title={`確認すること：${previewCard.actionPreview} ／ 言い回し例：${wrapDialogueQuote(previewCard.exampleUtterance)}`}
-                  >
-                    確認すること：{previewCard.actionPreview}
-                  </span>
-                  <span className="hidden 2xl:inline text-xs text-ink-muted truncate font-medium">
-                    （例：{wrapDialogueQuote(previewCard.exampleUtterance)}）
-                  </span>
+                  <div className="min-w-0 flex-1 basis-60 whitespace-normal break-words leading-relaxed">
+                    {questionPreview && questionPreview.kind !== 'generic' ? (
+                      <span className="font-extrabold text-ink">
+                        {questionPreview.kind === 'exact'
+                          ? `💬 この質問を投げかけます：${wrapDialogueQuote(questionPreview.text)}`
+                          : `🎯 ${questionPreview.text}`}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-extrabold text-ink">
+                          確認すること：{previewCard.actionPreview}
+                        </span>
+                        <span className="ml-1 text-xs text-ink-muted font-medium">
+                          （例：{wrapDialogueQuote(previewCard.exampleUtterance)}）
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
               </>
             ) : selectedTarget ? (
               <>
                 <Sparkles className="w-4 h-4 text-accent-primary shrink-0" />
-                <div className="truncate">
+                <div className="whitespace-normal break-words leading-relaxed">
                   曖昧語{' '}
                   <span className="px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black mx-0.5">
                     「{selectedTarget.phrase}」
@@ -1432,7 +1452,7 @@ export function HearingScreen() {
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-accent-primary shrink-0" />
-                <span className="truncate">
+                <span className="whitespace-normal break-words leading-relaxed">
                   <strong>手札 → 曖昧語</strong> でも <strong>曖昧語 → 手札</strong> でも即実行！カードにカーソルを合わせると「何を確認するか」が出ます
                 </span>
               </>

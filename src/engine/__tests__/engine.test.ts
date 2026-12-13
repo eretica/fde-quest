@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
 import { CASE_00_TUTORIAL_SCENARIO } from '@/data/cases/case00_tutorial/scenario';
 import { planInterrupt } from '../cardHearingEngine';
@@ -17,6 +18,7 @@ import {
   isProposalOptionUnlocked,
   normalizeDialogueBody,
   normalizeVoiceUtterance,
+  previewHearingQuestion,
   resolveAiTurnFallback,
   resolveInterruptChoice,
   sanitizeAiTurnResponse,
@@ -2000,5 +2002,56 @@ describe('aiHearingEngine deterministic guards & fallback', () => {
         expect(out.panelUpdates).toHaveLength(0);
       }
     });
+  });
+});
+
+describe('previewHearingQuestion（使用前の実質問プレビュー）', () => {
+  const start = () => createInitialHearingState(MOCK_SCENARIO, ALL_MOCK_IDS);
+  const card = (id: string) => MOCK_COMMON_CARDS.find((c) => c.id === id)!;
+  const withQuestions = (): CaseScenario => {
+    const sc = structuredClone(MOCK_SCENARIO);
+    const t = sc.statements.find((s) => s.id === 'st_1')!.targets.find((x) => x.id === 't_data')!;
+    t.reactions.where_data!.playerQuestion = '「共有フォルダ」には何年分の見積が入っていますか？';
+    t.chainReactions!.data_quality!.playerQuestion = '中身を開いて実物を見せてください。';
+    return sc;
+  };
+
+  it('choice3: 3択がある組み合わせは案内文のみで、聞き方の中身は出さない', () => {
+    const p = previewHearingQuestion(start(), card('probe_detail'), MOCK_SCENARIO, 'st_1', 't_root');
+    expect(p.kind).toBe('choice3');
+    expect(p.text).toContain('3つの具体的な聞き方');
+    expect(p.text).not.toContain('先週1週間');
+  });
+
+  it('exact: playerQuestion を外側カギカッコなしで返し、返答は含めない。hinted ではチェイン反応を優先', () => {
+    const sc = withQuestions();
+    const p = previewHearingQuestion(start(), CARDS_BY_ID['where_data']!, sc, 'st_1', 't_data');
+    expect(p).toEqual({ kind: 'exact', text: '『共有フォルダ』には何年分の見積が入っていますか？' });
+    expect(p.text).not.toContain('どっさり');
+    const hinted = { ...start(), panelStates: { ...start().panelStates, p_data_mine: 'hinted' as const } };
+    const c = previewHearingQuestion(hinted, CARDS_BY_ID['data_quality']!, sc, 'st_1', 't_data');
+    expect(c).toEqual({ kind: 'exact', text: '中身を開いて実物を見せてください。' });
+  });
+
+  it('exact: チュートリアルの card_concrete × 本来の業務 は数字・頻度に噛み合う質問になる', () => {
+    const scenario = CASE_00_TUTORIAL_SCENARIO;
+    const st = scenario.statements.find((s) => s.targets.some((t) => t.id === 'c0_t2'))!;
+    const concrete = COMMON_CARDS_BY_ID['card_concrete']!;
+    const state = createInitialHearingState(scenario, [concrete.id]);
+    const p = previewHearingQuestion(state, concrete, scenario, st.id, 'c0_t2');
+    expect(p.kind).toBe('exact');
+    expect(p.text).toContain('件数・時間');
+    expect(p.text).not.toMatch(/[「『]{2}|[」』]{2}/);
+  });
+
+  it('generic: 専用反応がなければ exampleUtterance、空なら actionPreview', () => {
+    const bare = { ...card('probe_detail'), id: 'no_such_card', exampleUtterance: '  ', actionPreview: '現場の事実を確認する' };
+    expect(previewHearingQuestion(start(), bare, MOCK_SCENARIO, 'st_1', 't_root')).toEqual({
+      kind: 'generic',
+      text: '現場の事実を確認する',
+    });
+    expect(
+      previewHearingQuestion(start(), { ...bare, exampleUtterance: 'ざっくり教えてください' }, MOCK_SCENARIO)
+    ).toEqual({ kind: 'generic', text: 'ざっくり教えてください' });
   });
 });

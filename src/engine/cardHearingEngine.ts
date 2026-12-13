@@ -22,6 +22,7 @@ import type {
 } from '@/types';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import { normalizeDialogueBody } from './dialogueQuote';
 
 const REVEAL_ORDER: Record<PanelRevealState, number> = {
   locked: 0,
@@ -1454,4 +1455,68 @@ export function shuffleQuestionChoicesForDisplay(
   key: string
 ): QuestionChoice[] {
   return seededShuffle(choices, hashString(`qc:${key}`)).items;
+}
+
+export type HearingQuestionPreview =
+  | { kind: 'exact'; text: string }
+  | { kind: 'choice3'; text: string }
+  | { kind: 'generic'; text: string };
+
+const CHOICE3_PREVIEW_TEXT =
+  '実行すると「3つの具体的な聞き方」から選べます（選んだ聞き方で相手の反応が変わります）';
+
+/**
+ * 使用前に「実際に投げる予定の質問」をネタバレなしで返す。
+ * クライアント返答・パネル名・gradeは返さない。
+ */
+export function previewHearingQuestion(
+  state: HearingSessionState,
+  card: SkillCard,
+  scenario: CaseScenario,
+  statementId?: string,
+  targetId?: string
+): HearingQuestionPreview {
+  const generic = (): HearingQuestionPreview => ({
+    kind: 'generic',
+    text: card.exampleUtterance.trim() || card.actionPreview,
+  });
+  const exact = (q?: string): HearingQuestionPreview | null => {
+    const text = q?.trim();
+    return text ? { kind: 'exact', text: normalizeDialogueBody(text) } : null;
+  };
+
+  if (statementId && targetId) {
+    if (getQuestionChoices(scenario, statementId, targetId, card.id)) {
+      return { kind: 'choice3', text: CHOICE3_PREVIEW_TEXT };
+    }
+    const target = scenario.statements
+      .find((s) => s.id === statementId)
+      ?.targets.find((t) => t.id === targetId);
+    if (!target) return generic();
+
+    const panelState = state.panelStates[target.panelId] ?? 'locked';
+    if (isSummarizeCard(card)) {
+      const r =
+        panelState === 'hinted'
+          ? (target.chainReactions?.[card.id] ?? target.reactions[card.id])
+          : panelState === 'locked' && target.effectiveCardIds.includes(card.id)
+            ? target.reactions[card.id]
+            : undefined;
+      return exact(r?.playerQuestion) ?? generic();
+    }
+    const needsEvidence = Boolean(card.condition?.requiresEvidenceForSafeUse);
+    const unsafe =
+      needsEvidence &&
+      !isHighRiskConditionMet(target.highRiskSafeCondition, target.panelId, state);
+    const r = unsafe
+      ? (target.unsafeReactions?.[card.id] ??
+        (target.badCardIds?.includes(card.id) ? target.reactions[card.id] : undefined))
+      : panelState === 'hinted' && target.chainReactions?.[card.id]
+        ? target.chainReactions[card.id]
+        : target.reactions[card.id];
+    return exact(r?.playerQuestion) ?? generic();
+  }
+
+  const action = (scenario.globalCardActions ?? []).find((a) => a.cardId === card.id);
+  return exact(action?.reaction.playerQuestion) ?? generic();
 }

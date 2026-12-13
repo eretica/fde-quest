@@ -6,6 +6,8 @@ export {
   resolveInterruptChoice,
   getInterruptChoicesForDisplay,
   getQuestionChoices,
+  previewHearingQuestion,
+  type HearingQuestionPreview,
   shuffleQuestionChoicesForDisplay,
 } from './cardHearingEngine';
 export {
