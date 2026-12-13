@@ -8,7 +8,6 @@ import {
   MicOff,
   Quote,
   Send,
-  Timer,
   Wifi,
   WifiOff,
   X,
@@ -45,9 +44,6 @@ import type {
   TechLiteracy,
 } from '@/types';
 
-const SILENCE_MS = 9000;
-/** 入力なしで連続して自動発火する沈黙の上限（相手が延々喋り続けないように） */
-const MAX_AUTO_SILENCE_STREAK = 2;
 
 const LITERACY_LABEL: Record<TechLiteracy, string> = {
   low: 'IT用語: かみ砕き推奨',
@@ -349,14 +345,14 @@ function HabitCheck({ playerUtterances }: { playerUtterances: string[] }) {
 
 const HINTS_STORAGE_KEY = 'fde-quest-live-show-hints';
 const TTS_SPEED_STORAGE_KEY = 'fde-quest-live-tts-speed';
-const TTS_SPEEDS = [1, 1.25, 1.5] as const;
+const TTS_SPEEDS = [1, 1.5, 2, 2.5, 3] as const;
 
 function readTtsSpeed(): number {
   try {
     const v = Number(window.localStorage.getItem(TTS_SPEED_STORAGE_KEY));
-    return (TTS_SPEEDS as readonly number[]).includes(v) ? v : 1.25;
+    return (TTS_SPEEDS as readonly number[]).includes(v) ? v : 1.5;
   } catch {
-    return 1.25;
+    return 1.5;
   }
 }
 
@@ -613,9 +609,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [recapObjections, setRecapObjections] = useState<string[]>([]);
   const [stamp, setStamp] = useState(false);
   const [review, setReview] = useState<LiveMeetingReview | null>(null);
-  const [minutesOpen, setMinutesOpen] = useState(false);
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
-  const [timerKey, setTimerKey] = useState(0);
   const [pending, setPending] = useState<{ text: string; cited: string | null; recap: boolean } | null>(null);
   const [connectionMode, setConnectionMode] = useState<AiConnectionMode>('demo');
   const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
@@ -624,12 +618,13 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   });
   const [guideOpen, setGuideOpen] = useState(false);
   const modeChosenRef = useRef(false);
+  const timelineEndRef = useRef<HTMLDivElement>(null);
   const [fellBack, setFellBack] = useState(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(readTtsSpeed);
   const tts = useSpeechSynthesis(ttsSpeed);
   const cycleTtsSpeed = useCallback(() => {
     setTtsSpeed((cur) => {
-      const next = TTS_SPEEDS[(TTS_SPEEDS.indexOf(cur as (typeof TTS_SPEEDS)[number]) + 1) % TTS_SPEEDS.length] ?? 1.25;
+      const next = TTS_SPEEDS[(TTS_SPEEDS.indexOf(cur as (typeof TTS_SPEEDS)[number]) + 1) % TTS_SPEEDS.length] ?? 1.5;
       try {
         window.localStorage.setItem(TTS_SPEED_STORAGE_KEY, String(next));
       } catch {
@@ -652,7 +647,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
   const meetingRef = useRef(meeting);
   meetingRef.current = meeting;
-  const silenceStreakRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const connectionModeRef = useRef(connectionMode);
   connectionModeRef.current = connectionMode;
@@ -718,21 +712,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     if (whisperOpen) setWhisperUnread(false);
   }, [whisperOpen, whisper]);
 
-  // ---- 沈黙タイマー ---------------------------------------------------------
+  // ---- 沈黙（ユーザーが明示的に促したときのみ） ---------------------------------------------------------
   const latest = exchanges[exchanges.length - 1];
   const atTurnLimit = meeting.status === 'ended' || meeting.turn >= scenario.maxTurns;
-  const silenceArmed =
-    mode === 'talk' &&
-    !review &&
-    !stamp &&
-    meeting.status === 'active' &&
-    meeting.turn >= 1 &&
-    !atTurnLimit &&
-    !busy &&
-    !listening &&
-    !draft.trim() &&
-    !interimTranscript &&
-    silenceStreakRef.current < MAX_AUTO_SILENCE_STREAK;
+
+  // 新着時は会話タイムラインの最下部へ自動スクロール
+  useEffect(() => {
+    timelineEndRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
+  }, [exchanges.length, pending, busy]);
 
   // 送信後・応答完了後に入力欄へフォーカスを戻す
   useEffect(() => {
@@ -751,7 +738,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         connectionMode: connectionModeRef.current,
       });
       setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
-      silenceStreakRef.current += 1;
       setPrevTrust(current.trust);
       setMeeting(out.state);
       setExchanges((prev) => [
@@ -770,15 +756,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       speakClient(out.result.text, 'neutral', out.state.trust);
     } finally {
       setBusy(false);
-      setTimerKey((k) => k + 1);
     }
   }, [scenario, speakClient]);
-
-  useEffect(() => {
-    if (!silenceArmed) return;
-    const t = window.setTimeout(() => void fireSilence(), SILENCE_MS);
-    return () => window.clearTimeout(t);
-  }, [silenceArmed, timerKey, meeting.turn, meeting.silenceCount, fireSilence]);
 
   // ---- 通常ターン / リキャップ送信 -------------------------------------------
   const handleSend = useCallback(async () => {
@@ -792,7 +771,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setDraft('');
     setUsedVoice(false);
     setCited(null);
-    silenceStreakRef.current = 0;
     cancelTts();
     setPending({ text, cited: citation?.text ?? null, recap: mode === 'recap' });
     setBusy(true);
@@ -891,7 +869,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     } finally {
       setPending(null);
       setBusy(false);
-      setTimerKey((k) => k + 1);
     }
   }, [
     draft,
@@ -950,8 +927,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setPending(null);
     setFellBack(false);
     cancelTts();
-    silenceStreakRef.current = 0;
-    setTimerKey((k) => k + 1);
   };
 
   const handleToTitle = () => {
@@ -970,7 +945,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
-  const minutesCount = exchanges.filter((e) => e.kind !== 'opening').length;
   const canSend = (draft.trim() || interimTranscript.trim()) && !busy && !(mode === 'talk' && atTurnLimit);
   const trustLow = meeting.trust <= 30;
   const playerUtterances = meeting.events.filter((e) => e.kind === 'turn').map((e) => e.utterance);
@@ -1100,11 +1074,11 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               sfx.playClick();
               cycleTtsSpeed();
             }}
-            title="読み上げ速度（クリックで 1.0x → 1.25x → 1.5x）"
+            title="読み上げ速度（クリックで 1.0x → 1.5x → 2.0x → 2.5x → 3.0x）"
             aria-label={`読み上げ速度 ${ttsSpeed}倍`}
             className="btn-pop px-2.5 py-1 rounded-xl bg-white font-black text-xs text-ink font-mono disabled:opacity-40"
           >
-            {ttsSpeed.toFixed(ttsSpeed === 1.25 ? 2 : 1)}x
+            {ttsSpeed.toFixed(1)}x
           </button>
           {tts.speaking && (
             <button
@@ -1123,16 +1097,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              sfx.playClick();
-              setMinutesOpen((v) => !v);
-            }}
-            className="btn-pop px-2.5 py-1.5 rounded-xl bg-white font-black text-xs text-ink"
-          >
-            📜 議事録 ({minutesCount}往復)
-          </button>
           {!review && mode === 'talk' && (
             <button
               type="button"
@@ -1222,7 +1186,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
           </div>
 
-          {/* 中央ペイン：今の一往復 */}
+          {/* 中央ペイン：会話タイムライン */}
           <div className="lg:col-span-5 flex flex-col lg:min-h-0 gap-2.5">
             {/* クライアントヘッダー */}
             <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card p-3 flex items-center gap-3">
@@ -1255,32 +1219,58 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               </div>
             </div>
 
-            {/* 今の一往復 */}
+            {/* 会話タイムライン（純粋な会話ログ。コーチングは右ペインのメンター囁き） */}
             <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-card">
-              {(pending ?? latest?.playerText) && (
-                <div className="flex justify-end">
-                  <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
-                    <div className="text-[11px] font-black text-ink-muted">
-                      {(pending ? pending.recap : latest?.kind === 'recap') ? 'あなたのまとめ' : 'あなた（FDE）'}
-                    </div>
-                    {(pending ? pending.cited : latest?.cited) && (
-                      <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
-                        <Quote className="w-3 h-3" />
-                        引用: {pending ? pending.cited : latest?.cited}
+              {exchanges.map((e) => (
+                <div key={e.id} className="space-y-3">
+                  {e.playerText && (
+                    <div className="flex justify-end">
+                      <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
+                        <div className="text-[11px] font-black text-ink-muted">
+                          {e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
+                        </div>
+                        {e.cited && (
+                          <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
+                            <Quote className="w-3 h-3" />
+                            引用: {e.cited}
+                          </div>
+                        )}
+                        <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                          {e.playerText}
+                        </p>
                       </div>
-                    )}
-                    <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
-                      {pending ? pending.text : latest?.playerText}
+                    </div>
+                  )}
+                  {e.kind === 'silence' && (
+                    <div className="text-center text-[11px] font-black text-ink-muted">…（続きを促した）…</div>
+                  )}
+                  <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
+                    <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
+                    <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                      「{e.clientText}」
                     </p>
                   </div>
                 </div>
+              ))}
+              {pending && (
+                <div className="flex justify-end">
+                  <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
+                    <div className="text-[11px] font-black text-ink-muted">
+                      {pending.recap ? 'あなたのまとめ' : 'あなた（FDE）'}
+                    </div>
+                    {pending.cited && (
+                      <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
+                        <Quote className="w-3 h-3" />
+                        引用: {pending.cited}
+                      </div>
+                    )}
+                    <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">{pending.text}</p>
+                  </div>
+                </div>
               )}
-              {!pending && latest?.kind === 'silence' && (
-                <div className="text-center text-[11px] font-black text-ink-muted">…（沈黙）…</div>
-              )}
-              <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
-                <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                {busy ? (
+              {busy && (
+                <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
+                  <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
                   <div className="flex items-center gap-2 text-sm font-black text-ink-muted">
                     <span className="inline-flex gap-1">
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
@@ -1289,12 +1279,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                     </span>
                     {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
                   </div>
-                ) : (
-                  <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
-                    「{latest?.clientText}」
-                  </p>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* ポロッと伏線カード */}
               <AnimatePresence>
@@ -1330,6 +1316,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   ))}
               </AnimatePresence>
 
+              <div ref={timelineEndRef} />
+
               {/* 締めモードの観点チップ */}
               {mode === 'recap' && (
                 <div className="rounded-2xl border-2 border-dashed border-ink bg-sticky-yellow/30 p-3 space-y-2">
@@ -1361,35 +1349,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
             {/* 入力ドック */}
             <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-manila p-3 space-y-2 shadow-card">
-              {silenceArmed && (
-                <div className="flex items-center gap-2">
-                  <Timer className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                  <div className="flex-1 h-1 rounded-full bg-ink/10 overflow-hidden">
-                    <motion.div
-                      key={timerKey}
-                      className="h-full bg-ink/40"
-                      initial={{ width: '0%' }}
-                      animate={{ width: '100%' }}
-                      transition={{ duration: SILENCE_MS / 1000, ease: 'linear' }}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleWait}
-                    className="px-2 py-0.5 rounded-full bg-white border border-ink/50 text-[11px] font-extrabold text-ink hover:bg-sticky-yellow"
-                  >
-                    ⏱️ 黙って待つ
-                  </button>
-                </div>
-              )}
-              {mode === 'talk' && !silenceArmed && !busy && meeting.turn >= 1 && !atTurnLimit && (
+              {mode === 'talk' && !busy && meeting.turn >= 1 && !atTurnLimit && (
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={handleWait}
                     className="px-2 py-0.5 rounded-full bg-white border border-ink/50 text-[11px] font-extrabold text-ink hover:bg-sticky-yellow"
                   >
-                    ⏱️ 黙って待つ
+                    💬 続きを促す（相手に話してもらう）
                   </button>
                 </div>
               )}
@@ -1520,55 +1487,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           </div>
         </div>
       )}
-
-      {/* 議事録ドロワー */}
-      <AnimatePresence>
-        {minutesOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-ink/30"
-              onClick={() => setMinutesOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'tween', duration: 0.2 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-full sm:w-[420px] bg-board-surface border-l-2 border-ink shadow-pop flex flex-col"
-            >
-              <div className="shrink-0 px-4 py-3 border-b-2 border-ink bg-board-manila flex items-center justify-between">
-                <span className="font-black text-sm text-ink">📜 議事録（{minutesCount}往復）</span>
-                <button type="button" aria-label="閉じる" onClick={() => setMinutesOpen(false)}>
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
-                {exchanges.map((e) => (
-                  <div key={e.id} className="space-y-1.5">
-                    <div className="text-[10px] font-mono font-black text-ink-muted">
-                      {e.kind === 'opening' ? '冒頭' : `Turn ${e.turn}${e.kind === 'silence' ? '（沈黙）' : e.kind === 'recap' ? '（リキャップ）' : ''}`}
-                    </div>
-                    {e.playerText && (
-                      <div className="rounded-xl border-2 border-ink/30 bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink">
-                        <span className="font-black">あなた: </span>
-                        {e.cited && <span className="text-ink/60">[引用: {e.cited}] </span>}
-                        {e.playerText}
-                      </div>
-                    )}
-                    <div className="rounded-xl border-2 border-ink/30 bg-white px-2.5 py-1.5 text-xs font-bold text-ink whitespace-pre-wrap">
-                      <span className="font-black">{scenario.persona.name}: </span>
-                      {e.clientText}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

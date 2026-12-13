@@ -283,14 +283,14 @@ describe('computeVoiceStyle', () => {
     expect(hi.pitch - mid.pitch).toBeCloseTo(0.05, 2);
   });
 
-  it('speedMultiplier が rate に反映される（デフォルト 1.25）', () => {
+  it('speedMultiplier が rate に反映される（デフォルト 1.5）', () => {
     const x1 = computeVoiceStyle({ ...base, expression: 'neutral', trust: 50 });
     const def = computeVoiceStyle({ avatarSeed: 'seed-a', speechStyle: 'standard', expression: 'neutral', trust: 50 });
-    const x15 = computeVoiceStyle({ ...base, speedMultiplier: 1.5, expression: 'neutral', trust: 50 });
+    const x15 = computeVoiceStyle({ ...base, speedMultiplier: 2, expression: 'neutral', trust: 50 });
     expect(x1.rate).toBeGreaterThanOrEqual(1);
-    expect(def.rate).toBeCloseTo(x1.rate * 1.25, 1);
+    expect(def.rate).toBeCloseTo(x1.rate * 1.5, 1);
     expect(x15.rate).toBeGreaterThan(def.rate);
-    expect(computeVoiceStyle({ ...base, speedMultiplier: 99, trust: 50 }).rate).toBe(1.85);
+    expect(computeVoiceStyle({ ...base, speedMultiplier: 99, trust: 50 }).rate).toBe(3);
     expect(computeVoiceStyle({ ...base, speedMultiplier: 0.1, trust: 50 }).rate).toBe(0.85);
   });
 
@@ -302,7 +302,7 @@ describe('computeVoiceStyle', () => {
           expect(v.pitch).toBeGreaterThanOrEqual(0.5);
           expect(v.pitch).toBeLessThanOrEqual(2);
           expect(v.rate).toBeGreaterThanOrEqual(0.85);
-          expect(v.rate).toBeLessThanOrEqual(1.85);
+          expect(v.rate).toBeLessThanOrEqual(3);
           expect(v.volume).toBeGreaterThanOrEqual(0.6);
           expect(v.volume).toBeLessThanOrEqual(1);
           expect(v.pauseMs).toBeGreaterThanOrEqual(0);

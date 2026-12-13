@@ -12,11 +12,11 @@ export interface VoiceStyleInput {
   /** 0〜100 */
   trust: number;
   speechStyle?: SpeechStylePreset;
-  /** 読み上げ速度の倍率（デフォルト 1.25） */
+  /** 読み上げ速度の倍率（デフォルト 1.5） */
   speedMultiplier?: number;
 }
 
-export const DEFAULT_SPEED_MULTIPLIER = 1.25;
+export const DEFAULT_SPEED_MULTIPLIER = 1.5;
 
 export interface VoiceStyle {
   pitch: number;
@@ -30,7 +30,7 @@ export interface VoiceStyle {
 /** プロバイダごとの安全範囲（Web Speech API 基準。voicevox は speedScale/pitchScale 相当へ変換して使う） */
 export const VOICE_STYLE_LIMITS = {
   pitch: { min: 0.5, max: 2 },
-  rate: { min: 0.85, max: 1.85 },
+  rate: { min: 0.85, max: 3 },
   volume: { min: 0.6, max: 1 },
   pauseMs: { min: 0, max: 800 },
 } as const;
