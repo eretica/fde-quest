@@ -13,6 +13,7 @@ import {
   evaluateOralRecap,
   handleSilenceTrigger,
 } from '../liveMeetingDirector';
+import { buildHabitRephrases, detectPhraseHabits } from '../phraseHabit';
 
 function say(
   state: LiveMeetingState,
@@ -233,5 +234,27 @@ describe('liveMeeting Director: 早計な約束・口頭リキャップ', () => 
     );
     expect(review.scenes).toHaveLength(3);
     expect(review.rank).toBe('C');
+  });
+});
+
+describe('言い回しクセ検知', () => {
+  it('直近3ターンで同じ口癖が2回以上あれば検知し、3角度の言い換えを返す', () => {
+    const habits = detectPhraseHabits([
+      '古い発言（対象外）具体的に教えてください',
+      '具体的にはどうでしょうか',
+      'もう一度、具体的な件数は？',
+      'なるほど、ありがとうございます',
+    ]);
+    expect(habits[0]).toEqual({ phrase: '具体的', count: 2 });
+    expect(buildHabitRephrases(habits[0]!).map((r) => r.style)).toEqual([
+      'empathy',
+      'structure',
+      'hypothesis',
+    ]);
+  });
+
+  it('ウィンドウ外の重複や1回だけの表現は検知しない', () => {
+    expect(detectPhraseHabits(['具体的に', '具体的に', 'A', 'B', 'C'])).toEqual([]);
+    expect(detectPhraseHabits(['現場の状況は？', 'ご担当は？'])).toEqual([]);
   });
 });

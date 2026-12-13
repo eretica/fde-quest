@@ -52,6 +52,13 @@ export {
   type AdvanceTurnResult,
 } from './liveMeetingDirector';
 export {
+  detectPhraseHabits,
+  buildHabitRephrases,
+  PHRASE_HABIT_PATTERNS,
+  type PhraseHabit,
+  type HabitRephrase,
+} from './phraseHabit';
+export {
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,

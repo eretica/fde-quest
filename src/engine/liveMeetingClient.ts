@@ -196,8 +196,10 @@ export async function runLiveMeetingTurn(params: {
   utterance: string;
   inputMode: 'voice' | 'free_text';
   citedMaterialLine?: CitedMaterialLine | null;
+  /** true ならサーバーを叩かず決定論エンジンのみで応答 */
+  forceOffline?: boolean;
 }): Promise<LiveMeetingTurnOutput> {
-  const { scenario, state, utterance, inputMode, citedMaterialLine } = params;
+  const { scenario, state, utterance, inputMode, citedMaterialLine, forceOffline } = params;
   const offlineClassification = classifyUtteranceOffline(
     utterance,
     state,
@@ -211,13 +213,15 @@ export async function runLiveMeetingTurn(params: {
     whisper?: MentorWhisper;
     __engine?: string;
   }
-  const server = await postJson<ServerTurnResult>('/api/live-meeting/turn', {
-    scenario,
-    state,
-    utterance,
-    inputMode,
-    citedMaterialLine: citedMaterialLine ?? null,
-  });
+  const server = forceOffline
+    ? null
+    : await postJson<ServerTurnResult>('/api/live-meeting/turn', {
+        scenario,
+        state,
+        utterance,
+        inputMode,
+        citedMaterialLine: citedMaterialLine ?? null,
+      });
 
   const serverClassification =
     server?.classification && Array.isArray(server.classification.intents)
@@ -276,12 +280,15 @@ export async function runLiveMeetingTurn(params: {
 export async function runLiveMeetingSilence(params: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
+  forceOffline?: boolean;
 }): Promise<LiveMeetingSilenceOutput> {
-  const { scenario, state } = params;
+  const { scenario, state, forceOffline } = params;
   // 状態遷移は常に決定論 Director が正本。サーバー結果は同一ロジックだが、失敗時も同じ結果になる
   const local = handleSilenceTrigger(state, scenario);
   const { state: nextState, ...result } = local;
-  const server = await postJson<SilenceResult>('/api/live-meeting/silence', { scenario, state });
+  const server = forceOffline
+    ? null
+    : await postJson<SilenceResult>('/api/live-meeting/silence', { scenario, state });
   if (server && typeof server.text === 'string' && server.text.trim()) {
     return {
       state: nextState,
@@ -302,8 +309,9 @@ export async function runLiveMeetingRecap(params: {
   state: LiveMeetingState;
   recapText: string;
   inputMode: 'voice' | 'free_text';
+  forceOffline?: boolean;
 }): Promise<LiveMeetingRecapOutput> {
-  const { scenario, state, recapText, inputMode } = params;
+  const { scenario, state, recapText, inputMode, forceOffline } = params;
 
   interface ServerRecapResult {
     coveredTopicIds?: string[];
@@ -312,12 +320,14 @@ export async function runLiveMeetingRecap(params: {
     mentorComment?: string;
     __engine?: string;
   }
-  const server = await postJson<ServerRecapResult>('/api/live-meeting/recap', {
-    scenario,
-    state,
-    utterance: recapText,
-    inputMode,
-  });
+  const server = forceOffline
+    ? null
+    : await postJson<ServerRecapResult>('/api/live-meeting/recap', {
+        scenario,
+        state,
+        utterance: recapText,
+        inputMode,
+      });
 
   const offlineClassification = classifyRecapOffline(recapText, scenario);
   const classification: RecapClassification =

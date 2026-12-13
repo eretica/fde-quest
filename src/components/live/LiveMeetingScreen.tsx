@@ -17,7 +17,9 @@ import { getLiveMeetingScenario } from '@/data';
 import {
   buildLiveMeetingReview,
   checkAiServerHealth,
+  buildHabitRephrases,
   createInitialLiveMeetingState,
+  detectPhraseHabits,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
@@ -25,6 +27,7 @@ import {
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
+import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, TrustDotMeter } from '@/components/common';
 import type {
@@ -199,16 +202,51 @@ function WhiteboardPane({
   );
 }
 
-function WhisperPane({ whisper }: { whisper: MentorWhisper | null }) {
+function HabitCheck({ playerUtterances }: { playerUtterances: string[] }) {
+  const habits = detectPhraseHabits(playerUtterances);
+  const top = habits[0];
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[11px] font-black text-ink-muted">🗣️ 言い回しクセチェック</div>
+      {!top ? (
+        <div className="text-[11px] font-bold text-ink-muted">今のところ同じ言い回しの連続はありません。</div>
+      ) : (
+        <>
+          <p className="rounded-xl bg-sticky-coral/30 border-2 border-ink/40 px-2.5 py-1.5 text-xs font-bold text-ink">
+            同じ言い回しが続いています（例: 『{top.phrase}』×{top.count}回）
+          </p>
+          {buildHabitRephrases(top).map((o) => (
+            <div key={o.style} className="rounded-xl border-2 border-ink/40 bg-sticky-sky/30 px-2.5 py-1.5 space-y-0.5">
+              <div className="text-[11px] font-black text-ink">{o.label}</div>
+              <p className="text-xs font-bold text-ink/90 leading-snug">{o.text}</p>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function WhisperPane({
+  whisper,
+  playerUtterances,
+}: {
+  whisper: MentorWhisper | null;
+  playerUtterances: string[];
+}) {
   if (!whisper) {
     return (
-      <div className="text-xs font-bold text-ink-muted p-2">
-        最初の発話をすると、メンターの囁きがここに届きます。
+      <div className="space-y-3">
+        <div className="text-xs font-bold text-ink-muted p-2">
+          最初の発話をすると、メンターの囁きがここに届きます。
+        </div>
+        <HabitCheck playerUtterances={playerUtterances} />
       </div>
     );
   }
   return (
     <div className="space-y-3">
+      <HabitCheck playerUtterances={playerUtterances} />
       <div className="space-y-1">
         <div className="text-[11px] font-black text-ink-muted">👀 今クライアントが受けた印象</div>
         <p className="rounded-xl bg-white border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
@@ -235,12 +273,14 @@ function WhisperPane({ whisper }: { whisper: MentorWhisper | null }) {
         ))}
       </div>
       {whisper.focusHint && (
-        <div className="space-y-1">
-          <div className="text-[11px] font-black text-ink-muted">🧭 次の観点ヒント</div>
-          <p className="rounded-xl bg-sticky-yellow/40 border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
+        <details className="rounded-xl border-2 border-dashed border-ink/40 px-2.5 py-1.5">
+          <summary className="cursor-pointer text-[11px] font-black text-ink-muted">
+            🧭 次の観点ヒント（裏オプション）— 詰まったら開く
+          </summary>
+          <p className="mt-1.5 rounded-xl bg-sticky-yellow/40 border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
             {whisper.focusHint}
           </p>
-        </div>
+        </details>
       )}
     </div>
   );
@@ -415,11 +455,17 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [minutesOpen, setMinutesOpen] = useState(false);
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
   const [timerKey, setTimerKey] = useState(0);
+  const [pending, setPending] = useState<{ text: string; cited: string | null; recap: boolean } | null>(null);
+  const [forceOffline, setForceOffline] = useState(false);
+  const [fellBack, setFellBack] = useState(false);
+  const tts = useSpeechSynthesis();
 
   const meetingRef = useRef(meeting);
   meetingRef.current = meeting;
   const silenceStreakRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const forceOfflineRef = useRef(forceOffline);
+  forceOfflineRef.current = forceOffline;
 
   useEffect(() => {
     let active = true;
@@ -445,6 +491,18 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       setUsedVoice(true);
     }, []),
   });
+
+  // マイク録音開始時は読み上げを止める（自分の声と被らないように）
+  const { cancel: cancelTts, speak: speakTts } = tts;
+  useEffect(() => {
+    if (listening) cancelTts();
+  }, [listening, cancelTts]);
+
+  const speakClient = useCallback(
+    (text: string, expression: Expression) =>
+      speakTts(text, { seed: scenario.persona.avatarSeed, expression }),
+    [speakTts, scenario.persona.avatarSeed]
+  );
 
   const showCutIn = useCallback((text: string, tone: 'good' | 'bad') => {
     const key = `cut-${Date.now()}`;
@@ -473,11 +531,23 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     !interimTranscript &&
     silenceStreakRef.current < MAX_AUTO_SILENCE_STREAK;
 
+  // 送信後・応答完了後に入力欄へフォーカスを戻す
+  useEffect(() => {
+    if (busy || listening || review || stamp) return;
+    const t = window.setTimeout(() => textareaRef.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [busy, listening, review, stamp, mode]);
+
   const fireSilence = useCallback(async () => {
     const current = meetingRef.current;
     setBusy(true);
     try {
-      const out = await runLiveMeetingSilence({ scenario, state: current });
+      const out = await runLiveMeetingSilence({
+        scenario,
+        state: current,
+        forceOffline: forceOfflineRef.current,
+      });
+      if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
       silenceStreakRef.current += 1;
       setPrevTrust(current.trust);
       setMeeting(out.state);
@@ -494,11 +564,12 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         },
       ]);
       sfx.playPanelHint();
+      speakClient(out.result.text, 'neutral');
     } finally {
       setBusy(false);
       setTimerKey((k) => k + 1);
     }
-  }, [scenario]);
+  }, [scenario, speakClient]);
 
   useEffect(() => {
     if (!silenceArmed) return;
@@ -519,6 +590,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setUsedVoice(false);
     setCited(null);
     silenceStreakRef.current = 0;
+    cancelTts();
+    setPending({ text, cited: citation?.text ?? null, recap: mode === 'recap' });
     setBusy(true);
     try {
       if (mode === 'recap') {
@@ -527,7 +600,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           state: before,
           recapText: text,
           inputMode,
+          forceOffline: forceOfflineRef.current,
         });
+        if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
+        speakClient(out.result.clientReply, out.expression);
         setPrevTrust(before.trust);
         setMeeting(out.state);
         setRecapCovered(out.result.coveredTopicIds);
@@ -567,7 +643,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         utterance: text,
         inputMode,
         citedMaterialLine: citation,
+        forceOffline: forceOfflineRef.current,
       });
+      if (!forceOfflineRef.current) setFellBack(out.source === 'offline');
+      speakClient(out.clientDialogue, out.expression);
       setPrevTrust(before.trust);
       setMeeting(out.state);
       setExchanges((prev) => [
@@ -607,6 +686,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         sfx.playCardImpact();
       }
     } finally {
+      setPending(null);
       setBusy(false);
       setTimerKey((k) => k + 1);
     }
@@ -622,6 +702,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     scenario,
     showCutIn,
     pushWhisper,
+    cancelTts,
+    speakClient,
   ]);
 
   const handleWait = () => {
@@ -662,12 +744,16 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setRecapObjections([]);
     setReview(null);
     setStamp(false);
+    setPending(null);
+    setFellBack(false);
+    cancelTts();
     silenceStreakRef.current = 0;
     setTimerKey((k) => k + 1);
   };
 
   const handleToTitle = () => {
     sfx.playClick();
+    cancelTts();
     returnToTitle();
   };
 
@@ -684,6 +770,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const minutesCount = exchanges.filter((e) => e.kind !== 'opening').length;
   const canSend = (draft.trim() || interimTranscript.trim()) && !busy && !(mode === 'talk' && atTurnLimit);
   const trustLow = meeting.trust <= 30;
+  const playerUtterances = meeting.events.filter((e) => e.kind === 'turn').map((e) => e.utterance);
+  const llmMode = !forceOffline;
 
   return (
     <div className="relative flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
@@ -754,6 +842,55 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               </>
             )}
           </span>
+          <div className="inline-flex rounded-xl border-2 border-ink overflow-hidden text-xs font-black">
+            <button
+              type="button"
+              aria-pressed={llmMode}
+              onClick={() => {
+                sfx.playClick();
+                setForceOffline(false);
+              }}
+              className={`px-2.5 py-1 ${llmMode ? 'bg-sticky-mint text-ink' : 'bg-white text-ink-muted'}`}
+            >
+              🤖 ローカルLLM
+            </button>
+            <button
+              type="button"
+              aria-pressed={!llmMode}
+              onClick={() => {
+                sfx.playClick();
+                setForceOffline(true);
+                setFellBack(false);
+              }}
+              className={`px-2.5 py-1 border-l-2 border-ink ${!llmMode ? 'bg-sticky-yellow text-ink' : 'bg-white text-ink-muted'}`}
+            >
+              ⚡ オフライン決定論
+            </button>
+          </div>
+          <button
+            type="button"
+            disabled={!tts.supported}
+            onClick={() => {
+              sfx.playClick();
+              tts.toggleEnabled();
+            }}
+            title={tts.supported ? undefined : 'このブラウザは音声読み上げ非対応です'}
+            className="btn-pop px-2.5 py-1 rounded-xl bg-white font-black text-xs text-ink disabled:opacity-40"
+          >
+            🔊 音声読み上げ {tts.supported && tts.enabled ? 'ON' : 'OFF'}
+          </button>
+          {tts.speaking && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                tts.cancel();
+              }}
+              className="btn-pop px-2.5 py-1 rounded-xl bg-accent-danger text-white font-black text-xs"
+            >
+              ⏹ 停止
+            </button>
+          )}
           <span className="hidden xl:inline text-xs font-extrabold text-ink-muted truncate">
             {scenario.companyName}
           </span>
@@ -808,6 +945,13 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         </div>
       </div>
 
+      {llmMode && fellBack && (
+        <div className="shrink-0 px-4 py-1 bg-sticky-coral/40 border-b border-ink/40 text-[11px] font-bold text-ink">
+          ローカルLLM未接続のためオフライン決定論で応答しました（<code>npm run dev:ai</code> または{' '}
+          <code>npm run play:stable</code> で接続）
+        </div>
+      )}
+
       {review ? (
         <ReviewView review={review} scenario={scenario} onRetry={handleRetry} onTitle={handleToTitle} />
       ) : (
@@ -852,25 +996,25 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
             {/* 今の一往復 */}
             <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-card">
-              {latest?.playerText && (
+              {(pending ?? latest?.playerText) && (
                 <div className="flex justify-end">
                   <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
                     <div className="text-[11px] font-black text-ink-muted">
-                      {latest.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
+                      {(pending ? pending.recap : latest?.kind === 'recap') ? 'あなたのまとめ' : 'あなた（FDE）'}
                     </div>
-                    {latest.cited && (
+                    {(pending ? pending.cited : latest?.cited) && (
                       <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
                         <Quote className="w-3 h-3" />
-                        引用: {latest.cited}
+                        引用: {pending ? pending.cited : latest?.cited}
                       </div>
                     )}
                     <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
-                      {latest.playerText}
+                      {pending ? pending.text : latest?.playerText}
                     </p>
                   </div>
                 </div>
               )}
-              {latest?.kind === 'silence' && (
+              {!pending && latest?.kind === 'silence' && (
                 <div className="text-center text-[11px] font-black text-ink-muted">…（沈黙）…</div>
               )}
               <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
@@ -882,7 +1026,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
                     </span>
-                    考えています…
+                    {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
                   </div>
                 ) : (
                   <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
@@ -1111,7 +1255,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               {rightTab === 'board' ? (
                 <WhiteboardPane scenario={scenario} state={meeting} highlightIds={highlightIds} />
               ) : (
-                <WhisperPane whisper={whisper} />
+                <WhisperPane whisper={whisper} playerUtterances={playerUtterances} />
               )}
             </div>
           </div>
