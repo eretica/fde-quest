@@ -38,12 +38,12 @@ export const CASE_01_CARDS: SkillCard[] = [
     riskLevel: 'high',
     unlockLevel: 1,
     description:
-      '【ハイリスク技】見積金額の自動生成にAIを使う前提へ切り込む一撃。業務実態の根拠なしだと激怒されるが、根拠ありで刺すと技術地雷を一撃ブレイク！',
-    effectSummary: '根拠ありでLLM誤計算地雷を突破／根拠なしは信頼-20',
+      '【ハイリスク技】「AIで見積をまるごと自動生成」という前提そのものを問い直す一撃。業務実態の根拠なしだと激怒されるが、根拠を握って切り込むと技術地雷を一撃ブレイク！',
+    effectSummary: '根拠ありでAI任せの技術リスクを突破／根拠なしは信頼-20',
     actionPreview:
-      '「計算はルール式、過去検索だけAI」という役割分担を提案します。',
+      '金額の決め方を確かめ、AIに任せる範囲そのものを問い直します。',
     exampleUtterance:
-      '見積の金額計算自体は単価表×係数の厳密なルールですよね？ 計算までLLMに任せると誤計算で赤字になりませんか？',
+      '見積の金額はどうやって決めていますか？ その計算までAIに任せて、もし間違えたときのリスクは大丈夫でしょうか？',
     icon: 'Zap',
     condition: {
       requiresEvidenceForSafeUse: true,
@@ -62,8 +62,8 @@ export const CASE_01_CARDS: SkillCard[] = [
     riskLevel: 'low',
     unlockLevel: 2,
     description:
-      '見積依頼が来てから顧客へ提出するまでの営業担当者の1日を時系列で追い、「作成」ではなく「探索」が真因であることを一気に特定する。',
-    effectSummary: '見積実務の1日を追い真因を一撃解放（hintedにチェイン）',
+      '見積依頼が来てから顧客へ提出するまでの営業担当者の1日を時系列で追い、どの工程で時間が溶けているかを一気に特定する。',
+    effectSummary: '見積実務の1日を追い、時間の使われ方を特定（hintedにチェイン）',
     actionPreview:
       '見積依頼から送付まで、どのファイルを何分触るかを時系列で辿ります。',
     exampleUtterance:
@@ -90,12 +90,12 @@ export const CASE_01_CARDS: SkillCard[] = [
     riskLevel: 'low',
     unlockLevel: 2,
     description:
-      '共有フォルダの実ファイルを点検し、スキャンPDF・手書き値引きメモ・独自Excel混在の地雷を暴く。所在確認からの連続使用でチェイン発動！',
-    effectSummary: 'PDF地獄・書式バラバラ地雷を確定（hintedからチェインAP1返却）',
+      '共有フォルダの実ファイルを開いて形式と品質を点検し、「データはちゃんとある」の裏にある実態を確かめる。所在確認からの連続使用でチェイン発動！',
+    effectSummary: '実ファイルの形式・品質の実態を確定（hintedからチェインAP1返却）',
     actionPreview:
-      '実ファイルを1件開き、文字検索できるか・手書きが混在していないか点検します。',
+      '実ファイルを開き、文字で検索できる形式か・書式や書き込みがそろっているか点検します。',
     exampleUtterance:
-      '実際の過去見積ファイルを1件拝見してもよいですか？ PDFが画像スキャンか、手書き修正や担当者別Excelがないか確認したくて。',
+      '実際の過去見積ファイルを、古いものと最近のものから1件ずつ拝見してもよいですか？ 文字で検索できる形式か、書式がそろっているかを確認したくて。',
     icon: 'ScanSearch',
     condition: {
       prefersHintedTarget: true,
@@ -119,8 +119,8 @@ export const CASE_01_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '信頼を築いた上で、営業部長からは言い出しづらい「ベテラン鈴木課長の警戒感・ノウハウ流出懸念・入力負荷への反発」を引き出す。',
-    effectSummary: '信頼60以上で使用可。ベテラン営業の抵抗地雷を解放',
+      '信頼を築いた上で、営業部長からは言い出しづらい現場ベテランの本音や、新ツールへの受け止め方を引き出す。',
+    effectSummary: '信頼60以上で使用可。現場ベテランの本音を解放',
     actionPreview:
       'ベテラン営業が新ツールに抱く本音の懸念や抵抗感を踏み込んで聞きます。',
     exampleUtterance:
@@ -148,7 +148,7 @@ export const CASE_01_CARDS: SkillCard[] = [
     unlockLevel: 3,
     description:
       '見積書に含まれる顧客名・図面・原価単価表の機密区分と取引先NDA、学習利用されるパブリックAIへの送信可否を確認する。',
-    effectSummary: '顧客名・原価単価表のNDA制約と学習オプトアウト要件を解放',
+    effectSummary: '見積データの機密区分と、外部AIへ送ってよいかの条件を確認',
     actionPreview:
       '得意先名や原価表を外部AIへ送る際のNDA・機密ルールの制約を確認します。',
     exampleUtterance:
