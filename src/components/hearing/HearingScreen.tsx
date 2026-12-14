@@ -22,6 +22,7 @@ import {
   previewHearingQuestion,
   getHighRiskGuide,
   isTargetResolved,
+  buildStatementTree,
   normalizeDialogueBody,
   wrapDialogueQuote,
 } from '@/engine';
@@ -242,33 +243,10 @@ export function HearingScreen() {
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
   }, [hearing, scenarioCardsById, heldInspiredIds]);
 
-  // 新着追加された証言を先頭へインサートして表示
-  const orderedVisibleStatements = useMemo(() => {
+  // 追加証言は解放元の親発言の直下に一段インデントして表示（親不明の突発由来のみルート先頭へ）
+  const statementTree = useMemo(() => {
     if (!scenario || !hearing) return [];
-    const visibleSet = new Set(hearing.visibleStatementIds);
-    const byId = new Map(scenario.statements.map((st) => [st.id, st]));
-
-    const result: ClientStatement[] = [];
-    const placed = new Set<string>();
-
-    for (const id of insertedOrderIds) {
-      if (visibleSet.has(id) && !placed.has(id)) {
-        const st = byId.get(id);
-        if (st) {
-          result.push(st);
-          placed.add(id);
-        }
-      }
-    }
-
-    for (const st of scenario.statements) {
-      if (visibleSet.has(st.id) && !placed.has(st.id)) {
-        result.push(st);
-        placed.add(st.id);
-      }
-    }
-
-    return result;
+    return buildStatementTree(scenario, hearing.visibleStatementIds, insertedOrderIds);
   }, [scenario, hearing, insertedOrderIds]);
 
   const panelStates = useMemo(
@@ -551,7 +529,11 @@ export function HearingScreen() {
       setNewlyAddedStatementIds(outcome.newStatementIds);
       window.setTimeout(() => {
         sfx.playNewStatement();
-        topicsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        const firstNewId = outcome.newStatementIds[0];
+        const el = topicsScrollRef.current?.querySelector<HTMLElement>(
+          `[data-statement-id="${firstNewId}"]`
+        );
+        el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 120);
     } else {
       setNewlyAddedStatementIds((prev) =>
@@ -969,11 +951,12 @@ export function HearingScreen() {
               className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
             >
               <AnimatePresence initial={false}>
-                {orderedVisibleStatements.map((statement) => {
+                {statementTree.map(({ statement, depth }) => {
                   const speaker = charactersById[statement.speakerId];
                   const isNewlyInserted = newlyAddedStatementIds.includes(
                     statement.id
                   );
+                  const isChild = depth > 0;
                   const segments = splitStatementSegments(
                     statement.text,
                     statement.targets
@@ -983,12 +966,31 @@ export function HearingScreen() {
                     <motion.div
                       key={statement.id}
                       layout
-                      initial={{ opacity: 0, height: 0, scale: 0.94, y: -14 }}
+                      data-statement-id={statement.id}
+                      data-depth={depth}
+                      initial={
+                        isChild
+                          ? { opacity: 0, y: -8, scale: 0.98 }
+                          : { opacity: 0, height: 0, scale: 0.94, y: -14 }
+                      }
                       animate={{ opacity: 1, height: 'auto', scale: 1, y: 0 }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-                      className="overflow-hidden"
+                      className={
+                        isChild
+                          ? `relative border-l-2 border-ink/40 pl-2 ${
+                              depth === 1 ? 'ml-5 sm:ml-6' : 'ml-4 sm:ml-5'
+                            }`
+                          : 'overflow-hidden'
+                      }
                     >
+                      {isChild && (
+                        <span
+                          aria-hidden
+                          data-testid="tree-connector"
+                          className="absolute -left-0.5 top-5 w-3 border-t-2 border-ink/40"
+                        />
+                      )}
                       <div
                         className={`rounded-xl border-2 px-3 py-2.5 space-y-1.5 relative transition-colors ${
                           isNewlyInserted
@@ -1003,6 +1005,9 @@ export function HearingScreen() {
                                 className="w-2.5 h-2.5 rounded-full border border-ink shrink-0"
                                 style={{ backgroundColor: speaker.accentColor }}
                               />
+                            )}
+                            {isChild && (
+                              <span aria-hidden className="text-xs font-black text-ink-muted">↳</span>
                             )}
                             <span className="text-xs font-black text-ink truncate">
                               {speaker?.name ?? statement.speakerId}
@@ -1031,7 +1036,7 @@ export function HearingScreen() {
                               className="px-2 py-0.5 rounded-full bg-accent-danger text-white border-2 border-ink text-xs font-black shadow-pop-sm inline-flex items-center gap-1 shrink-0 animate-pulse"
                             >
                               <Sparkles className="w-3 h-3" />
-                              <span>🆕 新しい発言！ 光っている語句へ</span>
+                              <span>✨ 引き出した証言！</span>
                             </motion.span>
                           )}
                         </div>
@@ -1169,7 +1174,7 @@ export function HearingScreen() {
                                     data-testid="follow-up-badge"
                                     className="inline-flex items-center shrink-0 px-1.5 rounded-full bg-accent-primary text-white border border-ink text-[11px] leading-4 font-black"
                                   >
-                                    ⬆ 深掘り中：新しい発言へ
+                                    ↳ 深掘り中
                                   </span>
                                 )}
                               </button>

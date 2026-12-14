@@ -109,3 +109,9 @@ export {
   resolveStakeholderChoice,
   MAX_EXECUTIVE_EVIDENCE,
 } from './nemawashiEngine';
+
+export {
+  buildStatementTree,
+  resolveStatementParents,
+  type StatementTreeNode,
+} from './statementTree';
