@@ -98,12 +98,12 @@ export interface ExecutiveMeeting {
   blockerStakeholderId: string;
   interjection: string;
   interjectionCoaching: string;
-  /** 事実カードが刺さった直後に決裁者が返す二の矢（厳しいツッコミ）と、味方の助け舟 */
+  /** 事実カードが刺さった直後に決裁者が返す追及（厳しいツッコミ）と、味方の助け舟 */
   secondStrike: ExecutiveSecondStrike;
 }
 
 export interface ExecutiveSecondStrike {
-  /** 決裁者の二の矢（例: 現場は本当に回るのか？責任は誰が取る？）。鉤括弧つきの話者入り台詞でも平文でもよい */
+  /** 決裁者の追及（例: 現場は本当に回るのか？責任は誰が取る？）。鉤括弧つきの話者入り台詞でも平文でもよい */
   challenge: string;
   /** blockerStakeholderId の部長が味方（allied）のときに横から入る助け舟の台詞 */
   assistLine: string;
@@ -215,7 +215,7 @@ export interface NemawashiSessionState {
   executivePlays: Record<string, string[]>;
   /** 相手（部長ID／社長の質問ID）ごとに「刺さった」光るワードID。合意済みバッジの表示に使う */
   hitHookIds: Record<string, string[]>;
-  /** 社長の質問ID → 二の矢に助け舟を出した味方の部長ID（味方がいなければ未設定） */
+  /** 社長の質問ID → 決裁者の追及に助け舟を出した味方の部長ID（味方がいなければ未設定） */
   assistedBy: Record<string, string>;
   /** 勝ち取った『プロジェクト合意書』の条項（相手ごとに最新の1行） */
   agreements: MeetingAgreement[];
@@ -269,9 +269,9 @@ export interface MeetingPlayResult {
   /** 社長への切り返しで、反対の部長が横槍を入れたか */
   interrupted: boolean;
   interjectorId?: string;
-  /** 社長に事実カードが刺さったあとの二の矢（厳しいツッコミ）。部長への切り返しでは未設定 */
+  /** 社長に事実カードが刺さったあとの追及（厳しいツッコミ）。部長への切り返しでは未設定 */
   secondStrike?: string;
-  /** 味方の部長が二の矢に入れる助け舟。味方がいなければ未設定（自動クリアにはならない） */
+  /** 味方の部長が追及に入れる助け舟。味方がいなければ未設定（自動クリアにはならない） */
   assist?: { stakeholderId: string; line: string };
   /** 助け舟がなかったときのコーチング */
   noAssistCoaching?: string;

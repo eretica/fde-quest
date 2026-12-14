@@ -185,3 +185,11 @@
 .animate-stamp-pulse {
   animation: stamp-pulse 1.4s ease-in-out infinite;
 }
+
+/* 日本語の吹き出し用: 文節単位で折り返し、不自然な細切れ改行を避ける */
+.jp-wrap {
+  word-break: auto-phrase;
+  line-break: strict;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}

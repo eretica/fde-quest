@@ -122,6 +122,8 @@ export interface GameStoreActions {
   ) => ExecutiveAnswerResult | null;
   /** 刺さるカードがなくても、未確認を明示して社長の3択へ進む */
   openExecutiveFloor: (questionId: string) => void;
+  /** Phase 2（仲間集め）→ Phase 3（決裁バトル）へ進む */
+  startExecutiveBattle: () => void;
   recoverNemawashiPanel: (stakeholderId: string) => NemawashiActionResult | null;
   /** 最終決裁を仰ぐ（未決着の懸念は失敗として埋め、リザルトへ） */
   finishMeeting: () => void;
@@ -410,6 +412,12 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     set({ nemawashi: openExecutiveWithoutEvidence(nemawashi, questionId, scenario) });
   },
 
+  startExecutiveBattle: () => {
+    const { phase, nemawashi } = get();
+    if (phase !== 'nemawashi' || !nemawashi) return;
+    set({ phase: 'executive_boss' });
+  },
+
   recoverNemawashiPanel: (stakeholderId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
@@ -480,7 +488,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     };
     progress.applyEvaluationResult(evalResult);
     set({
-      phase: 'executive_boss',
+      phase: 'executive_result',
       nemawashi: concluded,
       nemawashiSummary: summary,
       result: evalResult,

@@ -3,12 +3,13 @@
  * - normal: 明るく知的なインディーオフィス風（BPM 108・温かみのあるエレピ/マリンバ調）
  * - good: 好調・いい雰囲気（BPM 118・メジャーコード＋キラキラ上声シンセベル）
  * - bad: 緊迫・悪い雰囲気（BPM 114・マイナー基調＋低音ベース鼓動＋タイトな刻み）
+ * - epic: 決裁バトル専用（BPM 92・重厚なDmパワーコード＋ティンパニ風キック＋ブラス風リード）
  *
  * ブラウザ自動再生ポリシー対策（ユーザー操作後の startIfEnabled()）および
  * Node / Vitest 等の非ブラウザ環境セーフ実装。
  */
 
-export type BgmMood = 'normal' | 'good' | 'bad';
+export type BgmMood = 'normal' | 'good' | 'bad' | 'epic';
 
 type AudioContextConstructor = typeof AudioContext;
 
@@ -29,6 +30,8 @@ interface MoodPattern {
 }
 
 const N = {
+  D2: 73.42,
+  G2: 98.0,
   A2: 110.0,
   Bb2: 116.54,
   C3: 130.81,
@@ -53,6 +56,7 @@ const N = {
   E5: 659.25,
   F5: 698.46,
   G5: 783.99,
+  Cs5: 554.37,
   A5: 880.0,
 } as const;
 
@@ -154,6 +158,39 @@ const MOOD_PATTERNS: Record<BgmMood, MoodPattern> = {
     arpWave: 'sawtooth',
     leadWave: 'triangle',
     masterScale: 0.88,
+  },
+
+  // Dm -> Bb -> Gm -> A7（決裁バトル用。重いパワーコード＋ティンパニ風キック＋ブラス風の主題）
+  epic: {
+    bpm: 92,
+    bass: [
+      N.D2, 0, N.D2, 0,
+      N.Bb2, 0, N.Bb2, 0,
+      N.G2, 0, N.G2, 0,
+      N.A2, 0, N.A2, N.E3,
+    ],
+    arp: [
+      N.D3, N.A3, N.D4, N.A3,
+      N.Bb3, N.F4, N.Bb4, N.F4,
+      N.G3, N.D4, N.G4, N.D4,
+      N.A3, N.E4, N.A4, N.E4,
+    ],
+    lead: [
+      N.A4, 0, 0, N.D5,
+      N.F5, 0, 0, 0,
+      N.D5, 0, N.Bb4, 0,
+      N.Cs5, 0, N.E5, 0,
+    ],
+    perc: [
+      0.95, 0, 0.3, 0.3,
+      0.9, 0, 0.3, 0.4,
+      0.95, 0, 0.3, 0.3,
+      0.9, 0.4, 0.6, 0.85,
+    ],
+    lowpassHz: 1750,
+    arpWave: 'sawtooth',
+    leadWave: 'sawtooth',
+    masterScale: 0.9,
   },
 };
 
@@ -406,11 +443,11 @@ class BgmEngine {
 
     if (bassFreq > 0) {
       this.triggerVoice({
-        type: this.mood === 'bad' ? 'triangle' : 'sine',
+        type: this.mood === 'bad' || this.mood === 'epic' ? 'triangle' : 'sine',
         frequency: bassFreq,
         time,
         duration: stepDur * (this.mood === 'bad' ? 0.9 : 1.7),
-        gain: this.mood === 'bad' ? 0.42 : 0.36,
+        gain: this.mood === 'bad' ? 0.42 : this.mood === 'epic' ? 0.5 : 0.36,
         attack: 0.012,
       });
     }
@@ -420,7 +457,7 @@ class BgmEngine {
         type: pattern.arpWave,
         frequency: arpFreq,
         time,
-        duration: stepDur * (this.mood === 'bad' ? 0.55 : 0.85),
+        duration: stepDur * (this.mood === 'bad' ? 0.55 : this.mood === 'epic' ? 1.3 : 0.85),
         gain: pattern.arpWave === 'sawtooth' ? 0.11 : 0.2,
         attack: 0.008,
       });
@@ -431,14 +468,38 @@ class BgmEngine {
         type: pattern.leadWave,
         frequency: leadFreq,
         time,
-        duration: stepDur * 1.45,
-        gain: this.mood === 'good' ? 0.22 : 0.16,
-        attack: 0.01,
+        duration: stepDur * (this.mood === 'epic' ? 2.6 : 1.45),
+        gain: this.mood === 'good' ? 0.22 : this.mood === 'epic' ? 0.12 : 0.16,
+        attack: this.mood === 'epic' ? 0.05 : 0.01,
       });
     }
 
     if (percLevel > 0) {
       this.triggerSoftPerc(time, percLevel);
+      if (this.mood === 'epic' && percLevel >= 0.8) this.triggerKick(time);
+    }
+  }
+
+  /** 決裁バトル用のティンパニ風キック（低音サインのピッチダウン） */
+  private triggerKick(time: number): void {
+    const ctx = this.ctx;
+    const dest = this.filterNode;
+    if (!ctx || !dest) return;
+    try {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(110, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.2);
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(0.7, time + 0.006);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + 0.38);
+      osc.connect(env);
+      env.connect(dest);
+      osc.start(time);
+      osc.stop(time + 0.42);
+    } catch {
+      // 安全フォールバック
     }
   }
 

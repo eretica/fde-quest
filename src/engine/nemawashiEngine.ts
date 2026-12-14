@@ -689,7 +689,7 @@ const MAX_LOCKED_CANDIDATES = 2;
  * 3) 不足分を、刺さらない手持ちカードのダミーで補う。並びは決定的シャッフルで正解位置が固定されない。
  * シナリオの candidateCardIds があれば、刺さる候補の母集団としてそちらを優先する。
  * hookId を渡すと、その光るワード1つに刺さるカード中心にピックアップする（ワード押下でカードが展開される用）。
- * 社長向けの候補にお墨付きは含めない（味方は二の矢で自分から助け舟を出す）。
+ * 社長向けの候補にお墨付きは含めない（味方は追及で自分から助け舟を出す）。
  */
 export function getRecommendedMeetingCards(
   scenario: CaseScenario,
@@ -979,7 +979,7 @@ export function resolveStakeholderChoice(
 }
 
 /**
- * 社長の懸念の反論語句に事実カードをぶつける。刺さっても社長はすぐ折れず、二の矢（厳しいツッコミ）を返す。
+ * 社長の懸念の反論語句に事実カードをぶつける。刺さっても社長はすぐ折れず、追及（厳しいツッコミ）を返す。
  * 関連する部長が味方なら助け舟アシストが入るが、自動クリアにはならない（最後の決め手は3択で自力選択）。
  * 関連する部長が反対のままだと横槍が入る。お墨付きカードは社長への切り返しには使えない。根拠は最大 MAX_EXECUTIVE_EVIDENCE 枚。
  */
@@ -1007,7 +1007,7 @@ export function playCardOnExecutive(
   if (endorsementIdSet(config).has(cardId)) {
     return rejectedPlay(
       state,
-      'お墨付きは決裁者に投げるカードではありません。味方なら、二の矢のときに自分から助け舟を出してくれます。',
+      'お墨付きは決裁者に投げるカードではありません。味方なら、決裁者の追及のときに自分から助け舟を出してくれます。',
       playerLine
     );
   }
@@ -1048,7 +1048,7 @@ export function playCardOnExecutive(
   const log: NemawashiTurnLog = {
     kind: 'card_play',
     targetId: questionId,
-    summary: `${question.order}問目の反論語句に切り返し→二の矢${assisted ? '（助け舟アシスト）' : ''}`,
+    summary: `${question.order}問目の反論語句に切り返し→追及${assisted ? '（助け舟アシスト）' : ''}`,
     dialogue: meeting.hitReaction,
     coaching,
     usedSpareAction: false,
@@ -1099,7 +1099,7 @@ export function openExecutiveWithoutEvidence(
 }
 
 /**
- * 社長の勝負どころ3択（二の矢への最後の決め手）。ぶつけた事実カードを根拠にして answerExecutiveQuestion で判定する。
+ * 社長の勝負どころ3択（決裁者の追及への最後の決め手）。ぶつけた事実カードを根拠にして answerExecutiveQuestion で判定する。
  * 完全突破（perfect）は「味方の助け舟を受けた」うえで、自力で最善の決め手を選んだときだけ。
  * 味方がいなければ good / conditional_pass 止まり。反対のままの部長がいる場合は good も条件付きに落とす（横槍のペナルティ）。
  */

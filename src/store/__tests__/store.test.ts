@@ -153,10 +153,12 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     // 決着済みの質問への再送は無視される
     expect(useGameStore.getState().chooseExecutivePolicy(q1.id, q1.policies[0]!.id)).toBeNull();
 
-    // 残りの懸念は未決着のまま最終決裁を仰ぐ（未決着は失敗として埋められる）
+    // 仲間集め → 決裁バトルへ進んでから、残りの懸念は未決着のまま最終決裁を仰ぐ（未決着は失敗として埋められる）
+    useGameStore.getState().startExecutiveBattle();
+    expect(useGameStore.getState().phase).toBe('executive_boss');
     useGameStore.getState().finishMeeting();
     state = useGameStore.getState();
-    expect(state.phase).toBe('executive_boss');
+    expect(state.phase).toBe('executive_result');
     expect(state.nemawashiSummary).not.toBeNull();
     expect(state.nemawashi!.executiveResults).toHaveLength(config.executiveQuestions.length);
     expect(state.result?.scenarioId).toBe(SCENARIO_ID);
@@ -172,7 +174,7 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(useGameStore.getState().nemawashiSummary).toBeNull();
   });
 
-  it('決裁会議: 味方の助け舟つき二の矢→自力の決め手で完全突破 → 合意書がサマリーまで引き継がれる（case00_tutorial）', () => {
+  it('決裁会議: 味方の助け舟つき追及→自力の決め手で完全突破 → 合意書がサマリーまで引き継がれる（case00_tutorial）', () => {
     useProgressStore.getState().resetProgress();
     const id = 'case00_tutorial';
     const sc = SCENARIOS_BY_ID[id]!;
@@ -197,7 +199,7 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(game().chooseStakeholderPolicy('c0_nm_it', 'c0_mc_it_best')!.status).toBe('allied');
     expect(game().nemawashi!.agreements).toHaveLength(1);
 
-    // 本部長: 事実カード → 二の矢＋助け舟（自動クリアではない）→ 自力で決め手
+    // 本部長: 事実カード → 追及＋助け舟（自動クリアではない）→ 自力で決め手
     const play = game().playMeetingCard('executive', 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget')!;
     expect(play.secondStrike).toBeTruthy();
     expect(play.assist?.stakeholderId).toBe('c0_nm_it');
@@ -209,7 +211,7 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     game().finishMeeting();
     const summary = game().nemawashiSummary!;
     expect(summary.agreements.map((a) => a.sourceId)).toEqual(['c0_nm_it', 'c0_eq1']);
-    expect(game().phase).toBe('executive_boss');
+    expect(game().phase).toBe('executive_result');
   });
 
   it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {

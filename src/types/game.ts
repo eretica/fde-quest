@@ -15,6 +15,7 @@ export type GamePhase =
   | 'proposal'
   | 'nemawashi'
   | 'executive_boss'
+  | 'executive_result'
   | 'objection'
   | 'result'
   | 'live_meeting';

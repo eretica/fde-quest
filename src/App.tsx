@@ -14,6 +14,7 @@ import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen'
 import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
 import { NemawashiScreen } from '@/components/nemawashi/NemawashiScreen';
 import { ExecutiveBossScreen } from '@/components/nemawashi/ExecutiveBossScreen';
+import { ExecutiveResultScreen } from '@/components/nemawashi/ExecutiveResultScreen';
 import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
 import { ResultScreen } from '@/components/result/ResultScreen';
 import { SoundRoomScreen } from '@/components/sound/SoundRoomScreen';
@@ -101,7 +102,10 @@ export default function App() {
       return 'normal';
     }
 
-    if (phase === 'result' && result) {
+    // Phase 3: 決裁バトルは壮大な専用BGM。Phase 4 はランクに応じたムードへ
+    if (phase === 'executive_boss') return 'epic';
+
+    if ((phase === 'result' || phase === 'executive_result') && result) {
       if (result.rank === 'F' || result.triggeredBurnouts.length >= 2) {
         return 'bad';
       }
@@ -240,6 +244,7 @@ export default function App() {
       phase === 'hearing' ||
       phase === 'proposal' ||
       phase === 'nemawashi' ||
+      phase === 'executive_boss' ||
       phase === 'live_meeting');
 
   const renderPhaseScreen = () => {
@@ -260,6 +265,8 @@ export default function App() {
         return <NemawashiScreen />;
       case 'executive_boss':
         return <ExecutiveBossScreen />;
+      case 'executive_result':
+        return <ExecutiveResultScreen />;
       case 'objection':
         return <ObjectionBattleScreen />;
       case 'result':

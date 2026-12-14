@@ -69,6 +69,17 @@ const BGM_TRACKS: BgmTrackMeta[] = [
     scene: '信頼35以下・ミス／地雷ヒット・反論失敗・炎上危機',
     badgeBg: 'bg-sticky-rose text-ink',
   },
+  {
+    mood: 'epic',
+    number: '04',
+    title: '決裁会議・最後の砦',
+    subtitle: '決戦ムード — 重厚なパワーコード＋ティンパニ風キック＋ブラス風の主題',
+    bpm: 92,
+    chords: 'Dm → Bb → Gm → A7',
+    waveInfo: 'Sawtooth Arp + Sawtooth Lead + Timpani Kick / LPF 1750Hz',
+    scene: '決裁バトル（最終決裁会議）',
+    badgeBg: 'bg-ink text-sticky-yellow',
+  },
 ];
 
 interface SfxButtonMeta {

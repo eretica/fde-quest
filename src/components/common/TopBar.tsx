@@ -49,6 +49,11 @@ const BGM_MOOD_STYLE: Record<
     activeBg: 'bg-sticky-rose text-ink',
     title: 'BGM ON（緊迫ムード・クリックでOFF）',
   },
+  epic: {
+    label: '決戦♪',
+    activeBg: 'bg-ink text-sticky-yellow',
+    title: 'BGM ON（決裁バトル・クリックでOFF）',
+  },
 };
 
 const SPEED_META: Record<

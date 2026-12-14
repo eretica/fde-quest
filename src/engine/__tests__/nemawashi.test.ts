@@ -229,7 +229,7 @@ function allyEveryone(state: NemawashiSessionState): NemawashiSessionState {
 }
 
 describe('最終決裁会議 (case01)', () => {
-  it('部長3名を寝返らせる → 社長の二の矢に助け舟が入り、自力で決め手を選んで3懸念すべて完全突破＆承認Sランク', () => {
+  it('部長3名を寝返らせる → 決裁者の追及に助け舟が入り、自力で決め手を選んで3懸念すべて完全突破＆承認Sランク', () => {
     let state = createInitialNemawashiState(scenario, panelStates());
     expect(['veteran', 'it', 'sales'].map((_, i) => getMeetingStance(state, [VETERAN, IT, SALES][i]!))).toEqual([
       'oppose',
@@ -254,7 +254,7 @@ describe('最終決裁会議 (case01)', () => {
     for (const [q, hook, card, policy, ally] of plan) {
       const play = playCardOnExecutive(state, q, hook, card, scenario);
       expect(play.outcome).toBe('hit');
-      // 事実カードが刺さっても折れず、二の矢→味方の助け舟。ここで自動クリアにはならない
+      // 事実カードが刺さっても折れず、追及→味方の助け舟。ここで自動クリアにはならない
       expect(play.secondStrike).toBeTruthy();
       expect(play.assist?.stakeholderId).toBe(ally);
       expect(play.assist?.line).toContain('！');
@@ -586,7 +586,7 @@ describe('最終決裁会議のシナリオデータ整合 (case01)', () => {
     }
   });
 
-  it('社長の光るワードにお墨付きは刺さらず、二の矢と助け舟の台詞が揃っている', () => {
+  it('社長の光るワードにお墨付きは刺さらず、追及と助け舟の台詞が揃っている', () => {
     const endorsementIds = new Set(
       config.stakeholders.flatMap((s) => s.approaches.map((a) => a.endorsement?.id ?? ''))
     );
@@ -747,7 +747,7 @@ describe('CASE-01 チュートリアルのコンパクト最終決裁会議 (cas
     }
   });
 
-  it('通し: 高橋→中村を味方にし、本部長の二の矢に助け舟が入り、自力の決め手で2懸念とも完全突破→承認＆Sランク', () => {
+  it('通し: 高橋→中村を味方にし、本部長の追及に助け舟が入り、自力の決め手で2懸念とも完全突破→承認＆Sランク', () => {
     let state = createInitialNemawashiState(sc, allUnlocked());
 
     for (const [id, hook, card, choice] of [
@@ -791,7 +791,7 @@ describe('CASE-01 チュートリアルのコンパクト最終決裁会議 (cas
     expect(summary.agreements).toHaveLength(4);
   });
 
-  it('味方ゼロでも詰まない: 本部長の二の矢を自力で受け、全面承認には届かず条件付き止まり', () => {
+  it('味方ゼロでも詰まない: 本部長の追及を自力で受け、全面承認には届かず条件付き止まり', () => {
     let state = createInitialNemawashiState(sc, allUnlocked());
     const play = playCardOnExecutive(state, 'c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', sc);
     expect(play.assist).toBeUndefined();
