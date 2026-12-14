@@ -26,6 +26,14 @@ import {
   resolveInterruptChoice as resolveInterruptChoiceInEngine,
   resolveStakeholderChoice,
 } from '@/engine';
+import {
+  acknowledgeWorkNotices,
+  applyWorkloadAfterTurn,
+  createInitialWorkloadState,
+  finalizeWorkloadForNemawashi,
+  resolveWorkOffer as resolveWorkOfferInEngine,
+  type WorkOfferResolution,
+} from '@/engine/workloadEngine';
 import type {
   EvaluationResult,
   ExecutiveAnswerResult,
@@ -102,6 +110,10 @@ export interface GameStoreActions {
   ) => Promise<HearingTurnOutcome | null>;
   /** 突発ムチャぶり割り込みへの回答（信頼0なら打ち切り） */
   resolveInterruptChoice: (choiceId: string) => InterruptResult | null;
+  /** ADR-0011: 相手の作業の申し出に、調べ方を選んで答える */
+  resolveWorkOffer: (optionId: string) => WorkOfferResolution | null;
+  /** ADR-0011: 時間差で届いた連絡を既読にする */
+  acknowledgeWorkNotices: () => void;
   proceedToProposal: () => void;
   /** ローカルデバッグ用: ホワイトボードの全パネルを獲得済みにする */
   debugFillWhiteboard: () => void;
@@ -187,10 +199,13 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         ? validDeck
         : useProgressStore.getState().getStageDeck(scenario.id);
 
-    const hearing = createInitialHearingState(scenario, fallbackDeck, {
+    const created = createInitialHearingState(scenario, fallbackDeck, {
       seed: Date.now() >>> 0,
       interruptMode: 'random',
     });
+    const hearing = scenario.workload
+      ? { ...created, workload: createInitialWorkloadState() }
+      : created;
     set({
       phase: 'hearing',
       hearingAdapterMode: 'card',
@@ -242,8 +257,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
     const scenarioCardsById = getScenarioCardsById(scenario);
 
-    // 手札にないカード・割り込み対応中は使用不可
+    // 手札にないカード・割り込み対応中・作業の申し出に未回答の間は使用不可
     if (hearing.pendingInterrupt) return null;
+    if (hearing.workload?.pendingOfferId) return null;
     if (!hearing.handCardIds.includes(cardId)) return null;
 
     set({ isResolvingTurn: true });
@@ -262,12 +278,11 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         scenario,
         scenarioCardsById
       );
-      const nextHearing = applyHearingOutcome(
-        hearing,
+      const nextHearing = applyWorkloadAfterTurn(
+        applyHearingOutcome(hearing, input, outcome, scenarioCardsById, scenario),
+        scenario,
         input,
-        outcome,
-        scenarioCardsById,
-        scenario
+        outcome
       );
 
       set({
@@ -350,6 +365,24 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     return nextHearing.lastInterruptResult ?? null;
   },
 
+  resolveWorkOffer: (optionId) => {
+    const { selectedScenarioId, hearing } = get();
+    const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+    if (!scenario || !hearing) return null;
+    const resolution = resolveWorkOfferInEngine(hearing, scenario, optionId);
+    if (!resolution) return null;
+    set({ hearing: resolution.state });
+    return resolution;
+  },
+
+  acknowledgeWorkNotices: () => {
+    const { hearing } = get();
+    if (!hearing) return;
+    const next = acknowledgeWorkNotices(hearing);
+    if (next !== hearing) set({ hearing: next });
+    if (next.trust <= 0) get().abortByTrustDepleted();
+  },
+
   debugFillWhiteboard: () => {
     const { selectedScenarioId, hearing } = get();
     const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
@@ -370,9 +403,16 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ? SCENARIOS_BY_ID[selectedScenarioId]
       : undefined;
     if (scenario?.nemawashi) {
+      // ADR-0011: 届いていない連絡はここで届け、作業のしわ寄せを後半へ持ち越す（workload 未定義の案件は従来どおり）
+      const work = finalizeWorkloadForNemawashi(hearing, scenario);
       set({
         phase: 'nemawashi',
-        nemawashi: createInitialNemawashiState(scenario, hearing.panelStates),
+        hearing: work.hearing,
+        nemawashi: createInitialNemawashiState(
+          scenario,
+          work.hearing.panelStates,
+          work.effects ? { effects: work.effects, spareActionsDelta: work.spareActionsDelta } : undefined
+        ),
         nemawashiSummary: null,
         lastOutcome: null,
       });

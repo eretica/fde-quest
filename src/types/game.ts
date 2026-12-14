@@ -7,6 +7,7 @@ import type {
   ProposalSlotId,
   ProposalSynergy,
 } from './scenario';
+import type { WorkloadSessionState } from './workload';
 
 export type GamePhase =
   | 'title'
@@ -183,6 +184,8 @@ export interface HearingSessionState {
   pendingInterrupt: InterruptEvent | null;
   interruptResolved: boolean;
   lastInterruptResult?: InterruptResult | null;
+  /** 質問で発生した相手の作業と、時間差の連絡（ADR-0011。scenario.workload がある案件のみ） */
+  workload?: WorkloadSessionState;
 }
 
 export interface GameSessionState {

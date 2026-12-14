@@ -462,6 +462,19 @@ export function ExecutiveResultScreen() {
               </dl>
             </div>
 
+            {summary.workloadNotes && summary.workloadNotes.length > 0 && (
+              <section className="card-pop-sm p-4 bg-sticky-sky/30" aria-label="調べ方の振り返り">
+                <div className="text-xs font-black mb-1">📅 調べ方の振り返り（精度と、誰の時間を使ったか）</div>
+                <ul className="flex flex-col gap-1.5 text-sm">
+                  {summary.workloadNotes.map((note) => (
+                    <li key={note} className="jp-wrap rounded-lg border-2 border-ink bg-white px-2.5 py-1.5 font-bold">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {debrief && (
               <section className="card-pop-sm p-4 flex flex-col gap-3" aria-label="全体の戦略振り返り">
                 <div>
