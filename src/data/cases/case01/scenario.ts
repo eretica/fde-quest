@@ -2440,7 +2440,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             reply: '分かりました、今日お願いしておきます。現場の声を先に聞こうとしてくれるのは、正直ありがたいです。',
             replyExpression: 'impressed',
             trustDelta: 6,
-            precision: 'exact',
+            precision: 'sample',
             delays: [{ taskId: 'c1_task_vet_quotes', newDueLabel: '一部来週' }],
             costTags: ['鈴木課長：見積回答3件 今週→一部来週', '返事は少し後に届く'],
             gainTags: ['佐藤部長の信頼 +6', '鈴木課長の書き出し（返事は少し後）'],
