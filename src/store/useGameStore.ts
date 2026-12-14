@@ -103,6 +103,8 @@ export interface GameStoreActions {
   /** 突発ムチャぶり割り込みへの回答（信頼0なら打ち切り） */
   resolveInterruptChoice: (choiceId: string) => InterruptResult | null;
   proceedToProposal: () => void;
+  /** ローカルデバッグ用: ホワイトボードの全パネルを獲得済みにする */
+  debugFillWhiteboard: () => void;
   /** 最終決裁会議: 反論語句にカードをぶつける（targetId は部長ID／社長の質問ID） */
   playMeetingCard: (
     targetKind: 'stakeholder' | 'executive',
@@ -346,6 +348,18 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       get().abortByTrustDepleted();
     }
     return nextHearing.lastInterruptResult ?? null;
+  },
+
+  debugFillWhiteboard: () => {
+    const { selectedScenarioId, hearing } = get();
+    const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+    if (!scenario || !hearing) return;
+    set({
+      hearing: {
+        ...hearing,
+        panelStates: Object.fromEntries(scenario.panels.map((p) => [p.id, 'unlocked' as const])),
+      },
+    });
   },
 
   proceedToProposal: () => {

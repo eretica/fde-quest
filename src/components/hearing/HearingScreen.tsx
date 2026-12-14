@@ -30,6 +30,7 @@ import { InterruptModal } from './InterruptModal';
 import { QuestionChoiceModal } from './QuestionChoiceModal';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
+import { isLocalDebugEnabled } from '@/config/debug';
 import {
   CARD_THROW_DURATION_MS,
   CardThrowOverlay,
@@ -153,6 +154,7 @@ export function HearingScreen() {
   const abortByTrustDepleted = useGameStore((s) => s.abortByTrustDepleted);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
   const resolveInterruptChoice = useGameStore((s) => s.resolveInterruptChoice);
+  const debugFillWhiteboard = useGameStore((s) => s.debugFillWhiteboard);
 
   const settings = useProgressStore((s) => s.settings);
 
@@ -1473,12 +1475,24 @@ export function HearingScreen() {
                   {panelStats.landminesTotal}）
                 </p>
               </div>
-              {panelStats.landminesUnlocked < panelStats.landminesTotal && (
-                <span className="px-2 py-0.5 rounded-md bg-sticky-rose/60 border border-ink text-xs font-black text-ink inline-flex items-center gap-1 shrink-0">
-                  <AlertTriangle className="w-3.5 h-3.5 text-accent-danger" />
-                  地雷潜伏
-                </span>
-              )}
+              <div className="flex items-center gap-1 shrink-0">
+                {isLocalDebugEnabled() && (
+                  <button
+                    type="button"
+                    onClick={debugFillWhiteboard}
+                    disabled={modalBusy || panelStats.unlocked === panelStats.total}
+                    className="btn-pop px-2 py-0.5 rounded-md bg-board-surface text-xs font-black text-ink disabled:opacity-40"
+                  >
+                    🐞 全部埋める
+                  </button>
+                )}
+                {panelStats.landminesUnlocked < panelStats.landminesTotal && (
+                  <span className="px-2 py-0.5 rounded-md bg-sticky-rose/60 border border-ink text-xs font-black text-ink inline-flex items-center gap-1 shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5 text-accent-danger" />
+                    地雷潜伏
+                  </span>
+                )}
+              </div>
             </div>
 
             <div
