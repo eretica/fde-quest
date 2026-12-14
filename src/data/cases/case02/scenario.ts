@@ -25,7 +25,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
     budgetHint: '本予算化前（CFOのGo判断を引き出せる現実案が必要）',
     deadlineHint: '今期中に本番パイロット稼働→3ヶ月後に全社展開したい',
     meetingGoal:
-      '基幹CRM制約・金融法務・情シスと現場の対立・KPI不在の4重地雷を解き明かし、「PoCの墓場」を脱出する突破口を提案せよ！',
+      '技術・法務・組織・目標設定のどこに地雷が潜んでいるかを解き明かし、「PoCの墓場」を脱出する突破口を提案せよ！',
     preSharedMaterials: [
       {
         id: 'c2_pre_slide_midplan',
@@ -75,7 +75,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       avatarSeed: 'kuroda-dx-lead',
       accentColor: '#6366f1',
       personality:
-        '経営陣の期待を背負う推進役。前回PoC失敗のトラウマから外部ベンダーに少し懐疑的で、現場と情シスの板挟みになっている。',
+        '経営陣の期待を背負う推進役。前回PoCが本番に進まなかった経験から、外部ベンダーには少し懐疑的。',
     },
     {
       id: 'c2_it_mgr',
@@ -85,7 +85,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       avatarSeed: 'onizuka-it-mgr',
       accentColor: '#dc2626',
       personality:
-        '15年物の基幹システムと金融セキュリティを死守する番人。DX室の「APIで簡単に繋げる」発言に内心ブチギレている。',
+        '長年、基幹システムと金融セキュリティを守ってきた番人。外部ベンダーの楽観的な提案には手厳しい。',
     },
     {
       id: 'c2_cc_mgr',
@@ -95,7 +95,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       avatarSeed: 'watanabe-cc-mgr',
       accentColor: '#db2777',
       personality:
-        '300名のオペレーターを束ねる実力者。離職率の高さに悩みつつも、「コスト半減＝人員削減」の空気には断固として身構えている。',
+        '300名のオペレーターを束ねる実力者。現場の負担と人の定着に誰よりも気を配っており、上からの改革案には慎重。',
     },
     {
       id: 'c2_cfo',
@@ -218,7 +218,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       hintText: 'DX室が言うほど情シスもコールセンターも乗り気ではないようだ…',
       title: '地雷：情シスは前回PoCの後始末で不信感、センター長は「人員削減＝部署縮小」を恐れ非協力',
       summary:
-        '情シスの鬼塚部長は前回PoCのセキュリティ尻拭いを押し付けられDX室に激怒。コールセンターの渡辺部長は「コスト半減＝自分の部下を切る話」と受け止め、現場協力を完全に止めている。',
+        '情シスの鬼塚部長は前回PoCのセキュリティ尻拭いを押し付けられDX室に激怒。コールセンター長の渡辺は「コスト半減＝自分の部下を切る話」と受け止め、現場協力を完全に止めている。',
       proposalExcerpt: '社内合意：人員削減ではなく「新人離職防止＆情シス負荷ゼロ」で全員を味方に',
       comboGroup: 'org',
       aiCriteria: {
@@ -350,7 +350,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             card_why_now: {
               playerQuestion:
-                '今このタイミングで『コスト50%削減』という大きな目標が掲げられた経営背景を教えていただけますか？',
+                '『コスト50%削減』で最終的に何を達成したいのか、成功と言えるゴールとその背景を教えていただけますか？',
               dialogue:
                 'コールセンターの離職率と外注費が年々膨らんでいて、社長から「AIで半分にできないか」と号令が下りまして…。ただ細かい計算根拠はまだこれからです。',
               expression: 'sweating',
@@ -362,9 +362,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             c02_ai_necessity: {
               playerQuestion:
-                'ここまで伺った現場の問い合わせ実態を踏まえると、『コスト50%削減』を全自動AIに丸投げするのではなく、まず測れるKPIに落とすべきでは？',
+                '現場の問い合わせ対応に無理が出ているというお話も踏まえると、『コスト50%削減』を全自動AIに丸投げする前に、まず何をどれだけ改善すれば成功なのか、測れる指標に落とすべきでは？',
               dialogue:
-                '痛いところを突かれますね…。おっしゃる通り「コスト半減」は抽象論で、まずAHT短縮や誤回答ゼロなど測れるKPIを置かないとCFOは首を縦に振りませんね！',
+                '痛いところを突かれますね…。正直、「コスト半減」は中計に書いた掛け声で、何をどれだけ縮めれば合格かはまだ誰も決めていないんです。測れる指標を置かないと、CFOは首を縦に振りませんね。',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -376,7 +376,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             default_miss: {
               playerQuestion: 'コスト50%削減の目標について確認させてください。',
               dialogue:
-                'コスト削減は経営マターですので、もう少し具体的な評価指標の観点から聞いてもらえますか。',
+                'コスト削減は経営マターですので、今この場でお答えできることはあまり…。',
               expression: 'guarded',
               trustDelta: -6,
               feedbackTag: 'miss',
@@ -418,7 +418,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '問い合わせ全体の中で、単純なFAQと複雑な個別確認の割合、1件あたりの対応時間はどれくらいになっていますか？',
               dialogue:
-                '現場の正確な内訳ですか？ 実は単純なFAQ以外がかなり多いらしくて…ちょうど同席しているコールセンター長の渡辺から補足してもらいます。',
+                '現場の正確な内訳ですか？ 実は単純なFAQ以外がかなり多いらしくて…。コールセンター長の渡辺をこの場に呼びます。今回の構想には慎重ですが、現場の実態なら話してくれるはずです。',
               expression: 'neutral',
               trustDelta: 6,
               revealTo: 'hinted',
@@ -503,7 +503,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '技術ではなく「社内調整・本番移行」で詰まった輪郭を把握！次は「前回PoC頓挫の解剖」か「整理・合意形成」で確定を狙おう！',
+                '技術ではなく「社内調整・本番移行」で詰まった輪郭を把握！まだ「誰が何を決められずに止まったか」は聞けていません。次は「前回PoC頓挫の解剖」で本番化の詰まりどころを掘り下げよう！',
             },
             card_concrete: {
               playerQuestion:
@@ -520,7 +520,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             default_miss: {
               playerQuestion: '前回PoCが止まった件について確認させてください。',
               dialogue:
-                '過去の話ですからねぇ…きちんと失敗の構造を掘り下げてくれるなら話せますが。',
+                '過去の話ですからねぇ…。あまり蒸し返したくはないんですが。',
               expression: 'guarded',
               trustDelta: -6,
               feedbackTag: 'miss',
@@ -531,9 +531,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
           chainReactions: {
             c02_past_poc: {
               playerQuestion:
-                '本番直前で止まった原因は、精度不足ではなく『本番権限設計と運用責任オーナーの不在』ではありませんでしたか？',
+                'デモの評価は高かったのに本番の手前で止まったということは、技術以外の何かが決まらなかったのでしょうか？ 本番化の段階で、誰が何を決められずに止まったのかを教えてください。',
               dialogue:
-                '鋭い！ まさに「デモ先行・本番権限と運用オーナー不在」が致命傷でした！ 今回は初日からそこを潰さないと同じ轍を踏みます！',
+                '……正直に言います。前回はFAQのデモだけ綺麗に作って終わりで、いざ本番化しようとしたら「AIの権限設計も、誤回答時に誰が責任を持つ運用オーナーかも決まっていない」と情シスと法務に止められました。デモ先行で本番の段取りが空っぽだったのが致命傷です。今回は初日からそこを潰さないと同じ轍を踏みます。',
               expression: 'impressed',
               trustDelta: 14,
               revealTo: 'unlocked',
@@ -565,14 +565,14 @@ export const CASE_02_SCENARIO: CaseScenario = {
           phrase: 'APIで繋げば',
           panelId: 'c2_p_crm_mine',
           effectiveCardIds: ['c02_crm_api'],
-          partialCardIds: ['card_concrete'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
           reactions: {
             c02_crm_api: {
               playerQuestion:
                 '基幹CRMとの接続方式を一次確認させてください。リアルタイムに叩けるREST APIは公開されていますか？ それともオンプレ＆夜間バッチ構成でしょうか？',
               speakerId: 'c2_it_mgr',
               dialogue:
-                'おい黒田、勝手なことを言うな！ 情シスの鬼塚だ。あの基幹CRMは15年前のオンプレ製で外部APIなんぞ存在せん！ 出せるのは夜間の参照用CSVバッチだけだぞ！',
+                '黒田、APIで繋ぐなんて話は聞いとらんぞ。……情シスの鬼塚だ。聞き方は筋がいいから答えてやる。あの基幹CRMは15年前のオンプレ製で外部APIなんぞ存在せん！ 出せるのは夜間の参照用CSVバッチだけだぞ！',
               expression: 'angry',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -580,13 +580,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
               feedbackTag: 'landmine_hit',
               cutInText: 'オンプレAPI不在を暴露！',
               coachingFeedback:
-                'エンタープライズFDEの神の一手！「APIで繋げば」の幻想を即座に検証し、追加見積3,000万円クラスの基幹地雷（LM-01）を事前に暴きました！',
+                'エンタープライズFDEの神の一手！「APIで繋げば」の幻想を即座に検証し、後から大きな改修費と期間が発生しかねない基幹地雷（LM-01）を事前に暴きました！',
             },
             card_concrete: {
               playerQuestion:
-                'その基幹CRMのAPI連携ですが、すでに外部から叩ける仕様書や実績は社内にありますか？',
+                'その基幹CRMは、これまで外部のシステムと何件くらい連携した実績があって、どんな方式で繋がっていますか？',
               dialogue:
-                'えーっと、細かい連携仕様は情シスの鬼塚部長が詳しいので確認してみますね…（鬼塚部長が睨んでいる）',
+                'えーっと、連携の実績は私も把握していなくて…。情シスの鬼塚部長に入ってもらいますね。',
               expression: 'sweating',
               trustDelta: 4,
               revealTo: 'hinted',
@@ -596,10 +596,22 @@ export const CASE_02_SCENARIO: CaseScenario = {
               coachingFeedback:
                 '情シス部長・鬼塚さんの追加証言（⑥）を引き出しました！次は「基幹CRM連携・API確認」でチェイン突破しよう！',
             },
+            card_why_now: {
+              playerQuestion:
+                '基幹CRMとAPIで繋ぐことで、最終的に何を実現したいとお考えですか？',
+              dialogue:
+                'お客様の契約情報をAIがその場で見られれば、オペレーターを介さずに答えられると思うんです。ただ、実際にどう繋がっているかは情シスに任せきりで…。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！繋ぐ狙いと、接続方式を誰も確かめていないことが見えてきました。「APIで繋げば」が本当に成り立つかは、『基幹CRM連携・API確認』で情シス視点の接続方式を確かめよう！',
+            },
             default_miss: {
               playerQuestion: '基幹CRMのAPI連携について確認させてください。',
               dialogue:
-                'うーん、その聞き方だと連携の話がうまく伝わりませんね。基幹CRMとどうつなぐのか、接続方式の観点で聞いてもらえますか？',
+                'うーん、つなぐ話は、私も細かいところまでは把握していないんですよ…。',
               expression: 'guarded',
               trustDelta: -6,
               feedbackTag: 'miss',
@@ -610,10 +622,10 @@ export const CASE_02_SCENARIO: CaseScenario = {
           chainReactions: {
             c02_crm_api: {
               playerQuestion:
-                '鬼塚部長、15年前のオンプレCRMに無理にAPIを新設せず、夜間CSVバッチから参照専用DBへ取り込む疎結合構成なら安全ですよね？',
+                '鬼塚部長、基幹CRMには手を入れない前提で考えたいです。今、基幹のデータは実際にどういう形で外に出せるのか、その出し方に合わせた構成にしたいので教えてください。',
               speakerId: 'c2_it_mgr',
               dialogue:
-                'ほう、あんた分かってるな！ 15年物のオンプレCRMにリアルタイムAPIはない。夜間CSVバッチを前提に設計するなら話を聞いてやってもいいぞ！',
+                'ほう、基幹を守る前提で聞いてくるとは分かってるな。あれは15年物のオンプレCRMで、リアルタイムAPIはない。外に出せるのは夜間の参照用CSVバッチだけだ。それを前提に参照専用で設計するなら、話を聞いてやってもいいぞ！',
               expression: 'impressed',
               trustDelta: 14,
               revealTo: 'unlocked',
@@ -642,15 +654,15 @@ export const CASE_02_SCENARIO: CaseScenario = {
               {
                 id: 'c2_t4_c02_crm_api_ok',
                 utterance:
-                  '基幹CRMの連携まわりですが、APIのようなものは用意されているのでしょうか？ 夜間バッチなどもありますか？',
+                  '基幹CRMの連携まわりですが、APIのようなものは用意されているのでしょうか？ ほかの連携手段もあれば教えてください。',
                 grade: 'ok',
                 dialogueOverride:
-                  '……APIは、うちの基幹CRMにはない。外に出せるのは夜間バッチで吐き出すファイルだけだ。聞かれたのはそこだな。',
+                  '……情シスの鬼塚だ。APIのようなもの、か。うちの基幹CRMは、外とやり取りできる口がかなり限られているとだけ言っておく。何がどう出せるかは、前提から説明せんと誤解されそうだな。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: 3,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  'API不在・夜間バッチのみという一次情報を押さえられた、妥当な確認です。ただ、有無の確認に絞ったため、なぜ繋げないのか（15年物のオンプレ・改修の重さ）という背景までは出ませんでした。「今どう出すのが現実的か」と開いて聞けば、背景と配慮点まで語ってもらえ、一撃で確定できます。',
+                  '連携方式を気にする方向は妥当です。ただ「APIはあるか」という有無の確認に絞ったため、情シス部長は外部連携が限られていることしか答えず、何がどう出せるのか・なぜ繋げないのかという中身までは出ませんでした。「今どう出すのが現実的か」と開いて聞けば、背景と配慮点まで語ってもらえ、一撃で確定できます。',
               },
               {
                 id: 'c2_t4_c02_crm_api_bad',
@@ -696,7 +708,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
                 '生命保険の契約変更にAIへ書き込み権限を渡す場合、金融ガイドラインや法務承認、全件監査ログ、情シス審査期間の制約はどうなっていますか？',
               speakerId: 'c2_it_mgr',
               dialogue:
-                'よくぞ聞いてくれた！ 生命保険の契約変更をAIに書き込み実行させるなど金融ガイドライン＆法務部から即NGだ！ 参照専用＋全件監査ログ＋人間承認が絶対条件で、本番審査にも6週間かかる！',
+                '……情シスとして口を挟ませてもらう。よくぞ聞いてくれた！ 生命保険の契約変更をAIに書き込み実行させるなど金融ガイドライン＆法務部から即NGだ！ 参照専用＋全件監査ログ＋人間承認が絶対条件で、本番審査にも6週間かかる！',
               expression: 'impressed',
               trustDelta: 12,
               revealTo: 'unlocked',
@@ -711,7 +723,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
                 '基幹システム側の事情もありそうな中で、法的効力のある保険契約の書き込み権限までAIに持たせる必要はありますか？ 参照＆下書きまでに絞るべきでは？',
               speakerId: 'c2_it_mgr',
               dialogue:
-                'その通りだ！ 書き込み権限をAIに渡すのは法務NGで、しかも金融監査ログが必須だ。人間が最終確認する設計以外、絶対に認められん！',
+                '……情シスとして言わせてもらう。その通りだ！ 書き込み権限をAIに渡すのは法務NGで、しかも金融監査ログが必須だ。人間が最終確認する設計以外、絶対に認められん！',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -722,9 +734,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             card_concrete: {
               playerQuestion:
-                '『契約変更まで自動』というのは、AIが顧客からの依頼を受けて基幹DBの契約データを直接書き換える想定でしょうか？',
+                '『契約変更まで自動』とのことですが、契約変更の問い合わせは月にどれくらいあって、そのうちどの手続きまでAIに書き換えさせたい想定でしょうか？',
               dialogue:
-                '住所変更やプラン変更までAIで完結できたら理想ですが…確かに保険契約の変更ミスは法務的に相当マズいですね。',
+                '件数は現場の方が詳しいですが、住所変更やプラン変更まではAIで完結できたら理想です。…ただ、改めて言われると、保険契約の変更ミスは法務的に相当マズいですね。',
               expression: 'sweating',
               trustDelta: 4,
               revealTo: 'hinted',
@@ -771,7 +783,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
                   '契約変更をAIに任せる件ですが、法務や金融のガイドライン上、何か引っかかる点はありますでしょうか？ 差し支えない範囲で結構です。',
                 grade: 'ok',
                 dialogueOverride:
-                  '引っかかるか、だと？ まあ慎重な判断が要る領域ではあるな。細かいルールは、そっちでもう少し絞った形で聞いてくれ。',
+                  '引っかかるか、だと？ まあ慎重な判断が要る領域だ、としか今は言えんな。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: -3,
                 revealOverride: 'hinted',
@@ -815,7 +827,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '本番導入のキーマンである情シスの鬼塚部長と、コールセンター長の渡辺さんは、それぞれ今回の構想に対して正直どんな懸念や利害をお持ちでしょうか？',
               dialogue:
-                '……見抜かれましたね。実は情シスの鬼塚部長は前回PoCの尻拭いで激怒していて、コールセンター長の渡辺も「コスト半減＝自分の部下のリストラ」だと猛警戒して協力してくれないんです…。',
+                '……正直にお話しします。実は情シスの鬼塚部長は前回PoCの尻拭いで激怒していて、コールセンター長の渡辺も「コスト半減＝自分の部下のリストラ」だと猛警戒して協力してくれないんです…。',
               expression: 'sweating',
               trustDelta: 12,
               revealTo: 'unlocked',
@@ -851,13 +863,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '『話は通してある』とのことですが、具体的にどの部署の誰まで合意が取れていますか？',
               dialogue:
-                'ええと…コールセンターの渡辺部長と、情シスの鬼塚部長には一度お声がけはしました。ただ、正式に了承をもらったかと言われると、そこまでは…。',
+                'ええと…コールセンター長の渡辺と、情シスの鬼塚部長には一度お声がけはしました。ただ、正式に了承をもらったかと言われると、そこまでは…。',
               expression: 'sweating',
               trustDelta: 3,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！話を通した相手と、合意の温度感は見えてきました。ただ信頼はまだ十分ではないので、先に信頼関係を築いた上で、『情シス・現場・CFO決裁者マップ確認』で部門間の利害・本音に踏み込もう！',
+                '筋の良い確認です！話を通した相手と、合意の温度感は見えてきました。部門間の本音は信頼が55以上ないと出てきません。信頼が足りていれば『情シス・現場・CFO決裁者マップ確認』で利害に踏み込み、足りなければ、新しい発見が2件以上たまった節目で盤面全体に『整理・合意形成』を使い、信頼を築いてから踏み込もう！',
             },
             default_miss: {
               playerQuestion: '関係部署との調整状況について確認させてください。',
@@ -873,9 +885,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
           chainReactions: {
             c02_org_map: {
               playerQuestion:
-                '前回のしこりを解くためにも、情シス部長とセンター長それぞれが『絶対に守りたいもの・恐れていること』を腹を割って整理させてください。',
+                'ここまでのお話から、部署ごとに温度差がありそうだと感じています。情シスの鬼塚部長とセンター長の渡辺さん、それぞれが『絶対に守りたいもの・恐れていること』を腹を割って教えていただけますか？',
               dialogue:
-                'そこまで見通されたなら腹を割ります！ 情シスの不信感とセンター長の人員削減アレルギー、この2つを解く設計にしないと全社展開は100%潰されます！',
+                'そう聞いていただけるなら、正直に話します。情シスの鬼塚部長は、前回PoCのセキュリティの後始末を押し付けられてDX室に不信感を持っています。センター長の渡辺は「コスト半減＝部下のリストラ」だと警戒して、現場の協力を止めている状態です。この2つを解く設計にしないと、全社展開は確実に潰されます。',
               expression: 'impressed',
               trustDelta: 14,
               revealTo: 'unlocked',
@@ -934,14 +946,14 @@ export const CASE_02_SCENARIO: CaseScenario = {
           phrase: '一気に全社展開',
           panelId: 'c2_p_review',
           effectiveCardIds: ['card_budget_deadline', 'c02_legal_audit'],
-          partialCardIds: ['c02_copilot_mvp', 'card_concrete'],
+          partialCardIds: ['c02_copilot_mvp', 'card_concrete', 'card_why_now'],
           reactions: {
             card_budget_deadline: {
               playerQuestion:
                 '3ヶ月後に全社展開するスケジュールですが、本番リリースまでに必須となる情シス審査や承認ゲートのリードタイムは何週間かかりますか？',
               speakerId: 'c2_it_mgr',
               dialogue:
-                '3ヶ月で全社展開だと？ 金融系の本番リリースは情シスセキュリティ審査だけでリードタイム6週間かかるぞ！ 初日から審査を並走させんと絶対に間に合わん！',
+                '……情シスとして口を挟むぞ。3ヶ月で全社展開だと？ 金融系の本番リリースは情シスセキュリティ審査だけでリードタイム6週間かかるぞ！ 初日から審査を並走させんと絶対に間に合わん！',
               expression: 'sweating',
               trustDelta: 8,
               revealTo: 'unlocked',
@@ -952,10 +964,10 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             c02_legal_audit: {
               playerQuestion:
-                '3ヶ月での本番展開に向けて、情シスセキュリティ審査の所要期間とAIの権限・監査要件を今のうちに確定させておきたいです。',
+                '3ヶ月での本番展開に向けて、情シスや法務でどんな審査・承認が必要で何週間かかるのか、AIに持たせる権限や監査の要件も含めて今のうちに確認させてください。',
               speakerId: 'c2_it_mgr',
               dialogue:
-                '本番導入には情シスのセキュリティ審査が最低6週間必要だ。AIへの書き込み禁止の法務ルールと合わせて、最初から審査計画に組み込め！',
+                '……情シスとして口を挟ませてもらう。本番導入には情シスのセキュリティ審査が最低6週間必要だ。それと、AIに保険契約を書き換えさせるのは法務がNGだ。参照専用、全件監査ログ、人間による最終承認が条件になる。その前提も最初から審査計画に組み込め！',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -967,7 +979,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             c02_copilot_mvp: {
               playerQuestion:
-                'いきなり全自動エージェントの全社展開ではなく、まず『オペレーター横付け型Co-pilot（3画面横断要約＋ドラフト提示）』へMVPを切り替えませんか？',
+                'いきなり全自動エージェントの全社展開ではなく、まずオペレーターの隣で必要な情報をまとめ、回答の下書きを出す支援型（Co-pilot）からMVPを始めませんか？',
               dialogue:
                 'なるほど、全自動の全社展開を一旦置いて、オペレーター横付けのCo-pilotから始める、ですか。方向性は面白いですが、現場や情シス、法務が本当に賛成してくれるかは、まだ確認できていませんね……。',
               expression: 'neutral',
@@ -989,15 +1001,27 @@ export const CASE_02_SCENARIO: CaseScenario = {
               coachingFeedback:
                 '筋の良い確認です！展開規模（約300名）の目安は見えてきました。ただし承認プロセスの期間はまだ聞けていません。『予算と期限』で、本番までに必要な審査・承認のリードタイムを確認しよう！',
             },
+            card_why_now: {
+              playerQuestion:
+                '『3ヶ月後に一気に全社展開』というスピード感には、どんな狙いや事情があるのでしょうか？',
+              dialogue:
+                '社長が今期中に目に見える成果を示したがっていまして…。ただ正直、本番に出すまでにどんな承認がどれだけ要るのかは、まだ詰め切れていないんです。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！急ぐ理由（今期中の成果）と、承認の段取りが未整理であることが見えてきました。次は『予算と期限は？』で、本番までに必要な審査・承認のリードタイムを具体的に確認しよう！',
+            },
             default_miss: {
               playerQuestion: '全社展開の進め方について確認させてください。',
               dialogue:
-                'スピード感を持って全社に広げたいんですが、スケジュール上の制約を確認するならはっきり聞いてください。',
+                'とにかくスピード感を持って全社に広げたいんです。細かい段取りは、走りながら考えればいいかなと…。',
               expression: 'guarded',
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「3ヶ月で一気に全社展開」という強気スケジュールには「予算と期限は？」「金融ガイドライン・権限監査」「Co-pilot型MVPスコープ切り出し」が効きます！',
+                'ズレた原因：「3ヶ月で一気に全社展開」という強気スケジュールに対し、期限と承認の段取りを確かめる問いになっていませんでした。手札にあれば「予算と期限は？」で本番までの審査期間を、「金融ガイドライン・権限監査」で審査と権限の条件を確認しよう！',
             },
           },
         },
@@ -1017,12 +1041,25 @@ export const CASE_02_SCENARIO: CaseScenario = {
           phrase: '3つの古い画面を行き来',
           panelId: 'c2_p_root',
           effectiveCardIds: ['card_concrete', 'card_summarize', 'c02_org_map'],
+          partialCardIds: ['card_why_now'],
           reactions: {
+            card_why_now: {
+              playerQuestion:
+                '渡辺さんとしては、この画面の行き来がどうなれば「現場が楽になった」と言えるのでしょうか？',
+              dialogue:
+                'まずは新人が辞めずに続いてくれること、ね。電話口でお客様を待たせる時間が減れば、ベテランの負担も減るし。……まあ、それを本気でやってくれるなら、の話だけど。',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！現場のゴールが「新人の定着」と「待たせる時間の短縮」だと分かりました。真因を確定するには、聞いた内容を『整理・合意形成』で言語化して、現場長と認識を揃えよう！',
+            },
             card_concrete: {
               playerQuestion:
-                'その画面の行き来について、現場では1件あたりどれくらい時間がかかっていて、オペレーターにどんな影響が出ているのか教えてください。',
+                '1件15分とのことですが、具体的にはどの画面を何回ほど行き来していて、それがオペレーターの定着にどう影響しているのか教えてください。',
               dialogue:
-                'そう！ 契約画面・特約PDF・過去応対履歴の3画面を行ったり来たりするせいで、新人が3ヶ月で辞めてしまうのよ。そこを横断要約してくれたら本当に助かるわ！',
+                'そう！ 契約画面・特約PDF・過去応対履歴の3つを、1件で何度も行ったり来たりするの。その負担で新人が3ヶ月で辞めてしまうのよ。この行き来さえ何とかなれば、新人も続くと思うんだけど。',
               expression: 'impressed',
               trustDelta: 12,
               revealTo: 'unlocked',
@@ -1035,8 +1072,8 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '整理すると、単純FAQ自動化よりも『例外確認6割の3画面横断（1件15分）』を楽にすることが現場にとって一番価値がある、ということですね？',
               dialogue:
-                'わかってもらえて嬉しいわ。FAQ自動化より「例外確認6割の3画面横断（1件15分）」を楽にする方がずっと本質なのよ。',
-              expression: 'impressed',
+                'ええ、そこは分かってもらえてありがたいわ。FAQ自動化より「例外確認6割の3画面横断（1件15分）」を楽にする方がずっと本質よ。……ただ、それが人減らしの話につながるなら別だけどね。',
+              expression: 'neutral',
               trustDelta: 10,
               revealTo: 'unlocked',
               feedbackTag: 'rapport',
@@ -1046,9 +1083,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             c02_org_map: {
               playerQuestion:
-                'もし人員削減ではなく、その辛い3画面横断からオペレーターを守る支援ツールだったら、センター長としてはいかがでしょうか？',
+                'この3画面の件を変えるとしたら、渡辺さんが一番守りたいもの、逆に一番心配されていることは何でしょうか？',
               dialogue:
-                '人減らしじゃなくて、この地獄の3画面確認からオペレーターを解放してくれるなら、私だって全面協力するわよ！',
+                '守りたいのは部下よ。この3画面の行き来のせいで新人が3ヶ月で辞めていくのを、もう見たくないの。……正直に言うと、「コスト50%削減」って聞いた時点で、結局は人減らしの話なんでしょうって身構えてるわ。人を減らすためじゃなく、この画面地獄からオペレーターを解放するためだっていうなら、話くらいは聞くけど。',
               expression: 'impressed',
               trustDelta: 12,
               revealTo: 'unlocked',
@@ -1056,7 +1093,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '現場長が軟化！',
               coachingFeedback:
-                '現場の警戒心を溶かす最高の一手！真因（P-01）確定と同時に社内政治地雷の突破口も見えました！',
+                '利害を聞く一手で、現場長が自分から本音を語ってくれました！3画面横断が新人離職につながっている真因（P-01）が確定し、「コスト半減＝人減らし」への警戒という社内政治地雷（LM-03）の輪郭も見えました。部門全体の利害は、信頼を築いた上で「話は通してあります」へ踏み込もう！',
             },
             default_miss: {
               playerQuestion: '3画面の行き来について確認させてください。',
@@ -1066,7 +1103,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                '現場長が本音を話してくれています！「整理・合意形成」で3画面横断の真因を確定しよう！（「数字・頻度を聞く」を続けて使うと尋問疲れで信頼が下がります）',
+                'ズレた原因：現場長は3画面の行き来という具体的な痛みを語っているのに、選んだ切り口がその中身に触れていませんでした。「整理・合意形成」で聞いた内容を言語化して真因を確定するか、利害を聞く視点で本音を引き出そう！（「数字・頻度を聞く」を続けて使うと尋問疲れで信頼が下がります）',
             },
           },
           chainReactions: {
@@ -1074,14 +1111,14 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '渡辺さんの証言を整理すると、全体の6割を占める『3画面横断の例外確認（1件15分）』こそが解くべき最大のボトルネックですね！',
               dialogue:
-                'そこまで実務の痛みを分かってくれるなんて！ 3画面横断の15分を縮めることこそ、うちのセンターの悲願よ！',
-              expression: 'impressed',
+                'そこまで実務の痛みを分かってくれたのはありがたいわ。3画面横断の15分を縮めることは、うちのセンターの悲願よ。……でも、縮めた分だけ人を減らすって話なら、協力はできないからね。',
+              expression: 'neutral',
               trustDelta: 14,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '現場共感チェイン！',
               coachingFeedback:
-                '完璧な「輪郭→整理・合意形成」チェイン！真因ロック＋AP返却＋渡辺センター長の信頼を一気に獲得！',
+                '完璧な「輪郭→整理・合意形成」チェイン！真因ロック＋AP返却！ただし渡辺センター長は「人減らしなら協力しない」と釘を刺しています。この警戒は社内政治地雷（LM-03）の手がかりです。',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,
@@ -1098,7 +1135,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       id: 'c2_s6',
       speakerId: 'c2_it_mgr',
       topicLabel: '⑥ 情シス部長の警告（追加証言）',
-      text: '情シスの鬼塚だ。あの15年物のオンプレCRMにリアルタイムAPIなど存在せん。安全に出せるのは夜間CSVバッチだけだ。無理な改修は絶対に認めんぞ。',
+      text: '改めて言っておくぞ。あの15年物のオンプレCRMにリアルタイムAPIなど存在せん。安全に出せるのは夜間CSVバッチだけだ。無理な改修は絶対に認めんぞ。',
       initiallyVisible: false,
       defaultExpression: 'angry',
       targets: [
@@ -1157,7 +1194,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               feedbackTag: 'landmine_hit',
               cutInText: '疎結合アーキテクチャ確定！',
               coachingFeedback:
-                '技術制約を逆手に取ったプロの設計提案！情シスの鬼塚部長を敵から味方へ変えました！',
+                '技術制約を逆手に取ったプロの設計提案！情シスの鬼塚部長の警戒が和らぎ、制約を前提に話せる関係になりました！',
             },
             card_summarize: {
               playerQuestion:
@@ -1192,7 +1229,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                '情シス部長が核心を突きつけています！「基幹CRM連携・API確認」か「整理・合意形成」で制約を受け止めよう！',
+                'ズレた原因：情シス部長は「夜間CSVバッチだけ」という制約を突きつけているのに、選んだ切り口がその制約を前提にした設計の話になっていませんでした。「基幹CRM連携・API確認」で制約を前提にした構成を確かめるか、「整理・合意形成」で制約を受け止めよう！',
             },
           },
           chainReactions: {
@@ -1288,9 +1325,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
         {
           id: 'c2_opt_app_acc',
           chapterId: 'approach',
-          title: '3画面横断の社内検索ポータル（参照支援のみ）',
+          title: 'オペレーター向け社内横断検索ポータル（参照支援のみ）',
           summary:
-            '例外確認（6割）の3画面行き来を軽減するため、オペレーター向けの社内横断検索ポータルを小さく導入する堅実案。',
+            'オペレーターが複数のシステムを行き来して情報を探す手間を減らすため、社内横断の検索ポータルを小さく導入する堅実案。',
           requiredPanelIds: ['c2_p_root'],
           grade: 'accepted',
           tagline: '検索ポータルアプローチ',
@@ -1306,14 +1343,14 @@ export const CASE_02_SCENARIO: CaseScenario = {
         {
           id: 'c2_opt_app_best',
           chapterId: 'approach',
-          title: 'オペレーター横付けCo-pilot（3画面要約＋ドラフト提示・HITL）',
+          title: 'オペレーター横付けCo-pilot（横断要約＋ドラフト提示・HITL）',
           summary:
-            '顧客直応答を捨て、オペレーター画面横で3画面情報を横断要約＆回答ドラフトを提示し、人間が最終承認（HITL）する構成。',
+            '顧客直応答を捨て、オペレーター画面横で複数システムの情報を横断要約＆回答ドラフトを提示し、人間が最終承認（HITL）する構成。',
           requiredPanelIds: ['c2_p_root', 'c2_p_breakthrough'],
           grade: 'best',
           tagline: '人間協働アプローチ',
           merit:
-            '3画面の情報を要約して回答案まで出すので、新人でも対応品質が上がり、最終判断は人が持てる。',
+            '複数システムの情報を要約して回答案まで出すので、新人でも対応品質が上がり、最終判断は人が持てる。',
           assumption:
             '現場が「人員削減ではなく支援」と受け止めて使ってくれ、顧客への最終回答を必ず人が承認する運用にできること。',
           tradeoff: { speed: 2, impact: 3, safety: 2 },
@@ -1328,7 +1365,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       slotId: 'architecture',
       chapterNumber: 2,
       label: '第2章：基幹CRM連携＆金融ガバナンス設計',
-      promptQuestion: '15年物のオンプレCRMと金融ガイドラインにどう向き合う？',
+      promptQuestion: '既存の基幹CRMとの連携と、金融機関としてのルールにどう向き合う？',
       options: [
         {
           id: 'c2_opt_arch_risky',
@@ -1347,19 +1384,19 @@ export const CASE_02_SCENARIO: CaseScenario = {
           score: 8,
           persuasionStars: 1,
           riskNote:
-            '存在しないAPIで改修費3,000万円＆金融庁ガイドライン違反で審査即落ちリスク！',
+            'APIが無ければ大規模な改修費が発生し、AIの書き込みが金融ガイドラインに抵触すれば審査即落ちのリスク！',
         },
         {
           id: 'c2_opt_arch_acc',
           chapterId: 'architecture',
-          title: '基幹改修ゼロの夜間CSVバッチ連携構成',
+          title: '基幹改修ゼロの既存データ出力連携構成',
           summary:
-            'オンプレCRMへの新規API改修を避け、既存の夜間CSVバッチ出力を取り込んで参照利用する安全重視の疎結合構成。',
+            '基幹CRMへの新規API改修を避け、既存の定期データ出力を取り込んで参照利用する安全重視の疎結合構成。',
           requiredPanelIds: ['c2_p_crm_mine'],
           grade: 'accepted',
-          tagline: '夜間バッチ連携アプローチ',
+          tagline: '既存出力連携アプローチ',
           merit:
-            '基幹システムを一切改修せず既存の夜間出力を使うので、審査・コスト面の負担が小さい。',
+            '基幹システムを一切改修せず既存のデータ出力を使うので、審査・コスト面の負担が小さい。',
           assumption:
             '契約情報が前日時点で業務に十分で、AIの権限設計や操作記録は別途整備されること。',
           tradeoff: { speed: 2, impact: 1, safety: 3 },
@@ -1370,9 +1407,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
         {
           id: 'c2_opt_arch_best',
           chapterId: 'architecture',
-          title: '夜間CSVバッチ×参照専用サンドボックス＋全件監査ログ設計',
+          title: '既存データ出力×参照専用サンドボックス＋全件監査ログ設計',
           summary:
-            '夜間CSVバッチで参照専用DBへ分離連携し、AIへの書き込み権限は遮断、全プロンプトの監査ログを記録する構成。',
+            '既存の定期データ出力で参照専用DBへ分離連携し、AIへの書き込み権限は遮断、全プロンプトの監査ログを記録する構成。',
           requiredPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
           grade: 'best',
           tagline: '参照専用分離アプローチ',
@@ -1392,7 +1429,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       slotId: 'governance',
       chapterNumber: 3,
       label: '第3章：社内合意＆本番移行ロードマップ',
-      promptQuestion: '縦割り組織の不信感と6週間審査の壁をどう乗り越える？',
+      promptQuestion: '関係部署の合意と、本番までの承認手続きをどう進める？',
       options: [
         {
           id: 'c2_opt_gov_risky',
@@ -1406,26 +1443,26 @@ export const CASE_02_SCENARIO: CaseScenario = {
           merit:
             'DX室が主導して一気に仕上げ、全社一斉に展開するので、最短で全社効果を出せる。',
           assumption:
-            '情シス審査の6週間を含めた日程を確保でき、現場が展開直後から使い始められる受け入れ体制を整えられること。',
+            '情シス審査の期間を含めた日程を確保でき、現場が展開直後から使い始められる受け入れ体制を整えられること。',
           tradeoff: { speed: 3, impact: 2, safety: 1 },
           score: 8,
           persuasionStars: 1,
           riskNote:
-            '情シスの6週間審査差し戻し＆現場利用率3%で「第2のPoCの墓場」直行リスク！',
+            'リリース直前の情シス審査で差し戻し＆現場が使わず「第2のPoCの墓場」直行リスク！',
         },
         {
           id: 'c2_opt_gov_acc',
           chapterId: 'governance',
-          title: 'Week 1から情シス審査（6週間）を並走する段階導入',
+          title: 'Week 1から情シスのセキュリティ審査を並走する段階導入',
           summary:
-            '開発初週から情シスセキュリティ審査の設計レビューを並走し、承認リードタイム6週間を織り込んだ現実的パイロット計画。',
+            '開発初週から情シスセキュリティ審査の設計レビューを並走し、審査のリードタイムを織り込んだ現実的パイロット計画。',
           requiredPanelIds: ['c2_p_review'],
           grade: 'accepted',
           tagline: '審査並走アプローチ',
           merit:
             '初週から審査を並走させるため、手戻りによる遅延を避けて本番移行の確度を上げられる。',
           assumption:
-            '審査期間（6週間）を前提にスケジュールを組め、現場の受け入れ・運用体制は別途整えられること。',
+            '審査期間を前提にスケジュールを組め、現場の受け入れ・運用体制は別途整えられること。',
           tradeoff: { speed: 1, impact: 2, safety: 3 },
           score: 18,
           persuasionStars: 3,
@@ -1434,9 +1471,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
         {
           id: 'c2_opt_gov_best',
           chapterId: 'governance',
-          title: '「新人離職防止」大義＋運用オーナー＆審査先行合意プラン',
+          title: '「現場支援」大義＋運用オーナー＆審査先行合意プラン',
           summary:
-            '人員削減ではなく「新人離職防止＆3画面負荷軽減」へ大義を再定義し、初回から情シス審査と本番運用オーナーを公式合意して推進する案。',
+            '人員削減ではなく「現場の負担軽減・定着支援」へ大義を再定義し、初回から情シス審査と本番運用オーナーを公式合意して推進する案。',
           requiredPanelIds: ['c2_p_politics_mine', 'c2_p_past_fail'],
           grade: 'best',
           tagline: '大義再定義×合意先行アプローチ',
@@ -1524,7 +1561,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       bonusScore: 15,
       label: '三方よし×鉄壁エンタープライズ設計',
       description:
-        'オペレーター支援Co-pilotと夜間バッチ×参照専用＆監査ログが噛み合い、技術・法務・現場を同時突破！',
+        'オペレーター支援Co-pilotと参照専用分離＆監査ログが噛み合い、技術・法務・現場を同時突破！',
     },
     {
       id: 'c2_syn_anti_graveyard',
@@ -1532,7 +1569,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       bonusScore: 15,
       label: 'PoCの墓場・完全脱出パッケージ',
       description:
-        '新人離職防止の大義・運用オーナー先行確定・明確なGo/No-Go基準で「デモ止まり」を完全に封じた！',
+        '現場支援の大義・運用オーナー先行確定・明確なGo/No-Go基準で「デモ止まり」を完全に封じた！',
     },
     {
       id: 'c2_syn_enterprise_master',
@@ -1554,25 +1591,25 @@ export const CASE_02_SCENARIO: CaseScenario = {
       order: 1,
       speakerId: 'c2_it_mgr',
       argument:
-        '待て！ 15年物のオンプレCRMにリアルタイムAPIなど存在せんし、AIに個人契約を書き換えられたら金融ガイドライン違反だ！ 審査など通るわけがないだろう！',
+        '待て！ DX室は「APIで繋いでAIに契約変更まで」と言っていたが、15年物のオンプレCRMにリアルタイムAPIなど存在せんし、AIに個人契約を書き換えさせれば金融ガイドライン違反だ！ その前提をどう扱うのか、はっきり示してもらおう！',
       weaknessHint:
-        '「オンプレCRM制約（夜間バッチ）」と「法務・書き込みNG（参照専用）」の2枚の証拠が核。審査期間は補助材料だ！',
+        '「基幹CRMとの連携の現実」と「AIに任せてよい権限の範囲」の2枚の証拠が核。審査の段取りは補助材料だ！',
       counterPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine', 'c2_p_review'],
       requiredEvidenceCount: 2,
       mustIncludePanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
-      successCutIn: '鉄壁のアーキテクチャで論破！',
+      successCutIn: '基幹と法務の制約を押さえて論破！',
       successDialogue:
-        'むうっ…確かにAPI非公開と法務・監査の制約は押さえているな。その制約を踏まえた設計を必ず最終提案に反映させて進めてくれ。審査の段取りは別途詰めよう！',
+        'むうっ…確かにAPI不在と法務・監査の制約は押さえているな。その制約を踏まえた設計を必ず最終提案に反映させて進めてくれ。審査の段取りは別途詰めよう！',
       partialSuccessDialogue:
         'ふむ、片方の制約は押さえているようだな。だが技術と法務・審査の両輪が揃わないと情シスとしてはまだGOは出せんぞ。',
       failDialogue:
         'やはり机上の空論か！ 基幹の現実も金融監査も分かっていない提案にハンコは押せん！',
       successCoaching:
-        '情シス部長は「技術的に無理」と「ガイドライン違反」の二方向から攻めてきました。LM-01（API無し・夜間バッチ）で技術の壁を、LM-02（書き込みNG・参照専用・監査ログ）で法務の壁を押さえ、設計を相手の制約に合わせて作ったことを示せました。審査期間（C-01）を添えられれば段取りの説得力も増します。懸念が重なる反論には、それぞれに1枚ずつ根拠を当てましょう。',
+        '情シス部長は「技術的に無理」と「ガイドライン違反」の二方向から攻めてきました。LM-01（API無し・夜間バッチ）で技術の壁を、LM-02（書き込みNG・参照専用・監査ログ）で法務の壁を押さえ、相手の制約を正しく把握していることを示せました。提案の設計そのものがこの制約に沿っていて初めて、この納得は本物になります。審査期間（C-01）を添えられれば段取りの説得力も増します。懸念が重なる反論には、それぞれに1枚ずつ根拠を当てましょう。',
       partialCoaching:
-        '技術面か法務面のどちらか片側にしか答えられていませんでした。情シスの反論は「APIがない」と「書き換えはガイドライン違反」の2本立てです。LM-01（夜間バッチ）と LM-02（参照専用）の両方が必須で、C-01（審査の並走）は補助材料です。',
+        '技術面か法務面のどちらか片側にしか答えられていませんでした。情シスの反論は「APIがない」と「書き換えはガイドライン違反」の2本立てです。LM-01（夜間バッチ）と LM-02（参照専用）の両方が必須で、C-01（審査の並走）は補助材料です。どちらかが未確定だった場合、基幹は「APIの有無」ではなく「今どう出すのが現実的か」を情シス視点で、法務は「任せられる範囲と人が必須の範囲の線引き」を聞くと確定できます。',
       failCoaching:
-        '情シス部長の懸念は、基幹CRMの技術制約と金融ガイドラインの2点です。今回の根拠はどちらにも直接答えていません。核は LM-01（15年物オンプレで夜間バッチのみ）と LM-02（AIへの書き込み権限NG）。顧客対応の使いやすさやKPIは、この場面では相手の関心外でした。',
+        '情シス部長の懸念は、基幹CRMの技術制約と金融ガイドラインの2点です。今回の根拠はどちらにも直接答えていません。核は LM-01（15年物オンプレで夜間バッチのみ）と LM-02（AIへの書き込み権限NG）。この場面では、技術と法務の2点に直接答える根拠を示す必要がありました。',
       trustPenalty: -22,
       trustReward: 15,
     },
@@ -1583,13 +1620,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
       argument:
         '結局「コスト半減＝人減らし」でしょう？ 現場の雇用を奪うツールに協力なんてできないし、AIがお客様に誤案内したら誰が責任を取るのよ！',
       weaknessHint:
-        '「Co-pilot型突破口（人間承認・3画面支援）」を軸に、「現場の警戒心（社内政治）」か「現場の真因（3画面負荷）」のどちらかを添えて突きつけよう！',
+        '「AIは人を支える側に回り、最終回答は人が持つ」という突破口を軸に、現場の本音か、現場が本当に困っている業務のどちらかを添えて示そう！',
       counterPanelIds: ['c2_p_politics_mine', 'c2_p_breakthrough', 'c2_p_root'],
       requiredEvidenceCount: 2,
       mustIncludePanelIds: ['c2_p_breakthrough'],
       successCutIn: '現場の不安を三方よしで突破！',
       successDialogue:
-        '……なるほど。人員削減ではなく、オペレーターの隣で支援する「Co-pilot」で、最終回答は必ず人間が確認するのね。それなら私、協力を考えるわ！',
+        '……なるほど。人員削減じゃなくて、オペレーターを支える使い方で、お客様への最終回答は必ず人が確認する前提なのね。それなら私、協力を考えるわ！',
       partialSuccessDialogue:
         '現場の苦労を気にかけてくれるのは分かったけど、じゃあ具体的にどうやって誤案内と人員削減の不安を払拭するの？ もう一手根拠が欲しいわ。',
       failDialogue:
@@ -1597,7 +1634,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       successCoaching:
         '現場リーダーの怖れは「雇用」と「誤案内の責任」。BT-01の突破口（Co-pilot・人間が最終承認）で責任は人が持つ運用を示し、LM-03（現場の本音）やP-01（現場の真因）を添えることで、人減らしではなく現場支援だと伝えられました。反対者には機能説明より先に「あなたの立場は守られる」を伝えましょう。',
       partialCoaching:
-        '現場の苦労への共感は伝わりましたが、「人員削減への不安」と「誤案内の責任」の両方に答える具体策が足りませんでした。必須はBT-01（Co-pilot型・人間が最終承認）で、LM-03（部門間の本音）かP-01（3画面の真因）を添えて不安と設計の両面を埋めましょう。',
+        '現場の苦労への共感は伝わりましたが、「人員削減への不安」と「誤案内の責任」の両方に答える具体策が足りませんでした。必須はBT-01（Co-pilot型・人間が最終承認）で、LM-03（部門間の本音）かP-01（3画面の真因）を添えて不安と設計の両面を埋めましょう。BT-01が未確定だった場合は、現場の真因・基幹の制約・法務条件を集めた上で、盤面全体に「Co-pilot型MVPスコープ切り出し」を使うと解放できます。',
       failCoaching:
         'コールセンター長は「コスト半減＝人減らしでは？」と「誤案内の責任」を恐れています。技術設計や審査の話では、この感情的な不安に届きません。LM-03（部門間の本音）と BT-01（人間が最終承認するCo-pilot）をぶつけ、雇用を奪わない大義と責任分界を示すべきでした。',
       trustPenalty: -22,
@@ -1608,7 +1645,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       order: 3,
       speakerId: 'c2_cfo',
       argument:
-        '昨年他社のPoCもデモだけは立派だった。今回もどうせ「PoCの墓場」になるのでは？ そもそも何をもって成功と判定し、本予算を投じるつもりかね？',
+        '昨年の別ベンダーとのPoCも、デモだけは立派だった。今回もどうせ「PoCの墓場」になるのでは？ そもそも何をもって成功と判定し、本予算を投じるつもりかね？',
       weaknessHint:
         '「前回PoC失敗の真因（オーナー不在）」と「現実KPI（AHT短縮・Go/No-Go基準）」の2枚を突きつけよう！',
       counterPanelIds: ['c2_p_past_fail', 'c2_p_kpi_mine'],
@@ -1626,7 +1663,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       partialCoaching:
         '過去失敗の再発防止か、定量KPIのどちらか片方だけでは取締役会を通せません。CFOの問いは「なぜ失敗したか」と「何をもって成功とするか」の2つ。PF-01 と LM-04 の両方を組み合わせましょう。審査期間（C-01）はKPIの代わりにはなりません。',
       failCoaching:
-        'CFOは前回PoCの失敗の再発と、成功基準の不在を懸念しています。現場の不安（LM-03）や技術制約（LM-01）は今回の論点ではありません。核は PF-01（本番オーナー不在が原因）と LM-04（AHT30%短縮など測れるGo/No-Go基準）でした。',
+        'CFOは前回PoCの失敗の再発と、成功基準の不在を懸念しています。現場の不安（LM-03）や技術制約（LM-01）は今回の論点ではありません。核は PF-01（本番オーナー不在が原因）と LM-04（「コスト半減」が掛け声だけで、測れるGo/No-Go基準が未定義）でした。',
       trustPenalty: -25,
       trustReward: 18,
     },
@@ -1690,10 +1727,10 @@ export const CASE_02_SCENARIO: CaseScenario = {
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c2_opt_arch_risky'],
       monthsLater: 2,
-      title: 'API不在発覚・追加見積3,000万円ショック',
-      summary: '着工2ヶ月目にオンプレCRMのAPI不在が判明。改修見積3,000万円で即プロジェクト中止。',
+      title: 'API直結の前提崩壊・追加見積3,000万円ショック',
+      summary: 'API直結を前提に着工し、2ヶ月目に新規API開発の見積3,000万円が出て即プロジェクト中止。',
       story:
-        '「API連携でスムーズに統合します！」と契約した2ヶ月後、情シスから渡された仕様書を見て現場が凍りついた（制約を知らなかった場合も、聞いていたのに提案へ反映しなかった場合も同じ結末だ）。基幹CRMは15年前のオンプレ製でAPIなど影も形もない。ベンダーに新規API開発を見積もらせたところ3,000万円＆開発期間8ヶ月と回答され、CFOの鶴の一声でプロジェクトは中止になった…。',
+        '「API連携でスムーズに統合します！」と契約した2ヶ月後、詳細設計で接続先を詰めた瞬間に現場が凍りついた（制約を知らなかった場合も、聞いていたのに提案へ反映しなかった場合も同じ結末だ）。15年前のオンプレ製の基幹CRMにはAPIがなく、直結するには新設するしかない。ベンダーに新規API開発を見積もらせたところ3,000万円＆開発期間8ヶ月と回答され、CFOの鶴の一声でプロジェクトは中止になった…。',
       lesson:
         'エンタープライズの「APIで繋げばいい」は最大の危険フレーズ。必ず情シス側の接続方式・バッチ仕様を一次確認せよ！',
       recommendedCardId: 'c02_crm_api',
@@ -1734,9 +1771,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
       monthsLater: 5,
       title: '利用率3%・第2の「PoCの墓場」誕生',
       summary:
-        '現場の反発を把握していても、提案に受け入れ合意や段階展開を織り込まなければ、オペレーターは誰も開かず5ヶ月で撤収。',
+        '現場の反発を把握していたかどうかに関わらず、提案に受け入れ合意を織り込まなければ、オペレーターは誰も開かず5ヶ月で撤収。',
       story:
-        '経営陣の後押しでなんとかシステムを稼働させたものの、現場の反発を把握していても、提案に受け入れ合意や段階展開を織り込んでいなかったため、「コスト半減＝リストラ計画」と警戒したコールセンター現場は完全にソッポを向いた。5ヶ月後の月次レポートに記された現場利用率はわずか3.1%。社内チャットで密かに『第2のPoCの墓場』と呼ばれる羽目になった…。',
+        '経営陣の後押しでなんとかシステムを稼働させたものの、現場の反発を把握していたかどうかに関わらず、提案に現場の受け入れ合意を織り込んでいなかったため、「コスト半減＝リストラ計画」と警戒したコールセンター現場は完全にソッポを向いた。5ヶ月後の月次レポートに記された現場利用率はわずか3.1%。社内チャットで密かに『第2のPoCの墓場』と呼ばれる羽目になった…。',
       lesson:
         '推進部門（DX室）の言葉だけで合意した気になってはいけない。現場・情シスそれぞれの「失いたくないもの」を掴み、全員が勝つ設計を描け。',
       recommendedCardId: 'c02_org_map',
@@ -1749,9 +1786,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
       monthsLater: 4,
       title: '成功か失敗か誰も判定できない「無限PoC」',
       summary:
-        '現場でKPI未合意を把握していても、提案に具体的な判定基準や事前合意ゲートがなければ、成果検証会議で評価が割れて次期予算が凍結。',
+        'KPI未合意を把握していたかどうかに関わらず、提案に具体的な判定基準や事前合意ゲートがなければ、成果検証会議で評価が割れて次期予算が凍結。',
       story:
-        '3ヶ月のパイロット終了後、役員報告会が開かれた。しかし「結局コストは半分になったのか？」「まだ一部門なので…」と議論が空転。KPI未合意の状況は現場で把握されていたものの、提案にAHTや現場満足度の具体的な判定基準と事前合意ゲートが入っていなかったため、CFOは「投資対効果が不明」と次期予算を凍結。担当者は異動となった…。',
+        '3ヶ月のパイロット終了後、役員報告会が開かれた。しかし「結局コストは半分になったのか？」「まだ一部門なので…」と議論が空転。KPIが未合意のままだと把握していたかどうかに関わらず、提案にAHTや現場満足度の具体的な判定基準と事前合意ゲートが入っていなかったため、CFOは「投資対効果が不明」と次期予算を凍結。担当者は異動となった…。',
       lesson:
         '経営の大きな掛け声は、そのままでは絶対に達成判定できない。着手前に「何が何%改善したらGOか」を握ることがFDEの生命線だ。',
       recommendedCardId: 'card_concrete',

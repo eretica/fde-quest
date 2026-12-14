@@ -142,7 +142,7 @@ export const CASE_02_CARDS: SkillCard[] = [
     unlockLevel: 3,
     description:
       '集めた事実を束ね、顧客直接応答を捨てて「オペレーター横付け型Co-pilot（3画面要約＋ドラフト提示・HITL）」へピボットするFDEの奥義。',
-    effectSummary: '解放パネル3枚以上・盤面全体使用可。突破口パネル(BT-01)を解放',
+    effectSummary: '真因・基幹制約・法務条件の3パネル確定後に盤面全体で使用可。突破口パネル(BT-01)を解放',
     actionPreview:
       '顧客直応答ではなく、オペレーター横で要約・回答案を出す型への転換を提案します。',
     exampleUtterance:
