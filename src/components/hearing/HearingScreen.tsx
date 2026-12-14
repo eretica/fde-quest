@@ -27,6 +27,13 @@ import {
   wrapDialogueQuote,
 } from '@/engine';
 import { InterruptModal } from './InterruptModal';
+import { WorkOfferModal } from './WorkOfferModal';
+import { WorkloadBoard } from './WorkloadBoard';
+import {
+  getPendingWorkOffer,
+  getUnseenWorkNotices,
+  projectedSpareActions,
+} from '@/engine/workloadEngine';
 import { QuestionChoiceModal } from './QuestionChoiceModal';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -154,6 +161,8 @@ export function HearingScreen() {
   const abortByTrustDepleted = useGameStore((s) => s.abortByTrustDepleted);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
   const resolveInterruptChoice = useGameStore((s) => s.resolveInterruptChoice);
+  const resolveWorkOffer = useGameStore((s) => s.resolveWorkOffer);
+  const acknowledgeWorkNotices = useGameStore((s) => s.acknowledgeWorkNotices);
   const debugFillWhiteboard = useGameStore((s) => s.debugFillWhiteboard);
 
   const settings = useProgressStore((s) => s.settings);
@@ -624,6 +633,7 @@ export function HearingScreen() {
   const handleCardClick = (cardId: string) => {
     if (!hearing || !scenario || isResolvingTurn || modalBusy) return;
     if (hearing.pendingInterrupt) return;
+    if (hearing.workload?.pendingOfferId) return;
     if (hearing.trust <= 0 || hearing.remainingAp <= 0) return;
 
     const card = scenarioCardsById[cardId];
@@ -659,6 +669,7 @@ export function HearingScreen() {
   const handleTargetClick = (statement: ClientStatement, target: AmbiguousTarget) => {
     if (!hearing || isResolvingTurn || modalBusy || isThrowingRef.current) return;
     if (hearing.pendingInterrupt) return;
+    if (hearing.workload?.pendingOfferId) return;
     if (hearing.trust <= 0 || hearing.remainingAp <= 0) return;
 
     if (newlyAddedStatementIds.includes(statement.id)) {
@@ -763,6 +774,23 @@ export function HearingScreen() {
         }
         speaker={charactersById[hearing.pendingInterrupt?.speakerId ?? '']}
         onChoose={handleInterruptChoose}
+      />
+      {/* ADR-0011: 相手の作業の申し出／時間差の連絡（応答モーダル・割り込みが閉じた後にだけ出す） */}
+      <WorkOfferModal
+        offer={
+          modalBusy || throwingCard || hearing.pendingInterrupt || pendingChoice
+            ? null
+            : getPendingWorkOffer(hearing, scenario)
+        }
+        notice={
+          modalBusy || throwingCard || hearing.pendingInterrupt || pendingChoice
+            ? null
+            : (getUnseenWorkNotices(hearing, scenario)[0] ?? null)
+        }
+        hearing={hearing}
+        charactersById={charactersById}
+        onChoose={resolveWorkOffer}
+        onAcknowledgeNotice={acknowledgeWorkNotices}
       />
       <QuestionChoiceModal
         pending={pendingChoice}
@@ -1462,7 +1490,12 @@ export function HearingScreen() {
             mobileTab !== 'board' ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-3 flex flex-col gap-2">
+          <WorkloadBoard
+            scenario={scenario}
+            hearing={hearing}
+            spareActions={projectedSpareActions(hearing, scenario)}
+          />
+          <div className={`flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-3 flex flex-col gap-2 ${scenario.workload ? 'mt-1.5' : ''}`}>
             <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
               <div>
                 <h2 className="text-sm font-black text-ink flex items-center gap-1.5">

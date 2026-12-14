@@ -34,6 +34,7 @@ import {
 } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { AgreementSheet } from './AgreementSheet';
+import { WorkloadAftermath } from './WorkloadAftermath';
 import { BossPortrait, BossRoom, type BossAura } from './BossStage';
 import { HandCardFace, HandHintSlot, type HandCardFaceProps } from './AllyHand';
 import {
@@ -2328,6 +2329,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </div>
             </div>
             <div className="flex items-center gap-2 relative">
+              <WorkloadAftermath />
               <button
                 type="button"
                 onClick={() => setSheetOpen((v) => !v)}
@@ -2522,6 +2524,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <WorkloadAftermath />
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sticky-mint/60 border border-ink text-xs font-black">
             <Users className="w-3.5 h-3.5" aria-hidden /> 味方 {alliedCount}/{stakeholderCount}
           </span>

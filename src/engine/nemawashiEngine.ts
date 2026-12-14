@@ -24,6 +24,7 @@ import type {
   NemawashiSessionState,
   NemawashiStakeholder,
   NemawashiTurnLog,
+  NemawashiWorkloadEffects,
   PanelRevealState,
   StakeholderApproach,
   StakeholderStatus,
@@ -93,10 +94,12 @@ function departmentLabel(config: NemawashiConfig, stakeholderId: string): string
 
 export function createInitialNemawashiState(
   scenario: CaseScenario,
-  panelStates: Record<string, PanelRevealState>
+  panelStates: Record<string, PanelRevealState>,
+  /** 聞き込みで発生させた作業の時間差の影響（ADR-0011）。未指定なら従来どおり */
+  workload?: { effects?: NemawashiWorkloadEffects; spareActionsDelta?: number }
 ): NemawashiSessionState {
   const config = requireConfig(scenario);
-  return {
+  const base: NemawashiSessionState = {
     scenarioId: scenario.id,
     stakeholderStates: Object.fromEntries(
       config.stakeholders.map((s) => [s.id, 'unvisited' as StakeholderStatus])
@@ -113,6 +116,12 @@ export function createInitialNemawashiState(
     assistedBy: {},
     agreements: [],
     logs: [],
+  };
+  if (!workload?.effects) return base;
+  return {
+    ...base,
+    spareActionsLeft: Math.max(0, INITIAL_SPARE_ACTIONS + (workload.spareActionsDelta ?? 0)),
+    workloadEffects: workload.effects,
   };
 }
 
@@ -661,6 +670,7 @@ export function buildNemawashiFinalSummary(
     agreements: state.agreements,
     reflection: buildReflection(state, scenario, config, hearing),
     transferQuiz: config.transferQuiz,
+    ...(state.workloadEffects ? { workloadNotes: state.workloadEffects.retroNotes } : {}),
   };
 }
 
@@ -991,6 +1001,15 @@ export function resolveStakeholderChoice(
   } else {
     reached = 'hold';
   }
+  // ADR-0011: 聞き込みで頼んだ作業のしわ寄せで、初回は最善の決め手でも条件付き止まり（再挑戦で解消）
+  const workDelay = state.workloadEffects?.stakeholderDelays.find(
+    (d) => d.stakeholderId === stakeholderId
+  );
+  if (reached === 'allied' && workDelay && !isRevisit) {
+    reached = 'conditional';
+    dialogue = workDelay.dialogue;
+    coaching = workDelay.coaching;
+  }
 
   const committed = commitStakeholderOutcome(
     state,
@@ -1214,6 +1233,19 @@ export function resolveExecutiveChoice(
       dialogue: policy.partialDialogue || result.dialogue,
       coaching: `${policy.coaching} ${question.meeting.interjectionCoaching}`,
       score: GRADE_POINTS.conditional_pass,
+    };
+  }
+
+  // ADR-0011: 聞き込みで精度を取りに行かなかった懸念は、評価の上限が下がる（代償は選ぶ前に提示済み）
+  const workCap = state.workloadEffects?.executiveCaps.find((c) => c.questionId === questionId);
+  if (workCap && !policy.isDangerous && GRADE_ORDER[result.grade] > GRADE_ORDER[workCap.maxGrade]) {
+    result = {
+      ...result,
+      grade: workCap.maxGrade,
+      comboTriggered: workCap.maxGrade === 'perfect' ? result.comboTriggered : false,
+      dialogue: workCap.dialogue,
+      coaching: `${workCap.coaching} ${result.coaching}`.trim(),
+      score: GRADE_POINTS[workCap.maxGrade],
     };
   }
 

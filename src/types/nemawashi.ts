@@ -1,4 +1,5 @@
 import type { PanelRevealState } from './scenario';
+import type { NemawashiWorkloadEffects } from './workload';
 
 /** 根回し相手の状態 */
 export type StakeholderStatus = 'unvisited' | 'allied' | 'conditional' | 'hold';
@@ -233,6 +234,8 @@ export interface NemawashiSessionState {
   /** 勝ち取った『プロジェクト合意書』の条項（相手ごとに最新の1行） */
   agreements: MeetingAgreement[];
   logs: NemawashiTurnLog[];
+  /** 聞き込みで発生させた作業の時間差の影響（ADR-0011。未設定なら従来どおり） */
+  workloadEffects?: NemawashiWorkloadEffects;
 }
 
 /** 合意書の1条項。full は赤ハンコ（印）、conditional は条件付き（△）の押印 */
@@ -355,4 +358,6 @@ export interface NemawashiFinalSummary {
   agreements: MeetingAgreement[];
   reflection: CausalReflection;
   transferQuiz: TransferMiniQuiz;
+  /** 調べ方の振り返り（ADR-0011。workload のある案件のみ） */
+  workloadNotes?: string[];
 }

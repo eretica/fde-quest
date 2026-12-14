@@ -1,5 +1,6 @@
 import type { SkillCard } from './card';
 import type { NemawashiConfig } from './nemawashi';
+import type { WorkloadConfig } from './workload';
 
 export type Expression =
   | 'neutral'
@@ -416,6 +417,8 @@ export interface CaseScenario {
   interruptEvent?: InterruptEvent;
   /** 根回し＆社長ボス戦（ADR-0008。未定義の案件は従来の提案書→反論フローのまま） */
   nemawashi?: NemawashiConfig;
+  /** 質問すると相手に仕事が発生する試作（ADR-0011。未定義の案件では動かない） */
+  workload?: WorkloadConfig;
   /** クリア・挑戦時の基本獲得経験値 */
   baseExpReward: number;
   /** Phase 2（AIクライアント）用のシステムプロンプト予約枠 */

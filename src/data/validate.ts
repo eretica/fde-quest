@@ -1037,6 +1037,80 @@ export function validateGameData(params: {
       }
     }
 
+    // 質問で発生する相手の作業（ADR-0011。任意）
+    if (scenario.workload) {
+      const wl = scenario.workload;
+      const wCtx = `${prefix}[workload]`;
+      const targetIds = new Set(scenario.statements.flatMap((s) => s.targets.map((t) => t.id)));
+      const taskIds = new Set(wl.tasks.map((t) => t.id));
+      const stakeholderIds = new Set((scenario.nemawashi?.stakeholders ?? []).map((s) => s.id));
+      const questionIds = new Set((scenario.nemawashi?.executiveQuestions ?? []).map((q) => q.id));
+      for (const id of wl.memberIds) {
+        if (!charIds.has(id)) errors.push(`${wCtx} memberId '${id}' が存在しません`);
+      }
+      for (const t of wl.tasks) {
+        if (t.ownerId !== 'player' && !charIds.has(t.ownerId)) {
+          errors.push(`${wCtx}[task:${t.id}] ownerId '${t.ownerId}' が存在しません`);
+        }
+        if (t.waitsForTaskId && !taskIds.has(t.waitsForTaskId)) {
+          errors.push(`${wCtx}[task:${t.id}] waitsForTaskId '${t.waitsForTaskId}' が存在しません`);
+        }
+      }
+      for (const offer of wl.offers) {
+        const oCtx = `${wCtx}[offer:${offer.id}]`;
+        if (!charIds.has(offer.speakerId)) errors.push(`${oCtx} speakerId が存在しません`);
+        if (offer.options.length < 2) errors.push(`${oCtx} 選択肢は2つ以上必要です`);
+        for (const tr of offer.trigger) {
+          if (!targetIds.has(tr.targetId)) errors.push(`${oCtx} trigger targetId '${tr.targetId}' が存在しません`);
+          for (const cid of tr.cardIds ?? []) {
+            if (!allowedCardIds.has(cid)) errors.push(`${oCtx} trigger cardId '${cid}' はこの案件で使用不可です`);
+          }
+        }
+        for (const opt of offer.options) {
+          const pCtx = `${oCtx}[${opt.id}]`;
+          if (opt.costTags.length === 0) errors.push(`${pCtx} costTags（選ぶ前に見せる代償）が必須です`);
+          if (!opt.coaching.trim() || !opt.retro.trim()) errors.push(`${pCtx} coaching / retro が必須です`);
+          if (startsWithOpenQuote(opt.utterance) || startsWithOpenQuote(opt.reply)) {
+            errors.push(`${pCtx} utterance / reply の外側に「」を付けないでください`);
+          }
+          if (opt.replySpeakerId && !charIds.has(opt.replySpeakerId)) {
+            errors.push(`${pCtx} replySpeakerId が存在しません`);
+          }
+          for (const d of opt.delays ?? []) {
+            if (!taskIds.has(d.taskId)) errors.push(`${pCtx} delays taskId '${d.taskId}' が存在しません`);
+          }
+          const panelRefs = [
+            ...(opt.panelUpdates ?? []),
+            ...(opt.notice?.panelUpdates ?? []),
+          ].map((u) => u.panelId);
+          for (const pid of panelRefs) {
+            if (!panelIds.has(pid)) errors.push(`${pCtx} panelId '${pid}' が存在しません`);
+          }
+          if (opt.notice && !charIds.has(opt.notice.speakerId)) {
+            errors.push(`${pCtx} notice.speakerId が存在しません`);
+          }
+          for (const d of opt.nemawashi?.stakeholderDelays ?? []) {
+            if (!stakeholderIds.has(d.stakeholderId)) {
+              errors.push(`${pCtx} stakeholderId '${d.stakeholderId}' が nemawashi に存在しません`);
+            }
+          }
+          for (const c of opt.nemawashi?.executiveCaps ?? []) {
+            if (!questionIds.has(c.questionId)) {
+              errors.push(`${pCtx} questionId '${c.questionId}' が nemawashi に存在しません`);
+            }
+          }
+        }
+        // 絶対の正解を作らない: 代償ゼロかつ精度最高の選択肢は禁止
+        for (const opt of offer.options) {
+          const free =
+            !opt.apCost && !(opt.delays?.length) && !opt.nemawashi && !opt.addedTask;
+          if (free && opt.precision === 'exact') {
+            errors.push(`${oCtx}[${opt.id}] 代償なしで最高精度の選択肢は作れません（絶対の正解になる）`);
+          }
+        }
+      }
+    }
+
     // Burnout IFs
     for (const burn of scenario.burnoutIfs) {
       const bCtx = `${prefix}[burnout:${burn.id}]`;
