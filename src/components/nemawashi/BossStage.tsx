@@ -7,8 +7,8 @@ export type BossAura = 'threat' | 'softened' | 'resolved';
 
 const AURA_COLOR: Record<BossAura, { glow: string; ring: string; label: string }> = {
   threat: {
-    glow: 'rgba(168,85,247,0.55)',
-    ring: 'rgba(244,63,94,0.55)',
+    glow: 'rgba(244,63,94,0.32)',
+    ring: 'rgba(244,63,94,0.6)',
     label: '威圧',
   },
   softened: {
@@ -35,7 +35,7 @@ export interface BossPortraitProps {
 export function BossPortrait({ character, expression, aura, shakeKey, title }: BossPortraitProps) {
   const c = AURA_COLOR[aura];
   return (
-    <div className="relative flex flex-col items-center justify-center h-full min-h-[240px]">
+    <div className="relative flex flex-1 flex-col items-center justify-center min-h-[240px]">
       <motion.div
         aria-hidden
         className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full blur-2xl"
@@ -61,13 +61,16 @@ export function BossPortrait({ character, expression, aura, shakeKey, title }: B
           expression={expression}
           size="lg"
           speaking
-          className="!w-[clamp(220px,44vh,380px)] !h-[clamp(220px,44vh,380px)] !rounded-[36px] !border-4 !border-amber-300/90 !shadow-[0_0_40px_8px_rgba(0,0,0,0.6)]"
+          className="!w-[clamp(180px,36vh,340px)] !h-[clamp(180px,36vh,340px)] !rounded-[32px] !border-4 !border-ink !shadow-[0_0_0_6px_#fcd34d,8px_8px_0_6px_#1F2430]"
         />
       </motion.div>
-      <div className="relative mt-3 w-full max-w-[300px] rounded-lg bg-slate-950/80 border-2 border-amber-300/80 px-3 py-1.5 text-center">
-        <div className="text-xl font-black text-white tracking-wide">{character.name}</div>
-        <div className="text-xs font-bold text-amber-200">{title}</div>
-        <div className="absolute -top-3 right-2 text-[10px] font-black rounded-full bg-amber-300 text-slate-900 px-2 py-0.5">
+      <div className="relative mt-5 w-full max-w-[300px] card-pop bg-board-surface overflow-hidden text-center">
+        <div className="h-1.5 bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-300 border-b-2 border-ink" />
+        <div className="px-3 py-1.5">
+          <div className="text-xl font-black text-ink tracking-wide">{character.name}</div>
+          <div className="jp-wrap text-xs font-bold text-ink-muted">{title}</div>
+        </div>
+        <div className="absolute top-2 right-2 text-[10px] font-black rounded-full border border-ink bg-sticky-yellow text-ink px-2 py-0.5">
           {c.label}
         </div>
       </div>
@@ -75,29 +78,17 @@ export function BossPortrait({ character, expression, aura, shakeKey, title }: B
   );
 }
 
-/** 役員会議室の重厚な背景（濃いスレート／ネイビー＋縦長窓＋会議卓＋スポットライト） */
+/** 役員会議室の背景。他の画面と同じ明るい方眼紙の上に、決裁者の背後から金色の光が差す（特別感はアクセントで出す） */
 export function BossRoom({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={`relative isolate overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-[#0b1224] text-white ${className}`}
-    >
-      {/* 縦長の窓 */}
+    <div className={`relative isolate overflow-hidden bg-whiteboard-grid text-ink ${className}`}>
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 opacity-40 bg-[repeating-linear-gradient(90deg,rgba(148,163,184,0.10)_0_2px,transparent_2px_150px)]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_18%_38%,rgba(251,191,36,0.30),transparent_55%)]"
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 top-0 h-1/2 -z-10 bg-[radial-gradient(ellipse_at_30%_0%,rgba(99,102,241,0.35),transparent_60%)]"
-      />
-      {/* 会議卓 */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-28 -z-10 bg-gradient-to-t from-[#1b1208] via-[#2a1c0e]/90 to-transparent"
-      />
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]"
+        className="absolute inset-0 -z-10 opacity-70 bg-[repeating-conic-gradient(from_0deg_at_18%_42%,rgba(251,191,36,0.10)_0deg_7deg,transparent_7deg_20deg)] [mask-image:radial-gradient(ellipse_at_18%_42%,black_20%,transparent_65%)]"
       />
       {children}
     </div>

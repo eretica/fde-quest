@@ -6,7 +6,6 @@ import {
   Gavel,
   Handshake,
   Lightbulb,
-  Lock,
   MessagesSquare,
   Search,
   Sparkles,
@@ -27,7 +26,7 @@ import { CharacterAvatar, FdePlayerAvatar, type FdePlayerExpression } from '@/co
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { AgreementSheet } from './AgreementSheet';
 import { BossPortrait, BossRoom, type BossAura } from './BossStage';
-import { HandCardBack, HandCardFace, type HandCardFaceProps } from './AllyHand';
+import { HandCardFace, HandHintSlot, type HandCardFaceProps } from './AllyHand';
 import {
   CardFlightOverlay,
   flightLandMs,
@@ -37,7 +36,6 @@ import {
   type FlightRect,
 } from './CardFlight';
 import { EvidenceWhiteboard } from './EvidenceWhiteboard';
-import { ROLE_BADGE } from './meetingTheme';
 import type {
   CharacterProfile,
   ExecutiveGrade,
@@ -184,23 +182,13 @@ function Statement({
             duration: 0.5,
             boxShadow: { duration: 1.6, repeat: on || seal ? 0 : Infinity },
           }}
-          className={
-            variant === 'boss'
-              ? `mx-0.5 px-1.5 py-0.5 rounded-md border-b-4 font-black text-ink ${
-                  seal
-                    ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
-                    : on
-                      ? 'bg-amber-300 border-sky-500 ring-2 ring-ink'
-                      : 'bg-yellow-200 border-amber-500 hover:bg-amber-200'
-                } disabled:cursor-default`
-              : `mx-0.5 px-1.5 py-px rounded-md border-2 font-black text-ink align-baseline transition-colors ${
-                  seal
-                    ? 'bg-sticky-mint/50 border-accent-success'
-                    : on
-                      ? 'bg-sticky-sky/60 border-accent-primary ring-2 ring-accent-primary/40'
-                      : 'bg-sticky-yellow border-ink hover:bg-amber-300'
-                } disabled:cursor-default`
-          }
+          className={`mx-0.5 px-1.5 py-px rounded-md border-2 font-black text-ink align-baseline transition-colors ${
+            seal
+              ? 'bg-sticky-mint/50 border-accent-success'
+              : on
+                ? 'bg-sticky-sky/60 border-accent-primary ring-2 ring-accent-primary/40'
+                : 'bg-sticky-yellow border-ink hover:bg-amber-300'
+          } disabled:cursor-default`}
         >
           {hook.text}
           {seal && (
@@ -216,7 +204,7 @@ function Statement({
   }
   const frame =
     variant === 'boss'
-      ? 'rounded-3xl border-4 border-amber-300 bg-white text-slate-900 px-5 py-4 text-xl sm:text-2xl font-black leading-[1.75] shadow-[0_12px_44px_rgba(0,0,0,0.65)]'
+      ? 'rounded-2xl border-[3px] border-ink bg-board-surface text-ink px-4 py-3 text-base sm:text-lg font-black leading-[1.9] shadow-pop'
       : 'rounded-2xl rounded-tl-sm border-2 border-ink bg-board-bg px-3.5 py-2.5 text-sm sm:text-base font-bold leading-[1.95] text-ink';
   return (
     <div
@@ -229,7 +217,7 @@ function Statement({
       {variant === 'boss' && (
         <span
           aria-hidden
-          className="hidden lg:block absolute -left-[18px] top-10 w-0 h-0 border-y-[14px] border-y-transparent border-r-[20px] border-r-amber-300"
+          className="hidden lg:block absolute -left-[15px] top-6 w-0 h-0 border-y-[11px] border-y-transparent border-r-[14px] border-r-ink"
         />
       )}
       「{nodes}」
@@ -248,33 +236,6 @@ function Statement({
     </div>
   );
 }
-
-const FEED_CLASS: Record<Variant, Record<Tone, string>> = {
-  light: {
-    player:
-      'self-end max-w-[96%] rounded-2xl border-2 border-sky-500 bg-sky-50 px-4 py-2 text-sm sm:text-base font-bold',
-    target:
-      'self-start max-w-[96%] rounded-2xl border-2 border-ink bg-white px-4 py-2 text-sm sm:text-base font-bold',
-    strike:
-      'self-start max-w-[96%] rounded-2xl border-[3px] border-amber-500 bg-amber-50 px-4 py-2 text-sm sm:text-base font-black',
-    assist:
-      'self-end max-w-[96%] rounded-2xl border-[3px] border-emerald-600 bg-emerald-50 px-4 py-2 text-sm sm:text-base font-black',
-    coach:
-      'self-stretch text-xs sm:text-sm font-bold text-ink/80 bg-board-subtle rounded-lg px-3 py-1.5',
-  },
-  boss: {
-    player:
-      'self-end max-w-[96%] rounded-2xl border-2 border-sky-300 bg-sky-100 text-slate-900 px-4 py-2 text-base sm:text-lg font-bold',
-    target:
-      'self-start max-w-[96%] rounded-2xl border-2 border-slate-300 bg-white text-slate-900 px-4 py-2 text-base sm:text-lg font-bold',
-    strike:
-      'self-start max-w-[96%] rounded-2xl border-4 border-rose-300 bg-rose-700 text-white px-4 py-2.5 text-lg sm:text-xl font-black shadow-[0_0_24px_rgba(244,63,94,0.45)]',
-    assist:
-      'self-end max-w-[96%] rounded-2xl border-4 border-amber-200 bg-amber-300 text-slate-900 px-4 py-2.5 text-lg font-black shadow-[0_0_24px_rgba(251,191,36,0.55)]',
-    coach:
-      'self-stretch text-xs sm:text-sm font-bold text-slate-100 bg-slate-800/90 border border-slate-600 rounded-lg px-3 py-1.5',
-  },
-};
 
 /** 会話ログの1吹き出し。相手の発言（target / strike / assist）はタイプライターで送る */
 function FeedBubble({
@@ -305,66 +266,79 @@ function FeedBubble({
     if (!done) skip();
   };
 
-  // 仲間集め: 相談画面の商談タイムラインと同じ「アバター付き吹き出し」で並べる
-  if (variant === 'light') {
-    if (entry.tone === 'coach') {
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl border-2 border-accent-success/70 bg-sticky-mint/20 px-3 py-1.5 flex items-start gap-2 text-xs sm:text-sm font-bold leading-snug text-ink"
-        >
-          <Lightbulb className="w-4 h-4 text-accent-success shrink-0 mt-0.5" aria-hidden />
-          <span className="jp-wrap whitespace-pre-line min-w-0">{entry.text.replace(/^🧭\s*/, '')}</span>
-        </motion.div>
-      );
-    }
-    if (entry.tone === 'player') {
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-start justify-end gap-2.5"
-        >
-          <div className="min-w-0 max-w-[88%] bg-sticky-sky/25 border-2 border-accent-primary rounded-2xl rounded-tr-sm px-3 py-2 text-xs sm:text-sm font-bold text-ink leading-relaxed">
-            <div className="text-xs font-black text-accent-primary mb-0.5">あなた（FDE）</div>
-            <span className="jp-wrap whitespace-pre-line">{shown}</span>
-          </div>
-          <div className="shrink-0 flex flex-col items-center gap-0.5">
-            <FdePlayerAvatar expression={fdeExpression} size="sm" />
-            <span className="text-xs font-black text-accent-primary">あなた</span>
-          </div>
-        </motion.div>
-      );
-    }
+  // 相談画面の商談タイムラインと同じ「アバター付き吹き出し」で並べる（決裁バトルも同じ明るい語彙）
+  const big = variant === 'boss';
+  const textSize = big ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+  if (entry.tone === 'coach') {
     return (
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        onClick={onClick}
-        className={`flex items-start gap-2.5 ${done ? '' : 'cursor-pointer'}`}
+        className="rounded-xl border-2 border-accent-success/70 bg-sticky-mint/20 px-3 py-1.5 flex items-start gap-2 text-xs sm:text-sm font-bold leading-snug text-ink"
       >
-        {speaker && (
-          <div className="shrink-0 flex flex-col items-center gap-0.5">
-            <CharacterAvatar character={speaker} expression="neutral" size="sm" />
-            <span className="text-xs font-black text-ink max-w-[64px] truncate">{speaker.name}</span>
-          </div>
-        )}
-        <div className="min-w-0 max-w-[88%] bg-board-bg border-2 border-ink rounded-2xl rounded-tl-sm px-3 py-2 text-xs sm:text-sm font-bold text-ink leading-relaxed">
+        <Lightbulb className="w-4 h-4 text-accent-success shrink-0 mt-0.5" aria-hidden />
+        <span className="jp-wrap whitespace-pre-line min-w-0">{entry.text.replace(/^🧭\s*/, '')}</span>
+      </motion.div>
+    );
+  }
+  if (entry.tone === 'player') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex items-start justify-end gap-2.5"
+      >
+        <div
+          className={`min-w-0 max-w-[88%] bg-sticky-sky/25 border-2 border-accent-primary rounded-2xl rounded-tr-sm px-3 py-2 font-bold text-ink leading-relaxed ${textSize}`}
+        >
+          <div className="text-xs font-black text-accent-primary mb-0.5">あなた（FDE）</div>
           <span className="jp-wrap whitespace-pre-line">{shown}</span>
+        </div>
+        <div className="shrink-0 flex flex-col items-center gap-0.5">
+          <FdePlayerAvatar expression={fdeExpression} size="sm" />
+          <span className="text-xs font-black text-accent-primary">あなた</span>
         </div>
       </motion.div>
     );
   }
-
+  if (entry.tone === 'assist') {
+    // 味方の助け舟（話者は決裁者ではないので、アバターは出さず黄色い吹き出しで右寄せ）
+    return (
+      <motion.div
+        initial={{ opacity: 0, x: 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        onClick={onClick}
+        className={`self-end ml-auto max-w-[88%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-yellow/70 shadow-pop-sm px-3 py-2 font-black text-ink leading-relaxed ${textSize} ${
+          done ? '' : 'cursor-pointer'
+        }`}
+      >
+        <span className="jp-wrap whitespace-pre-line">{shown}</span>
+      </motion.div>
+    );
+  }
+  const strike = entry.tone === 'strike';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6, scale: variant === 'boss' && entry.tone === 'strike' ? 0.94 : 1 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={strike ? { opacity: 0, scale: 0.94 } : { opacity: 0, y: 6 }}
+      animate={strike ? { opacity: 1, scale: 1 } : { opacity: 1, y: 0 }}
       onClick={onClick}
-      className={`jp-wrap whitespace-pre-line ${FEED_CLASS[variant][entry.tone]} ${done ? '' : 'cursor-pointer'}`}
+      className={`flex items-start gap-2.5 ${done ? '' : 'cursor-pointer'}`}
     >
-      {shown}
+      {speaker && (
+        <div className="shrink-0 flex flex-col items-center gap-0.5">
+          <CharacterAvatar character={speaker} expression={strike ? 'angry' : 'neutral'} size="sm" />
+          <span className="text-xs font-black text-ink max-w-[64px] truncate">{speaker.name}</span>
+        </div>
+      )}
+      <div
+        className={`min-w-0 max-w-[88%] border-2 rounded-2xl rounded-tl-sm px-3 py-2 text-ink leading-relaxed ${textSize} ${
+          strike
+            ? 'bg-sticky-rose/40 border-accent-danger font-black shadow-[3px_3px_0_#e11d48]'
+            : 'bg-board-bg border-ink font-bold'
+        }`}
+      >
+        <span className="jp-wrap whitespace-pre-line">{shown}</span>
+      </div>
     </motion.div>
   );
 }
@@ -444,8 +418,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 着地した瞬間に「ポンッ」と弾ませる手札（id → 着地回数。key にして弾みを再生する） */
   const [landTick, setLandTick] = useState<Record<string, number>>({});
   const [fdeExpr, setFdeExpr] = useState<FdePlayerExpression>('confident');
-  /** 光るワードを押してから手札の描画・計測が終わるまで、手札を伏せておく（1フレームのチラつき防止） */
+  /** 光るワードを押してから手札の描画・計測が終わるまで、新しく来る手札を伏せておく（1フレームのチラつき防止） */
   const flightKeyRef = useRef<string>('');
+  /** 直前の候補セットで手札に出ていたカード（ワード切替で「残る」カードは飛び直さない） */
+  const shownIdsRef = useRef<Set<string>>(new Set());
+  const flyingRef = useRef<string[]>([]);
+  flyingRef.current = flyingIds;
+  /** 仲間集めの冒頭: 「どちらから口説きますか？」で相手を選ばせる */
+  const [pickerOpen, setPickerOpen] = useState<boolean>(
+    !boss && (config?.stakeholders.length ?? 0) > 0 && (nemawashi?.visitedStakeholderIds.length ?? 0) === 0
+  );
+  /** 選んだ相手カードが左の一覧へ格納されていく最中（一覧のはみ出しを許可して上に重ねる） */
+  const [docking, setDocking] = useState(false);
+  const [dockHint, setDockHint] = useState(false);
   const [intro, setIntro] = useState(boss);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -474,7 +459,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const ro = new ResizeObserver(toBottom);
     ro.observe(inner);
     return () => ro.disconnect();
-  }, [mode]);
+  }, [mode, pickerOpen]);
 
   // 決裁バトルのオープニング（短いタイトルコール）
   useEffect(() => {
@@ -512,13 +497,35 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     return out;
   }, [scenario, config]);
 
-  // 光るワードを押した瞬間、右ホワイトボードの付箋から下段の手札スロットへ事実カードが「配られる」
-  const candidateKey = hookId ? `${activeId}:${hookId}` : '';
+  // 光るワードを押した瞬間、右ホワイトボードの付箋から下段の手札へ事実カードが「配られる」。
+  // ワードを切り替えたときは、残るカードはその場から滑らかに移動し（layout）、消えるカードは退場、新顔だけが飛んでくる。
+  const candidateKey = hookId ? `${boss ? concernId : activeId}:${hookId}` : '';
   useLayoutEffect(() => {
     flightKeyRef.current = candidateKey;
-    if (boss || !hookId) {
+    const nodes = hookId
+      ? Array.from(document.querySelectorAll<HTMLElement>('[data-cand-card]'))
+      : [];
+    const ids = nodes.map((n) => n.dataset.candCard ?? '');
+    const prevShown = shownIdsRef.current;
+    const prevFlying = new Set(flyingRef.current);
+    shownIdsRef.current = new Set(ids);
+    const fresh = nodes.filter((n) => !prevShown.has(n.dataset.candCard ?? ''));
+    // 飛んでいる途中でワードを切り替えられ、次の候補にも残ったカードはその場で着地させる
+    const interrupted = ids.filter((id) => prevFlying.has(id) && prevShown.has(id));
+    const bump = (list: string[]) => {
+      if (list.length === 0) return;
+      setLandTick((prev) => {
+        const next = { ...prev };
+        for (const id of list) next[id] = (next[id] ?? 0) + 1;
+        return next;
+      });
+    };
+    bump(interrupted);
+    if (boss || fresh.length === 0) {
+      // 決裁バトルにはホワイトボードがないので、新しいカードは右から配る（初期アニメーション側で担当）
       setFlights([]);
       setFlyingIds([]);
+      if (fresh.length > 0) sfx.playCardPlay();
       return;
     }
     const scroller = document.querySelector<HTMLElement>('[data-wb-scroll]');
@@ -536,34 +543,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (r.top > view.bottom - 8) return { ...r, top: view.bottom - h - 4, height: h };
       return r;
     };
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-cand-card]'));
     const plans: CardFlightPlan[] = [];
-    nodes.forEach((dst) => {
+    const noFlight: string[] = [];
+    fresh.forEach((dst) => {
       const id = dst.dataset.candCard ?? '';
+      let face: CardFlightPlan['face'] | null = null;
+      try {
+        face = JSON.parse(dst.dataset.cardFace ?? '') as CardFlightPlan['face'];
+      } catch {
+        face = null;
+      }
       const src =
         document.querySelector<HTMLElement>(`[data-wb-card="${CSS.escape(id)}"]`) ??
         document.querySelector<HTMLElement>(`[data-endorse-src~="${CSS.escape(id)}"]`);
       const to = rectOf(dst);
       const fromRaw = src ? rectOf(src) : null;
-      if (!src || !to || !fromRaw) return;
-      let face: CardFlightPlan['face'];
-      try {
-        face = JSON.parse(dst.dataset.cardFace ?? '') as CardFlightPlan['face'];
-      } catch {
+      if (!face || face.kind === 'locked' || !src || !to || !fromRaw) {
+        noFlight.push(id);
         return;
       }
       const index = plans.length;
-      plans.push({
-        id,
-        from: clampToBoard(fromRaw, src),
-        to,
-        delay: index * FLIGHT_STAGGER_S,
-        index,
-        face,
-      });
+      plans.push({ id, from: clampToBoard(fromRaw, src), to, delay: index * FLIGHT_STAGGER_S, index, face });
     });
     setFlights(plans);
     setFlyingIds(plans.map((p) => p.id));
+    bump(noFlight);
     if (plans.length === 0) return;
     sfx.playPanelHint();
     const handles: number[] = [];
@@ -923,92 +927,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const agreementTotal = config.stakeholders.length + config.executiveQuestions.length;
   const glowIds = candidates.map((c) => c.cardId);
 
-  const renderCandidate = (cand: MeetingCandidateCard) => {
-    const id = cand.cardId;
-    if (cand.locked) {
-      const recoverer = cand.recoveryStakeholderId
-        ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
-        : undefined;
-      return (
-        <div
-          key={id}
-          className="relative rounded-2xl border-[3px] border-dashed border-slate-400 bg-slate-100 p-2.5 flex flex-col gap-1.5 text-slate-600 min-h-[112px] w-full h-full"
-          aria-label="未獲得カード"
-        >
-          <div className="inline-flex items-center gap-1 self-start text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-300 text-slate-800">
-            <Lock className="w-3 h-3" aria-hidden /> 🔒 未獲得
-          </div>
-          <div className="jp-wrap text-sm font-black leading-snug text-slate-700 blur-[0.4px]">
-            {cand.fogTitle ?? '前半で確認できなかった事実'}に関する裏付け
-          </div>
-          <div className="jp-wrap text-[11px] font-bold leading-snug">
-            前半で深掘りできなかった事実です。ここに刺さる証拠だったかもしれません。
-          </div>
-          {recoverer ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleRecover(recoverer.id)}
-              className="btn-pop mt-auto px-2.5 py-1.5 rounded-lg bg-white text-ink text-xs font-black inline-flex items-center justify-center gap-1.5"
-            >
-              <Search className="w-3.5 h-3.5" aria-hidden />
-              🔍 予備1手で今すぐ取りに行く（残り{nemawashi.spareActionsLeft}回）
-            </button>
-          ) : (
-            <div className="mt-auto text-[11px] font-black text-slate-500">
-              予備の1手がないため、今回は取り戻せません
-            </div>
-          )}
-        </div>
-      );
-    }
-    const face = faceOf(id);
-    if (!face) return null;
-    const panel = scenario.panels.find((p) => p.id === id);
-    const info = panel ? null : endorsementInfo(id);
-    const on = cardId === id;
-    const used = playedIds.includes(id);
-    const fresh = freshCardIds.includes(id);
-    const flying = flyingIds.includes(id);
-    const base = panel
-      ? ROLE_BADGE[panel.category].cls
-      : 'bg-gradient-to-br from-amber-200 via-yellow-100 to-amber-300 border-amber-600 text-amber-950';
-    const roleLabel = panel
-      ? ROLE_BADGE[panel.category].label
-      : `🤝 ${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`;
-    return (
-      <motion.button
-        key={id}
-        type="button"
-        data-cand-card={id}
-        initial={fresh ? { y: -120, scale: 1.4, opacity: 0 } : false}
-        animate={{ y: on ? -8 : 0, scale: on ? 1.03 : 1, opacity: flying ? 0 : 1 }}
-        transition={{ type: 'spring', stiffness: 220, damping: 16, opacity: { duration: 0.12 } }}
-        disabled={used || busy || cardsLocked || flying}
-        aria-pressed={on}
-        onClick={() => {
-          sfx.playClick();
-          setCardId((cur) => (cur === id ? null : id));
-        }}
-        className={`relative text-left rounded-2xl border-[3px] p-2.5 min-h-[112px] w-full h-full flex flex-col gap-1 ${base} ${
-          on
-            ? 'ring-4 ring-amber-400 shadow-[6px_8px_0_#1F2430]'
-            : 'shadow-[4px_4px_0_#1F2430] hover:-translate-y-1 hover:shadow-[5px_6px_0_#1F2430]'
-        } ${used ? 'opacity-50' : ''} ${fresh ? 'ring-4 ring-amber-400' : ''} disabled:cursor-not-allowed`}
-      >
-        {!panel && <Sparkles className="absolute top-2 right-2 w-5 h-5 text-amber-600" aria-hidden />}
-        <div className="shrink-0 text-[11px] font-black leading-tight pr-6">{roleLabel}</div>
-        <div className="jp-wrap text-base font-black leading-snug">{face.headline}</div>
-        <div className="jp-wrap mt-auto text-[11px] font-bold leading-snug opacity-80 line-clamp-2">
-          {panel?.summary ?? `${info?.owner.meeting.allyBenefit ?? ''}と言ってくれたお墨付き`}
-        </div>
-        <div className="shrink-0 min-h-[1rem] text-xs font-black">
-          {used ? '✔ ぶつけ済み' : on ? '✔ このカードで切り返す' : ''}
-        </div>
-      </motion.button>
-    );
-  };
-
   // ===== 共通パーツ（見た目は mode で切り替える） =====
 
   const statementEl = (
@@ -1032,7 +950,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   );
 
   const dialoguePane = (
-    <div ref={stageInnerRef} className={`flex flex-col ${boss ? 'gap-3 my-auto' : 'gap-2.5'} min-w-0`}>
+    <div ref={stageInnerRef} className={`flex flex-col ${boss ? 'gap-3' : 'gap-2.5'} min-w-0`}>
       {boss ? (
         statementEl
       ) : (
@@ -1088,7 +1006,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           animate={{ opacity: 1, scale: 1 }}
           className={`relative overflow-hidden rounded-2xl border-[3px] p-3 ${
             boss
-              ? 'border-amber-300 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-[0_0_30px_rgba(251,191,36,0.4)]'
+              ? '!rounded-xl !border-2 border-ink bg-[#FFFBE6] shadow-pop'
               : '!rounded-xl !border-2 border-ink bg-[#F0FDF4] shadow-pop-sm'
           }`}
         >
@@ -1111,7 +1029,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </motion.span>
             ))}
           {boss ? (
-            <div className="text-lg font-black mb-2 text-amber-200">⚔️ 決め手を選べ！最後は自分の判断で</div>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sticky-coral px-2 py-0.5 text-sm font-black text-ink">
+                ⚔️ 決め手を選べ！
+              </span>
+              <span className="text-xs font-bold text-ink-muted">最後は自分の判断で。</span>
+            </div>
           ) : (
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sticky-mint px-2 py-0.5 text-sm font-black text-ink">
@@ -1123,7 +1046,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             </div>
           )}
           {canAddEvidence && (
-            <div className="jp-wrap mb-2 text-xs font-bold leading-snug text-amber-200">
+            <div className="jp-wrap mb-2 text-xs font-bold leading-snug text-ink-muted">
               💡 まだ別の光るワードにも事実カードを重ねられます（{playedIds.length}/
               {MAX_EXECUTIVE_EVIDENCE}）。裏付けが足りないと感じたら、決め手を選ぶ前にもう1枚ぶつけよう。
             </div>
@@ -1159,7 +1082,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
           }}
           className={`self-start text-xs font-black underline underline-offset-4 ${
-            boss ? 'text-slate-300 hover:text-white' : 'text-ink/70 hover:text-ink'
+            'text-ink-muted hover:text-ink'
           }`}
         >
           🙇 刺さるカードがない…未確認を明示して答える
@@ -1177,109 +1100,236 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
       )}
       {stageClosed && isExecutive && resolvedResult && (
-        <div className="rounded-xl border-2 border-amber-300 bg-slate-800 px-3 py-2 text-sm font-black text-white">
+        <div className="rounded-xl border-2 border-ink bg-sticky-yellow/50 px-3 py-2 text-sm font-black text-ink">
           {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
         </div>
       )}
     </div>
   );
 
-  const cardsPane = (
-    <section aria-label="証拠カード" className="shrink-0">
-      {!hookId || !selectedHook ? (
-        <div
-          className={`rounded-2xl border-[3px] border-dashed px-4 py-3 text-center ${
-            boss ? 'border-amber-200/60 bg-slate-900/70 text-white' : 'border-ink/50 bg-white/70'
+  // ===== 手札トレイ（仲間集め・決裁バトル共通。相談画面の「行動プレビュー帯＋手札」と同じ並び） =====
+  const handFaceOf = (cand: MeetingCandidateCard): HandCardFaceProps | null => {
+    const id = cand.cardId;
+    const panel = scenario.panels.find((p) => p.id === id);
+    if (cand.locked) {
+      return {
+        kind: 'locked',
+        code: panel?.code,
+        headline: cand.fogTitle ?? panel?.fogTitle ?? '前半で確認できなかった事実',
+      };
+    }
+    const face = faceOf(id);
+    if (!face) return null;
+    if (panel) {
+      return { kind: 'fact', category: panel.category, code: panel.code, headline: face.headline, sub: panel.summary };
+    }
+    const info = endorsementInfo(id);
+    return {
+      kind: 'endorse',
+      label: `${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`,
+      headline: face.headline,
+      sub: info ? `${info.owner.meeting.allyBenefit}と言ってくれた` : undefined,
+    };
+  };
+
+  const renderHandCard = (cand: MeetingCandidateCard, order: number) => {
+    const id = cand.cardId;
+    const face = handFaceOf(cand);
+    if (!face) return null;
+    const panel = scenario.panels.find((p) => p.id === id);
+    const isNew = flightKeyRef.current !== candidateKey && !shownIdsRef.current.has(id);
+    // ホワイトボードから飛んでくる新顔は、ゴーストが着地するまで伏せる（決裁バトルと未取得ヒントは右から配る）
+    const willFly = isNew && !boss && !cand.locked;
+    const hidden = flyingIds.includes(id) || willFly;
+    const tick = landTick[id] ?? 0;
+    const fresh = freshCardIds.includes(id);
+    const on = cardId === id;
+    const used = playedIds.includes(id);
+    let body: ReactNode;
+    if (cand.locked) {
+      const recoverer = cand.recoveryStakeholderId
+        ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
+        : undefined;
+      body = (
+        <HandHintSlot
+          code={face.code}
+          fogTitle={face.headline}
+          hint={panel?.hintText}
+          footer={
+            recoverer ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleRecover(recoverer.id)}
+                title={`予備の1手で今すぐ取りに行く（残り${nemawashi.spareActionsLeft}回）`}
+                className="btn-pop w-full px-2 py-0.5 rounded-lg bg-sticky-mint text-ink text-[11px] font-black inline-flex items-center justify-center gap-1"
+              >
+                <Search className="w-3 h-3" aria-hidden /> 予備の1手で取りに行く
+              </button>
+            ) : (
+              <span className="text-[10px] font-black text-ink-soft">予備の1手がなく、今回は取り戻せない</span>
+            )
+          }
+        />
+      );
+    } else {
+      body = (
+        <motion.button
+          type="button"
+          disabled={used || busy || cardsLocked || hidden}
+          aria-pressed={on}
+          onClick={() => {
+            sfx.playClick();
+            setCardId((cur) => (cur === id ? null : id));
+          }}
+          animate={on ? { y: -6, scale: 1.02 } : { y: 0, scale: 1 }}
+          whileHover={!on && !used && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 430, damping: 25 }}
+          className={`block h-full w-full text-left disabled:cursor-not-allowed ${used ? 'opacity-50' : ''} ${
+            on ? 'relative z-20' : ''
           }`}
         >
-          <div className="text-sm sm:text-base font-black">
-            {cardsLocked
-              ? '🃏 証拠カードの出番は終わりました。決め手の選択に集中しよう。'
-              : '👆 相手の言葉の光るワードをクリックすると、事実カードが手札に飛んできます'}
-          </div>
-          <div className={`mt-0.5 text-xs font-bold ${boss ? 'text-slate-300' : 'text-ink/60'}`}>
-            手札{cardIds.length}枚・予備の1手 残り{nemawashi.spareActionsLeft}回
+          <HandCardFace
+            {...face}
+            selected={on}
+            className={fresh ? 'ring-4 ring-amber-300' : ''}
+            status={
+              used || on ? (
+                <span
+                  className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${
+                    used ? 'bg-board-subtle text-ink-muted' : 'bg-accent-primary text-white'
+                  }`}
+                >
+                  {used ? '✔ ぶつけ済み' : '選択中'}
+                </span>
+              ) : undefined
+            }
+          />
+        </motion.button>
+      );
+    }
+    return (
+      <motion.div
+        key={id}
+        layout
+        data-cand-card={id}
+        data-card-face={JSON.stringify(face)}
+        // 飛来するカードは着地位置を正確に測るため変形なしで置き、それ以外は右から「ぽん」と配る
+        initial={willFly ? false : { opacity: 0, x: 70, rotate: 7, scale: 0.9 }}
+        animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 26, rotate: -5, scale: 0.86, transition: { duration: 0.22, ease: 'easeIn' } }}
+        transition={{
+          layout: { type: 'spring', stiffness: 380, damping: 32 },
+          default: { type: 'spring', stiffness: 420, damping: 22, delay: isNew ? order * 0.07 : 0 },
+        }}
+        className={`relative h-[104px] w-[calc(25%-6px)] min-w-[150px] max-w-[250px] shrink-0 rounded-xl ${
+          hidden ? 'bg-ink/10' : ''
+        }`}
+      >
+        <motion.div
+          key={tick}
+          className={`h-full ${hidden ? 'opacity-0' : ''}`}
+          initial={tick > 0 ? { y: -12, scale: 1.08, rotate: -2 } : false}
+          animate={{ y: 0, scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 13 }}
+        >
+          {body}
+        </motion.div>
+      </motion.div>
+    );
+  };
+
+  const showHand = Boolean(selectedHook) && !cardsLocked;
+  const handTray = (
+    <section
+      aria-label="手札"
+      className="relative shrink-0 card-pop-sm bg-board-manila px-2 py-1.5 flex flex-col gap-1.5"
+    >
+      {/* 行動プレビュー帯（相談画面の手札上部の白い帯と同じ）: 切り返す台詞を全文で出す */}
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1 min-h-[40px]">
+        <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
+          <Sparkles className="w-4 h-4 mt-0.5 text-accent-primary shrink-0" aria-hidden />
+          <div className="jp-wrap min-w-0 flex-1 whitespace-normal leading-relaxed">
+            {cardsLocked ? (
+              <span className="text-ink-muted">
+                {stageClosed ? '手札の出番は終わりました。' : '手札の出番は終わり！ 勝負どころの一手を選ぼう。'}
+              </span>
+            ) : selectedHook && selectedFace ? (
+              <>
+                <span className="mr-1.5 px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black text-xs">
+                  {selectedHook.text}
+                </span>
+                <span className="font-black text-accent-primary">💬 このカードで切り返す：</span>
+                <span className="font-extrabold">『{selectedFace.pitch}』</span>
+              </>
+            ) : selectedHook ? (
+              <>
+                <span className="mr-1.5 px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black text-xs">
+                  {selectedHook.text}
+                </span>
+                にぶつける手札を1枚選ぶと、ここに切り返しの台詞が出ます
+              </>
+            ) : (
+              <span className="text-ink-muted">① 相手の言葉の光るワードを押す → ② 手札を1枚選ぶ → ③ ぶつける！</span>
+            )}
           </div>
         </div>
-      ) : (
-        <motion.div
-          key={`cards:${hookId}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.2 }}
-        >
-          <div className="flex flex-wrap items-end justify-between gap-2 mb-1">
-            <div className="min-w-0">
-              <div className={`jp-wrap text-sm sm:text-base font-black ${boss ? 'text-white' : ''}`}>
-                🃏 『{selectedHook.text}』にぶつけられそうな証拠カード
-              </div>
-              <div className={`jp-wrap text-xs font-bold ${boss ? 'text-slate-300' : 'text-ink/70'}`}>
-                {isExecutive ? `根拠は最大2枚（${playedIds.length}/2）。` : ''}
-                🔒 のカードは、前半で深掘りできなかった事実です。別のワードを押すとカードが切り替わります。
-              </div>
-            </div>
-            <div className="text-xs font-black rounded-full border-2 border-ink bg-white text-ink px-3 py-1">
-              予備の1手：残り{nemawashi.spareActionsLeft}回
-            </div>
-          </div>
-          <div className="grid items-stretch auto-rows-fr gap-2 grid-cols-2 xl:grid-cols-4 p-1">
-            {candidates.map((cand) => renderCandidate(cand))}
-          </div>
-
-          {otherRecoverables.length > 0 && nemawashi.spareActionsLeft > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {otherRecoverables.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleRecover(s.id)}
-                  className="btn-pop px-3 py-1.5 rounded-lg bg-white text-ink text-xs font-black inline-flex items-center gap-1.5"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  🔍 予備1手で追加確認（残り{nemawashi.spareActionsLeft}回）：{s.recovery.promptLabel}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-black shrink-0">
+          {isExecutive && (
+            <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">
+              根拠 {playedIds.length}/{MAX_EXECUTIVE_EVIDENCE}
+            </span>
           )}
-        </motion.div>
-      )}
-    </section>
-  );
-
-  const previewPane = (
-    <section
-      aria-label="使用前プレビュー"
-      className={`rounded-2xl border-[3px] px-3 py-1.5 flex flex-wrap items-center gap-3 shrink-0 ${
-        boss
-          ? 'border-amber-300 bg-slate-800 text-white shadow-[0_0_20px_rgba(251,191,36,0.25)]'
-          : 'border-ink bg-sky-50 shadow-[3px_3px_0_#1F2430]'
-      }`}
-    >
-      <div className="jp-wrap flex-1 min-w-[240px] text-sm font-bold leading-snug">
-        {selectedHook && selectedFace ? (
-          <>
-            <div className={`text-xs font-black ${boss ? 'text-amber-200' : 'text-ink/70'}`}>
-              狙う語句：{selectedHook.text}
-            </div>
-            💬 このカードで切り返す：『{selectedFace.pitch}』
-          </>
-        ) : (
-          <span className={boss ? 'text-slate-300' : 'text-ink/70'}>
-            {cardsLocked
-              ? '勝負どころの3択に集中しよう。'
-              : '光るワードとカードを選ぶと、ここに切り返しの台詞が全文で出ます。'}
+          <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">🃏 手持ち {cardIds.length}枚</span>
+          <span className="px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
+            予備の1手 {nemawashi.spareActionsLeft}
           </span>
-        )}
+          {showHand &&
+            nemawashi.spareActionsLeft > 0 &&
+            otherRecoverables.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                disabled={busy}
+                onClick={() => handleRecover(s.id)}
+                title={s.recovery.promptLabel}
+                className="btn-pop max-w-[220px] px-2.5 py-0.5 rounded-full bg-sticky-mint text-ink text-xs font-black inline-flex items-center gap-1"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                <span className="truncate">追加確認：{s.recovery.promptLabel}</span>
+              </button>
+            ))}
+          <button
+            type="button"
+            disabled={!selectedHook || !selectedFace || busy || cardsLocked}
+            onClick={handlePlay}
+            className="btn-pop px-4 py-1 rounded-lg bg-sticky-yellow text-ink font-black text-sm disabled:opacity-50 inline-flex items-center gap-1"
+          >
+            🗣️ ぶつける！
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        disabled={!selectedHook || !selectedFace || busy || cardsLocked}
-        onClick={handlePlay}
-        className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow text-ink font-black text-base disabled:opacity-50 inline-flex items-center gap-1.5"
-      >
-        🗣️ ぶつける！
-      </button>
+
+      {/* 手札: 実際の候補枚数だけ並べる。空のときは何も置かない */}
+      <div className="relative h-[108px] flex items-center gap-2 px-0.5 overflow-visible">
+        <AnimatePresence mode="popLayout">
+          {showHand && candidates.map((cand, i) => renderHandCard(cand, i))}
+        </AnimatePresence>
+        <AnimatePresence>
+          {!showHand && (
+            <motion.span
+              key="empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { delay: 0.25 } }}
+              exit={{ opacity: 0, transition: { duration: 0.1 } }}
+              className="absolute inset-0 flex items-center justify-center text-xs font-bold text-ink-soft pointer-events-none"
+            >
+              {cardsLocked ? '' : '手札は空です'}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
     </section>
   );
 
@@ -1371,24 +1421,27 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     </AnimatePresence>
   );
 
-  // ===== Phase 3: 決裁バトル（重厚・壮大なボス戦ステージ） =====
+  // ===== Phase 3: 決裁バトル（明るいテーマのまま、大立ち絵・金のアクセント・カットインで特別感を出す） =====
   if (boss) {
     const aura: BossAura = resolvedResult ? 'resolved' : softened ? 'softened' : 'threat';
     return (
       <BossRoom className="lg:h-full">
-        <div className="relative mx-auto w-full max-w-[1500px] p-2 sm:p-3 flex flex-col gap-2 lg:h-full lg:overflow-y-auto">
+        <div className="relative mx-auto w-full max-w-[1680px] px-3 sm:px-4 py-1.5 flex flex-col gap-1.5 lg:h-full lg:overflow-y-auto">
           {/* ヘッダー: 懸念タブ・承認メーター・助っ人・合意書・最終決裁 */}
-          <header className="shrink-0 grid gap-2 lg:grid-cols-[auto_1fr_auto] items-center rounded-2xl border-2 border-amber-300/70 bg-slate-950/80 px-3 py-2">
-            <div>
-              <h1 className="text-lg sm:text-xl font-black text-amber-200 tracking-wide">
-                🏛️ 決裁バトル — 最後の砦
-              </h1>
-              <div className="text-xs font-bold text-slate-300">
-                決裁者の懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
-                {!allResolved && '（未決着のまま仰ぐと不利になります）'}
+          <header className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded-md bg-sticky-yellow border-2 border-ink text-xs font-black shrink-0">
+                STEP 3
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-sm sm:text-base font-black text-ink leading-tight">🏛️ 決裁バトル — 最後の砦</h1>
+                <div className="text-[11px] font-bold text-ink-muted leading-tight">
+                  懸念 {resolvedCount}/{config.executiveQuestions.length} 決着
+                  {!allResolved && '（未決着のまま仰ぐと不利）'}
+                </div>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <div className="flex gap-1.5">
                 {config.executiveQuestions.map((q) => {
                   const r = results.find((x) => x.questionId === q.id);
@@ -1405,10 +1458,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                         setHookId(null);
                         setCardId(null);
                       }}
-                      className={`text-xs font-black rounded-lg border-2 px-2.5 py-1.5 ${
-                        chosen
-                          ? 'border-amber-300 bg-amber-200 text-slate-900'
-                          : 'border-slate-500 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                      aria-pressed={chosen}
+                      className={`btn-pop text-xs font-black rounded-lg px-2.5 py-1 ${
+                        chosen ? 'bg-sticky-yellow text-ink' : 'bg-board-surface text-ink hover:bg-board-subtle'
                       }`}
                       title={`${THEME_LABEL[q.theme]}の懸念`}
                     >
@@ -1417,61 +1469,52 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   );
                 })}
               </div>
-              <div className="min-w-[180px] flex-1 max-w-[260px]">
-                <div className="flex justify-between text-[11px] font-black text-slate-200">
+              <div className="min-w-[170px] w-[220px]">
+                <div className="flex justify-between text-[11px] font-black text-ink">
                   <span>🏛️ 決裁承認メーター</span>
                   <span>{approval}%</span>
                 </div>
-                <div className="h-3 rounded-full border-2 border-slate-400 bg-slate-800 overflow-hidden">
+                <div className="h-3 rounded-full border-2 border-ink bg-board-subtle overflow-hidden">
                   <motion.div
-                    className="h-full bg-gradient-to-r from-amber-300 to-emerald-400"
+                    className="h-full bg-gradient-to-r from-amber-300 via-sticky-yellow to-sticky-mint"
                     initial={false}
                     animate={{ width: `${approval}%` }}
                     transition={{ type: 'spring', stiffness: 120, damping: 18 }}
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-1.5" aria-label="助っ人">
-                {config.stakeholders.map((s) => {
-                  const ch = characterOf(s.characterId);
-                  const stance = getMeetingStance(nemawashi, s.id);
-                  if (!ch) return null;
-                  return (
-                    <span
-                      key={s.id}
-                      title={`${ch.name}（${STANCE_BADGE[stance].label}）`}
-                      className={`text-[11px] font-black rounded-full border-2 px-2 py-0.5 ${
-                        stance === 'ally'
-                          ? 'border-emerald-300 bg-emerald-600 text-white'
-                          : 'border-slate-500 bg-slate-800 text-slate-300'
-                      }`}
-                    >
-                      {stance === 'ally' ? '🤝' : '・'} {s.departmentLabel}
-                    </span>
-                  );
-                })}
-              </div>
             </div>
             <div className="flex items-center gap-2 relative">
               <button
                 type="button"
                 onClick={() => setSheetOpen((v) => !v)}
-                className="text-xs font-black rounded-lg border-2 border-amber-200 bg-[#fffdf5] text-ink px-2.5 py-1.5"
+                className="btn-pop text-xs font-black rounded-lg bg-board-manila text-ink px-2.5 py-1"
               >
                 📜 合意書 {agreementCount}/{agreementTotal}
               </button>
-              <button
+              <motion.button
                 type="button"
                 disabled={busy}
                 onClick={handleFinish}
-                className={`btn-pop px-4 py-2 rounded-xl font-black text-sm inline-flex items-center gap-1.5 ${
+                animate={
                   allResolved
-                    ? 'bg-amber-300 text-slate-900 animate-pulse shadow-[0_0_24px_rgba(251,191,36,0.8)]'
-                    : 'bg-white text-ink'
+                    ? {
+                        scale: [1, 1.05, 1],
+                        boxShadow: [
+                          '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
+                          '3px 3px 0 #1F2430, 0 0 18px 6px rgba(251,191,36,0.85)',
+                          '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
+                        ],
+                      }
+                    : { scale: 1 }
+                }
+                transition={{ duration: 1.4, repeat: allResolved ? Infinity : 0 }}
+                className={`btn-pop px-3.5 py-1 rounded-lg font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1 disabled:opacity-50 ${
+                  allResolved ? 'bg-sticky-yellow' : 'bg-board-surface'
                 }`}
               >
-                <Gavel className="w-4 h-4" /> 最終決裁を仰ぐ
-              </button>
+                <Gavel className="w-4 h-4" aria-hidden /> 最終決裁を仰ぐ
+              </motion.button>
               <AnimatePresence>
                 {sheetOpen && (
                   <motion.div
@@ -1487,8 +1530,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             </div>
           </header>
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(260px,32%)_minmax(0,1fr)] lg:flex-1 lg:min-h-[500px]">
-            <div className="lg:min-h-0">
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2 lg:flex-1 lg:min-h-[300px]">
+            <div className="lg:col-span-4 lg:min-h-0 flex flex-col">
               <BossPortrait
                 character={activeCharacter}
                 expression={activeExpression}
@@ -1500,43 +1543,82 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     : activeCharacter.title
                 }
               />
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1" aria-label="助っ人">
+                <span className="text-[11px] font-black text-ink-muted mr-0.5">助っ人：</span>
+                {config.stakeholders.map((s) => {
+                  const ch = characterOf(s.characterId);
+                  const stance = getMeetingStance(nemawashi, s.id);
+                  if (!ch) return null;
+                  return (
+                    <span
+                      key={s.id}
+                      title={`${ch.name}（${STANCE_BADGE[stance].label}）`}
+                      className={`text-[11px] font-black rounded-full border px-2 py-0.5 ${
+                        stance === 'ally'
+                          ? 'border-ink bg-sticky-mint/70 text-ink'
+                          : 'border-ink/30 bg-board-subtle text-ink-muted'
+                      }`}
+                    >
+                      {stance === 'ally' ? '🤝' : '・'} {s.departmentLabel}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-col gap-2 min-w-0 lg:min-h-0">
+            <section className="lg:col-span-8 card-pop-sm bg-board-surface px-2.5 py-1.5 flex flex-col gap-1 lg:min-h-0">
+              <div className="shrink-0 flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
+                <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
+                  <MessagesSquare className="w-4 h-4 text-accent-primary" aria-hidden />
+                  <span>決裁者との対話（{activeCharacter.name}）</span>
+                </h2>
+                {question && (
+                  <span className="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
+                    {THEME_LABEL[question.theme]}の懸念
+                  </span>
+                )}
+              </div>
               <div
                 ref={stageRef}
                 aria-label="対話ステージ"
-                className="lg:flex-1 lg:min-h-[220px] overflow-y-auto pr-1 py-1 scroll-smooth flex flex-col"
+                className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 pt-1 pl-4 scroll-smooth"
               >
                 {dialoguePane}
               </div>
-              {cardsPane}
-              {previewPane}
-            </div>
+            </section>
           </div>
+
+          {handTray}
         </div>
 
-        {/* オープニング */}
+        {/* オープニング（明るい紙面のまま、金の帯で「最後の関門」を告げる） */}
         <AnimatePresence>
           {intro && (
             <motion.div
               key="boss-intro"
-              className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/90"
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-board-bg/90 backdrop-blur-[2px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIntro(false)}
             >
               <motion.div
+                aria-hidden
+                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-300 border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ duration: 0.22 }}
+              />
+              <motion.div
                 initial={{ scale: 2, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 160, damping: 16 }}
-                className="text-center"
+                className="relative text-center"
               >
-                <div className="text-sm font-black tracking-[0.5em] text-amber-300">FINAL BATTLE</div>
-                <div className="mt-2 text-5xl sm:text-7xl font-black text-white drop-shadow-[0_0_30px_rgba(251,191,36,0.8)]">
+                <div className="text-sm font-black tracking-[0.5em] text-ink">FINAL BATTLE</div>
+                <div className="mt-2 text-5xl sm:text-7xl font-black text-ink drop-shadow-[4px_4px_0_#ffffff]">
                   🏛️ 決裁バトル
                 </div>
-                <div className="mt-3 text-base font-bold text-slate-200">
+                <div className="mt-3 text-base font-black text-ink">
                   {activeCharacter.name}が、最後の関門として立ちはだかる…！
                 </div>
               </motion.div>
@@ -1549,226 +1631,32 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   }
 
   // ===== Phase 2: 仲間集め（相談画面と同じ語彙: 3カラムのボード＋下段の手札トレイ） =====
-  const handFaceOf = (cand: MeetingCandidateCard): HandCardFaceProps | null => {
-    const id = cand.cardId;
-    const panel = scenario.panels.find((p) => p.id === id);
-    if (cand.locked) {
-      return {
-        kind: 'locked',
-        label: '🔒 未獲得',
-        code: panel?.code,
-        headline: `${cand.fogTitle ?? '前半で確認できなかった事実'}の裏付け`,
-      };
-    }
-    const face = faceOf(id);
-    if (!face) return null;
-    if (panel) {
-      return {
-        kind: 'fact',
-        category: panel.category,
-        code: panel.code,
-        headline: face.headline,
-        sub: panel.summary,
-      };
-    }
-    const info = endorsementInfo(id);
-    return {
-      kind: 'endorse',
-      label: `${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`,
-      headline: face.headline,
-      sub: info ? `${info.owner.meeting.allyBenefit}と言ってくれた` : undefined,
-    };
+  const stakeholderCount = config.stakeholders.length;
+  const pickerTitle =
+    stakeholderCount === 1
+      ? 'まずはこの人を口説こう'
+      : stakeholderCount === 2
+        ? 'どちらから口説きますか？'
+        : '誰から口説きますか？';
+
+  const pickStakeholder = (id: string) => {
+    if (!pickerOpen) return;
+    sfx.playCardPlay();
+    setActiveId(id);
+    setHookId(null);
+    setCardId(null);
+    setPickerOpen(false);
+    setDocking(true);
+    later(() => setDocking(false), 700 + stakeholderCount * 90);
+    later(() => setDockHint(true), 650 + stakeholderCount * 90);
+    later(() => setDockHint(false), 5200);
   };
-
-  const renderAllyCard = (cand: MeetingCandidateCard) => {
-    const id = cand.cardId;
-    const face = handFaceOf(cand);
-    if (!face) return null;
-    // 飛来中（＋候補が切り替わった直後の計測前）は伏せておき、ゴーストが着地した瞬間に本物を見せる
-    const hidden = flyingIds.includes(id) || flightKeyRef.current !== candidateKey;
-    const tick = landTick[id] ?? 0;
-    const fresh = freshCardIds.includes(id);
-    const on = cardId === id;
-    const used = playedIds.includes(id);
-    let body: ReactNode;
-    if (cand.locked) {
-      const recoverer = cand.recoveryStakeholderId
-        ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
-        : undefined;
-      body = (
-        <HandCardFace
-          {...face}
-          footer={
-            recoverer ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleRecover(recoverer.id)}
-                title={`予備の1手で今すぐ取りに行く（残り${nemawashi.spareActionsLeft}回）`}
-                className="btn-pop w-full px-2 py-0.5 rounded-lg bg-board-surface text-ink text-[11px] font-black inline-flex items-center justify-center gap-1"
-              >
-                <Search className="w-3 h-3" aria-hidden /> 予備1手で取りに行く
-              </button>
-            ) : (
-              <span className="text-[11px] font-black text-ink-muted">予備の1手がなく取り戻せない</span>
-            )
-          }
-        />
-      );
-    } else {
-      body = (
-        <motion.button
-          type="button"
-          disabled={used || busy || cardsLocked || hidden}
-          aria-pressed={on}
-          onClick={() => {
-            sfx.playClick();
-            setCardId((cur) => (cur === id ? null : id));
-          }}
-          animate={on ? { y: -6, scale: 1.02 } : { y: 0, scale: 1 }}
-          whileHover={!on && !used && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
-          whileTap={{ scale: 0.98 }}
-          transition={{ type: 'spring', stiffness: 430, damping: 25 }}
-          className={`block h-full w-full text-left disabled:cursor-not-allowed ${used ? 'opacity-50' : ''} ${
-            on ? 'relative z-20' : ''
-          }`}
-        >
-          <HandCardFace
-            {...face}
-            selected={on}
-            className={fresh ? 'ring-4 ring-amber-300' : ''}
-            status={
-              used || on ? (
-                <span
-                  className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${
-                    used ? 'bg-board-subtle text-ink-muted' : 'bg-accent-primary text-white'
-                  }`}
-                >
-                  {used ? '✔ ぶつけ済み' : '選択中'}
-                </span>
-              ) : undefined
-            }
-          />
-        </motion.button>
-      );
-    }
-    return (
-      <div
-        key={id}
-        data-cand-card={id}
-        data-card-face={JSON.stringify(face)}
-        className={`relative h-full min-w-0 rounded-xl ${hidden ? 'bg-ink/10' : ''}`}
-      >
-        <motion.div
-          key={tick}
-          className={`h-full ${hidden ? 'opacity-0' : ''}`}
-          initial={tick > 0 ? { y: -12, scale: 1.08, rotate: -2 } : false}
-          animate={{ y: 0, scale: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 13 }}
-        >
-          {body}
-        </motion.div>
-      </div>
-    );
+  /** 格納の順番: 選んだ相手が最初に一覧へ飛び込み、残りが続く */
+  const dockOrder = (id: string) => {
+    const ids = config.stakeholders.map((s) => s.id);
+    const rest = ids.filter((x) => x !== activeId);
+    return id === activeId ? 0 : rest.indexOf(id) + 1;
   };
-
-  const slotCount = 4;
-  const allyTray = (
-    <section
-      aria-label="手札"
-      className="relative shrink-0 card-pop-sm bg-board-manila px-2 py-1.5 flex flex-col gap-1.5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
-        <div className="jp-wrap min-w-0 flex-1 text-xs sm:text-sm font-black text-ink flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-accent-primary shrink-0" aria-hidden />
-          {cardsLocked ? (
-            <span>手札の出番は終わり！ 勝負どころの一手に集中しよう</span>
-          ) : selectedHook ? (
-            <span>
-              手札 →
-              <span className="mx-1 px-2 py-0.5 rounded bg-sticky-yellow border border-ink">
-                {selectedHook.text}
-              </span>
-              にぶつける事実カードを1枚選ぼう
-              <span className="ml-1 text-xs font-bold text-ink-muted">（🔒は前半で掘れなかった事実）</span>
-            </span>
-          ) : (
-            <span>光るワードをクリックすると、ホワイトボードから事実カードが配られる</span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black">
-          <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">🃏 手持ち {cardIds.length}枚</span>
-          <span className="px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
-            予備の1手 {nemawashi.spareActionsLeft}
-          </span>
-          {selectedHook &&
-            nemawashi.spareActionsLeft > 0 &&
-            otherRecoverables.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                disabled={busy}
-                onClick={() => handleRecover(s.id)}
-                title={s.recovery.promptLabel}
-                className="btn-pop max-w-[260px] px-2.5 py-0.5 rounded-full bg-sticky-mint text-ink text-xs font-black inline-flex items-center gap-1"
-              >
-                <Search className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                <span className="truncate">追加確認：{s.recovery.promptLabel}</span>
-              </button>
-            ))}
-        </div>
-      </div>
-
-      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(300px,34%)]">
-        <div className="grid grid-cols-2 sm:grid-cols-4 auto-rows-[104px] gap-2 p-0.5 lg:self-center">
-          {selectedHook && !cardsLocked ? (
-            <>
-              {candidates.map((cand) => renderAllyCard(cand))}
-              {Array.from({ length: Math.max(0, slotCount - candidates.length) }, (_, i) => (
-                <HandCardBack key={`rest-${i}`} index={candidates.length + i} dim />
-              ))}
-            </>
-          ) : (
-            Array.from({ length: slotCount }, (_, i) => (
-              <HandCardBack key={`back-${i}`} index={i} dim={cardsLocked} />
-            ))
-          )}
-        </div>
-
-        {/* 使用前プレビュー＋ぶつける（相談画面の行動プレビュー帯と同じ白い枠） */}
-        {/* 台詞が長いときは上へ伸ばして全文を見せる（高さ固定だと末尾が切れる） */}
-        <div className="relative min-w-0 lg:h-[104px]">
-        <div className="lg:absolute lg:inset-x-0 lg:bottom-0 lg:min-h-full z-20 bg-board-surface border-2 border-ink rounded-xl px-3 py-1.5 flex items-end gap-2">
-          <div className="jp-wrap flex-1 min-w-0 self-stretch text-xs font-bold leading-snug text-ink">
-            {selectedHook && selectedFace ? (
-              <>
-                <div className="text-xs font-black text-accent-primary">💬 このカードで切り返す</div>
-                <div>『{selectedFace.pitch}』</div>
-              </>
-            ) : (
-              <span className="text-ink-muted">
-                {cardsLocked
-                  ? '勝負どころの選択肢から、現場に寄り添った一手を選ぼう。'
-                  : selectedHook
-                    ? '手札のカードを1枚選ぶと、ここに切り返しの台詞が出ます。'
-                    : '① 相手の言葉の光るワードを押す → ② 手札を1枚選ぶ → ③ ぶつける！'}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={!selectedHook || !selectedFace || busy || cardsLocked}
-            onClick={handlePlay}
-            className="btn-pop shrink-0 px-3.5 py-2 rounded-xl bg-sticky-yellow text-ink font-black text-sm disabled:opacity-50 inline-flex flex-col items-center leading-tight"
-          >
-            <span className="text-lg" aria-hidden>🗣️</span>
-            ぶつける！
-          </button>
-        </div>
-        </div>
-      </div>
-    </section>
-  );
 
   return (
     <div className="relative mx-auto w-full max-w-[1680px] px-3 sm:px-4 py-1.5 flex flex-col gap-1.5 lg:h-full lg:overflow-y-auto">
@@ -1787,11 +1675,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sticky-mint/60 border border-ink text-xs font-black">
-            <Users className="w-3.5 h-3.5" aria-hidden /> 味方 {alliedCount}/{config.stakeholders.length}
+            <Users className="w-3.5 h-3.5" aria-hidden /> 味方 {alliedCount}/{stakeholderCount}
           </span>
           <motion.button
             type="button"
-            disabled={busy}
+            disabled={busy || pickerOpen}
             onClick={handleProceed}
             animate={
               allTalked
@@ -1818,7 +1706,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2 lg:flex-1 lg:min-h-[300px]">
         {/* ===== 左: 会議メンバー＋合意書 ===== */}
-        <aside className="lg:col-span-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:pr-1 pb-1">
+        <aside
+          className={`lg:col-span-3 flex flex-col gap-2 lg:min-h-0 pb-1 ${
+            docking ? 'relative z-50 overflow-visible' : 'lg:overflow-y-auto lg:pr-1'
+          }`}
+        >
           <section aria-label="会議メンバー" className="shrink-0 card-pop-sm bg-board-surface p-2.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
               <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
@@ -1826,6 +1718,21 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </h2>
               <span className="text-xs font-bold text-ink-muted">クリックで切替</span>
             </div>
+            <AnimatePresence>
+              {dockHint && (
+                <motion.div
+                  key="dock-hint"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="rounded-lg border border-ink bg-sticky-yellow px-2 py-1 text-[11px] font-black text-ink">
+                    👇 相手はここからいつでも切り替えられます
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
             {config.stakeholders.map((s) => {
               const ch = characterOf(s.characterId);
               if (!ch) return null;
@@ -1838,33 +1745,46 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 .map((a) => a.endorsement?.id)
                 .filter((x): x is string => Boolean(x))
                 .join(' ');
+              const order = dockOrder(s.id);
               return (
-                <button
-                  key={s.id}
+                <motion.button
+                  // 相手選択の大きなカードと同じ layoutId で、選んだ瞬間に一覧へ「格納」される
+                  key={pickerOpen ? `${s.id}:wait` : s.id}
+                  layoutId={pickerOpen ? undefined : `member-${s.id}`}
+                  transition={{ layout: { type: 'spring', stiffness: 230, damping: 26, delay: order * 0.09 } }}
                   type="button"
                   data-endorse-src={endorseIds || undefined}
                   onClick={() => selectTarget(s.id)}
                   aria-pressed={on}
-                  className={`text-left rounded-xl border-2 px-2 py-1.5 flex items-center gap-2 transition-all ${
+                  className={`text-left rounded-xl border-2 px-2 py-1.5 flex items-center gap-2 transition-colors ${
+                    pickerOpen ? 'invisible' : ''
+                  } ${
                     on
                       ? 'border-accent-primary bg-sticky-sky/25 ring-4 ring-accent-primary/20 shadow-pop-sm'
                       : 'border-ink bg-board-bg hover:bg-board-subtle'
                   }`}
                 >
-                  <CharacterAvatar character={ch} expression={expression} size="sm" speaking={on} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-sm font-black truncate">{ch.name}</span>
-                      <span className={`shrink-0 text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
-                        {badge.label}
-                      </span>
+                  <motion.div
+                    className="flex items-center gap-2 min-w-0 flex-1"
+                    initial={docking ? { opacity: 0 } : false}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: docking ? 0.28 + order * 0.09 : 0, duration: 0.2 }}
+                  >
+                    <CharacterAvatar character={ch} expression={expression} size="sm" speaking={on} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-black truncate">{ch.name}</span>
+                        <span className={`shrink-0 text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold text-ink-muted truncate">{ch.title}</div>
+                      <div className="jp-wrap text-[11px] font-bold text-ink leading-snug line-clamp-2">
+                        {stance !== 'ally' ? `味方にすると：${s.meeting.allyBenefit}` : '🤝 決裁バトルで助け舟を出してくれる'}
+                      </div>
                     </div>
-                    <div className="text-[11px] font-bold text-ink-muted truncate">{ch.title}</div>
-                    <div className="jp-wrap text-[11px] font-bold text-ink leading-snug line-clamp-2">
-                      {stance !== 'ally' ? `味方にすると：${s.meeting.allyBenefit}` : '🤝 決裁バトルで助け舟を出してくれる'}
-                    </div>
-                  </div>
-                </button>
+                  </motion.div>
+                </motion.button>
               );
             })}
           </section>
@@ -1879,18 +1799,20 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <div className="shrink-0 flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
             <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
               <MessagesSquare className="w-4 h-4 text-accent-primary" aria-hidden />
-              <span>作戦会議タイムライン（{activeCharacter.name}）</span>
+              <span>作戦会議タイムライン{pickerOpen ? '' : `（${activeCharacter.name}）`}</span>
             </h2>
-            <span
-              className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border ${
-                STANCE_BADGE[getMeetingStance(nemawashi, activeId)].cls
-              }`}
-            >
-              {STANCE_BADGE[getMeetingStance(nemawashi, activeId)].label}
-            </span>
+            {!pickerOpen && (
+              <span
+                className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border ${
+                  STANCE_BADGE[getMeetingStance(nemawashi, activeId)].cls
+                }`}
+              >
+                {STANCE_BADGE[getMeetingStance(nemawashi, activeId)].label}
+              </span>
+            )}
           </div>
           <div ref={stageRef} className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 scroll-smooth">
-            {dialoguePane}
+            {pickerOpen ? null : dialoguePane}
           </div>
         </section>
 
@@ -1903,7 +1825,91 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         />
       </div>
 
-      {allyTray}
+      {handTray}
+
+      {/* ===== 冒頭: 「どちらから口説きますか？」 ===== */}
+      <AnimatePresence>
+        {pickerOpen && (
+          <motion.div
+            key="picker-backdrop"
+            aria-hidden
+            className="absolute inset-0 z-40 bg-board-bg/85 backdrop-blur-[3px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.35 } }}
+          />
+        )}
+      </AnimatePresence>
+      {pickerOpen && (
+        <div
+          role="dialog"
+          aria-label="口説く相手を選ぶ"
+          className="absolute inset-0 z-40 overflow-y-auto flex flex-col items-center justify-center gap-4 p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center"
+          >
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-board-manila border-2 border-ink text-xs font-black">
+              <Handshake className="w-3.5 h-3.5" aria-hidden /> STEP 2 仲間集め
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-black text-ink">{pickerTitle}</h2>
+            <p className="mt-1 text-xs sm:text-sm font-bold text-ink-muted">
+              {stakeholderCount === 1
+                ? '味方にすると、決裁バトルで助け舟を出してくれます。'
+                : '口説く順番は自由。選んだ相手は左の一覧に入り、あとからいつでも切り替えられます。'}
+            </p>
+          </motion.div>
+          <div className="flex flex-wrap justify-center gap-3 sm:gap-4 max-w-[1180px]">
+            {config.stakeholders.map((s, i) => {
+              const ch = characterOf(s.characterId);
+              if (!ch) return null;
+              const badge = STANCE_BADGE[getMeetingStance(nemawashi, s.id)];
+              const preview = s.meeting.statement.replace(/^「|」$/g, '');
+              return (
+                <motion.button
+                  key={s.id}
+                  layoutId={`member-${s.id}`}
+                  type="button"
+                  onClick={() => pickStakeholder(s.id)}
+                  initial={{ opacity: 0, y: 28, rotate: i % 2 === 0 ? -2 : 2 }}
+                  animate={{ opacity: 1, y: 0, rotate: 0 }}
+                  whileHover={{ y: -6, rotate: i % 2 === 0 ? -1 : 1 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.08 + i * 0.08 }}
+                  className={`group card-pop bg-board-surface text-left p-3.5 flex flex-col gap-2 ${
+                    stakeholderCount >= 4 ? 'w-[230px]' : 'w-[270px]'
+                  } hover:bg-sticky-yellow/30`}
+                >
+                  <div className="flex items-center gap-3">
+                    <CharacterAvatar
+                      character={ch}
+                      expression={STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited']}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-lg font-black text-ink leading-tight">{ch.name}</div>
+                      <div className="text-xs font-bold text-ink-muted leading-snug">{ch.title}</div>
+                      <span className={`mt-1 inline-flex text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+                        {badge.label}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl rounded-tl-sm border-2 border-ink bg-board-bg px-2.5 py-1.5 text-xs font-bold text-ink leading-relaxed">
+                    <p className="line-clamp-3">「{preview}」</p>
+                  </div>
+                  <div className="jp-wrap text-xs font-black text-ink leading-snug">
+                    🤝 味方にすると：<span className="font-bold">{s.meeting.allyBenefit}</span>
+                  </div>
+                  <span className="mt-auto self-end inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-sticky-yellow px-2.5 py-1 text-xs font-black text-ink shadow-pop-sm group-hover:translate-x-0.5 transition-transform">
+                    この人から口説く <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <CardFlightOverlay flights={flights} />
       {cutinOverlay}

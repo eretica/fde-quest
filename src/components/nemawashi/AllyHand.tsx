@@ -102,23 +102,45 @@ export function HandCardFace({
   );
 }
 
-/** まだ配られていない手札スロット（カードの裏面）。光るワードを押すとここへ事実カードが飛んでくる */
-export function HandCardBack({ index, dim = false }: { index: number; dim?: boolean }) {
-  const tilt = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2'][index % 4];
+/**
+ * 候補に入っているのに前半で聞き出せなかった事実のカード。カードの形にはせず「空きスロット」風の点線枠で、
+ * 本当はここでどんな事実が使えたのかをヒントとして見せる（予備の1手での回収ボタンは footer に渡す）。
+ */
+export function HandHintSlot({
+  code,
+  fogTitle,
+  hint,
+  footer,
+}: {
+  code?: string;
+  fogTitle: string;
+  hint?: string;
+  footer?: ReactNode;
+}) {
   return (
     <div
-      aria-hidden
-      className={`relative h-full w-full rounded-xl border-2 border-ink bg-sticky-sky shadow-pop-sm overflow-hidden ${tilt} ${
-        dim ? 'opacity-40 saturate-50' : ''
-      }`}
+      className="relative flex flex-col h-full w-full rounded-xl border-2 border-dashed border-ink/45 bg-board-surface/55 px-2 py-1 gap-0.5 select-none"
+      aria-label="前半で聞き出せなかった事実"
+      title={hint}
     >
-      <div className="absolute inset-0 bg-comic-dots opacity-70" />
-      <div className="absolute inset-1.5 rounded-lg border-2 border-white/80" />
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-ink bg-board-surface font-display font-black text-[11px] text-ink shadow-pop-sm">
-          FDE
+      <div className="flex items-center justify-between gap-1">
+        <span className="inline-flex items-center gap-1 text-[11px] font-black text-ink-muted leading-tight">
+          <Lock className="w-3 h-3" strokeWidth={2.5} aria-hidden /> 聞きそびれた事実
         </span>
+        {code && (
+          <span className="rounded-full border border-ink/30 bg-board-surface px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-ink-muted leading-none">
+            {code}
+          </span>
+        )}
       </div>
+      <p className="jp-wrap text-[11px] font-bold text-ink-muted leading-snug line-clamp-2">
+        本当はここで使えた：
+        <span className="font-black text-ink">{fogTitle}</span>
+      </p>
+      {hint && (
+        <p className="jp-wrap text-[10px] font-bold text-ink-soft leading-snug line-clamp-1">💡 {hint}</p>
+      )}
+      {footer && <div className="mt-auto">{footer}</div>}
     </div>
   );
 }
