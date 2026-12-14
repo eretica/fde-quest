@@ -961,6 +961,22 @@ export function HearingScreen() {
                     statement.text,
                     statement.targets
                   );
+                  // 会話ツリー: この語句への返答から生えた追加証言に、まだ攻略していない語句が残っている
+                  const isFollowUpOpen = (target: (typeof statement.targets)[number]) =>
+                    !isTargetResolved(hearing, scenario, statement.id, target.id) &&
+                    scenario.statements.some(
+                      (child) =>
+                        child.id !== statement.id &&
+                        hearing.visibleStatementIds.includes(child.id) &&
+                        Object.values(target.reactions).some((r) =>
+                          (r.unlockStatementIds ?? []).includes(child.id)
+                        ) &&
+                        child.targets.some(
+                          (ct) => !isTargetResolved(hearing, scenario, child.id, ct.id)
+                        )
+                    );
+                  // 親が深掘り中なら「聞きどき」は子側だけに出す
+                  const parentDeepDiving = statement.targets.some(isFollowUpOpen);
 
                   return (
                     <motion.div
@@ -1017,7 +1033,8 @@ export function HearingScreen() {
                             </span>
                           </div>
 
-                          {hearing.hotStatementIds.includes(statement.id) && (
+                          {hearing.hotStatementIds.includes(statement.id) &&
+                            !parentDeepDiving && (
                             <motion.span
                               initial={{ scale: 0.7 }}
                               animate={{ scale: [1, 1.08, 1] }}
@@ -1067,21 +1084,7 @@ export function HearingScreen() {
                               rawPanelState === 'unlocked' && !targetResolved
                                 ? 'hinted'
                                 : rawPanelState;
-                            // 会話ツリー: この語句への返答から生えた追加証言に、まだ攻略していない語句が残っている
-                            const hasOpenFollowUp =
-                              !targetResolved &&
-                              scenario.statements.some(
-                                (child) =>
-                                  child.id !== statement.id &&
-                                  hearing.visibleStatementIds.includes(child.id) &&
-                                  Object.values(target.reactions).some((r) =>
-                                    (r.unlockStatementIds ?? []).includes(child.id)
-                                  ) &&
-                                  child.targets.some(
-                                    (ct) =>
-                                      !isTargetResolved(hearing, scenario, child.id, ct.id)
-                                  )
-                              );
+                            const hasOpenFollowUp = isFollowUpOpen(target);
                             const isSelected =
                               selectedTarget?.statementId === statement.id &&
                               selectedTarget?.targetId === target.id;
@@ -1095,7 +1098,8 @@ export function HearingScreen() {
                               !modalBusy &&
                               !throwingCard;
 
-                            const isHot = hearing.hotTargetIds.includes(target.id);
+                            const isHot =
+                              hearing.hotTargetIds.includes(target.id) && !hasOpenFollowUp;
                             const chipStyle = isHot
                               ? 'bg-orange-100 border-orange-500 text-ink ring-2 ring-orange-400'
                               : panelState === 'unlocked'
