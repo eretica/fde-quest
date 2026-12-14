@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
 import { CASE_00_TUTORIAL_SCENARIO } from '@/data/cases/case00_tutorial/scenario';
-import { planInterrupt } from '../cardHearingEngine';
+import { planInterrupt, getHighRiskGuide, isTargetResolved } from '../cardHearingEngine';
 import {
   applyHearingOutcome,
   buildDebriefReport,
@@ -2401,6 +2401,27 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）ヒアリングの会�
     const folder = await play(state, 'c00_folder_check', 'c0_t6');
     expect(folder.outcome.trustDelta).toBeGreaterThanOrEqual(0);
     expect(folder.outcome.clientReply.dialogue).toContain('権限');
+  });
+
+  it('c0_t6: P-03確定済みでも、c0_t6を自力で攻略するまで✅にならず、攻略後に✅になる。根拠不足なら案内が出る', async () => {
+    let state: HearingSessionState = {
+      ...fresh(),
+      remainingAp: 8,
+      panelStates: {
+        ...fresh().panelStates,
+        c0_p_root: 'hinted',
+        c0_p_budget: 'hinted',
+        c0_p_scope_fit: 'unlocked',
+      },
+    };
+    state = { ...state, visibleStatementIds: [...state.visibleStatementIds, 'c0_s4'] };
+    expect(isTargetResolved(state, scenario, 'c0_s4', 'c0_t6')).toBe(false);
+    const done = await play(state, 'c00_scope_check', 'c0_t6', 'c0_t6_c00_scope_check_best');
+    expect(isTargetResolved(done.next, scenario, 'c0_s4', 'c0_t6')).toBe(true);
+    const lacking: HearingSessionState = { ...state, panelStates: { ...state.panelStates, c0_p_root: 'locked', c0_p_budget: 'locked' } };
+    const guide = getHighRiskGuide(lacking, cardsById['c00_scope_check']!, scenario, 'c0_t6');
+    expect(guide?.message).toContain('先に');
+    expect(getHighRiskGuide(state, cardsById['c00_scope_check']!, scenario, 'c0_t6')).toBeNull();
   });
 
   it('P1-3: 自然な具体例質問（申請・承認・実行は誰か）はミス扱いにならない', async () => {

@@ -22,6 +22,8 @@ export interface ClientEmotionStageProps {
   trustControlled?: boolean;
   /** 飛翔粒が着弾した1マスのパルス（ゲージ＋顔アップがブルッと振動） */
   trustImpact?: TrustCellPulse;
+  /** 縦を最小化（小さな顔＋2段ゲージ）。会話エリアを広く取りたい画面向け */
+  compact?: boolean;
 }
 
 interface ExpressionVisual {
@@ -175,6 +177,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
   trustAnimateKey,
   trustControlled = false,
   trustImpact,
+  compact = false,
 }) => {
   const faceShake = useAnimation();
   const impactTick = trustImpact?.tick ?? 0;
@@ -210,7 +213,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
 
   return (
     <div
-      className={`card-pop-sm relative overflow-hidden bg-gradient-to-r px-3 py-2 ${exprVisual.auraBg}`}
+      className={`card-pop-sm relative overflow-hidden bg-gradient-to-r px-3 ${compact ? 'py-1' : 'py-2'} ${exprVisual.auraBg}`}
     >
       {/* 表情に応じた淡いオーラ装飾 */}
       {activeExpression === 'impressed' && (
@@ -245,7 +248,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
               character={activeCharacter}
               expression={activeExpression}
               size="lg"
-              className="!w-[74px] !h-[74px] sm:!w-[80px] sm:!h-[80px]"
+              className={compact ? '!w-[52px] !h-[52px]' : '!w-[74px] !h-[74px] sm:!w-[80px] sm:!h-[80px]'}
             />
           </motion.div>
 
@@ -264,7 +267,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
 
         {/* 右側：話者ヘッダー＋3本のリアルタイム感情パラメーター */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className={`flex items-center justify-between gap-2 ${compact ? 'mb-0.5' : 'mb-1.5'}`}>
             <div className="min-w-0">
               <div className="flex items-baseline gap-1.5 min-w-0">
                 <span className="font-display font-black text-sm text-ink truncate leading-tight">
@@ -292,7 +295,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
           </div>
 
           {/* 3本のコンパクトリアルタイムゲージ */}
-          <div className="space-y-1">
+          <div className={compact ? 'space-y-0.5' : 'space-y-1'}>
             {/* ① 心開き度 */}
             <div className="flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 w-[92px] text-xs font-extrabold text-ink shrink-0">
@@ -320,9 +323,10 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
               </span>
             </div>
 
+            <div className={compact ? 'grid grid-cols-2 gap-x-2' : 'space-y-1'}>
             {/* ② 本音開示度 */}
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 w-[92px] text-xs font-extrabold text-ink shrink-0">
+              <span className={`inline-flex items-center gap-1 ${compact ? 'w-auto' : 'w-[92px]'} text-xs font-extrabold text-ink shrink-0`}>
                 <Unlock
                   className="w-3.5 h-3.5 text-sticky-sky-deep shrink-0"
                   strokeWidth={2.6}
@@ -337,14 +341,14 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
                   className={`h-full rounded-r-full ${candor.barColor}`}
                 />
               </div>
-              <span className="w-[74px] text-right text-xs font-extrabold text-ink truncate shrink-0 leading-none">
+              <span className={`${compact ? 'w-auto max-w-[70px]' : 'w-[74px]'} text-right text-xs font-extrabold text-ink truncate shrink-0 leading-none`}>
                 {candor.statusLabel}
               </span>
             </div>
 
             {/* ③ 商談の熱量 */}
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 w-[92px] text-xs font-extrabold text-ink shrink-0">
+              <span className={`inline-flex items-center gap-1 ${compact ? 'w-auto' : 'w-[92px]'} text-xs font-extrabold text-ink shrink-0`}>
                 {momentum.hot ? (
                   <Flame
                     className="w-3.5 h-3.5 text-sticky-coral-deep fill-sticky-coral animate-pulse shrink-0"
@@ -367,12 +371,13 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
                 />
               </div>
               <span
-                className={`w-[74px] text-right text-xs font-extrabold truncate shrink-0 leading-none ${
+                className={`${compact ? 'w-auto max-w-[70px]' : 'w-[74px]'} text-right text-xs font-extrabold truncate shrink-0 leading-none ${
                   momentum.hot ? 'text-sticky-coral-deep' : 'text-ink-muted'
                 }`}
               >
                 {momentum.statusLabel}
               </span>
+            </div>
             </div>
           </div>
         </div>

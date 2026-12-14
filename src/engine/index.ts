@@ -8,6 +8,8 @@ export {
   getQuestionChoices,
   resolveChoiceRecovery,
   previewHearingQuestion,
+  getHighRiskGuide,
+  isTargetResolved,
   type HearingQuestionPreview,
   shuffleQuestionChoicesForDisplay,
 } from './cardHearingEngine';

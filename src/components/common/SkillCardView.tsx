@@ -247,7 +247,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         transition={{ type: 'spring', stiffness: 430, damping: 25 }}
         aria-pressed={selected}
         title={`${card.name}（AP${card.apCost}）: ${previewText}`}
-        className={`group relative flex flex-col flex-1 text-left rounded-xl border-2 bg-board-surface overflow-hidden select-none transition-shadow min-h-[88px] h-full w-full ${
+        className={`group relative flex flex-col flex-1 text-left rounded-xl border-2 bg-board-surface overflow-hidden select-none transition-shadow ${compact ? 'min-h-[64px]' : 'min-h-[88px]'} h-full w-full ${
           selected
             ? 'z-20 border-accent-primary shadow-[4px_5px_0px_#2563EB] ring-4 ring-accent-primary/30'
             : 'border-ink shadow-pop-sm'
@@ -259,7 +259,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
       >
         {/* 上帯：アイコン＋短縮名＋APコスト */}
         <div
-          className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 shrink-0 min-h-[2.4rem] ${theme.bandBg}`}
+          className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 shrink-0 ${compact ? 'min-h-[1.9rem]' : 'min-h-[2.4rem]'} ${theme.bandBg}`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-md border-[1.5px] border-ink bg-white text-ink shrink-0">
@@ -288,13 +288,17 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
             isHighRisk ? 'bg-hazard-stripe' : ''
           }`}
         >
-          <p className="text-xs font-bold text-ink leading-tight break-words">
+          <p
+            className={`text-xs font-bold text-ink leading-tight break-words ${
+              compact ? 'line-clamp-2' : ''
+            }`}
+          >
             <GlossaryText text={previewText} interactive={false} />
           </p>
 
-          <SituationTagRow tags={card.situationTags} className="mt-auto" />
+          {!compact && <SituationTagRow tags={card.situationTags} className="mt-auto" />}
 
-          <div className={`flex items-center gap-1 flex-wrap min-h-[1.25rem] ${card.situationTags?.length ? '' : 'mt-auto'}`}>
+          <div className={`flex items-center gap-1 flex-wrap min-h-[1.25rem] ${card.situationTags?.length && !compact ? '' : 'mt-auto'}`}>
             {selected && (
               <span className="inline-flex items-center rounded-full border border-ink bg-accent-primary px-1.5 py-0.5 text-xs font-extrabold text-white leading-none">
                 選択中

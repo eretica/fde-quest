@@ -166,6 +166,8 @@ export interface HearingSessionState {
   confirmedFactIds?: string[];
   /** 発言ターゲットID → すでに有効な回答を得たカードID（同じカードの再質問で新事実が生えないようにする） */
   probedCardIdsByTarget?: Record<string, string[]>;
+  /** 実際に攻略（✅）できた発言ターゲットID。同じ論点パネルを共有する追加証言を個別に判定する */
+  resolvedTargetIds?: string[];
   /** 現在手札に常時オープンで並んでいるカードID（inspireWhen 未設定のカード＋ひらめき済みカード） */
   handCardIds: string[];
   /** 💡ひらめき待機中のカードID（inspireWhen の条件達成で自動的に handCardIds へ移動） */

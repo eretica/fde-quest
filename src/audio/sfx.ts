@@ -592,6 +592,38 @@ class SfxEngine {
     });
   }
 
+  /** △で「マズった…！」と空気が張り詰める瞬間の危機警告音（低いビクッ＋不協和スタブ） */
+  public playRecoveryAlert(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 150,
+      endFrequency: 46,
+      duration: 0.24,
+      gain: 0.22,
+      attack: 0.004,
+    });
+    this.playTone({
+      type: 'sawtooth',
+      frequency: 311,
+      endFrequency: 233,
+      duration: 0.14,
+      gain: 0.09,
+    });
+    this.playTone({
+      type: 'square',
+      frequency: 330,
+      endFrequency: 247,
+      duration: 0.14,
+      delay: 0.1,
+      gain: 0.07,
+    });
+    this.playNoise({
+      duration: 0.1,
+      gain: 0.09,
+      lowpassHz: 900,
+    });
+  }
+
   /** 投擲したカードが相手に着弾する「ドンッ！」というヒット音 */
   public playCardImpact(): void {
     this.playTone({
@@ -817,6 +849,9 @@ export const sfx = {
   },
   playBadHit(): void {
     engine.playBadHit();
+  },
+  playRecoveryAlert(): void {
+    engine.playRecoveryAlert();
   },
   playStamp(): void {
     engine.playStamp();

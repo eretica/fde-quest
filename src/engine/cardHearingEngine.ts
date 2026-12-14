@@ -1444,6 +1444,29 @@ export function applyHearingOutcome(
     if (!prev.includes(input.cardId)) nextProbed[input.targetId] = [...prev, input.cardId];
   }
 
+  // ターゲット単位の攻略済み判定（同じパネルを共有する追加証言でも✅を個別に付けるため）
+  const nextResolved = [...(state.resolvedTargetIds ?? [])];
+  if (input.mode === 'card' && input.targetId && input.statementId && !outcome.isRepeatProbe) {
+    const rTarget = scenario.statements
+      .find((s) => s.id === input.statementId)
+      ?.targets.find((t) => t.id === input.targetId);
+    const gradeOk =
+      outcome.questionChoiceGrade === undefined ||
+      outcome.questionChoiceGrade === 'best' ||
+      (outcome.questionChoiceGrade === 'ok' && outcome.recovery?.success === true);
+    if (
+      rTarget &&
+      rTarget.effectiveCardIds.includes(input.cardId) &&
+      nextPanelStates[rTarget.panelId] === 'unlocked' &&
+      gradeOk &&
+      outcome.feedbackTag !== 'miss' &&
+      outcome.feedbackTag !== 'landmine_hit' &&
+      !nextResolved.includes(rTarget.id)
+    ) {
+      nextResolved.push(rTarget.id);
+    }
+  }
+
   // 手札は常時オープン（使ったカードも手札に残る）。💡ひらめいたカードだけ待機から手札へ飛び込む
   const inspiredIds = outcome.inspiredCardIds.filter((id) =>
     state.reserveCardIds.includes(id)
@@ -1518,6 +1541,7 @@ export function applyHearingOutcome(
       ...new Set([...(state.confirmedFactIds ?? []), ...(outcome.providedFactIds ?? [])]),
     ],
     probedCardIdsByTarget: nextProbed,
+    resolvedTargetIds: nextResolved,
     handCardIds: nextHand,
     reserveCardIds: nextReserve,
     hotTargetIds: Array.from(hotTargetSet),
@@ -1632,13 +1656,16 @@ export function previewHearingQuestion(
   };
 
   if (statementId && targetId) {
-    if (getQuestionChoices(scenario, statementId, targetId, card.id)) {
-      return { kind: 'choice3', text: CHOICE3_PREVIEW_TEXT };
-    }
     const target = scenario.statements
       .find((s) => s.id === statementId)
       ?.targets.find((t) => t.id === targetId);
     if (!target) return generic();
+    if (
+      getQuestionChoices(scenario, statementId, targetId, card.id) &&
+      !getHighRiskGuide(state, card, scenario, targetId)
+    ) {
+      return { kind: 'choice3', text: CHOICE3_PREVIEW_TEXT };
+    }
 
     const panelState = state.panelStates[target.panelId] ?? 'locked';
     if (isSummarizeCard(card)) {
@@ -1669,4 +1696,59 @@ export function previewHearingQuestion(
 
   const action = (scenario.globalCardActions ?? []).find((a) => a.cardId === card.id);
   return exact(action?.reaction.playerQuestion) ?? generic();
+}
+
+
+/** ハイリスク技の根拠が足りないとき、先に押さえるべき論点を返す（満たしていれば null） */
+export function getHighRiskGuide(
+  state: HearingSessionState,
+  card: SkillCard,
+  scenario: CaseScenario,
+  targetId: string
+): { missingTitles: string[]; message: string } | null {
+  if (!card.condition?.requiresEvidenceForSafeUse) return null;
+  const target = scenario.statements
+    .flatMap((s) => s.targets)
+    .find((t) => t.id === targetId);
+  if (!target) return null;
+  if (isHighRiskConditionMet(target.highRiskSafeCondition, target.panelId, state)) return null;
+  const cond = target.highRiskSafeCondition;
+  const need = [
+    ...(cond?.requiredUnlockedPanelIds ?? []).filter((id) => state.panelStates[id] !== 'unlocked'),
+    ...(cond?.requiredHintedPanelIds ?? []).filter(
+      (id) => REVEAL_ORDER[state.panelStates[id] ?? 'locked'] < REVEAL_ORDER.hinted
+    ),
+  ];
+  const missingTitles = need
+    .map((id) => scenario.panels.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map((p) => `${p.code ? `${p.code} ` : ''}${p.title}`);
+  const what = missingTitles.length > 0 ? `「${missingTitles.join('」「')}」` : '現場の事実';
+  return {
+    missingTitles,
+    message: `⚠️ 先に${what}を押さえると安全に切れます（このまま使うと信頼が下がります）`,
+  };
+}
+
+/**
+ * 発言ターゲットを攻略済み（✅）と扱うか。
+ * 追加証言が他の発言と同じパネルを共有する場合は、そのターゲット自身を解決したときだけ✅にする。
+ */
+export function isTargetResolved(
+  state: HearingSessionState,
+  scenario: CaseScenario,
+  statementId: string,
+  targetId: string
+): boolean {
+  const statement = scenario.statements.find((s) => s.id === statementId);
+  const target = statement?.targets.find((t) => t.id === targetId);
+  if (!statement || !target) return false;
+  if ((state.panelStates[target.panelId] ?? 'locked') !== 'unlocked') return false;
+  const sharesPanel =
+    !statement.initiallyVisible &&
+    scenario.statements.some(
+      (s) => s.id !== statement.id && s.targets.some((t) => t.panelId === target.panelId)
+    );
+  if (!sharesPanel) return true;
+  return (state.resolvedTargetIds ?? []).includes(target.id);
 }

@@ -20,6 +20,8 @@ import {
   cardHearingEngine,
   getQuestionChoices,
   previewHearingQuestion,
+  getHighRiskGuide,
+  isTargetResolved,
   normalizeDialogueBody,
   wrapDialogueQuote,
 } from '@/engine';
@@ -302,7 +304,11 @@ export function HearingScreen() {
 
   // 手札は4〜5枚：全文が読める大きな1行グリッド
   const cardGridColsClass =
-    deckCards.length >= 5 ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4';
+    deckCards.length >= 7
+      ? 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
+      : deckCards.length >= 5
+        ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
+        : 'grid-cols-2 sm:grid-cols-4';
 
   const executeCardPlay = useCallback(
     async (
@@ -382,14 +388,16 @@ export function HearingScreen() {
     (card: SkillCard, statementId: string, targetId: string, phrase: string) => {
       if (!scenario) return;
       const choices = getQuestionChoices(scenario, statementId, targetId, card.id);
-      if (choices && choices.length > 0) {
+      // 根拠不足のハイリスク技は3択を出さず、プレビューどおりの「時期尚早」反応を返す
+      const unsafe = hearing ? getHighRiskGuide(hearing, card, scenario, targetId) : null;
+      if (choices && choices.length > 0 && !unsafe) {
         sfx.playClick();
         setPendingChoice({ card, statementId, targetId, phrase, choices });
         return;
       }
       void executeCardPlay(card.id, statementId, targetId, phrase);
     },
-    [scenario, executeCardPlay]
+    [scenario, hearing, executeCardPlay]
   );
 
   const handleQuestionChoose = useCallback(
@@ -683,6 +691,10 @@ export function HearingScreen() {
           selectedTarget?.targetId
         )
       : null;
+  const highRiskGuide =
+    previewCard && hearing && selectedTarget
+      ? getHighRiskGuide(hearing, previewCard, scenario, selectedTarget.targetId)
+      : null;
   const globalCards = deckCards.filter((c) => c.canUseWithoutTarget);
   const isApEmpty = hearing.remainingAp <= 0 && hearing.trust > 0;
   const isTrustZero = hearing.trust <= 0;
@@ -692,7 +704,7 @@ export function HearingScreen() {
   const isNoPlayableCards = !isTrustZero && !isApEmpty && !hasAnyPlayableCard;
 
   return (
-    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-5 py-2 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-1.5">
+    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-4 py-1 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-1">
       {/* インタラクティブ3ビート応答モーダル（ユーザーが確認ボタンを押すまで閉じない！） */}
       <CardThrowOverlay
         card={throwingCard}
@@ -743,7 +755,7 @@ export function HearingScreen() {
       />
 
       {/* 上段：1本スリムHUDバー */}
-      <header className="shrink-0 card-pop-sm bg-board-surface px-3.5 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+      <header className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span className="px-2 py-0.5 rounded-md bg-board-manila border-2 border-ink text-xs font-black shrink-0">
             {scenario.brief.caseCode}
@@ -921,7 +933,7 @@ export function HearingScreen() {
       </div>
 
       {/* 中段：PC 3カラム固定領域（左：証言 / 真ん中：会話タイムライン / 右：ホワイトボード） */}
-      <div className="lg:flex-1 lg:min-h-[300px] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2.5">
+      <div className="lg:flex-1 lg:min-h-[300px] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2">
         {/* 左カラム（4列）：クライアント証言トピック一覧 */}
         <section
           className={`lg:col-span-4 flex flex-col lg:min-h-0 ${
@@ -1037,8 +1049,19 @@ export function HearingScreen() {
                             }
 
                             const target = seg.target;
-                            const panelState: PanelRevealState =
+                            const rawPanelState: PanelRevealState =
                               panelStates[target.panelId] ?? 'locked';
+                            // 共有パネルの追加証言は、自分自身を攻略するまで✅にしない
+                            const targetResolved = isTargetResolved(
+                              hearing,
+                              scenario,
+                              statement.id,
+                              target.id
+                            );
+                            const panelState: PanelRevealState =
+                              rawPanelState === 'unlocked' && !targetResolved
+                                ? 'hinted'
+                                : rawPanelState;
                             const isSelected =
                               selectedTarget?.statementId === statement.id &&
                               selectedTarget?.targetId === target.id;
@@ -1094,7 +1117,9 @@ export function HearingScreen() {
                                         : 'hover:-translate-y-0.5 hover:shadow-pop-sm cursor-pointer'
                                 } disabled:opacity-60 disabled:cursor-not-allowed`}
                                 title={
-                                  panelState === 'hinted'
+                                  rawPanelState === 'unlocked' && !targetResolved
+                                    ? '新しい制約！この発言はまだ攻略していません（解決すると✅）'
+                                    : panelState === 'hinted'
                                     ? '手がかり発見済み！チェイン深掘りのチャンス'
                                     : panelState === 'unlocked'
                                       ? '関連要件は解放済み（再質問も可能）'
@@ -1141,7 +1166,7 @@ export function HearingScreen() {
 
         {/* 真ん中カラム（4列）：上部=商談相手顔アップ＆感情パラメーター / 下部=リアルタイム会話ログ */}
         <section
-          className={`lg:col-span-4 flex flex-col lg:min-h-0 gap-2 ${
+          className={`lg:col-span-4 flex flex-col lg:min-h-0 gap-1.5 ${
             mobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -1152,6 +1177,7 @@ export function HearingScreen() {
             transition={{ duration: 0.14 }}
           >
             <ClientEmotionStage
+              compact
               characters={scenario.characters}
               activeSpeakerId={hearing.activeSpeakerId}
               activeExpression={hearing.activeExpression}
@@ -1169,9 +1195,9 @@ export function HearingScreen() {
             />
           </motion.div>
 
-          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-2.5 flex flex-col gap-1.5">
-            <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
-              <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
+          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface px-2.5 py-1.5 flex flex-col gap-1">
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
+              <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
                 <MessagesSquare className="w-4 h-4 text-accent-primary" />
                 <span>商談タイムライン（会話ログ）</span>
               </h2>
@@ -1182,7 +1208,7 @@ export function HearingScreen() {
 
             <div
               ref={chatScrollRef}
-              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-3 pb-2"
+              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
             >
               {/* 初期挨拶（クライアント冒頭＋FDE主人公意気込み） */}
               {openingSpeaker && openingStatement && (
@@ -1206,6 +1232,7 @@ export function HearingScreen() {
                 </div>
               )}
 
+              {hearing.logs.length === 0 && (
               <div className="flex items-start justify-end gap-2.5">
                 <div className="flex-1 min-w-0 bg-sticky-sky/25 border-2 border-accent-primary rounded-2xl rounded-tr-sm px-3 py-2 text-xs sm:text-sm font-bold text-ink leading-relaxed">
                   <div className="text-xs font-black text-accent-primary mb-0.5">
@@ -1220,6 +1247,7 @@ export function HearingScreen() {
                   <span className="text-xs font-black text-accent-primary">あなた</span>
                 </div>
               </div>
+              )}
 
               {/* 全ターンの確定済みQ&A＋FDEコーチング履歴 */}
               {hearing.logs.map((log) => {
@@ -1233,7 +1261,7 @@ export function HearingScreen() {
                 return (
                   <div
                     key={log.id}
-                    className="space-y-2 pt-2 border-t-2 border-dashed border-ink/15"
+                    className="space-y-1.5 pt-1.5 border-t-2 border-dashed border-ink/15"
                   >
                     {/* あなた（FDE主人公）の右寄せ吹き出し */}
                     <div className="flex items-start justify-end gap-2.5">
@@ -1408,7 +1436,7 @@ export function HearingScreen() {
       <section
         ref={handTrayRef}
         data-hand-tray="true"
-        className="relative shrink-0 card-pop-sm bg-board-manila px-2.5 py-1.5 space-y-1"
+        className="relative shrink-0 card-pop-sm bg-board-manila px-2 py-1 space-y-1"
       >
         <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1 min-h-[36px]">
           <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
@@ -1420,6 +1448,11 @@ export function HearingScreen() {
                     {previewCard.name}
                   </span>
                   <div className="min-w-0 flex-1 basis-60 whitespace-normal break-words leading-relaxed">
+                    {highRiskGuide && (
+                      <span className="block mb-0.5 font-black text-accent-danger">
+                        {highRiskGuide.message}
+                      </span>
+                    )}
                     {questionPreview && questionPreview.kind !== 'generic' ? (
                       <span className="font-extrabold text-ink">
                         {questionPreview.kind === 'exact'
@@ -1616,6 +1649,7 @@ export function HearingScreen() {
                   <SkillCardView
                     card={card}
                     variant="grid"
+                    compact
                     selected={selectedCardId === card.id}
                     disabled={disabled}
                     disabledReason={disabledReason}
