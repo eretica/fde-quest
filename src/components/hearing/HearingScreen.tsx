@@ -249,6 +249,46 @@ export function HearingScreen() {
     return buildStatementTree(scenario, hearing.visibleStatementIds, insertedOrderIds);
   }, [scenario, hearing, insertedOrderIds]);
 
+  // 会話ツリー: この語句への返答から生えた追加証言のうち、未攻略の語句（最初の1つ）を返す
+  const findOpenFollowUp = useCallback(
+    (statement: ClientStatement, target: AmbiguousTarget) => {
+      if (!scenario || !hearing) return null;
+      if (isTargetResolved(hearing, scenario, statement.id, target.id)) return null;
+      for (const child of scenario.statements) {
+        if (child.id === statement.id) continue;
+        if (!hearing.visibleStatementIds.includes(child.id)) continue;
+        const unlockedByTarget = Object.values(target.reactions).some((r) =>
+          (r.unlockStatementIds ?? []).includes(child.id)
+        );
+        if (!unlockedByTarget) continue;
+        const childTarget = child.targets.find(
+          (ct) => !isTargetResolved(hearing, scenario, child.id, ct.id)
+        );
+        if (childTarget) return { child, childTarget };
+      }
+      return null;
+    },
+    [scenario, hearing]
+  );
+
+  // 選択中の語句が解決済み／親ロックになったら、選択解除（親なら子語句へ移動）
+  useEffect(() => {
+    if (!selectedTarget || !scenario || !hearing) return;
+    const statement = scenario.statements.find((s) => s.id === selectedTarget.statementId);
+    const target = statement?.targets.find((t) => t.id === selectedTarget.targetId);
+    if (!statement || !target) return;
+    const followUp = findOpenFollowUp(statement, target);
+    if (followUp) {
+      setSelectedTarget({
+        statementId: followUp.child.id,
+        targetId: followUp.childTarget.id,
+        phrase: followUp.childTarget.phrase,
+      });
+    } else if (isTargetResolved(hearing, scenario, statement.id, target.id)) {
+      setSelectedTarget(null);
+    }
+  }, [selectedTarget, scenario, hearing, findOpenFollowUp]);
+
   const panelStates = useMemo(
     () => ({ ...(hearing?.panelStates ?? {}), ...(heldPanels ?? {}) }),
     [hearing?.panelStates, heldPanels]
@@ -623,6 +663,26 @@ export function HearingScreen() {
       setNewlyAddedStatementIds((prev) => prev.filter((id) => id !== statement.id));
     }
 
+    if (scenario && isTargetResolved(hearing, scenario, statement.id, target.id)) return;
+
+    // 深掘り中の親語句は、直下の未攻略の子語句へ誘導する
+    const followUp = findOpenFollowUp(statement, target);
+    if (followUp) {
+      sfx.playClick();
+      setSelectedTarget({
+        statementId: followUp.child.id,
+        targetId: followUp.childTarget.id,
+        phrase: followUp.childTarget.phrase,
+      });
+      window.setTimeout(() => {
+        const el = topicsScrollRef.current?.querySelector<HTMLElement>(
+          `[data-statement-id="${followUp.child.id}"]`
+        );
+        el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+      return;
+    }
+
     if (selectedCardId) {
       const card = scenarioCardsById[selectedCardId];
       if (card) startTargetedPlay(card, statement.id, target.id, target.phrase);
@@ -963,18 +1023,7 @@ export function HearingScreen() {
                   );
                   // 会話ツリー: この語句への返答から生えた追加証言に、まだ攻略していない語句が残っている
                   const isFollowUpOpen = (target: (typeof statement.targets)[number]) =>
-                    !isTargetResolved(hearing, scenario, statement.id, target.id) &&
-                    scenario.statements.some(
-                      (child) =>
-                        child.id !== statement.id &&
-                        hearing.visibleStatementIds.includes(child.id) &&
-                        Object.values(target.reactions).some((r) =>
-                          (r.unlockStatementIds ?? []).includes(child.id)
-                        ) &&
-                        child.targets.some(
-                          (ct) => !isTargetResolved(hearing, scenario, child.id, ct.id)
-                        )
-                    );
+                    findOpenFollowUp(statement, target) !== null;
                   // 親が深掘り中なら「聞きどき」は子側だけに出す
                   const parentDeepDiving = statement.targets.some(isFollowUpOpen);
 
@@ -1091,6 +1140,8 @@ export function HearingScreen() {
                             const targetKey = `${statement.id}:${target.id}`;
                             const isAimed =
                               Boolean(selectedCardId) &&
+                              !targetResolved &&
+                              !hasOpenFollowUp &&
                               aimedTargetKey === targetKey &&
                               !isApEmpty &&
                               !isTrustZero &&
@@ -1100,7 +1151,11 @@ export function HearingScreen() {
 
                             const isHot =
                               hearing.hotTargetIds.includes(target.id) && !hasOpenFollowUp;
-                            const chipStyle = isHot
+                            const chipStyle = targetResolved
+                              ? 'bg-sticky-mint/40 border-sticky-mint-deep/60 text-ink-muted'
+                              : hasOpenFollowUp
+                                ? 'bg-sticky-sky/40 border-accent-primary/50 text-ink-muted'
+                                : isHot
                               ? 'bg-orange-100 border-orange-500 text-ink ring-2 ring-orange-400'
                               : panelState === 'unlocked'
                                 ? 'bg-sticky-mint/70 border-sticky-mint-deep text-ink'
@@ -1113,6 +1168,7 @@ export function HearingScreen() {
                                 key={`${statement.id}-${target.id}`}
                                 type="button"
                                 disabled={
+                                  targetResolved ||
                                   isApEmpty ||
                                   isTrustZero ||
                                   isResolvingTurn ||
@@ -1136,12 +1192,18 @@ export function HearingScreen() {
                                     ? 'z-10 ring-2 ring-accent-danger bg-sticky-yellow cursor-crosshair'
                                     : isSelected
                                       ? 'ring-2 ring-accent-primary ring-offset-1 shadow-pop-sm'
-                                      : selectedCardId
+                                      : selectedCardId && !targetResolved && !hasOpenFollowUp
                                         ? 'hover:shadow-pop-sm cursor-crosshair animate-pulse'
                                         : 'hover:shadow-pop-sm cursor-pointer'
-                                } disabled:opacity-60 disabled:cursor-not-allowed`}
+                                } ${
+                                  targetResolved
+                                    ? 'opacity-75 cursor-default'
+                                    : 'disabled:opacity-60 disabled:cursor-not-allowed'
+                                }`}
                                 title={
-                                  hasOpenFollowUp
+                                  targetResolved
+                                    ? '✅ 探り終わった語句です（もうカードは不要）'
+                                    : hasOpenFollowUp
                                     ? '深掘り中！返答から出た新しい発言の語句に、続きのカードをぶつけよう'
                                     : rawPanelState === 'unlocked' && !targetResolved
                                     ? '新しい制約！この発言はまだ攻略していません（解決すると✅）'
