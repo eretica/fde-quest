@@ -19,6 +19,7 @@
 - **最新検証**: `npm run verify` **5/5 PASS**、`npm run eval:calibrate -- --check-hash-only` PASS
 - **Git運用**: ローカルGitコミット運用。**リモートへは未push**
 - **Judge**: `baseline.calibrated: true`（2026-12-12 / engine=claude / runs=1 合格。フル検証 `--engine both --runs 3` は未実施）。`eval:llm` は case00 が 20/25 P0=0 PASS。case03/case04 は今回修正後の再採点が未実施
+- **試作（未評価）: CASE-02=`case01`「質問すると相手に仕事が発生する」**（ADR-0011 / `workloadEngine.ts`）。ユーザーが遊んで採否を判断。不採用なら `worktree-agent-aad95be7f4a323e8e` の取り込み（merge commit）を revert。未解消: case01 の `eval:llm` P0 2件・`qa:audit` P0 4件（改修前からとの報告）、case00 の `eval:llm` P0 1件（c0_t6 が P-03 を解放）
 
 ## 2. 3モデル分担・エフォート使い分け方針（合意済み）
 - **AGY（Gemini）**: UI・演出・アニメーション実装、設計・モック
