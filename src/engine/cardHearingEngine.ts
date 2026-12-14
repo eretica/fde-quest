@@ -784,7 +784,11 @@ export function resolveChoiceRecovery(
       ...common,
       trustDelta: rc.trustDelta,
       revealTo,
-      unlockStatementIds: revealTo === 'unlocked' ? base.unlockStatementIds : undefined,
+      // 元の◎と同じ段階まで届いた言い直しだけ、追加証言（会話ツリーの次の語句）を引き継ぐ
+      unlockStatementIds:
+        REVEAL_ORDER[revealTo ?? 'locked'] >= REVEAL_ORDER[base.revealTo ?? 'locked']
+          ? base.unlockStatementIds
+          : undefined,
       providesFactIds: rc.providesFactIds,
       feedbackTag: 'partial',
       cutInText: '🔄 軌道修正成功！',
@@ -1468,6 +1472,20 @@ export function applyHearingOutcome(
     }
   }
 
+  // 会話ツリー: 親の語句から生えた追加証言の語句は、同じパネルが確定した時点で親子ともに✅にする
+  // （c0_t6 のように別の壁として独立解決させる追加証言は、親の反応が unlockStatementIds で生やしたものではないため対象外）
+  for (const u of outcome.panelUpdates) {
+    if (u.nextState !== 'unlocked') continue;
+    for (const st of scenario.statements) {
+      if (!nextVisibleStatementIds.includes(st.id) || !isConversationTreeChild(scenario, st.id, u.panelId)) {
+        continue;
+      }
+      for (const t of st.targets) {
+        if (t.panelId === u.panelId && !nextResolved.includes(t.id)) nextResolved.push(t.id);
+      }
+    }
+  }
+
   // 手札は常時オープン（使ったカードも手札に残る）。💡ひらめいたカードだけ待機から手札へ飛び込む
   const inspiredIds = outcome.inspiredCardIds.filter((id) =>
     state.reserveCardIds.includes(id)
@@ -1729,6 +1747,28 @@ export function getHighRiskGuide(
     missingTitles,
     message: `⚠️ 先に${what}を押さえると安全に切れます（このまま使うと信頼が下がります）`,
   };
+}
+
+/**
+ * 会話ツリーの子証言か（同じパネルを持つ別の発言のターゲット反応が、この証言を unlockStatementIds で生やしている）。
+ * 親の語句を深掘りしたときの返答から出現した「続きの発言」であり、独立した別の壁（c0_t6 型）とは区別する。
+ */
+export function isConversationTreeChild(
+  scenario: CaseScenario,
+  statementId: string,
+  panelId: string
+): boolean {
+  return scenario.statements.some(
+    (parent) =>
+      parent.id !== statementId &&
+      parent.targets.some(
+        (t) =>
+          t.panelId === panelId &&
+          [...Object.values(t.reactions), ...Object.values(t.chainReactions ?? {})].some((r) =>
+            (r.unlockStatementIds ?? []).includes(statementId)
+          )
+      )
+  );
 }
 
 /**

@@ -1,6 +1,197 @@
 import { COMMON_CARD_IDS_V2 } from '@/data/commonCards';
-import type { CaseScenario } from '@/types';
+import type { CaseScenario, QuestionChoice, TargetCardReaction } from '@/types';
 import { CASE_00_CARDS } from './cards';
+
+/**
+ * 会話ツリー（相手の返答から次の語句が生える）: ①「同じような問い合わせ」・②「本来の業務に集中できない」
+ * 1手目の返答で追加証言（⑤⑥）が出現し、その中の語句に補完カードを当てると親パネルを確定する。
+ * チェイン反応は requiresFactIds で「1手目で実際に聞いた事実」がそろったときだけ確定する（未聴取の数字を先回りしない）。
+ */
+
+/** c0_t7（経費・PC・VPNの3つ）× 数字・工数: 3ジャンルの件数と割合を聞いて P-01 を確定 */
+const T7_VOLUME_CHAIN: TargetCardReaction = {
+  requiresFactIds: ['c0_f_root_content'],
+  playerQuestion:
+    '経費精算・PC申請・VPN接続手順の3つについて、DMとメールを合わせて月に何件ほどで、全体のどれくらいを占めていますか？',
+  dialogue:
+    'その3つが、DMとメールを合わせた月120件のうち約7割、84件ほどを占めています。まさに同じ手順を案内する質問の繰り返しですね。',
+  expression: 'impressed',
+  trustDelta: 8,
+  revealTo: 'unlocked',
+  providesFactIds: ['c0_f_root_volume'],
+  feedbackTag: 'critical',
+  cutInText: '3ジャンル×数字で傾向を確定！',
+  coachingFeedback:
+    'ナイス深掘り！相手の返答から生えてきた「経費精算・PC申請・VPN接続手順の3つ」に「数字」を重ねて、月120件の7割が定型3ジャンルという実態（P-01）を確定しました。',
+  comboTrigger: {
+    group: 'discovery',
+    apRefund: 1,
+    bonusTrust: 4,
+    label: '中身×数字チェイン！',
+  },
+};
+
+/** c0_t8（月120件のうち7割ほど）× 中身・具体例: 7割の正体を聞いて P-01 を確定 */
+const T8_DETAILS_CHAIN: TargetCardReaction = {
+  requiresFactIds: ['c0_f_root_volume'],
+  playerQuestion:
+    '月120件のうち7割ほどとのことですが、具体的にどんな内容が多いのか、最近の1件を教えていただけますか？',
+  dialogue:
+    'その7割は、経費精算の申請方法、PC申請の手順、VPNがつながらない、の3ジャンルです。昨日も経費精算のURLを貼って返したばかりで…手順書はあるのに、「どこにあるか分からない」と聞かれることが多いですね。',
+  expression: 'impressed',
+  trustDelta: 8,
+  revealTo: 'unlocked',
+  providesFactIds: ['c0_f_root_content'],
+  feedbackTag: 'critical',
+  cutInText: '数字×3ジャンルで傾向を確定！',
+  coachingFeedback:
+    'ナイス深掘り！相手の返答から生えてきた「月120件のうち7割ほど」に「中身」を重ねて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました。順番を逆にしても同じ結果になります。',
+  comboTrigger: {
+    group: 'discovery',
+    apRefund: 1,
+    bonusTrust: 4,
+    label: '数字×中身チェイン！',
+  },
+};
+
+/** c0_t9（情シス2名で月40時間）× 目的・成功条件: 成功の基準を聞いて P-02 を確定 */
+const T9_GOAL_CHAIN: TargetCardReaction = {
+  requiresFactIds: ['c0_f_metric_hours'],
+  playerQuestion:
+    '情シス2名で月40時間という現状を踏まえて、何がどうなれば成功と言えるのか、目指す姿を教えていただけますか？',
+  dialogue:
+    '情シス2名の合計で月40時間かかっている定型対応を半分に減らして、月20時間を社内セキュリティ強化に回せれば、大成功です。',
+  expression: 'impressed',
+  trustDelta: 8,
+  revealTo: 'unlocked',
+  providesFactIds: ['c0_f_metric_goal'],
+  feedbackTag: 'critical',
+  cutInText: '真のKPIを確定！',
+  coachingFeedback:
+    '完璧です！相手の返答から生えてきた「情シス2名で月40時間」に「目的・成功条件」を重ねて、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
+  comboTrigger: {
+    group: 'business',
+    apRefund: 1,
+    bonusTrust: 4,
+    label: '数字×目的チェイン！',
+  },
+};
+
+/** c0_t10（後回しになっているセキュリティ強化）× 数字・工数: 現状の時間を聞いて P-02 を確定 */
+const T10_VOLUME_CHAIN: TargetCardReaction = {
+  requiresFactIds: ['c0_f_metric_goal'],
+  playerQuestion:
+    '後回しになっているセキュリティ強化に回したいとのことですが、今は定型の問い合わせ対応にどれくらいの時間が取られていますか？',
+  dialogue:
+    '定型対応だけで、情シス2名の合計で月40時間です。これを半減して月20時間浮かせられれば、後回しのセキュリティ強化に回せます。',
+  expression: 'impressed',
+  trustDelta: 8,
+  revealTo: 'unlocked',
+  providesFactIds: ['c0_f_metric_hours'],
+  feedbackTag: 'critical',
+  cutInText: '目標数値をロック！',
+  coachingFeedback:
+    '良い深掘り！相手の返答から生えてきた「後回しになっているセキュリティ強化」に「数字・工数」を重ねて、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
+  comboTrigger: {
+    group: 'business',
+    apRefund: 1,
+    bonusTrust: 4,
+    label: '目的×数字チェイン！',
+  },
+};
+
+/** チェイン条件（1手目の事実）を欠いたまま当てたとき用: 新しい事実は出さず、聞けた範囲を軽く確認するだけ */
+const treeFallback = (
+  playerQuestion: string,
+  dialogue: string,
+  coachingFeedback: string,
+  providesFactIds?: string[]
+): TargetCardReaction => ({
+  playerQuestion,
+  dialogue,
+  expression: 'neutral',
+  trustDelta: providesFactIds ? 3 : 1,
+  revealTo: 'hinted',
+  providesFactIds,
+  feedbackTag: 'partial',
+  coachingFeedback,
+});
+
+/** 会話ツリーの子ターゲットに無関係なカードを当てたときの軽いズレ（逆効果の地雷扱いにはしない） */
+const treeMiss = (phrase: string, hint: string): TargetCardReaction => ({
+  playerQuestion: `『${phrase}』について、確認させてください。`,
+  dialogue: 'ちょっと質問の意図が掴みづらかったかも…。今は、この話の続きを聞いてもらえるとありがたいです。',
+  expression: 'neutral',
+  trustDelta: -4,
+  feedbackTag: 'miss',
+  coachingFeedback: `ズレた原因：この語句は、相手の返答から出てきた「続きの話」です。${hint}`,
+});
+
+/** c0_t7 × 数字・工数の勝負どころ3択（c0_t1 × 数字・工数と同じ型。◎/△/✕で反応が変わる） */
+const T7_VOLUME_CHOICES: QuestionChoice[] = [
+  {
+    id: 'c0_t7_card_volume_best',
+    utterance:
+      '経費精算・PC申請・VPN接続手順の3つで、直近1か月にDMとメールを合わせて何件ほどあり、全体のどれくらいを占めていますか？',
+    grade: 'best',
+    coachingFeedback:
+      'プロの聞き方：出てきた3ジャンルを拾って、「件数」と「全体に占める割合」を素直に数字で尋ねています。DMとメールを同じ期間で合わせて聞いているので、相手の集計の仕方も自然に引き出せ、3ジャンルを優先する根拠が数字で決まります。',
+  },
+  {
+    id: 'c0_t7_card_volume_ok',
+    utterance:
+      'まず集計しやすいSlackの問い合わせで、その3つが直近1か月に何件ほどあるかと、全体の中での割合を確認できますか？',
+    grade: 'ok',
+    dialogueOverride:
+      'Slackなら手元の集計ですぐ出せます。ただ、メールでも同じ3つの質問が来ているので、Slackだけだと全体の割合とはズレるかもしれません。メール分は別の集計になりますが、含めますか？',
+    expressionOverride: 'neutral',
+    trustDeltaOverride: -2,
+    revealOverride: 'hinted',
+    coachingFeedback:
+      '惜しい点：入口として自然な聞き方ですが、問い合わせの一部（メール）が集計から抜けています。3ジャンルの占める割合は、DMとメールを同じ期間で合わせて見ないと決まりません。相手が「メール分を含めますか？」と投げ返してくれた点を拾いましょう。',
+    recoveryChoices: [
+      {
+        id: 'c0_t7_rec_ok',
+        utterance:
+          'メール分も含めて、同じ期間で合算させてください。DMとメールで重なる分は重複を除いて数え、その3つの件数と割合を出したいです。',
+        isCorrect: true,
+        dialogue:
+          'それならありがたいです。DMとメールを合わせて重複を除くと、その3つで月120件のうち7割ほど、84件くらいになります。やっぱり、同じ手順を案内する質問の繰り返しですね。',
+        expression: 'impressed',
+        trustDelta: 1,
+        revealTo: 'unlocked',
+        providesFactIds: ['c0_f_root_volume'],
+        coachingFeedback:
+          '🔄 軌道修正成功！：相手の「メール分は含めますか？」という引っかかりを拾い、同じ期間で合算して重複も除く、と抜けを埋められました。3ジャンルが月120件の7割という実態（P-01）が確定します。一発で聞けた場合ほどの信頼は得られませんが、立て直し方は満点です。',
+      },
+      {
+        id: 'c0_t7_rec_miss',
+        utterance:
+          'Slackの件数はおそらく全体と大きく変わらないと思うので、まずその件数を全体の目安として使わせてください。',
+        isCorrect: false,
+        dialogue:
+          'Slackの件数を全体の目安にするのは、少し危ないかもしれません。メールの問い合わせは、Slackとは内容の傾向が違うこともあって…。数字としては、まだ全体を見られていないです。',
+        expression: 'neutral',
+        trustDelta: -3,
+        revealTo: 'hinted',
+        coachingFeedback:
+          '惜しい言い直し：相手は「メール分が抜けている」ことを気にしていました。そこに答えず、一部の数字を全体の代わりにしたため、3ジャンルの割合が掴めていません。DMとメールを同じ期間で合算する、が正解でした。',
+      },
+    ],
+  },
+  {
+    id: 'c0_t7_card_volume_bad',
+    utterance:
+      'その3つは、要するに社員が手順書を読まないだけですよね？ 周知を徹底すれば、問い合わせ自体が減る話では？',
+    grade: 'bad',
+    dialogueOverride:
+      'いえ、読まないというより、どこにあるか分からないという声が多いんです。そこを決めつけられると、ちょっと話しづらいです。',
+    expressionOverride: 'guarded',
+    trustDeltaOverride: -12,
+    coachingFeedback:
+      'NGの理由：件数を聞く前に原因を決めつけたため、相手には「社員のせいにされた」ように響きました。まず件数と割合という事実を聞き、原因の議論はその後にしましょう。',
+  },
+];
 
 /**
  * CASE-01（Stage 1・初心者向けチュートリアル案件）
@@ -303,9 +494,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: 3,
               revealTo: 'hinted',
               providesFactIds: ['c0_f_root_content'],
+              unlockStatementIds: ['c0_s5_detail'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '良い初手です！代表例と、多い3ジャンル（経費・PC・VPN）、そして「手順書はあるのに探せない・当てはまるか分からない」という中身が見えました。ただし件数・割合という規模はまだ不明です。「数字・工数を聞く」を重ねると確定できます。',
+                '良い初手です！代表例と、多い3ジャンル（経費・PC・VPN）、そして「手順書はあるのに探せない・当てはまるか分からない」という中身が見えました。相手の返答から新しい発言（⑤）が出現しています。その中の「経費精算・PC申請・VPN接続手順の3つ」に「数字・工数を聞く」を当てると、規模まで確定できます。',
             },
             card_volume: {
               playerQuestion:
@@ -316,9 +508,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: 3,
               revealTo: 'hinted',
               providesFactIds: ['c0_f_root_volume'],
+              unlockStatementIds: ['c0_s5_volume'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '良い初手です！月120件・7割という「規模」が掴めました。ただし何の質問が多いのか「中身」はまだ不明です。「中身・具体例を聞く」を重ねると確定できます。',
+                '良い初手です！月120件・7割という「規模」が掴めました。相手の返答から新しい発言（⑤）が出現しています。その中の「月120件のうち7割ほど」に「中身・具体例を聞く」を当てると、7割の正体まで確定できます。',
             },
             c00_team_workflow: {
               playerQuestion:
@@ -428,9 +621,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: 3,
               revealTo: 'hinted',
               providesFactIds: ['c0_f_metric_hours'],
+              unlockStatementIds: ['c0_s6_volume'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '良い数値化です！「月40時間」という現状の大きさは掴めました。ただ、何のために減らすのか・どうなれば成功かは未確認です。「目的・成功条件を聞く」を重ねると、測れるKPIになります。',
+                '良い数値化です！「月40時間」という現状の大きさは掴めました。相手の返答から新しい発言（⑥）が出現しています。その中の「情シス2名で月40時間」に「目的・成功条件を聞く」を当てると、測れるKPIになります。',
             },
             card_goal: {
               playerQuestion:
@@ -441,9 +635,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: 3,
               revealTo: 'hinted',
               providesFactIds: ['c0_f_metric_goal'],
+              unlockStatementIds: ['c0_s6_goal'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '良い確認です！守りたい成果（セキュリティ本業の時間）と成功の基準（半減）は聞けました。ただ、現状の工数という数字は未確認です。「数字・工数を聞く」を重ねるとKPIが確定します。「数字」は現状の大きさ、「目的」は守りたい成果、と役割が違います。',
+                '良い確認です！守りたい成果（セキュリティ本業の時間）と成功の基準（半減）は聞けました。相手の返答から新しい発言（⑥）が出現しています。その中の「後回しになっているセキュリティ強化」に「数字・工数を聞く」を当てるとKPIが確定します。「数字」は現状の大きさ、「目的」は守りたい成果、と役割が違います。',
             },
             card_details: {
               playerQuestion:
@@ -1195,6 +1390,199 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               },
             },
           },
+        },
+      ],
+    },
+    // 追加証言②（会話ツリー: c0_t1 × 中身・具体例 から出現。相手の返答から次の語句が生える）
+    {
+      id: 'c0_s5_detail',
+      speakerId: 'c0_it_lead',
+      topicLabel: '⑤ 問い合わせの中身（追加証言）',
+      text: '経費精算・PC申請・VPN接続手順の3つがほとんどなんです。手順書はあるのに「どこにあるか分からない」と聞かれることが多くて…。ただ、全部でどれくらいの件数になるのかは、集計を見ないと言えないんですよね。',
+      initiallyVisible: false,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t7',
+          phrase: '経費精算・PC申請・VPN接続手順の3つ',
+          panelId: 'c0_p_root',
+          effectiveCardIds: ['card_volume'],
+          partialCardIds: ['card_details', 'card_goal'],
+          badCardIds: ['card_conditions', 'c00_folder_check'],
+          questionChoices: { card_volume: T7_VOLUME_CHOICES },
+          reactions: {
+            card_volume: treeFallback(
+              '経費精算・PC申請・VPN接続手順の3つについて、月に何件ほど発生していますか？',
+              'その3つで、月120件のうち7割ほどを占めています。細かい内訳までは、まだ整理できていなくて…。',
+              '件数の目安（月120件の7割）は掴めました。ただ、DMとメールを合わせた割合として確定させるには、中身を聞いた後の「数字・工数を聞く」を重ねましょう。',
+              ['c0_f_root_volume']
+            ),
+            card_details: treeFallback(
+              '『経費精算・PC申請・VPN接続手順の3つ』について、もう少し詳しく教えてください。',
+              'その3つについては、さっきお話しした通りです。むしろ、全部でどれくらいの件数になるのかが、まだ整理できていないところですね。',
+              '同じ「中身」をもう一度聞いても、新しい事実は出ません。この3つが何件あるのか、「数字・工数を聞く」で規模を確かめましょう。'
+            ),
+            card_goal: treeFallback(
+              '『経費精算・PC申請・VPN接続手順の3つ』を減らせたら、何が実現できそうですか？',
+              'そうですね、ここが減れば情シスの手が空きます。ただ、実際にどれくらいの量なのかは、まだお伝えできていませんでした。',
+              '目的の確認としては自然です。ただ、この3つがどれくらいの量かが未確認です。「数字・工数を聞く」で規模を確定させましょう。'
+            ),
+            card_conditions: treeMiss(
+              '経費精算・PC申請・VPN接続手順の3つ',
+              '予算や期限ではなく、この3つの件数と割合（数字・工数）を聞くと、問い合わせの実態が確定します。'
+            ),
+            c00_folder_check: treeMiss(
+              '経費精算・PC申請・VPN接続手順の3つ',
+              'フォルダ確認は次の話題です。この3つの件数と割合（数字・工数）を聞くと、問い合わせの実態が確定します。'
+            ),
+            default_miss: treeMiss(
+              '経費精算・PC申請・VPN接続手順の3つ',
+              'この3つが月に何件、全体の何割かを「数字・工数を聞く」で確かめましょう。'
+            ),
+          },
+          chainReactions: { card_volume: T7_VOLUME_CHAIN },
+        },
+      ],
+    },
+    // 追加証言③（会話ツリー: c0_t1 × 数字・工数 から出現）
+    {
+      id: 'c0_s5_volume',
+      speakerId: 'c0_it_lead',
+      topicLabel: '⑤ 問い合わせの規模（追加証言）',
+      text: '月120件のうち7割ほどが、同じ手順を案内するだけの内容なんです。ただ、具体的にどんな質問が多いのかは、まだ整理できていなくて…。',
+      initiallyVisible: false,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t8',
+          phrase: '月120件のうち7割ほど',
+          panelId: 'c0_p_root',
+          effectiveCardIds: ['card_details'],
+          partialCardIds: ['card_volume', 'card_goal'],
+          badCardIds: ['card_conditions', 'c00_folder_check'],
+          reactions: {
+            card_details: treeFallback(
+              '月120件のうち7割ほどとのことですが、具体的にどんな内容が多いですか？',
+              'その7割は、経費精算・PC申請・VPNの3ジャンルが中心です。細かい事例までは、まだ整理できていなくて…。',
+              '中身（経費・PC・VPNの3ジャンル）は掴めました。ただ、数字を聞いた後の「中身・具体例を聞く」を重ねて、7割の正体を確定させましょう。',
+              ['c0_f_root_content']
+            ),
+            card_volume: treeFallback(
+              '『月120件のうち7割ほど』について、もう少し詳しい数字を教えてください。',
+              'その数字は、さっきお話しした通りです。むしろ、何の質問が多いのかが、まだ整理できていないところですね。',
+              '同じ「数字」をもう一度聞いても、新しい事実は出ません。7割の中身が何なのか、「中身・具体例を聞く」で確かめましょう。'
+            ),
+            card_goal: treeFallback(
+              '『月120件のうち7割ほど』を減らせたら、何が実現できそうですか？',
+              'そうですね、ここが減れば情シスの手が空きます。ただ、その7割が何の質問なのかは、まだお伝えできていませんでした。',
+              '目的の確認としては自然です。ただ、7割の正体が未確認です。「中身・具体例を聞く」で確定させましょう。'
+            ),
+            card_conditions: treeMiss(
+              '月120件のうち7割ほど',
+              '予算や期限ではなく、その7割の中身（具体例）を聞くと、問い合わせの実態が確定します。'
+            ),
+            c00_folder_check: treeMiss(
+              '月120件のうち7割ほど',
+              'フォルダ確認は次の話題です。その7割の中身（具体例）を聞くと、問い合わせの実態が確定します。'
+            ),
+            default_miss: treeMiss(
+              '月120件のうち7割ほど',
+              'その7割が何の質問かを「中身・具体例を聞く」で確かめましょう。'
+            ),
+          },
+          chainReactions: { card_details: T8_DETAILS_CHAIN },
+        },
+      ],
+    },
+    // 追加証言④（会話ツリー: c0_t2 × 数字・工数 から出現）
+    {
+      id: 'c0_s6_volume',
+      speakerId: 'c0_it_lead',
+      topicLabel: '⑥ 本業を圧迫する時間（追加証言）',
+      text: '定型の対応だけで、情シス2名で月40時間ほどかかっています。それを減らして何をしたいのか、どこまで減ればいいのかは、まだ整理できていなくて…。',
+      initiallyVisible: false,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t9',
+          phrase: '情シス2名で月40時間',
+          panelId: 'c0_p_metric',
+          effectiveCardIds: ['card_goal'],
+          partialCardIds: ['card_volume', 'card_details'],
+          badCardIds: ['c00_folder_check'],
+          reactions: {
+            card_goal: treeFallback(
+              '『情シス2名で月40時間』を減らして、何を実現したいですか？',
+              '後回しになっている社内セキュリティ強化に時間を回したいんです。どこまで減れば成功かは、まだ整理できていなくて…。',
+              '守りたい成果（セキュリティ本業の時間）は掴めました。ただ、数字を聞いた後の「目的・成功条件を聞く」を重ねて、成功の基準（半減）まで確定させましょう。',
+              ['c0_f_metric_goal']
+            ),
+            card_volume: treeFallback(
+              '『情シス2名で月40時間』について、もう少し詳しい数字を教えてください。',
+              'その数字は、さっきお話しした通りです。むしろ、減らして何をしたいか、どこまで減ればいいのかが、まだ整理できていないところですね。',
+              '同じ「数字」をもう一度聞いても、新しい事実は出ません。何のために減らすのか、「目的・成功条件を聞く」で確かめましょう。'
+            ),
+            card_details: treeFallback(
+              '『情シス2名で月40時間』は、具体的にどんな作業に使われていますか？',
+              'ほとんどが、マニュアルのURLを探して貼り返す作業ですね。ただ、これを減らして何をしたいかは、まだお伝えできていませんでした。',
+              '作業の中身としては自然な確認です。ただ、減らした先の目的と成功条件が未確認です。「目的・成功条件を聞く」でKPIを確定させましょう。'
+            ),
+            c00_folder_check: treeMiss(
+              '情シス2名で月40時間',
+              'フォルダ確認は次の話題です。この月40時間を減らした先の目的（目的・成功条件）を聞くと、KPIが確定します。'
+            ),
+            default_miss: treeMiss(
+              '情シス2名で月40時間',
+              '減らした先の目的と成功条件を「目的・成功条件を聞く」で確かめましょう。'
+            ),
+          },
+          chainReactions: { card_goal: T9_GOAL_CHAIN },
+        },
+      ],
+    },
+    // 追加証言⑤（会話ツリー: c0_t2 × 目的・成功条件 から出現）
+    {
+      id: 'c0_s6_goal',
+      speakerId: 'c0_it_lead',
+      topicLabel: '⑥ 後回しの本業（追加証言）',
+      text: '後回しになっているセキュリティ強化に、時間を回したいんです。ただ、今どれだけ時間を取られているかは、記録を見ないと正確に言えなくて…。',
+      initiallyVisible: false,
+      defaultExpression: 'neutral',
+      targets: [
+        {
+          id: 'c0_t10',
+          phrase: '後回しになっているセキュリティ強化',
+          panelId: 'c0_p_metric',
+          effectiveCardIds: ['card_volume'],
+          partialCardIds: ['card_goal', 'card_details'],
+          badCardIds: ['c00_folder_check'],
+          reactions: {
+            card_volume: treeFallback(
+              '『後回しになっているセキュリティ強化』のために、定型対応に月どれくらい取られていますか？',
+              '定型対応だけで、情シス2名の合計で月40時間ほどです。どこまで減れば成功かは、まだ整理できていなくて…。',
+              '現状の大きさ（月40時間）は掴めました。ただ、目的を聞いた後の「数字・工数を聞く」を重ねて、半減というKPIまで確定させましょう。',
+              ['c0_f_metric_hours']
+            ),
+            card_goal: treeFallback(
+              '『後回しになっているセキュリティ強化』について、成功の基準をもう一度教えてください。',
+              'その点は、さっきお話しした通りです。むしろ、今どれだけ時間を取られているかが、まだお伝えできていないところですね。',
+              '同じ「目的」をもう一度聞いても、新しい事実は出ません。現状の大きさを「数字・工数を聞く」で確かめましょう。'
+            ),
+            card_details: treeFallback(
+              '『後回しになっているセキュリティ強化』は、具体的にどんな作業ですか？',
+              '社内のセキュリティ対策の見直しや点検の作業ですね。ただ、今どれだけ時間を取られているかは、まだお伝えできていませんでした。',
+              '後回しの中身としては自然な確認です。ただ、現状の工数が未確認です。「数字・工数を聞く」でKPIを確定させましょう。'
+            ),
+            c00_folder_check: treeMiss(
+              '後回しになっているセキュリティ強化',
+              'フォルダ確認は次の話題です。現状の工数（数字・工数）を聞くと、KPIが確定します。'
+            ),
+            default_miss: treeMiss(
+              '後回しになっているセキュリティ強化',
+              '現状どれだけ時間が取られているかを「数字・工数を聞く」で確かめましょう。'
+            ),
+          },
+          chainReactions: { card_volume: T10_VOLUME_CHAIN },
         },
       ],
     },

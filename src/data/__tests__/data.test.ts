@@ -259,7 +259,7 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     expect(offenders).toEqual([]);
   });
 
-  it('全8案件に勝負どころの聞き方3択が4箇所ずつあり、best/ok/bad が揃っている', () => {
+  it('全8案件に勝負どころの聞き方3択が4箇所ずつ（CASE-01のみ会話ツリーで5箇所）あり、best/ok/bad が揃っている', () => {
     expect(SCENARIOS).toHaveLength(8);
     for (const scenario of SCENARIOS) {
       let count = 0;
@@ -271,7 +271,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
           }
         }
       }
-      expect(count).toBe(4);
+      // CASE-01 は会話ツリー化で c0_t7（中身→追加証言→数字）にも数字の3択を持つため5箇所
+      expect(count).toBe(scenario.id === 'case00_tutorial' ? 5 : 4);
     }
   });
 
@@ -339,5 +340,45 @@ describe('攻略不能パターンの自動検知ゲート（checkScenarioSolvab
     for (const r of Object.values(target.reactions)) r.feedbackTag = 'miss';
     const errors = run(s);
     expect(errors.some((e) => e.includes(`[target:${target.id}]`) && e.includes('パネル共有'))).toBe(true);
+  });
+
+  it('会話ツリー（c0_t1→c0_t7/c0_t8, c0_t2→c0_t9/c0_t10）は正常データで誤検知しない', () => {
+    expect(run(clone('case00_tutorial'))).toEqual([]);
+  });
+
+  it('会話ツリーの親が追加証言を生やさないと、子ターゲットを到達不能として弾く', () => {
+    const s = clone('case00_tutorial');
+    const t1 = s.statements.flatMap((st) => st.targets).find((t) => t.id === 'c0_t1')!;
+    delete t1.reactions['card_details']!.unlockStatementIds;
+    const errors = run(s);
+    expect(errors.some((e) => e.includes('c0_s5_detail') && e.includes('到達不能'))).toBe(true);
+  });
+
+  it('会話ツリーのチェイン前提事実を誰も出さないと弾く', () => {
+    const s = clone('case00_tutorial');
+    const t1 = s.statements.flatMap((st) => st.targets).find((t) => t.id === 'c0_t1')!;
+    // 数字の事実（c0_f_root_volume）を出す反応をすべて外す → c0_t8 のチェインが発火しない
+    for (const r of [...Object.values(t1.reactions), ...Object.values(t1.chainReactions ?? {})]) {
+      r.providesFactIds = (r.providesFactIds ?? []).filter((f) => f !== 'c0_f_root_volume');
+    }
+    for (const c of t1.questionChoices?.['card_volume'] ?? []) {
+      for (const rc of c.recoveryChoices ?? []) {
+        rc.providesFactIds = (rc.providesFactIds ?? []).filter((f) => f !== 'c0_f_root_volume');
+      }
+    }
+    for (const st of s.statements) {
+      for (const t of st.targets) {
+        if (t.id === 'c0_t7') continue;
+        for (const r of [...Object.values(t.reactions), ...Object.values(t.chainReactions ?? {})]) {
+          r.providesFactIds = (r.providesFactIds ?? []).filter((f) => f !== 'c0_f_root_volume');
+        }
+      }
+    }
+    const t7 = s.statements.flatMap((st) => st.targets).find((t) => t.id === 'c0_t7')!;
+    for (const r of [...Object.values(t7.reactions), ...Object.values(t7.chainReactions ?? {})]) {
+      r.providesFactIds = (r.providesFactIds ?? []).filter((f) => f !== 'c0_f_root_volume');
+    }
+    const errors = run(s);
+    expect(errors.some((e) => e.includes('c0_t8') && e.includes('c0_f_root_volume'))).toBe(true);
   });
 });

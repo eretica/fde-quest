@@ -1031,7 +1031,7 @@ export function HearingScreen() {
                               className="px-2 py-0.5 rounded-full bg-accent-danger text-white border-2 border-ink text-xs font-black shadow-pop-sm inline-flex items-center gap-1 shrink-0 animate-pulse"
                             >
                               <Sparkles className="w-3 h-3" />
-                              <span>NEW! 新たな本音！</span>
+                              <span>🆕 新しい発言！ 光っている語句へ</span>
                             </motion.span>
                           )}
                         </div>
@@ -1062,6 +1062,21 @@ export function HearingScreen() {
                               rawPanelState === 'unlocked' && !targetResolved
                                 ? 'hinted'
                                 : rawPanelState;
+                            // 会話ツリー: この語句への返答から生えた追加証言に、まだ攻略していない語句が残っている
+                            const hasOpenFollowUp =
+                              !targetResolved &&
+                              scenario.statements.some(
+                                (child) =>
+                                  child.id !== statement.id &&
+                                  hearing.visibleStatementIds.includes(child.id) &&
+                                  Object.values(target.reactions).some((r) =>
+                                    (r.unlockStatementIds ?? []).includes(child.id)
+                                  ) &&
+                                  child.targets.some(
+                                    (ct) =>
+                                      !isTargetResolved(hearing, scenario, child.id, ct.id)
+                                  )
+                              );
                             const isSelected =
                               selectedTarget?.statementId === statement.id &&
                               selectedTarget?.targetId === target.id;
@@ -1117,7 +1132,9 @@ export function HearingScreen() {
                                         : 'hover:shadow-pop-sm cursor-pointer'
                                 } disabled:opacity-60 disabled:cursor-not-allowed`}
                                 title={
-                                  rawPanelState === 'unlocked' && !targetResolved
+                                  hasOpenFollowUp
+                                    ? '深掘り中！返答から出た新しい発言の語句に、続きのカードをぶつけよう'
+                                    : rawPanelState === 'unlocked' && !targetResolved
                                     ? '新しい制約！この発言はまだ攻略していません（解決すると✅）'
                                     : panelState === 'hinted'
                                     ? '手がかり発見済み！チェイン深掘りのチャンス'
@@ -1146,6 +1163,14 @@ export function HearingScreen() {
                                 )}
                                 {panelState === 'hinted' && (
                                   <Zap className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+                                )}
+                                {hasOpenFollowUp && (
+                                  <span
+                                    data-testid="follow-up-badge"
+                                    className="inline-flex items-center shrink-0 px-1.5 rounded-full bg-accent-primary text-white border border-ink text-[11px] leading-4 font-black"
+                                  >
+                                    ⬆ 深掘り中：新しい発言へ
+                                  </span>
                                 )}
                               </button>
                             );

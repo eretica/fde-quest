@@ -296,5 +296,22 @@ export function checkScenarioSolvability(
     }
   }
 
+  // 4. 会話ツリー／2段階深掘りのチェイン前提事実: requiresFactIds は、到達可能な反応のどこかで providesFactIds されること
+  //    （誰も出さない事実を要求すると、チェインが永久に発火せず親パネルを確定できない）
+  for (const statement of scenario.statements) {
+    if (!full.visible.has(statement.id)) continue;
+    for (const target of statement.targets) {
+      for (const [cardId, chain] of Object.entries(target.chainReactions ?? {})) {
+        for (const factId of chain.requiresFactIds ?? []) {
+          if (!full.facts.has(factId)) {
+            errors.push(
+              `[scenario:${scenario.id}][target:${target.id}] チェイン '${cardId}' の前提事実 '${factId}' を providesFactIds する到達可能な反応がありません（チェインが発火せず詰まります）`
+            );
+          }
+        }
+      }
+    }
+  }
+
   return errors;
 }

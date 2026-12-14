@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import { buildCommonInterrupts } from '@/data/commonInterrupts';
 import { CASE_00_TUTORIAL_SCENARIO } from '@/data/cases/case00_tutorial/scenario';
-import { planInterrupt, getHighRiskGuide, isTargetResolved } from '../cardHearingEngine';
+import { planInterrupt, getHighRiskGuide, isTargetResolved, isConversationTreeChild } from '../cardHearingEngine';
 import {
   applyHearingOutcome,
   buildDebriefReport,
@@ -2492,5 +2492,188 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）ヒアリングの会�
     const r = await play(base, 'c00_scope_check', 'c0_t6', 'c0_t6_c00_scope_check_best');
     expect(r.outcome.playerQuestion).not.toMatch(/7割|150万/);
     expect(r.outcome.clientReply.dialogue).not.toMatch(/7割|150万/);
+  });
+});
+
+describe('会話ツリー: 相手の返答から次の語句が生える（CASE-01 c0_t1 / c0_t2）', () => {
+  const scenario = CASE_00_TUTORIAL_SCENARIO;
+  const cardsById: Record<string, SkillCard> = Object.fromEntries(
+    [
+      ...scenario.commonCardIds.map((id) => COMMON_CARDS_BY_ID[id]!),
+      ...scenario.caseCards,
+    ].map((c) => [c.id, c])
+  );
+  const deck = Object.values(cardsById).map((c) => c.id);
+  const fresh = () => createInitialHearingState(scenario, deck);
+  const play = async (
+    state: HearingSessionState,
+    cardId: string,
+    targetId: string,
+    questionChoiceId?: string,
+    recoveryChoiceId?: string
+  ) => {
+    const st = scenario.statements.find((s) => s.targets.some((t) => t.id === targetId))!;
+    const input: HearingInput = {
+      mode: 'card',
+      cardId,
+      statementId: st.id,
+      targetId,
+      questionChoiceId,
+      recoveryChoiceId,
+    };
+    const outcome = await cardHearingEngine.resolveTurn(state, input, scenario, cardsById);
+    return { outcome, next: applyHearingOutcome(state, input, outcome, cardsById, scenario) };
+  };
+  const resolved = (state: HearingSessionState, sid: string, tid: string) =>
+    isTargetResolved(state, scenario, sid, tid);
+
+  it('c0_t1 中身 → 追加証言⑤ → c0_t7 に数字（勝負どころ3択◎）で P-01 確定＆チェイン', async () => {
+    const a = await play(fresh(), 'card_details', 'c0_t1');
+    expect(a.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(a.outcome.newStatementIds).toEqual(['c0_s5_detail']);
+    expect(a.next.visibleStatementIds).toContain('c0_s5_detail');
+    expect(a.next.hotTargetIds).toContain('c0_t7');
+    expect(resolved(a.next, 'c0_s1', 'c0_t1')).toBe(false);
+
+    const b = await play(a.next, 'card_volume', 'c0_t7', 'c0_t7_card_volume_best');
+    expect(b.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(b.outcome.apRefund).toBe(1);
+    expect(b.outcome.clientReply.dialogue).toMatch(/120件/);
+    expect(b.next.confirmedFactIds).toEqual(
+      expect.arrayContaining(['c0_f_root_content', 'c0_f_root_volume'])
+    );
+    expect(resolved(b.next, 'c0_s1', 'c0_t1')).toBe(true);
+    expect(resolved(b.next, 'c0_s5_detail', 'c0_t7')).toBe(true);
+  });
+
+  it('c0_t1 数字（△→正しい言い直し）→ 追加証言⑤ → c0_t8 に中身で P-01 確定＆チェイン', async () => {
+    const a = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok', 'c0_t1_rec_ok');
+    expect(a.outcome.recovery?.success).toBe(true);
+    expect(a.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(a.next.visibleStatementIds).toContain('c0_s5_volume');
+    expect(a.next.confirmedFactIds).toContain('c0_f_root_volume');
+
+    const b = await play(a.next, 'card_details', 'c0_t8');
+    expect(b.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(b.outcome.apRefund).toBe(1);
+    expect(b.outcome.clientReply.dialogue).toMatch(/経費精算.*PC申請.*VPN/);
+    expect(resolved(b.next, 'c0_s1', 'c0_t1')).toBe(true);
+    expect(resolved(b.next, 'c0_s5_volume', 'c0_t8')).toBe(true);
+  });
+
+  it('c0_t1 数字（◎）でも追加証言⑤が出る。△のまま言い直さない場合は出ない', async () => {
+    const best = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_best');
+    expect(best.next.visibleStatementIds).toContain('c0_s5_volume');
+    const ok = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok');
+    expect(ok.next.visibleStatementIds).not.toContain('c0_s5_volume');
+    const miss = await play(fresh(), 'card_volume', 'c0_t1', 'c0_t1_card_volume_ok', 'c0_t1_rec_miss');
+    expect(miss.next.visibleStatementIds).not.toContain('c0_s5_volume');
+  });
+
+  it('c0_t7 の数字3択（△→言い直し）も言い直し成功で P-01 確定', async () => {
+    const a = await play(fresh(), 'card_details', 'c0_t1');
+    const ok = await play(a.next, 'card_volume', 'c0_t7', 'c0_t7_card_volume_ok');
+    expect(ok.next.panelStates['c0_p_root']).toBe('hinted');
+    const rec = await play(a.next, 'card_volume', 'c0_t7', 'c0_t7_card_volume_ok', 'c0_t7_rec_ok');
+    expect(rec.outcome.recovery?.success).toBe(true);
+    expect(rec.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(rec.outcome.apRefund).toBe(1);
+  });
+
+  it('c0_t2 数字 → 追加証言⑥ → c0_t9 に目的で P-02 確定＆チェイン', async () => {
+    const a = await play(fresh(), 'card_volume', 'c0_t2');
+    expect(a.next.panelStates['c0_p_metric']).toBe('hinted');
+    expect(a.next.visibleStatementIds).toContain('c0_s6_volume');
+    const b = await play(a.next, 'card_goal', 'c0_t9');
+    expect(b.next.panelStates['c0_p_metric']).toBe('unlocked');
+    expect(b.outcome.apRefund).toBe(1);
+    expect(b.outcome.clientReply.dialogue).toMatch(/月20時間/);
+    expect(resolved(b.next, 'c0_s1', 'c0_t2')).toBe(true);
+    expect(resolved(b.next, 'c0_s6_volume', 'c0_t9')).toBe(true);
+  });
+
+  it('c0_t2 目的 → 追加証言⑥ → c0_t10 に数字で P-02 確定＆チェイン', async () => {
+    const a = await play(fresh(), 'card_goal', 'c0_t2');
+    expect(a.next.panelStates['c0_p_metric']).toBe('hinted');
+    expect(a.next.visibleStatementIds).toContain('c0_s6_goal');
+    const b = await play(a.next, 'card_volume', 'c0_t10');
+    expect(b.next.panelStates['c0_p_metric']).toBe('unlocked');
+    expect(b.outcome.apRefund).toBe(1);
+    expect(b.outcome.clientReply.dialogue).toMatch(/月40時間/);
+    expect(resolved(b.next, 'c0_s1', 'c0_t2')).toBe(true);
+    expect(resolved(b.next, 'c0_s6_goal', 'c0_t10')).toBe(true);
+  });
+
+  it('安全網: 親（c0_t1 / c0_t2）側で補完しても確定し、生えた子語句も✅になる', async () => {
+    const a = await play(fresh(), 'card_details', 'c0_t1');
+    const b = await play(a.next, 'card_volume', 'c0_t1');
+    expect(b.next.panelStates['c0_p_root']).toBe('unlocked');
+    expect(resolved(b.next, 'c0_s1', 'c0_t1')).toBe(true);
+    expect(resolved(b.next, 'c0_s5_detail', 'c0_t7')).toBe(true);
+
+    const c = await play(fresh(), 'card_goal', 'c0_t2');
+    const d = await play(c.next, 'card_volume', 'c0_t2');
+    expect(d.next.panelStates['c0_p_metric']).toBe('unlocked');
+    expect(resolved(d.next, 'c0_s6_goal', 'c0_t10')).toBe(true);
+  });
+
+  it('P0-2: 同じカード2連打（親でも子でも）では、聞いていない数字・目的が出ず確定しない', async () => {
+    // 親: 中身→中身
+    const a = await play(fresh(), 'card_details', 'c0_t1');
+    const a2 = await play(a.next, 'card_details', 'c0_t1');
+    expect(a2.outcome.isRepeatProbe).toBe(true);
+    expect(a2.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(a2.outcome.clientReply.dialogue).not.toMatch(/120|7割|84/);
+    // 子: 中身→(c0_t7)中身 は新しい数字を出さない
+    const a3 = await play(a.next, 'card_details', 'c0_t7');
+    expect(a3.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(a3.outcome.clientReply.dialogue).not.toMatch(/120|7割|84/);
+    expect(a3.next.confirmedFactIds).not.toContain('c0_f_root_volume');
+    // 親: 数字→数字、子 c0_t8 に数字
+    const b = await play(fresh(), 'card_volume', 'c0_t1');
+    const b2 = await play(b.next, 'card_volume', 'c0_t1');
+    expect(b2.outcome.isRepeatProbe).toBe(true);
+    expect(b2.next.panelStates['c0_p_root']).toBe('hinted');
+    const b3 = await play(b.next, 'card_volume', 'c0_t8');
+    expect(b3.next.panelStates['c0_p_root']).toBe('hinted');
+    expect(b3.outcome.clientReply.dialogue).not.toMatch(/経費精算.*PC申請/);
+    // c0_t2 系: 数字→数字、目的→目的
+    const c = await play(fresh(), 'card_volume', 'c0_t2');
+    const c2 = await play(c.next, 'card_volume', 'c0_t2');
+    expect(c2.outcome.isRepeatProbe).toBe(true);
+    expect(c2.next.panelStates['c0_p_metric']).toBe('hinted');
+    const c3 = await play(c.next, 'card_volume', 'c0_t9');
+    expect(c3.next.panelStates['c0_p_metric']).toBe('hinted');
+    expect(c3.outcome.clientReply.dialogue).not.toMatch(/月20時間|半分/);
+    const d = await play(fresh(), 'card_goal', 'c0_t2');
+    const d2 = await play(d.next, 'card_goal', 'c0_t2');
+    expect(d2.outcome.isRepeatProbe).toBe(true);
+    expect(d2.next.panelStates['c0_p_metric']).toBe('hinted');
+    const d3 = await play(d.next, 'card_goal', 'c0_t10');
+    expect(d3.next.panelStates['c0_p_metric']).toBe('hinted');
+    expect(d3.outcome.clientReply.dialogue).not.toMatch(/月40時間/);
+  });
+
+  it('c0_t6（新しい制約）は会話ツリーではなく、独立して攻略するまで✅にならない', async () => {
+    expect(isConversationTreeChild(scenario, 'c0_s4', 'c0_p_scope_fit')).toBe(false);
+    expect(isConversationTreeChild(scenario, 'c0_s5_detail', 'c0_p_root')).toBe(true);
+    expect(isConversationTreeChild(scenario, 'c0_s5_volume', 'c0_p_root')).toBe(true);
+    expect(isConversationTreeChild(scenario, 'c0_s6_volume', 'c0_p_metric')).toBe(true);
+    expect(isConversationTreeChild(scenario, 'c0_s6_goal', 'c0_p_metric')).toBe(true);
+  });
+
+  it('プレビューは実際に投げる質問と一致し、ツリーの子語句でも二重カギカッコが出ない', async () => {
+    const a = await play(fresh(), 'card_details', 'c0_t1');
+    for (const tid of ['c0_t7']) {
+      const st = scenario.statements.find((s) => s.targets.some((t) => t.id === tid))!;
+      for (const id of deck) {
+        const card = cardsById[id]!;
+        const p = previewHearingQuestion(a.next, card, scenario, st.id, tid);
+        expect(p.text).not.toMatch(/[「『]{2}|[」』]{2}/);
+        if (p.kind !== 'exact') continue;
+        const { outcome } = await play(a.next, id, tid);
+        expect(outcome.playerQuestion, `${tid}/${id}`).toBe(p.text);
+      }
+    }
   });
 });
