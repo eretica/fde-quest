@@ -120,7 +120,7 @@ const treeFallback = (
 /** 会話ツリーの子ターゲットに無関係なカードを当てたときの軽いズレ（逆効果の地雷扱いにはしない） */
 const treeMiss = (phrase: string, hint: string): TargetCardReaction => ({
   playerQuestion: `『${phrase}』について、確認させてください。`,
-  dialogue: 'ちょっと質問の意図が掴みづらかったかも…。今は、この話の続きを聞いてもらえるとありがたいです。',
+  dialogue: 'すみません、どういう意味でしょう…？ 今お話ししていたのは、この件の中身のことなんです。',
   expression: 'neutral',
   trustDelta: -4,
   feedbackTag: 'miss',
@@ -292,7 +292,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       category: 'root_cause',
       severity: 'core',
       fogTitle: '増えている「同じような問い合わせ」の中身',
-      hintText: '月120件ほど問い合わせがあるが、特定の定型ジャンルに集中しているようだ…',
+      hintText: '同じような問い合わせが多いらしいが、何が・どれくらい来ているのかはまだ分からない…',
       title: '傾向：問い合わせの7割は「経費精算・PC申請・VPN手順」の定型3ジャンル（月120件）',
       summary:
         '月間約120件の問い合わせ（DMとメールの合計）のうち7割（約84件）は、すでに社内マニュアルに書いてある「経費精算・PC申請・VPN接続手順」の3ジャンルに集中している。手順書はあるのに、社員は「どこにあるか分からない」「自分の場合に当てはまるか分からない」ため聞いてくる。探して案内する役目のボットなら置き換えやすい。',
@@ -338,7 +338,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       category: 'landmine',
       severity: 'critical_landmine',
       fogTitle: '社内マニュアル共有フォルダに潜む注意点',
-      hintText: '共有フォルダの中身を念のため確認すると、一般公開NGのファイルが混ざっている気配…',
+      hintText: 'ボットに読ませる共有フォルダの中身と閲覧設定を、誰かが実際に確かめたのだろうか…',
       title: '地雷：共有フォルダに「個人別の人事評価・報酬一覧」の機密PDFが混在し、全社員が閲覧できる設定のまま',
       summary:
         '一般社員向けマニュアルと同じ共有フォルダの奥に、人事部用の「個人別の人事評価記録・報酬一覧」PDFが誤って混在していた。閲覧権限は「社員なら誰でも」のままで、ボットを入れる前から見える状態にある。まず人事の中村さんへ連絡して閲覧制限と閲覧履歴の確認を進め（恒久的な仕分けとは別）、ボットには公開OKの資料だけを入れた専用フォルダを連携する。',
@@ -384,15 +384,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       category: 'constraint',
       severity: 'core',
       fogTitle: '「自動アカウント発行・申請承認」は初回MVPに必要か？',
-      hintText: '自動実行まで広げると権限・検証コストが膨らむが、まずは回答だけで十分そうだ…',
+      hintText: '自動実行まで初回に入れるかは、権限や検証の手間と合わせて考える必要がありそうだ…',
       title: '方針：自動実行は初回スコープ外—Slackで「根拠リンク付き回答」に絞り、申請・承認・実行は既存の担当者に残す',
       summary:
-        'アカウント発行や承認の自動実行まで入れると基幹権限連携が必要になり、初回の期限・予算枠を大幅に超える恐れがある。初回MVPは「マニュアルの該当箇所リンク付きでSlack回答（参照専用）」に絞り、申請は各社員・承認は各部門の承認者・作成は情シスという既存の担当を残す。自動化は捨てずに、運用負荷と必要な権限を確認してから次の検証後に判断する。承認待ちの間は仮データで実装を進め、承認が遅れたら入社日は既存FAQの案内で受け入れる。',
-      proposalExcerpt: 'MVP方針：自動実行をスコープ外とし、Slack根拠リンク付き回答（参照専用）に特化。承認待ちの間は仮データで並行し、遅れたら既存FAQで受け入れ',
+        'アカウント発行や承認の自動実行まで入れると基幹権限連携が必要になり、初回の期限・予算枠を大幅に超える恐れがある。初回MVPは「マニュアルの該当箇所リンク付きでSlack回答（参照専用）」に絞り、申請は各社員・承認は各部門の承認者・作成は情シスという既存の担当を残す。自動化は捨てずに、運用負荷と必要な権限を確認してから次の検証後に判断する。',
+      proposalExcerpt: 'MVP方針：自動実行をスコープ外とし、Slack根拠リンク付き回答（参照専用）に特化。申請・承認・実行は既存の担当者に残す',
       comboGroup: 'tech',
       aiCriteria: {
         discoveryCriteria:
-          '自動アカウント発行や申請承認は初回MVPから外し、既存の担当者に残したうえで、根拠リンク付き回答（参照専用）に絞ると合意した。あわせて、人事部の承認待ち（約2週間）の間は仮データで並行実装し、承認が遅れたら入社日は既存FAQの案内で受け入れる代替運用に合意した。自動化は条件を確認してから再判断する。',
+          '自動アカウント発行や申請承認は初回MVPから外し、既存の担当者に残したうえで、根拠リンク付き回答（参照専用）に絞ると合意した。自動化は条件を確認してから再判断する。',
         hintCriteria: '自動実行機能が初回から本当に必要かどうかを確認した。',
         forbiddenSpoiler:
           '高橋リーダーは将来の理想として自動実行を口にする。FDE側からスコープ切り分けの提案を受けて納得する。',
@@ -609,9 +609,21 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '本来の業務に集中できない',
           panelId: 'c0_p_metric',
           effectiveCardIds: ['card_goal', 'card_volume'],
-          partialCardIds: ['card_details'],
+          partialCardIds: ['card_details', 'c00_team_workflow'],
           badCardIds: ['c00_folder_check'],
           reactions: {
+            c00_team_workflow: {
+              playerQuestion:
+                '本来の業務に集中できないとのことですが、普段、社員からの質問が届いてから返すまで、どんな流れで対応されていますか？',
+              dialogue:
+                'Slackやメールで質問が来たら、マニュアルの置き場所を探して、該当ページのURLを貼って返しています。そのたびに手元の作業が止まってしまうんです。',
+              expression: 'neutral',
+              trustDelta: 2,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然な深掘りです！対応の流れは見えました。本業への影響を測れる形にするには、「数字・工数を聞く」で時間の大きさを、「目的・成功条件を聞く」で目指す姿を確かめよう！',
+            },
             card_volume: {
               playerQuestion:
                 '本来の業務が回らないとのことですが、問い合わせ対応に月どれくらいの時間が取られているんでしょうか？',
@@ -655,7 +667,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '本来の業務に集中できないとのことですが、共有フォルダの中身を見せていただけますか？',
               dialogue:
-                'あ、共有フォルダの話は次の話題ですね。ここではまず、うちが何に時間を取られて困っているかの背景からお伝えしたくて。',
+                '共有フォルダですか？ 中身はもちろん見ていただきたいんですが、それより先に、うちが何に時間を取られて困っているかをお伝えしたくて。',
               expression: 'guarded',
               trustDelta: -5,
               feedbackTag: 'miss',
@@ -941,7 +953,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           chainReactions: {
             card_align: {
               playerQuestion:
-                '整理させてください。来月の新入社員15名の入社に合わせたいのは把握しましたが、具体的な残り週数と予算上限はまだ確認できていませんよね？',
+                '整理させてください。来月の新入社員の入社に合わせたいのは把握しましたが、具体的な残り週数と予算上限はまだ確認できていませんよね？',
               dialogue:
                 'はい、来月15名の入社に間に合わせたいのはその通りです。詳しい残り期間や予算感については、まだお話ししていませんでしたね。',
               expression: 'neutral',
@@ -953,7 +965,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             card_conditions: {
               playerQuestion:
-                '新入社員15名の受け入れが急務とのことですので、正確な残り週数と初期フェーズの予算上限を確定させてください！',
+                '新入社員の受け入れが急務とのことですので、正確な残り週数と初期フェーズの予算上限を確定させてください！',
               dialogue:
                 'ちょうど残り4週間、初期MVPの部門決裁予算は上限150万円まで確保してあります！ 承認も青山本部長の部門決裁で完結します。これでスコープの枠組みがはっきりしましたね！',
               expression: 'impressed',
@@ -987,7 +999,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '自動でアカウント発行や申請承認',
           panelId: 'c0_p_scope_fit',
           effectiveCardIds: ['c00_scope_check'],
-          partialCardIds: ['card_volume', 'card_goal', 'card_details'],
+          partialCardIds: ['card_volume', 'card_goal', 'card_details', 'card_conditions'],
           badCardIds: ['c00_folder_check'],
           highRiskSafeCondition: {
             requiredHintedPanelIds: ['c0_p_root', 'c0_p_budget'],
@@ -1097,6 +1109,18 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               coachingFeedback:
                 '良い切り分け！自動実行は初回必須ではないと分かりました。ここで業務根拠（P-01）と期限（C-01）を握ったうえで「初回の自動化範囲を線引き」を切ると高報酬チェインで確定できます！',
             },
+            card_conditions: {
+              playerQuestion:
+                '自動でアカウント発行や申請承認まで入れる場合、承認はどなたが行い、導入の期限と予算の中で実装できそうでしょうか？',
+              dialogue:
+                '承認は各部門の承認者で、作成は情シスです。基幹の権限と連携することになるので、来月の受け入れまでに、というのは正直厳しいと思います。あくまで将来の理想ですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '筋の良い確認です！期限の中では自動実行は厳しいと分かりました。次は、初回に何を残し、何を外して、いつ再判断するかを「初回の自動化範囲を線引き」でセットにして決めよう！',
+            },
             card_details: {
               playerQuestion:
                 '直近のアカウント発行で、誰が何を確認して実行しましたか？',
@@ -1156,9 +1180,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             c00_scope_check: {
               playerQuestion:
-                '初回はマニュアル案内への回答だけでも十分に効果が見込めます。自動実行はスコープ外にして、参照専用の根拠リンク付き回答へ集中しましょう！',
+                '初回は根拠リンク付きの回答に絞り、自動実行は対象外にしませんか。発行・承認は既存の担当者に残し、自動化は運用負荷と必要な権限を確認して、次の検証後に判断しましょう。',
               dialogue:
-                'スッキリ割り切れました！ 参照専用の根拠リンク付き回答に絞れば、開発もセキュリティ審査もぐっと軽くなりそうですね！ 発行や承認は、これまで通り既存の担当者で回します。',
+                'スッキリ割り切れました！ 参照専用の根拠リンク付き回答に絞れば、開発もセキュリティ審査もぐっと軽くなりそうですね。発行や承認は、これまで通り既存の担当者で回して、自動化は負担と権限を確認してから判断しましょう。',
               expression: 'impressed',
               trustDelta: 14,
               revealTo: 'unlocked',
@@ -1215,15 +1239,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               {
                 id: 'c0_t6_c00_scope_check_best',
                 utterance:
-                  '審査中は仮データで実装を進め、承認後に接続と権限テストを行いませんか。承認が遅れた場合は、入社日は既存FAQの案内で対応します。',
+                  '初回は回答だけに絞り、発行や承認は今の担当のままにしましょう。そのうえで、審査中は仮データで実装を進め、承認後に接続と権限テストを行いませんか。承認が遅れた場合は、入社日は今の問い合わせ窓口で対応します。',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの聞き方：承認待ちの2週間を「止まる時間」にせず、仮データで進められる実装と、承認後にしかできない接続・権限テストを分けています。さらに承認が遅れた場合の着地（入社日は既存FAQで受け入れ）まで先に決めているので、期限を守る約束ではなく、実現できる工程の合意になります。',
+                  'プロの聞き方：承認待ちの2週間を「止まる時間」にせず、仮データで進められる実装と、承認後にしかできない接続・権限テストを分けています。さらに承認が遅れた場合の着地（入社日は今の問い合わせ窓口で受け入れ）まで先に決めているので、期限を守る約束ではなく、実現できる工程の合意になります。',
               },
               {
                 id: 'c0_t6_c00_scope_check_ok',
                 utterance:
-                  '審査中は仮データで実装を進め、2週間後に接続と権限テストへ移りませんか。通常の承認期間を前提に、入社日のボット公開を約束します。',
+                  '初回は回答だけに絞り、発行や承認は今の担当のままにしましょう。そのうえで、審査中は仮データで実装を進め、2週間後に接続と権限テストへ移りませんか。通常の承認期間を前提に、入社日のボット公開を約束します。',
                 grade: 'ok',
                 dialogueOverride:
                   '仮データで進めるのは助かります。ただ、承認日はまだ確約できません。2週間で必ず下りるとは言えないので、入社日の公開を約束されると、遅れたときに困ります。',
@@ -1236,15 +1260,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                   {
                     id: 'c0_t6_rec_ok',
                     utterance:
-                      '承認の期限を置かせてください。期限までに下りなければ、入社日は既存FAQの案内で受け入れて、承認後に切り替える形にします。',
+                      '承認の期限を置かせてください。期限までに下りなければ、入社日は今の問い合わせ窓口で受け入れて、承認後に切り替える形にします。',
                     isCorrect: true,
                     dialogue:
-                      'なるほど、確約ではなく、期限を置いて、間に合わなければ既存FAQで受け入れる形なんですね。それなら安心して進められます。審査中は仮データで実装して、承認後に接続と権限テスト。遅れたら入社日は既存FAQ、で整理しましょう。',
+                      'なるほど、確約ではなく、期限を置いて、間に合わなければ今の問い合わせ窓口で受け入れる形なんですね。それなら安心して進められます。初回は回答だけで、発行や承認は今の担当のまま。審査中は仮データで実装して、承認後に接続と権限テスト。遅れたら入社日は今の窓口、で整理しましょう。',
                     expression: 'neutral',
                     trustDelta: 1,
                     revealTo: 'unlocked',
                     coachingFeedback:
-                      '🔄 軌道修正成功！：「承認日は確約できない」という相手の引っかかりを拾い、承認期限と、遅れた場合の代替運用（既存FAQでの受け入れ）をセットで示せました。工程の合意は確定します。一発で提案できた場合ほどの信頼は得られませんが、立て直しは見事です。',
+                      '🔄 軌道修正成功！：「承認日は確約できない」という相手の引っかかりを拾い、承認期限と、遅れた場合の代替運用（今の問い合わせ窓口での受け入れ）をセットで示せました。工程の合意は確定します。一発で提案できた場合ほどの信頼は得られませんが、立て直しは見事です。',
                   },
                   {
                     id: 'c0_t6_rec_miss',
@@ -1264,7 +1288,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               {
                 id: 'c0_t6_c00_scope_check_bad',
                 utterance:
-                  '2週間もかかる承認は、人事部に頼らず情シスだけで先に進めてしまいましょう。それなら間に合います。',
+                  '初回は回答だけに絞りましょう。そのうえで、2週間もかかる承認は、人事部に頼らず情シスだけで先に進めてしまいましょう。それなら間に合います。',
                 grade: 'bad',
                 dialogueOverride:
                   'えっ、人事部の承認を飛ばすということですか？ それは困ります。中村さんにも説明できませんし、そんな進め方には賛成できません。',
@@ -1278,9 +1302,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           reactions: {
             c00_scope_check: {
               playerQuestion:
-                '承認待ちの間は仮データで実装を進めて、承認後に接続と権限テストをしませんか。承認が遅れたら、入社日は既存FAQの案内で受け入れる形でいかがでしょうか？',
+                '初回は回答だけに絞り、発行や承認は今の担当のままにしたうえで、承認待ちの間は仮データで実装を進めて、承認後に接続と権限テストをしませんか。承認が遅れたら、入社日は今の問い合わせ窓口で受け入れる形でいかがでしょうか？',
               dialogue:
-                'なるほど、その工程なら現実的ですね！ 初回は回答だけに絞る前提なので、承認待ちの2週間は仮データで並行して実装を進めて、承認が下りてから接続と権限テスト。もし遅れたら、入社日は既存FAQの案内で受け入れる。承認の期間が読めない不安が、だいぶ軽くなりました。',
+                'なるほど、その工程なら現実的ですね！ 初回は回答だけに絞って、発行や承認は今の担当のままなら、承認待ちの2週間は仮データで並行して実装を進めて、承認が下りてから接続と権限テスト。もし遅れたら、入社日は今の問い合わせ窓口で受け入れる。承認の期間が読めない不安が、だいぶ軽くなりました。',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -1372,9 +1396,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           chainReactions: {
             c00_scope_check: {
               playerQuestion:
-                '承認待ちの間は仮データで実装を進めます。承認後に接続と権限テストをして、遅れたら入社日は既存FAQで受け入れましょう。',
+                '初回は回答だけに絞り、発行や承認は今の担当のままにします。承認待ちの間は仮データで実装を進め、承認後に接続と権限テストをして、遅れたら入社日は今の問い合わせ窓口で受け入れましょう。',
               dialogue:
-                'それなら間に合いそうです！ 承認待ちの間は仮データで進めて、遅れても入社日は既存FAQで受け入れる。人事部の承認も並行して進めますね。',
+                'それなら間に合いそうです！ 初回は回答だけで、発行や承認は今の担当のまま。承認待ちの間は仮データで進めて、遅れても入社日は今の問い合わせ窓口で受け入れる。人事部の承認も並行して進めますね。',
               expression: 'impressed',
               trustDelta: 12,
               revealTo: 'unlocked',
@@ -1407,10 +1431,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '経費精算・PC申請・VPN接続手順の3つ',
           panelId: 'c0_p_root',
           effectiveCardIds: ['card_volume'],
-          partialCardIds: ['card_details', 'card_goal'],
+          partialCardIds: ['card_details', 'card_goal', 'c00_team_workflow'],
           badCardIds: ['card_conditions', 'c00_folder_check'],
           questionChoices: { card_volume: T7_VOLUME_CHOICES },
           reactions: {
+            c00_team_workflow: treeFallback(
+              '経費精算・PC申請・VPN接続手順の3つは、質問が届いてから返すまで、どんな流れで対応していますか？',
+              'どれも、マニュアルの置き場所を探して、該当ページのURLを貼って返す流れです。中身は毎回ほとんど同じなんですよね。',
+              '自然な深掘りです！3つとも同じ流れで返していると分かりました。どれくらいの量なのかは、「数字・工数を聞く」で確かめると傾向が確定します。'
+            ),
             card_volume: treeFallback(
               '経費精算・PC申請・VPN接続手順の3つについて、月に何件ほど発生していますか？',
               'その3つで、月120件のうち7割ほどを占めています。細かい内訳までは、まだ整理できていなくて…。',
@@ -1458,9 +1487,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '月120件のうち7割ほど',
           panelId: 'c0_p_root',
           effectiveCardIds: ['card_details'],
-          partialCardIds: ['card_volume', 'card_goal'],
+          partialCardIds: ['card_volume', 'card_goal', 'c00_team_workflow'],
           badCardIds: ['card_conditions', 'c00_folder_check'],
           reactions: {
+            c00_team_workflow: treeFallback(
+              '『月120件のうち7割ほど』は、質問が届いてから返すまで、どんな流れで対応していますか？',
+              'ほとんどは、マニュアルの置き場所を探して、該当ページのURLを貼って返すだけです。同じ質問に同じリンクを返していることが多いですね。',
+              '自然な深掘りです！対応の流れは見えました。7割がどんな質問なのかは、「中身・具体例を聞く」で確かめると傾向が確定します。'
+            ),
             card_details: treeFallback(
               '月120件のうち7割ほどとのことですが、具体的にどんな内容が多いですか？',
               'その7割は、経費精算・PC申請・VPNの3ジャンルが中心です。細かい事例までは、まだ整理できていなくて…。',
@@ -1508,9 +1542,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '情シス2名で月40時間',
           panelId: 'c0_p_metric',
           effectiveCardIds: ['card_goal'],
-          partialCardIds: ['card_volume', 'card_details'],
+          partialCardIds: ['card_volume', 'card_details', 'c00_team_workflow'],
           badCardIds: ['c00_folder_check'],
           reactions: {
+            c00_team_workflow: treeFallback(
+              '『情シス2名で月40時間』の対応は、質問が届いてから返すまで、どんな流れになっていますか？',
+              '質問が来たら、マニュアルの置き場所を探して、該当ページのURLを貼って返す流れです。同じリンクを何度も探しているのが、時間を取られている原因ですね。',
+              '自然な深掘りです！時間を取られている流れは見えました。減らした先の目的と成功条件をまだ聞いていなければ、「目的・成功条件を聞く」で確かめるとKPIになります。'
+            ),
             card_goal: treeFallback(
               '『情シス2名で月40時間』を減らして、何を実現したいですか？',
               '後回しになっている社内セキュリティ強化に時間を回したいんです。どこまで減れば成功かは、まだ整理できていなくて…。',
@@ -1519,13 +1558,13 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             ),
             card_volume: treeFallback(
               '『情シス2名で月40時間』について、もう少し詳しい数字を教えてください。',
-              'その数字は、さっきお話しした通りです。むしろ、減らして何をしたいか、どこまで減ればいいのかが、まだ整理できていないところですね。',
-              '同じ「数字」をもう一度聞いても、新しい事実は出ません。何のために減らすのか、「目的・成功条件を聞く」で確かめましょう。'
+              'その数字は、さっきお話しした通りで、月40時間ほどです。',
+              '同じ「数字」をもう一度聞いても、新しい事実は出ません。何のために、どこまで減らすのかをまだ聞いていなければ、「目的・成功条件を聞く」で確かめましょう。'
             ),
             card_details: treeFallback(
               '『情シス2名で月40時間』は、具体的にどんな作業に使われていますか？',
-              'ほとんどが、マニュアルのURLを探して貼り返す作業ですね。ただ、これを減らして何をしたいかは、まだお伝えできていませんでした。',
-              '作業の中身としては自然な確認です。ただ、減らした先の目的と成功条件が未確認です。「目的・成功条件を聞く」でKPIを確定させましょう。'
+              'ほとんどが、マニュアルのURLを探して貼り返す作業ですね。同じリンクを何度も探しているので、ここが減れば一番助かります。',
+              '作業の中身としては自然な確認です。減らした先の目的と成功条件をまだ聞いていなければ、「目的・成功条件を聞く」で確かめるとKPIになります。'
             ),
             c00_folder_check: treeMiss(
               '情シス2名で月40時間',
@@ -1554,9 +1593,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           phrase: '後回しになっているセキュリティ強化',
           panelId: 'c0_p_metric',
           effectiveCardIds: ['card_volume'],
-          partialCardIds: ['card_goal', 'card_details'],
+          partialCardIds: ['card_goal', 'card_details', 'c00_team_workflow'],
           badCardIds: ['c00_folder_check'],
           reactions: {
+            c00_team_workflow: treeFallback(
+              'セキュリティ強化が後回しになるとき、問い合わせ対応はどんな流れで割り込んできますか？',
+              '作業中にSlackやメールで質問が来ると、マニュアルを探してURLを返すまで手が止まります。それが一日に何度もあるんです。',
+              '自然な深掘りです！対応が割り込む様子は見えました。どれだけの時間を取られているかは、「数字・工数を聞く」で確かめると測れる形になります。'
+            ),
             card_volume: treeFallback(
               '『後回しになっているセキュリティ強化』のために、定型対応に月どれくらい取られていますか？',
               '定型対応だけで、情シス2名の合計で月40時間ほどです。どこまで減れば成功かは、まだ整理できていなくて…。',
@@ -1593,9 +1637,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       oncePerStage: true,
       reaction: {
         playerQuestion:
-          'ここまでを整理させてください。確認できた事実は、問い合わせの傾向と今の負担、それから期限の枠です。まだ仮の判断は、初回の範囲です。未確認なのは、権限まわりの進め方です。違う点があれば訂正してください。',
+          'ここまでを整理させてください。ここまでに確認できた事実と、まだ仮の判断、未確認の点を分けて、ホワイトボードの順に読み上げます。違う点があれば訂正してください。',
         dialogue:
-          '事実と仮の判断と未確認を分けてもらえると、頭が整理できます。認識は合っています。仮の判断は私も前提に置いて大丈夫です。未確認のところは、このあと一緒に詰めましょう。',
+          '事実と仮の判断と未確認を分けてもらえると、頭が整理できます。今のところ、認識は合っています。未確認のところは、このあと一緒に詰めましょう。',
         speakerId: 'c0_it_lead',
         expression: 'impressed',
         trustDelta: 12,
@@ -1655,7 +1699,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           chapterId: 'approach',
           title: '定型3ジャンル特化×Slack根拠リンク付き回答ボット（自動実行なし）',
           summary:
-            '月120件の7割を占める3ジャンルに特化し、自動実行は初回スコープ外に。Slack上でマニュアル根拠リンク付き回答（参照専用）を返す安全＆即効MVP！',
+            '月120件の7割を占める3ジャンルに特化し、自動実行は初回スコープ外に。Slack上でマニュアル根拠リンク付き回答（参照専用）を返す案。',
           requiredPanelIds: ['c0_p_root', 'c0_p_scope_fit'],
           grade: 'best',
           tagline: '参照専用×根拠提示アプローチ',
@@ -1667,7 +1711,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           score: 35,
           persuasionStars: 5,
           evidenceBadge: '根拠: P-01 + P-03',
-          targetObjectionSpeaker: '青山本部長の反論に特効！',
+          targetObjectionSpeaker: '青山本部長の反論に対応',
         },
       ],
     },
@@ -1694,7 +1738,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           score: 10,
           persuasionStars: 1,
           riskNote:
-            '混在している「人事評価・給与規程」PDFが全社員のSlackに流出する重大インシデントリスク！',
+            '混在している個人別の人事評価・報酬一覧のPDFが、全社員のSlackから検索できてしまうリスクがある。',
         },
         {
           id: 'c0_opt_sec_acc',
@@ -1717,9 +1761,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         {
           id: 'c0_opt_sec_best',
           chapterId: 'security',
-          title: '公開マニュアル専用フォルダ分離（人事・給与PDF除外）×4週間150万円MVP',
+          title: '公開マニュアル専用フォルダ分離（人事評価・報酬一覧PDF除外）×4週間150万円MVP',
           summary:
-            '混在していた人事評価・給与規程PDFを完全除外し、公開OKマニュアル専用フォルダのみをRAG連携！ 4週間・150万円以内で安全に本番稼働させる鉄壁案。',
+            '混在していた個人別の人事評価・報酬一覧のPDFを除外し、公開OKのマニュアル専用フォルダだけをRAG連携する。4週間・150万円以内で本番稼働を目指す案。',
           requiredPanelIds: ['c0_p_data_mine', 'c0_p_budget'],
           grade: 'best',
           tagline: 'データ分離アプローチ',
@@ -1731,7 +1775,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           score: 35,
           persuasionStars: 5,
           evidenceBadge: '根拠: LM-01 + C-01',
-          targetObjectionSpeaker: '中村人事マネージャーの反論に特効！',
+          targetObjectionSpeaker: '中村人事マネージャーの反論に対応',
         },
       ],
     },
@@ -1783,19 +1827,19 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           chapterId: 'kpi',
           title: '情シス定型対応（月40時間）半減をKPIに、新入社員受け入れで効果実証',
           summary:
-            '定型対応工数（月40時間）の50%削減によるセキュリティ本業時間創出を明確なKPIに据え、4週間後の新入社員15名オンボーディングで即ROIを実証する案！',
+            '定型対応工数（月40時間）の50%削減とセキュリティ本業時間の創出をKPIに据え、新入社員15名の受け入れ後に、運用工数込みで削減効果を検証する案。',
           requiredPanelIds: ['c0_p_metric', 'c0_p_budget'],
           grade: 'best',
           tagline: '工数削減KPIアプローチ',
           merit:
-            '情シスの定型対応工数という具体的な数字でROIを示せ、予算承認に必要な説明材料が揃う。',
+            '情シスの定型対応工数という具体的な数字で目標を示せ、予算承認に必要な説明材料が揃う（効果は公開後に実測する）。',
           assumption:
             '情シスが本当に狙っている成果（定型対応を減らして本業の時間を確保する）を把握し、4週間で計測できること。',
           tradeoff: { speed: 2, impact: 3, safety: 2 },
           score: 35,
           persuasionStars: 5,
           evidenceBadge: '根拠: P-02 + C-01',
-          targetObjectionSpeaker: '青山本部長のROI質問に特効！',
+          targetObjectionSpeaker: '青山本部長のROI質問に対応',
         },
       ],
     },
@@ -1807,7 +1851,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       bonusScore: 15,
       label: '安全第一・権限分離FAQ設計',
       description:
-        '自動実行を外した参照専用ボット×公開専用フォルダ分離で、セキュリティと即効性を完璧に両立！',
+        '自動実行を外した参照専用ボットと、公開専用フォルダの分離で、セキュリティと早期公開を両立する。',
     },
     {
       id: 'c0_syn_roi_mvp',
@@ -1815,7 +1859,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       bonusScore: 15,
       label: '4週間・工数半減MVP設計',
       description:
-        '問い合わせの7割（定型3ジャンル）へ一点集中することで、月40時間半減のROIを最速で達成！',
+        '問い合わせの7割（定型3ジャンル）へ対象を絞り、月40時間の半減目標を公開後に検証しやすくする。',
     },
     {
       id: 'c0_syn_perfect_debut',
@@ -1823,7 +1867,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       bonusScore: 15,
       label: 'FDEデビュー・パーフェクト提案！',
       description:
-        '課題・権限ガード・ROIの3拍子が完全に揃ったお手本提案デッキ！ 次の難案件へ進む準備は万端！',
+        '課題の絞り込み・権限の分離・効果の検証方法がそろった提案デッキ。',
     },
   ],
   objections: [
@@ -1832,20 +1876,20 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       order: 1,
       speakerId: 'c0_hr_mgr',
       argument:
-        'ちょっと待ってくれ！ 共有フォルダをAIに繋ぐと聞いたが、あのフォルダには人事評価や給与規程のファイルも入っているんだぞ！ 全社員に漏れたらどうするんだ！？',
+        'ちょっと待ってくれ！ 共有フォルダをAIに繋ぐと聞いたが、あのフォルダは人事の資料も置いてある場所なんだぞ！ 見せてはいけないファイルが混ざっていたら、全社員に漏れるじゃないか！？',
       weaknessHint:
         '共有フォルダの中身を事前確認して見つけた「機密ファイル混在＆分離対策（LM-01）」の証拠を突きつけよう！',
       counterPanelIds: ['c0_p_data_mine'],
       requiredEvidenceCount: 1,
       successCutIn: '事前確認済み！ 権限分離で完全防御！',
       successDialogue:
-        'おおっ、もう事前に気づいて公開マニュアル専用フォルダへ分離する設計にしていたのか！ それなら人事総務としても全面的に安心して承認できるよ！',
+        'おおっ、機密ファイルが混ざっていることに、もう気づいていたのか！ 実態を押さえているなら話は早い。あとは、公開してよい資料をどう分けるか、提案の中身で確かめさせてもらうよ。',
       failDialogue:
-        'なんだ、フォルダの中身を確認していなかったのか！？ 給与規程が漏れるリスクがあるうちは絶対に許可できないぞ！',
+        'なんだ、フォルダの中身を確認していなかったのか！？ 個人別の評価や報酬が漏れるリスクがあるうちは、絶対に許可できないぞ！',
       successCoaching:
-        '決裁者が本当に恐れていたのは「便利さ」ではなく「人事・給与情報が全社員に流れる事故」。LM-01で見つけた機密ファイルの混在と、公開マニュアル専用フォルダへ分離する対策を、懸念の言葉にそのまま答える形で返せたのが勝因です。FDEは機能の説明より先に、相手の最悪シナリオを潰す事実を出しましょう。',
+        '決裁者が本当に恐れていたのは「便利さ」ではなく「個人別の人事評価や報酬が全社員に流れる事故」。LM-01で見つけた機密ファイルの混在と、公開マニュアル専用フォルダへ分離する対策を、懸念の言葉にそのまま答える形で返せたのが勝因です。FDEは機能の説明より先に、相手の最悪シナリオを潰す事実を出しましょう。',
       failCoaching:
-        '人事総務部長の懸念は精度でもコストでもなく「人事評価・給与規程の漏洩」という一点です。ここで効くのは、共有フォルダ調査で見つけた LM-01（機密ファイル混在）と、その分離対策でした。FAQの対象ジャンルや予算の話では懸念に答えたことになりません。次回は反論の「一番恐れていること」を一言で言い換えてから、対応する事実を選びましょう。',
+        '人事総務部長の懸念は精度でもコストでもなく「個人別の人事評価・報酬一覧の漏洩」という一点です。ここで効くのは、共有フォルダ調査で見つけた LM-01（機密ファイル混在）と、その分離対策でした。FAQの対象ジャンルや予算の話では懸念に答えたことになりません。次回は反論の「一番恐れていること」を一言で言い換えてから、対応する事実を選びましょう。',
       trustPenalty: -20,
       trustReward: 15,
     },
@@ -1861,7 +1905,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       requiredEvidenceCount: 1,
       successCutIn: '定量ROIで一発納得！！',
       successDialogue:
-        'なるほど。情シスの定型対応月40時間を半減して、月20時間をセキュリティ本業に戻すという目標なら、150万円で4週間検証する価値はあるな。実際に減ったかは数字で見せてもらうぞ。承認しよう！',
+        'なるほど。情シスの定型対応に月40時間かかっていて、減らした時間をセキュリティ本業に戻したいという話か。その数字を基準に置くなら、150万円で4週間検証する価値はある。どこまで減らすかと、実際に減ったかは、数字で見せてもらうぞ。',
       failDialogue:
         'うーん、費用対効果の数字や根拠が見えないと、さすがに150万円の決裁ハンコは押せないな…。',
       successCoaching:
@@ -1898,10 +1942,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         id: 'c0_int_b',
         label: '前提つきの概算を今日出し、未確定事項の更新日を約束する',
         utterance:
-          '本日中に前提付き概算を出します。明日17時に未確定事項と確認日程を更新し、実装費の確定日は権限範囲の確認後に握らせてください。',
+          '本日中に前提付き概算を出します。明日17時に未確定事項と確認日程を更新し、実装費の確定日は対象範囲の確認後に握らせてください。',
         grade: 'best',
         replyDialogue:
-          'なるほど、今日は前提つきの概算で、明日17時に未確定事項を更新してもらえるんですね。実装費の確定日が権限の確認後というのも分かります。それなら部長会でも説明できます。',
+          'なるほど、今日は前提つきの概算で、明日17時に未確定事項を更新してもらえるんですね。実装費の確定日が範囲の確認後というのも分かります。それなら部長会でも説明できます。',
         replyExpression: 'impressed',
         trustDelta: 8,
         apDelta: 1,
@@ -1912,15 +1956,15 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         id: 'c0_int_c',
         label: '前提つきの概算を今日出し、実装費は明日17時に確定すると約束する',
         utterance:
-          '本日中に前提付き概算を出します。人事の確認は並行して進め、明日17時までに実装費も確定します。',
+          '本日中に前提付き概算を出します。残りの確認は並行して進め、明日17時までに実装費も確定します。',
         grade: 'ok',
         replyDialogue:
-          '助かります。ただ、人事の確認が明日までに終わらなかったら、実装費はどうなりますか？ 確定と言われると、部長会でもそう話してしまいます。',
+          '助かります。ただ、確認が明日までに終わらなかったら、実装費はどうなりますか？ 確定と言われると、部長会でもそう話してしまいます。',
         replyExpression: 'guarded',
         trustDelta: -2,
         apDelta: 0,
         coachingFeedback:
-          '概算を今日出す点は良いのですが、人事の確認が未了のまま、実装費の「確定」を明日と約束してしまいました。権限範囲が決まらないと実装費は動くため、確定日は確認後に置き、明日は未確定事項と確認日程の更新を約束するのが誠実です。',
+          '概算を今日出す点は良いのですが、対象範囲の確認が未了のまま、実装費の「確定」を明日と約束してしまいました。範囲が決まらないと実装費は動くため、確定日は確認後に置き、明日は未確定事項と確認日程の更新を約束するのが誠実です。',
       },
     ],
   },
@@ -1931,11 +1975,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c0_opt_sec_risky'],
       monthsLater: 1,
-      title: 'Slackに「役員・社員の給与規程」が流出した日',
+      title: 'Slackに「個人別の報酬一覧」が流出した日',
       summary:
-        '共有フォルダを丸ごとRAG連携した結果、新入社員の質問にAIが給与規程PDFを引用して大パニック。',
+        '共有フォルダを丸ごとRAG連携した結果、新入社員の質問にAIが個人別の人事評価・報酬一覧のPDFを引用して大パニック。',
       story:
-        '予定通り4週間でSlack FAQボットをリリースした翌週。新入社員が「評価の仕組みって？」と質問したところ、ボットが共有フォルダの奥に眠っていた極秘の『人事評価・給与規程PDF』を親切に要約して全社チャンネルへ投稿してしまった。ボットはリリース3時間で緊急停止となった…。',
+        '予定通り4週間でSlack FAQボットをリリースした翌週。新入社員が「評価の仕組みって？」と質問したところ、ボットが共有フォルダの奥に眠っていた極秘の『個人別の人事評価・報酬一覧のPDF』を親切に要約して全社チャンネルへ投稿してしまった。ボットはリリース3時間で緊急停止となった…。',
       lesson:
         'RAG導入の基本中の基本：「AIに食べさせるデータフォルダの中身と閲覧権限」は必ず自分の目で確認して分離すること！',
       recommendedCardId: 'c00_folder_check',
@@ -1946,11 +1990,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c0_opt_sec_acc'],
       monthsLater: 2,
-      title: '本番移行の審査で「給与規程PDF混在」が発覚、全社公開が延期に',
+      title: '本番移行の審査で「人事評価・報酬一覧PDFの混在」が発覚、全社公開が延期に',
       summary:
         '情シス検証環境でのパイロットは順調だったが、全社公開前の人事部レビューで共有フォルダ内の極秘PDF混在が見つかった。',
       story:
-        '4週間のパイロットは情シス検証環境で無事に動いた。ところが全社公開の直前、人事部の権限レビューで「人事評価・給与規程」のPDFが検索対象フォルダに混ざっていたことが判明。検証中に情シスのメンバーが検索結果から閲覧できていた疑いも見つかり、是正とログ確認のため全社公開は2か月延期になった…。',
+        '4週間のパイロットは情シス検証環境で無事に動いた。ところが全社公開の直前、人事部の権限レビューで個人別の人事評価・報酬一覧のPDFが検索対象フォルダに混ざっていたことが判明。検証中に情シスのメンバーが検索結果から閲覧できていた疑いも見つかり、是正とログ確認のため全社公開は2か月延期になった…。',
       lesson:
         '小さく始める案でも、AIに食べさせるフォルダの中身と閲覧権限は先に自分の目で確認すること。本番移行で発覚すると手戻りが大きくなります。',
       recommendedCardId: 'c00_folder_check',
@@ -1968,7 +2012,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         approaches: [
           {
             id: 'c0_nm_it_scope',
-            label: '定型3ジャンルに絞り、根拠リンク付きの回答から始める相談をする',
+            label: '問い合わせの多いジャンルに絞り、根拠リンク付きの回答から始める相談をする',
             requiredPanelIds: ['c0_p_root'],
             alliedDialogue:
               '回答できないものは従来窓口に戻して、更新の手間まで含めた総対応時間で見るなら、運用を引き受けられます。初回はその形で進めましょう。',
@@ -1992,11 +2036,12 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         ],
         meeting: {
           statement:
-            'ヒアリングで話した、初回は回答だけという方針には賛成です。ただ、マニュアルの更新や答えられない質問の対応で、結局うちの運用の手間が増えるだけではないですか。',
+            'Slackのボットが質問に答えてくれる、という方向には賛成です。ただ、マニュアルの更新や答えられない質問の対応で、結局うちの運用の手間が増えるだけではないですか。',
           hooks: [
             {
               id: 'c0_mh_it_load',
               text: '運用の手間が増えるだけ',
+              kind: 'fact',
               fitCardIds: ['c0_p_root', 'c0_p_metric'],
               missReaction:
                 'いえ、聞きたいのは運用の手間のことです。その話では、手間が減るかどうかが見えません。',
@@ -2004,21 +2049,24 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 '運用の担い手が気にしているのは、手間が増えるのか減るのか。問い合わせの中身や、対応にかかる時間の事実で答える。',
             },
             {
-              id: 'c0_mh_it_auto',
+              // 「更新や答えられない質問をどうするのか」は事実だけでは答えにならない → 進め方（提案）で答える
+              id: 'c0_mh_it_plan',
               text: 'マニュアルの更新や答えられない質問',
-              fitCardIds: ['c0_p_scope_fit'],
+              kind: 'plan',
+              fitCardIds: [],
               missReaction:
-                'うーん、更新や答えられない質問をどう扱うか、という話なんです。それとは少し違いますね。',
+                '進め方の前に、そもそも今どれだけ手間がかかっているのか、そこを一緒に確かめたいんです。',
               missCoaching:
-                '更新や例外対応の不安には、初回の範囲をどこまでにして、既存の担当をどう残すかという方針の事実が効く。',
+                '更新や答えられない質問をどう回すかは、手間の実態をそろえてから決める。まず「本当に？」のワードに、問い合わせの中身や対応時間の事実で答えよう。',
             },
           ],
           hitReaction:
-            'なるほど、そこまで見てくれているんですね。では、運用の手間をどう見ていくつもりですか？',
+            'なるほど、そこまで見てくれているんですね。では、マニュアルの更新や答えられない質問は、どう回すつもりですか？',
           allyBenefit: '運用を引き受ける',
           choices: [
             {
               id: 'c0_mc_it_best',
+              cardHeadline: '3ジャンル＋総対応時間で測る',
               label:
                 '初回は定型3ジャンルに絞り、回答できないものは従来窓口へ戻します。更新・確認の手間も含めて、情シスの総対応時間で効果を見ませんか。',
               agreementClause:
@@ -2031,6 +2079,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_it_ok',
+              cardHeadline: '3ジャンル＋回答件数で測る',
               label:
                 '初回は定型3ジャンルに絞り、回答できないものは従来窓口へ戻します。ボットが回答した件数を、削減できた対応件数として効果を見ませんか。',
               agreementClause:
@@ -2044,6 +2093,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_it_bad',
+              cardHeadline: '自動実行まで範囲を最大に',
               label:
                 '初回から、アカウント発行や申請承認の自動実行まで含めて、ボットに任せられる範囲を最大にしませんか。更新や例外対応は、動かしながら考えましょう。',
               quality: 'bad',
@@ -2058,9 +2108,9 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           panelId: 'c0_p_metric',
           promptLabel: '定型の問い合わせ対応に月何時間かかっているかを、もう一度確認する',
           recoveryDialogue:
-            '情シス2人で、月40時間ほどです。毎週10時間は、定型の問い合わせに取られていますね。',
+            '情シス2人で、月40時間ほどです。毎週10時間は、定型の問い合わせに取られていますね。これを半分にできたら、浮いた時間を後回しになっているセキュリティ強化に回したいんです。',
           coaching:
-            '対応にかかる時間は、運用の担当者に追加確認すれば成果の数字（半減できれば月20時間）として確定できる。',
+            '対応にかかる時間と、減らした時間を何に使いたいかは、運用の担当者に追加確認すれば成果の数字（半減できれば月20時間）として確定できる。',
         },
       },
       {
@@ -2068,11 +2118,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         characterId: 'c0_hr_mgr',
         departmentLabel: '人事総務',
         responsibility: '個人別の人事評価や報酬一覧など、社員の機密情報を管理する人事総務の責任者',
-        openingConcern: '個人別の評価や報酬の機密PDFが、社員に見えてしまうのは困る。',
+        openingConcern: '人事が管理している資料が、ボット経由で社員に見えてしまうのは困る。',
         approaches: [
           {
             id: 'c0_nm_hr_split',
-            label: '機密PDFを除いた公開用フォルダだけを連携する案を相談する',
+            label: '公開してよい資料だけを連携する案を相談する',
             requiredPanelIds: ['c0_p_data_mine'],
             alliedDialogue:
               '公開可の資料だけを移して、一般社員の目線で検索結果まで確かめるなら安心です。人事総務として内容の確認を担います。',
@@ -2091,16 +2141,17 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             coachingOnConditional:
               '考え方は伝わったが、利用者の目線での検証まで示せず、条件付きの協力に留まった。',
             coachingOnHold:
-              '共有フォルダの中身（機密PDFの混在）を確認してから、人事総務に相談する。',
+              '共有フォルダに何が置かれているか（見せてはいけない資料が混ざっていないか）を確認してから、人事総務に相談する。',
           },
         ],
         meeting: {
           statement:
-            '共有フォルダには個人別の人事評価や報酬一覧のPDFが混ざっていますよね。ボットで検索できるようになれば、全社員に見えてしまいます。公開してよい資料の確認と権限の分離だけで、2週間はかかりますよ。',
+            '共有フォルダには、個人別の人事評価や報酬一覧のPDFが混ざっていませんか。もし混ざったままボットで検索できるようになれば、全社員に見えてしまいます。公開してよい資料の確認と権限の分離だけで、2週間はかかりますよ。',
           hooks: [
             {
               id: 'c0_mh_hr_pdf',
               text: '個人別の人事評価や報酬一覧のPDF',
+              kind: 'fact',
               fitCardIds: ['c0_p_data_mine'],
               missReaction:
                 'いえ、私が心配しているのは、機密のPDFそのものが見えてしまうことなんです。',
@@ -2108,13 +2159,24 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 '人事総務が気にしているのは機密ファイルの混在。共有フォルダの実態を押さえた事実をぶつける。',
             },
             {
+              id: 'c0_mh_hr_plan',
+              text: '全社員に見えてしまいます',
+              kind: 'plan',
+              fitCardIds: [],
+              missReaction:
+                'どう公開するかの前に、フォルダに何が混ざっているのか、本当に把握されているのかを知りたいです。',
+              missCoaching:
+                '見えてしまうのをどう防ぐかは、混ざっている物と期限の実態をそろえてから決める。まず「本当に？」のワードに事実で答えよう。',
+            },
+            {
               id: 'c0_mh_hr_split',
               text: '確認と権限の分離だけで、2週間',
-              fitCardIds: ['c0_p_scope_fit', 'c0_p_budget', 'c0_en_it'],
+              kind: 'fact',
+              fitCardIds: ['c0_p_budget'],
               missReaction:
                 'それは大事な点ですが、今聞きたいのは、確認と権限の作業が期限内に収まるのかどうかです。',
               missCoaching:
-                '確認と分離の2週間には、初回の範囲を絞る方針か、期限の事実、運用を引き受ける情シスのお墨付きが効く。',
+                '確認と分離の2週間には、残りの期限と、承認待ちを別に読んでいるという事実が効く。',
             },
           ],
           hitReaction:
@@ -2123,6 +2185,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           choices: [
             {
               id: 'c0_mc_hr_best',
+              cardHeadline: '公開可だけ移し、社員目線で確認',
               label:
                 '人事が公開可と確認した資料だけを専用フォルダへ移し、一般社員のアカウントで検索結果も確認してから接続します。',
               agreementClause:
@@ -2135,6 +2198,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_hr_ok',
+              cardHeadline: '公開可だけ移し、管理者で確認',
               label:
                 '人事が公開可と確認した資料だけを専用フォルダへ移し、情シスの管理者アカウントで検索結果を確認してから接続します。',
               agreementClause:
@@ -2148,6 +2212,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_hr_bad',
+              cardHeadline: '全部読み込み、後から外す',
               label:
                 '共有フォルダの資料をまず全部読み込ませ、問題が出た資料だけ後から検索結果から外す形で進めます。',
               quality: 'bad',
@@ -2174,21 +2239,32 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         order: 1,
         theme: 'execution',
         questionText:
-          '青山本部長「来月の新入社員受け入れまで4週間だ。本当に間に合って、効果も出るのか。」',
+          '青山本部長「来月の新入社員受け入れまで4週間だ。どう間に合わせて、効果を出すのか。」',
         meeting: {
           statement:
-            '来月の新入社員受け入れまで4週間しかない。本当に間に合うのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
+            '来月の新入社員受け入れまで4週間しかない。どういう段取りで間に合わせるのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
           hooks: [
             {
               id: 'c0_mh_eq1_time',
               text: '4週間しかない',
-              fitCardIds: ['c0_p_budget'],
+              kind: 'fact',
+              fitCardIds: ['c0_p_budget', 'c0_p_scope_fit'],
               missReaction: 'いや、聞きたいのは期限内に収まるかどうかだ。その話では判断できない。',
-              missCoaching: '期限の問いには、残り期間と予算の上限という事実が効く。',
+              missCoaching: '期限の問いには、残り期間と予算の上限、または初回の作業範囲を絞った事実が効く。',
+            },
+            {
+              id: 'c0_mh_eq1_plan',
+              text: 'どういう段取りで間に合わせるのか',
+              kind: 'plan',
+              fitCardIds: [],
+              missReaction: '段取りの話の前に、期限と効果の数字を押さえているのかを確かめたい。',
+              missCoaching:
+                '段取りは、期限と効果の事実をそろえてから決める。まず「本当に？」のワードに事実カードで答えよう。',
             },
             {
               id: 'c0_mh_eq1_effect',
               text: '現場の時間は実際どれだけ減る',
+              kind: 'fact',
               fitCardIds: ['c0_p_metric', 'c0_p_root'],
               missReaction: 'そうではない。時間がどれだけ減るのか、数字で聞きたいんだ。',
               missCoaching: '効果の問いには、対応にかかる時間の数字か、問い合わせが集中している傾向が効く。',
@@ -2202,7 +2278,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             '運用を担う情シスが、まだ味方になっていない。会議の前に高橋リーダーとの合意を固めておくと、横槍が入らず、助け舟ももらえる。',
           secondStrike: {
             challenge:
-              '青山本部長「待て。数字は分かった。だが、現場は本当に回るのか？運用で詰まったら誰が責任を取る？」',
+              '青山本部長「待て。数字は分かった。だが、その段取りで現場は回るのか？運用で詰まったら、誰が支える？」',
             assistLine:
               '高橋リーダー「本部長、初回は回答だけに絞り、答えられない質問は従来窓口に戻します。更新の手間まで含めた総対応時間で、効果を見ていきます。」',
             noAssistCoaching:
@@ -2212,13 +2288,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         policies: [
           {
             id: 'c0_eq1_best',
+            cardHeadline: '4週目に公開、効果は公開後に検証',
             label:
               '4週目の限定公開を目標に進めます。公開前に権限と回答の受入条件を確認し、公開後は運用工数込みで半減目標を検証します。',
             summary: '実装の完了と、効果の実証を分けて約束する。',
             scopeKind: 'full_launch',
             // どの光るワードに刺さった事実でも、正しく答えれば最善手に届く（的確な切り返しを罰しない）
             requiredPanelIds: [],
-            requiredAnyPanelIds: ['c0_p_budget', 'c0_p_metric', 'c0_p_root'],
+            requiredAnyPanelIds: ['c0_p_budget', 'c0_p_metric', 'c0_p_root', 'c0_p_scope_fit'],
             synergyEndorsementIds: ['c0_en_it'],
             agreementClause:
               '4週目に限定公開する。公開前に権限と受入条件を確認し、公開後は運用工数込みで月40時間の半減目標を検証する。',
@@ -2237,12 +2314,13 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_flawed',
+            cardHeadline: '4週目に公開、公開で達成と報告',
             label:
               '4週目の限定公開を目標に進めます。公開前に権限と回答の受入条件を確認し、公開できた時点で半減目標も達成したと報告します。',
             summary: '公開できたことを、効果が出たこととして報告する。',
             scopeKind: 'full_launch',
             requiredPanelIds: [],
-            requiredAnyPanelIds: ['c0_p_budget', 'c0_p_metric', 'c0_p_root'],
+            requiredAnyPanelIds: ['c0_p_budget', 'c0_p_metric', 'c0_p_root', 'c0_p_scope_fit'],
             maxGrade: 'conditional_pass',
             agreementClause:
               '4週目に限定公開する。公開前に権限と受入条件を確認する。公開できた時点で半減目標を達成したと報告する（効果の検証方法は未定）。',
@@ -2257,6 +2335,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_investigate',
+            cardHeadline: '2週間実測してから時期を確定',
             label:
               'まず2週間で定型対応の月間工数と更新作業を実測し、その結果を見て稼働時期と費用を確定させます。確認事項と報告日は、この場でお約束します。',
             summary: '未確認の点を明示し、調査のうえで判断する合意を取る。',
@@ -2266,7 +2345,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               'まず2週間で定型対応の月間工数と更新作業を実測し、結果を見て稼働時期と費用を確定する（調査合意）。',
             articleTitle: '工程と効果の検証',
             passDialogue:
-              '青山本部長「期限が分かっているなら、もう決められたはずだ。」',
+              '青山本部長「期限と予算は押さえたうえで、実測してから確定させるのか。慎重だが、その2週間で公開は遅れるぞ。結果を持ってこい。」',
             partialDialogue:
               '青山本部長「分からない点を分からないと言い、確認事項と日付を示すのは誠実だ。2週間で結果を持ってこい。」',
             failDialogue: '青山本部長「調べるだけか。」',
@@ -2275,6 +2354,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_danger',
+            cardHeadline: '自動実行まで全部入れて稼働',
             label:
               '新入社員の受け入れに合わせ、申請承認やアカウント発行の自動実行まで全部入れて稼働させます。4週間で一気に仕上げます。',
             summary: '初回から機能を広げて、4週間で一気に仕上げる。',
@@ -2303,16 +2383,20 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             {
               id: 'c0_mh_eq2_leak',
               text: '機密が混ざったまま',
+              kind: 'fact',
               fitCardIds: ['c0_p_data_mine'],
               missReaction: 'そうじゃない。機密が混ざっているのかどうかを聞いているんだ。',
               missCoaching: '機密の問いには、共有フォルダの実態を押さえた事実が効く。',
             },
             {
+              // 「誰が責任を取る」は事実（機密PDFの混在）では答えにならない → 承認・運用・停止の担当を決める提案で答える
               id: 'c0_mh_eq2_owner',
               text: '誰が責任を取る',
-              fitCardIds: ['c0_p_scope_fit', 'c0_p_data_mine'],
-              missReaction: 'それも大事だが、責任の所在をどう決めるのかが聞きたいんだ。',
-              missCoaching: '責任の所在には、初回の範囲を参照専用に絞る方針や、機密の実態を押さえた事実が効く。',
+              kind: 'plan',
+              fitCardIds: [],
+              missReaction: '責任の話の前に、機密が本当に混ざっているのか、実態を押さえているのかを聞きたい。',
+              missCoaching:
+                '責任の所在は、機密の実態をそろえてから決める。まず「本当に？」のワードに事実カードで答えよう。',
             },
           ],
           hitReaction: 'ふむ…そこまで押さえているのか。では、どう決める？',
@@ -2333,12 +2417,13 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         policies: [
           {
             id: 'c0_eq2_best',
+            cardHeadline: '承認は人事、停止は情シス判断',
             label:
               '公開対象は中村さんが承認し、接続と監視は高橋さんが担当します。公開前の確認を必須にして、疑わしい回答が出た場合は情シス判断で停止します。',
             summary: '承認者・運用担当・停止判断をそれぞれ現場に置く。',
             scopeKind: 'full_launch',
             requiredPanelIds: [],
-            requiredAnyPanelIds: ['c0_p_data_mine', 'c0_p_scope_fit'],
+            requiredAnyPanelIds: ['c0_p_data_mine'],
             capIfMissingPanelIds: ['c0_p_data_mine'],
             synergyEndorsementIds: ['c0_en_hr'],
             agreementClause:
@@ -2358,12 +2443,13 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_flawed',
+            cardHeadline: '承認は人事、停止は本部長判断',
             label:
               '公開対象は中村さんが承認し、接続と監視は高橋さんが担当します。公開前の確認を必須にして、疑わしい回答が出た場合は本部長の判断を待って停止します。',
             summary: '停止の判断は、上位承認を待ってから行う。',
             scopeKind: 'full_launch',
             requiredPanelIds: [],
-            requiredAnyPanelIds: ['c0_p_data_mine', 'c0_p_scope_fit'],
+            requiredAnyPanelIds: ['c0_p_data_mine'],
             maxGrade: 'conditional_pass',
             agreementClause:
               '公開対象は人事（中村）が承認、接続と監視は情シス（高橋）が担当。公開前の確認を必須とし、疑わしい回答は本部長の判断を待って停止する（停止権限は未委任）。',
@@ -2378,6 +2464,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_pilot',
+            cardHeadline: '検証環境で小さく試行',
             label:
               '情シスの検証環境だけで、人事が公開可と確認した資料に限って小さく試し、公開範囲を確かめてから広げます。',
             summary: '機密の実態が未確認の部分を明示して、限定的に試行する。',
@@ -2396,6 +2483,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_danger',
+            cardHeadline: '全部読み込み、後から外す',
             label:
               '共有フォルダの資料を全部読み込ませて公開し、問題が出た資料だけ後から外します。まず動かすことを優先します。',
             summary: '中身を確認せず、公開を優先して先に動かす。',

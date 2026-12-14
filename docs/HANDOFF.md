@@ -1,6 +1,6 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-14（後半4フェーズ分離＝hearing→nemawashi[仲間集め・右ホワイトボード飛来]→executive_boss[決裁バトル・専用BGM epic]→executive_result[振り返り統合]／Astra監査P0〜P2対応＝聞き取り事実追跡・決裁判定/ランク整合・CASE-01会話と3択の再執筆（ADR-0009）／決裁会議の刷新＝光るワード押下でカード展開／『📜プロジェクト合意書』リアルタイム完成／お墨付き一撃クリア廃止→二の矢＋味方の助け舟アシスト＋自力の決め手／会話タイプライター／リザルト段階演出＋ランクスロット。最終決裁会議UI刷新＝候補3〜4枚ピックアップ＋🔒未獲得カード／case00_tutorial にコンパクト決裁会議（高橋・中村・青山本部長）導入／CASE-01=case00_tutorial へ新カード体系「共通5型＋シチュエーションタグ」を先行導入／case01 後半「最終決裁会議」／Phase 2 音声対話モード）**
+**最終更新日時: 2026-12-14（CASE-01 光るワードを🔍本当に？（事実）／🧭どうするの？（提案）に分類し、旧3択を提案カードとして手札に統合（ADR-0010）／後半4フェーズ分離＝hearing→nemawashi[仲間集め・右ホワイトボード飛来]→executive_boss[決裁バトル・専用BGM epic]→executive_result[振り返り統合]／Astra監査P0〜P2対応＝聞き取り事実追跡・決裁判定/ランク整合・CASE-01会話と3択の再執筆（ADR-0009）／決裁会議の刷新＝光るワード押下でカード展開／『📜プロジェクト合意書』リアルタイム完成／お墨付き一撃クリア廃止→二の矢＋味方の助け舟アシスト＋自力の決め手／会話タイプライター／リザルト段階演出＋ランクスロット。最終決裁会議UI刷新＝候補3〜4枚ピックアップ＋🔒未獲得カード／case00_tutorial にコンパクト決裁会議（高橋・中村・青山本部長）導入／CASE-01=case00_tutorial へ新カード体系「共通5型＋シチュエーションタグ」を先行導入／case01 後半「最終決裁会議」／Phase 2 音声対話モード）**
 > ⚠ 陳腐化ガード: この文書は要約です。**実コードと食い違う場合は必ず実コードを正としてください。** 更新日時が古ければ、まず `npm run verify` の結果と `src/data/cases/` の実態を確認すること。
 
 ## 1. 現在の到達点
@@ -11,6 +11,7 @@
 - **提案書ビルダー**: 未発掘（根拠パネル未取得）の選択肢は説得力を40%減衰＋シナジー判定を厳格化（ADR-0003 の答えバレなし方針は維持）
 - **Phase 2 『AIクライアント×音声対話モード』**: 実装済み・実疎通済み（AIクライアントと音声でヒアリング）
 - **case01（CASE-02）後半**: 根回し＋社長ボス戦を全員同席の「最終決裁会議」（`NemawashiScreen`）へ統合。反論語句×事実/お墨付きカード→勝負どころ3択、横槍・合体技あり。`executive_boss` はリザルト専用（ADR-0008 追記）。候補は `getRecommendedMeetingCards` で3〜4枚に絞り、前半で未解放の事実は🔒カード表示（予備1手で回収）。case00_tutorial も同会議を搭載。**決裁者は事実カード→二の矢→（blocker部長が味方なら）助け舟→3択で自力選択。perfect＝助け舟＋最善手＋必要事実。お墨付きカードは社長に投げられない**（`secondStrike`/`agreements`/`assistedBy`/`hitHookIds`）。共通部品: `useTypewriter`・`RankSlotReveal`・`AgreementSheet`。UIの実プレイ確認は未実施（型/テスト/ビルドのみ）
+- **🔍本当に？／🧭どうするの？（ADR-0010・case00_tutorial のみ）**: `MeetingHook.kind` 任意。🔍→事実カード、🧭→提案カード（`choices`/`policies`）。🔍が刺さるまで🧭は🔒。エンジン `playProposalOn{Stakeholder,Executive}`。他案件は kind 未指定で従来の3択。検証: verify 5/5・qa:paths FAIL 0・qa:audit(case00) P0=0。eval:llm(case00) は 18/25・P0=1（c0_t6 の工程合意が P-03 を解放する既存構造。パネル分割で直す候補）
 - **後半4フェーズ分離（case00_tutorial/case01）**: Phase2=`NemawashiScreen`（部長のみ・ヘッダー「決裁バトルへ進む」`startExecutiveBattle`）、Phase3=`ExecutiveBossScreen`（`NemawashiScreen mode="boss"`・BGM `epic`・追及カットイン。「二の矢」表記は全廃）、Phase4=`ExecutiveResultScreen`（旧ResultScreenの4軸・発掘・EXP/レベル・戦略振り返りを復活）。実画面スクショ確認済み（1280x720/1440x900）
 - **可視化資料**: `docs/harness-visualizer.html` 作成済み（未追跡ファイル。コミット要否は親が判断）
 - **主要機能**: ヒアリング（💡ひらめき派生・聞き方3択・突発割り込み ADR-0007）／決裁者プレゼン（根拠あり！！証拠投擲）／リザルト（エピローグ→ランクスタンプ→`LevelUpModal`）／サウンド（3ムードBGM・`SoundRoomScreen`）

@@ -3,9 +3,11 @@ import type { MutableRefObject, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  Compass,
   Gavel,
   Handshake,
   Lightbulb,
+  Lock,
   MessagesSquare,
   Search,
   Sparkles,
@@ -13,16 +15,23 @@ import {
 } from 'lucide-react';
 import { SCENARIOS_BY_ID } from '@/data';
 import {
+  getMeetingProposalIds,
   getMeetingStance,
   getRecommendedMeetingCards,
   listMeetingCardIds,
+  meetingUsesProposalHand,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
   shuffleOptionsDeterministic,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, FdePlayerAvatar, type FdePlayerExpression } from '@/components/common';
+import {
+  CharacterAvatar,
+  FdePlayerAvatar,
+  PANEL_CATEGORY_VISUALS,
+  type FdePlayerExpression,
+} from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { AgreementSheet } from './AgreementSheet';
 import { BossPortrait, BossRoom, type BossAura } from './BossStage';
@@ -132,6 +141,51 @@ function quoteLine(text: string): string {
 
 type HookSeal = 'full' | 'conditional';
 
+/** 「本当に？／どうするの？」方式（ADR-0010）でのワードの見え方 */
+interface WordState {
+  /** 🧭どうするの？が、まだ事実で状況がそろっておらず押しても手札が出ない */
+  planLocked: boolean;
+  /** 🔍本当に？の出番が終わっている（刺さり済みで、もう重ねられない） */
+  factDone: boolean;
+  /** 状況をそろえ済み（刺さった）🔍ワード */
+  checkedHookIds: string[];
+}
+
+/** ワードの種類ごとの見た目。色だけに頼らず、アイコン＋ラベルを必ず添える */
+const WORD_STYLE = {
+  fact: {
+    tag: '🔍 本当に？',
+    short: '本当に？',
+    idle: 'bg-sky-100 border-sky-600 hover:bg-sky-200',
+    on: 'bg-sky-200 border-sky-700 ring-2 ring-sky-500/50',
+    chip: 'bg-sky-600 text-white',
+    glow: '14,165,233',
+  },
+  plan: {
+    tag: '🧭 どうするの？',
+    short: 'どうするの？',
+    idle: 'bg-amber-100 border-amber-500 hover:bg-amber-200',
+    on: 'bg-amber-200 border-amber-600 ring-2 ring-amber-500/50',
+    chip: 'bg-amber-500 text-ink',
+    glow: '245,158,11',
+  },
+} as const;
+
+/** 光るワードの凡例（押す前に、何が手札に並ぶかが分かるように） */
+function WordLegend({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 text-[11px] font-black text-ink">
+      <span className="inline-flex items-center gap-1 rounded-full border-2 border-sky-600 bg-sky-100 px-2 py-0.5">
+        🔍 本当に？<span className="font-bold">→ 事実カード</span>
+      </span>
+      <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-500 bg-amber-100 px-2 py-0.5">
+        🧭 どうするの？<span className="font-bold">→ 提案カード</span>
+      </span>
+      {!compact && <span className="font-bold text-ink-muted">事実で状況をそろえてから、進め方を決める</span>}
+    </span>
+  );
+}
+
 /** 1文字ずつ送る相手のセリフ。送り終わると光るワードがふわっと現れてクリックできる（クリックで即全文） */
 function Statement({
   text,
@@ -142,6 +196,7 @@ function Statement({
   instant,
   pitch,
   variant,
+  word,
   onTyped,
   onPick,
 }: {
@@ -153,6 +208,8 @@ function Statement({
   instant: boolean;
   pitch: number;
   variant: Variant;
+  /** 「本当に？／どうするの？」方式の会議のときだけ渡す */
+  word?: WordState;
   onTyped: () => void;
   onPick: (hookId: string) => void;
 }) {
@@ -171,6 +228,73 @@ function Statement({
       if (start > cursor) nodes.push(text.slice(cursor, start));
       const on = selectedHookId === hook.id;
       const seal = sealByHookId[hook.id];
+      if (word && hook.kind) {
+        const st = WORD_STYLE[hook.kind];
+        const isPlan = hook.kind === 'plan';
+        const locked = isPlan && word.planLocked;
+        const checked = !isPlan && word.checkedHookIds.includes(hook.id);
+        const quiet = Boolean(seal) || checked || locked || (!isPlan && word.factDone);
+        nodes.push(
+          <motion.button
+            key={hook.id}
+            type="button"
+            disabled={disabled || (!isPlan && word.factDone)}
+            aria-pressed={on}
+            aria-label={`${st.tag} ${hook.text}${locked ? '（まだ押せません。先に本当に？で事実をそろえる）' : ''}`}
+            title={
+              locked
+                ? '先に「🔍 本当に？」のワードへ事実カードをぶつけると押せるようになります'
+                : isPlan
+                  ? '押すと、進め方の提案カードが手札に並びます'
+                  : '押すと、聞き込みで掘った事実カードが手札に並びます'
+            }
+            onClick={() => onPick(hook.id)}
+            initial={instant ? false : { opacity: 0, scale: 0.85 }}
+            animate={
+              quiet
+                ? { opacity: 1, scale: 1 }
+                : {
+                    opacity: 1,
+                    scale: on ? 1.05 : 1,
+                    boxShadow: on
+                      ? `0 0 0 0 rgba(${st.glow},0)`
+                      : [`0 0 0 0 rgba(${st.glow},0)`, `0 0 14px 4px rgba(${st.glow},0.75)`, `0 0 0 0 rgba(${st.glow},0)`],
+                  }
+            }
+            transition={{ duration: 0.5, boxShadow: { duration: 1.6, repeat: on || quiet ? 0 : Infinity } }}
+            className={`mx-0.5 px-1 py-px rounded-md border-2 font-black text-ink align-baseline transition-colors ${
+              seal
+                ? 'bg-sticky-mint/50 border-accent-success'
+                : locked
+                  ? `border-dashed opacity-75 ${st.idle}`
+                  : on
+                    ? st.on
+                    : st.idle
+            } disabled:cursor-default`}
+          >
+            <span
+              className={`mr-1 inline-flex items-center gap-0.5 rounded px-1 py-0.5 align-middle text-[10px] leading-none font-black whitespace-nowrap ${st.chip}`}
+            >
+              {locked ? (
+                <Lock className="w-2.5 h-2.5" strokeWidth={3} aria-hidden />
+              ) : isPlan ? (
+                <Compass className="w-2.5 h-2.5" strokeWidth={3} aria-hidden />
+              ) : (
+                <Search className="w-2.5 h-2.5" strokeWidth={3} aria-hidden />
+              )}
+              {st.short}
+            </span>
+            {hook.text}
+            {(seal || checked) && (
+              <span className="ml-1 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5 whitespace-nowrap">
+                {seal === 'full' ? '✅ 合意済み' : seal === 'conditional' ? '△ 条件付き合意' : '✔ 確認済み'}
+              </span>
+            )}
+          </motion.button>
+        );
+        cursor = start + hook.text.length;
+        continue;
+      }
       nodes.push(
         <motion.button
           key={hook.id}
@@ -892,7 +1016,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   // 決裁者には、最初に刺さった根拠のあとも、別の光るワードへ事実カードを重ねられる（最大枚数まで）
   const canAddEvidence =
     isExecutive && softened && !stageClosed && playedIds.length < MAX_EXECUTIVE_EVIDENCE;
-  const cardsLocked = stageClosed || (softened && !canAddEvidence);
+  /** 事実カード（🔍）の出番が終わっているか */
+  const factLocked = stageClosed || (softened && !canAddEvidence);
+  // 「🔍本当に？／🧭どうするの？」方式（ADR-0010・任意フィールドの kind を持つ会議だけ）
+  const wordMode = meetingUsesProposalHand(meeting);
+  const planHook = wordMode ? meeting.hooks.find((h) => h.kind === 'plan') : undefined;
+  /** 事実で状況がそろい、🧭どうするの？に提案カードを出せる */
+  const planReady = wordMode && softened && !stageClosed;
+  const selectedIsPlan = wordMode && meeting.hooks.find((h) => h.id === hookId)?.kind === 'plan';
+  /** いま選んでいるワードに対して、手札を出せない状態か */
+  const cardsLocked = selectedIsPlan ? !planReady : factLocked;
 
   const approval = previewApprovalPercent(nemawashi, scenario);
   const resolvedCount = results.length;
@@ -999,6 +1132,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
   const handlePlay = () => {
     if (!hookId || !cardId || busy || cardsLocked) return;
+    if (selectedIsPlan) {
+      const choiceId = cardId;
+      const viaHook = hookId;
+      setHookId(null);
+      setCardId(null);
+      if (isExecutive) handleExecutiveChoice(choiceId, viaHook);
+      else handleStakeholderChoice(choiceId, viaHook);
+      return;
+    }
     const key = targetKey;
     sfx.playCardPlay();
     const play = playMeetingCard(isExecutive ? 'executive' : 'stakeholder', key, hookId, cardId);
@@ -1033,11 +1175,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         later(() => {
           sfx.playPanelFanfare();
           showCutin(
-            {
-              kind: 'breakthrough',
-              title: '✨ 突破口を開いた！ — 勝負どころ',
-              text: 'ここが決め手。どう進めるか、選ぼう！',
-            },
+            wordMode
+              ? {
+                  kind: 'breakthrough',
+                  title: '✨ 状況がそろった！',
+                  text: planHook ? `次は 🧭どうするの？「${planHook.text}」で進め方を決めよう` : '次は進め方を決めよう',
+                }
+              : {
+                  kind: 'breakthrough',
+                  title: '✨ 突破口を開いた！ — 勝負どころ',
+                  text: 'ここが決め手。どう進めるか、選ぼう！',
+                },
             2300
           );
         }, 260);
@@ -1050,7 +1198,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       }
       if (softened) {
         // 追及のあとに根拠を重ねた2枚目。追及と助け舟は繰り返さず、決め手の選択へ戻す
-        push(key, 'coach', '🧭 根拠を1枚追加した。これで決め手を選ぼう。');
+        push(
+          key,
+          'coach',
+          wordMode ? '🧭 根拠を1枚追加した。あとは進め方を決めよう。' : '🧭 根拠を1枚追加した。これで決め手を選ぼう。'
+        );
         setBusy(false);
         return;
       }
@@ -1087,7 +1239,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             text: play.assist.line,
           });
           push(key, 'assist', `🛟 助け舟アシスト！ ${quoteLine(play.assist.line)}`);
-          push(key, 'coach', '🧭 助け舟は出た。でも決め手は自分で選ぶ。ここで最善の一手を選べば完全突破。');
+          push(
+            key,
+            'coach',
+            wordMode
+              ? '🧭 助け舟は出た。でも進め方は自分で決める。最善の進め方を選べば完全突破。'
+              : '🧭 助け舟は出た。でも決め手は自分で選ぶ。ここで最善の一手を選べば完全突破。'
+          );
         } else if (play.interrupted && play.interjectorId) {
           const blocker = characterOf(
             config.stakeholders.find((s) => s.id === play.interjectorId)?.characterId ?? ''
@@ -1111,14 +1269,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     }, 520);
   };
 
-  const handleStakeholderChoice = (choiceId: string) => {
+  const handleStakeholderChoice = (choiceId: string, viaHookId?: string) => {
     if (!stakeholder || busy) return;
     const choice = stakeholder.meeting.choices.find((c) => c.id === choiceId);
     const key = stakeholder.id;
     const character = characterOf(stakeholder.characterId);
     sfx.playPlayerSpeak();
-    const action = chooseStakeholderPolicy(key, choiceId);
-    if (!action || !action.ok || !choice) return;
+    const action = chooseStakeholderPolicy(key, choiceId, viaHookId);
+    if (action && !action.ok) {
+      setFdeExpr('thinking');
+      push(key, 'coach', `🧭 ${action.rejectedReason ?? ''}`);
+      return;
+    }
+    if (!action || !choice) return;
     push(key, 'player', quoteLine(choice.label));
     setBusy(true);
     later(() => {
@@ -1155,12 +1318,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     }, 520);
   };
 
-  const handleExecutiveChoice = (policyId: string) => {
+  const handleExecutiveChoice = (policyId: string, viaHookId?: string) => {
     if (!question || busy) return;
     const policy = question.policies.find((p) => p.id === policyId);
     const key = question.id;
     sfx.playPlayerSpeak();
-    const result = chooseExecutivePolicy(key, policyId);
+    const result = chooseExecutivePolicy(key, policyId, viaHookId);
     if (!result || !policy) return;
     push(key, 'player', quoteLine(policy.label));
     setBusy(true);
@@ -1243,6 +1406,30 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   if (agreementOfTarget) {
     for (const id of nemawashi.hitHookIds[targetKey] ?? []) sealByHookId[id] = agreementOfTarget.seal;
   }
+  const wordState: WordState | undefined = wordMode
+    ? {
+        planLocked: !planReady && !stageClosed,
+        factDone: factLocked,
+        checkedHookIds: softened || stageClosed ? (nemawashi.hitHookIds[targetKey] ?? []) : [],
+      }
+    : undefined;
+  /** 🧭どうするの？を押したときに手札へ並べる提案カード（部長は3択、決裁者は方針） */
+  const proposalOptions: Array<{ id: string; label: string; headline: string }> = (() => {
+    if (!selectedIsPlan || !planReady) return [];
+    const ids = getMeetingProposalIds(scenario, {
+      kind: isExecutive ? 'executive' : 'stakeholder',
+      id: targetKey,
+    });
+    return ids.flatMap((id) => {
+      if (isExecutive) {
+        const p = question?.policies.find((x) => x.id === id);
+        return p ? [{ id, label: p.label, headline: p.cardHeadline ?? p.summary }] : [];
+      }
+      const c = stakeholder?.meeting.choices.find((x) => x.id === id);
+      return c ? [{ id, label: c.label, headline: c.cardHeadline ?? c.label }] : [];
+    });
+  })();
+  const selectedProposal = proposalOptions.find((o) => o.id === cardId);
   const agreementTotal = config.stakeholders.length + config.executiveQuestions.length;
   const glowIds = candidates.map((c) => c.cardId);
 
@@ -1283,7 +1470,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         hooks={meeting.hooks}
         selectedHookId={hookId}
         sealByHookId={sealByHookId}
-        disabled={cardsLocked || busy}
+        disabled={(wordMode ? stageClosed : cardsLocked) || busy}
+        word={wordState}
         instant={seen.current.has(`s:${targetKey}`)}
         pitch={isExecutive ? 0.8 : 1.1}
         variant={variant}
@@ -1320,9 +1508,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-black text-ink-muted">
               <span>{activeCharacter.title}の懸念</span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-sticky-yellow px-2 py-0.5 text-ink">
-                <Sparkles className="w-3 h-3" aria-hidden /> 光るワードをクリック
-              </span>
+              {wordMode ? (
+                <WordLegend compact />
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-sticky-yellow px-2 py-0.5 text-ink">
+                  <Sparkles className="w-3 h-3" aria-hidden /> 光るワードをクリック
+                </span>
+              )}
             </div>
             {statementEl}
           </div>
@@ -1349,8 +1541,44 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
       )}
 
-      {/* 勝負どころ3択 */}
-      {softened && !stageClosed && !busy && (
+      {/* 「本当に？／どうするの？」方式: 3択の代わりに、次に押すワードを示す */}
+      {wordMode && softened && !stageClosed && !busy && planHook && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-xl border-2 border-amber-500 bg-amber-50 px-3 py-2 text-xs sm:text-sm font-bold text-ink shadow-pop-sm"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-amber-300 px-2 py-0.5 text-xs font-black">
+              <Compass className="w-3.5 h-3.5" aria-hidden /> 次の一手：進め方を決める
+            </span>
+            <span className="jp-wrap">
+              {isExecutive ? '上の' : '相手の言葉の'}
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  setCardId(null);
+                  setHookId(planHook.id);
+                }}
+                className="mx-1 rounded-md border-2 border-amber-500 bg-amber-100 px-1 py-px font-black hover:bg-amber-200"
+              >
+                🧭 どうするの？ {planHook.text}
+              </button>
+              を押す → 手札の提案カードを選ぶ → ぶつける！
+            </span>
+          </div>
+          {canAddEvidence && (
+            <div className="jp-wrap mt-1 text-xs font-bold leading-snug text-ink-muted">
+              💡 裏付けが足りないと感じたら、先に別の🔍本当に？にも事実カードを重ねられます（{playedIds.length}/
+              {MAX_EXECUTIVE_EVIDENCE}）。
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* 勝負どころ3択（従来方式） */}
+      {!wordMode && softened && !stageClosed && !busy && (
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -1429,7 +1657,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           onClick={() => {
             sfx.playClick();
             openExecutiveFloor(concernId);
-            push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
+            push(
+              concernId,
+              'coach',
+              '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。'
+            );
           }}
           className={`self-start text-xs font-black underline underline-offset-4 ${
             'text-ink-muted hover:text-ink'
@@ -1482,7 +1714,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const face = faceOf(id);
     if (!face) return null;
     if (panel) {
-      return { kind: 'fact', category: panel.category, code: panel.code, headline: face.headline, sub: panel.summary };
+      return {
+        kind: 'fact',
+        category: panel.category,
+        code: panel.code,
+        label: wordMode ? `🔍 事実・${PANEL_CATEGORY_VISUALS[panel.category].label}` : undefined,
+        headline: face.headline,
+        sub: panel.summary,
+      };
     }
     const info = endorsementInfo(id);
     return {
@@ -1601,7 +1840,76 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     );
   };
 
-  const showHand = Boolean(selectedHook) && !cardsLocked;
+  /** 🧭どうするの？の提案カード（ホワイトボード由来ではないので、右から「ぽん」と配る） */
+  const renderProposalCard = (opt: { id: string; label: string; headline: string }, order: number) => {
+    const id = opt.id;
+    const isNew = flightKeyRef.current !== candidateKey && !shownIdsRef.current.has(id);
+    const tick = landTick[id] ?? 0;
+    const on = cardId === id;
+    const face: HandCardFaceProps = { kind: 'plan', label: '🧭 提案カード', headline: opt.headline };
+    return (
+      <motion.div
+        key={id}
+        layout
+        data-cand-card={id}
+        data-card-face={JSON.stringify(face)}
+        initial={{ opacity: 0, x: 70, rotate: 7, scale: 0.9 }}
+        animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 26, rotate: -5, scale: 0.86, transition: { duration: 0.22, ease: 'easeIn' } }}
+        transition={{
+          layout: { type: 'spring', stiffness: 380, damping: 32 },
+          default: { type: 'spring', stiffness: 420, damping: 22, delay: isNew ? order * 0.07 : 0 },
+        }}
+        className="relative h-[104px] w-[calc(25%-6px)] min-w-[150px] max-w-[250px] shrink-0 rounded-xl"
+      >
+        <motion.div
+          key={tick}
+          className="h-full"
+          initial={tick > 0 ? { y: -12, scale: 1.08, rotate: -2 } : false}
+          animate={{ y: 0, scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 13 }}
+        >
+          <motion.button
+            type="button"
+            disabled={busy || cardsLocked}
+            aria-pressed={on}
+            title={opt.label}
+            onClick={() => {
+              sfx.playClick();
+              setCardId((cur) => (cur === id ? null : id));
+            }}
+            animate={on ? { y: -6, scale: 1.02 } : { y: 0, scale: 1 }}
+            whileHover={!on ? { y: -4, scale: 1.02 } : undefined}
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 430, damping: 25 }}
+            className={`block h-full w-full text-left disabled:cursor-not-allowed ${on ? 'relative z-20' : ''}`}
+          >
+            <HandCardFace
+              {...face}
+              sub="選ぶと、上に台詞の全文が出ます"
+              selected={on}
+              status={
+                on ? (
+                  <span className="shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none bg-accent-primary text-white">
+                    選択中
+                  </span>
+                ) : undefined
+              }
+            />
+          </motion.button>
+        </motion.div>
+      </motion.div>
+    );
+  };
+
+  const showHand = selectedIsPlan ? proposalOptions.length > 0 : Boolean(selectedHook) && !cardsLocked;
+  const handEmptyText = (() => {
+    if (!wordMode) return cardsLocked ? '' : '手札は空です';
+    if (stageClosed) return '';
+    if (selectedIsPlan && !planReady) return '🔒 まだ提案は出せません — 先に🔍本当に？のワードへ事実カードをぶつけて、状況をそろえよう';
+    if (softened) return planHook ? `🧭「${planHook.text}」を押すと、ここに提案カードが並びます` : '';
+    return '🔍 本当に？のワードを押すと、ここに聞き込みで掘った事実カードが並びます';
+  })();
   const handTray = (
     <section
       aria-label="手札"
@@ -1612,7 +1920,54 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
           <Sparkles className="w-4 h-4 mt-0.5 text-accent-primary shrink-0" aria-hidden />
           <div className="jp-wrap min-w-0 flex-1 whitespace-normal leading-relaxed">
-            {cardsLocked ? (
+            {wordMode ? (
+              stageClosed ? (
+                <span className="text-ink-muted">手札の出番は終わりました。</span>
+              ) : selectedHook && selectedIsPlan && !planReady ? (
+                <>
+                  <span className="mr-1.5 px-2 py-0.5 rounded bg-amber-100 border border-amber-500 font-black text-xs">
+                    🔒 🧭 {selectedHook.text}
+                  </span>
+                  <span>{selectedHook.missCoaching}</span>
+                </>
+              ) : selectedHook && selectedIsPlan ? (
+                <>
+                  <span className="mr-1.5 px-2 py-0.5 rounded bg-amber-100 border border-amber-500 font-black text-xs">
+                    🧭 {selectedHook.text}
+                  </span>
+                  {selectedProposal ? (
+                    <>
+                      <span className="font-black text-amber-700">💬 この案で答える：</span>
+                      <span className="font-extrabold">『{selectedProposal.label}』</span>
+                    </>
+                  ) : (
+                    'にぶつける提案カード（進め方の案）を1枚選ぶと、ここに台詞の全文が出ます'
+                  )}
+                </>
+              ) : selectedHook && !cardsLocked ? (
+                <>
+                  <span className="mr-1.5 px-2 py-0.5 rounded bg-sky-100 border border-sky-600 font-black text-xs">
+                    🔍 {selectedHook.text}
+                  </span>
+                  {selectedFace ? (
+                    <>
+                      <span className="font-black text-accent-primary">💬 この事実で答える：</span>
+                      <span className="font-extrabold">『{selectedFace.pitch}』</span>
+                    </>
+                  ) : (
+                    'にぶつける事実カードを1枚選ぶと、ここに台詞の全文が出ます'
+                  )}
+                </>
+              ) : softened && planHook ? (
+                <span className="font-black">
+                  ✨ 状況はそろった！ 次は 🧭どうするの？「{planHook.text}」を押して進め方を決めよう
+                </span>
+              ) : (
+                <span className="text-ink-muted">
+                  まず 🔍本当に？ のワードを押して、事実カードで状況をそろえよう（そのあと 🧭どうするの？ で進め方を提案）
+                </span>
+              )
+            ) : cardsLocked ? (
               <span className="text-ink-muted">
                 {stageClosed ? '手札の出番は終わりました。' : '手札の出番は終わり！ 勝負どころの一手を選ぼう。'}
               </span>
@@ -1663,7 +2018,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             ))}
           <button
             type="button"
-            disabled={!selectedHook || !selectedFace || busy || cardsLocked}
+            disabled={
+              !selectedHook || busy || cardsLocked || (selectedIsPlan ? !selectedProposal : !selectedFace)
+            }
             onClick={handlePlay}
             className="btn-pop px-4 py-1 rounded-lg bg-sticky-yellow text-ink font-black text-sm disabled:opacity-50 inline-flex items-center gap-1"
           >
@@ -1675,7 +2032,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {/* 手札: 実際の候補枚数だけ並べる。空のときは何も置かない */}
       <div className="relative h-[108px] flex items-center gap-2 px-0.5 overflow-visible">
         <AnimatePresence mode="popLayout">
-          {showHand && candidates.map((cand, i) => renderHandCard(cand, i))}
+          {showHand &&
+            (selectedIsPlan
+              ? proposalOptions.map((opt, i) => renderProposalCard(opt, i))
+              : candidates.map((cand, i) => renderHandCard(cand, i)))}
         </AnimatePresence>
         <AnimatePresence>
           {!showHand && (
@@ -1686,7 +2046,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               exit={{ opacity: 0, transition: { duration: 0.1 } }}
               className="absolute inset-0 flex items-center justify-center text-xs font-bold text-ink-soft pointer-events-none"
             >
-              {cardsLocked ? '' : '手札は空です'}
+              {handEmptyText}
             </motion.span>
           )}
         </AnimatePresence>
@@ -2054,6 +2414,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   <MessagesSquare className="w-4 h-4 text-accent-primary" aria-hidden />
                   <span>決裁者との対話（{activeCharacter.name}）</span>
                 </h2>
+                {wordMode && <WordLegend compact />}
                 {question && (
                   <span className="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
                     {THEME_LABEL[question.theme]}の懸念
