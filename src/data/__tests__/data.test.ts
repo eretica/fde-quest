@@ -14,6 +14,8 @@ import {
   getUnlockedScenarioCards,
   validateAllData,
 } from '@/data';
+import { SUMMARIZE_CARD_IDS } from '@/data/commonCards';
+import { checkScenarioSolvability } from '@/data/solvability';
 import { shuffleOptionsDeterministic } from '@/engine';
 
 describe('FDEクエスト データ層 整合性＆案件特化カード検証', () => {
@@ -283,5 +285,59 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
         }
       }
     }
+  });
+});
+
+describe('攻略不能パターンの自動検知ゲート（checkScenarioSolvability）', () => {
+  const clone = (id: string) => structuredClone(SCENARIOS_BY_ID[id]!);
+  const run = (s: (typeof SCENARIOS)[number]) =>
+    checkScenarioSolvability(s, getScenarioCards(s), SUMMARIZE_CARD_IDS);
+
+  it('全8案件で不整合が検知されない', () => {
+    for (const s of SCENARIOS) expect(run(s)).toEqual([]);
+  });
+
+  it('ターゲットを解決できるカードが無い（攻略不能）と弾く', () => {
+    const s = clone('case00_tutorial');
+    const target = s.statements[0]!.targets[0]!;
+    target.effectiveCardIds = [];
+    target.partialCardIds = [];
+    target.reactions = {};
+    const errors = run(s);
+    expect(errors.some((e) => e.includes(`[target:${target.id}]`) && e.includes('攻略不能'))).toBe(true);
+  });
+
+  it('ハイリスク安全条件の前提が自己循環（前提パネルに到達できない）だと弾く', () => {
+    const s = clone('case07_maritime_logistics');
+    const target = s.statements.flatMap((st) => st.targets).find((t) => t.highRiskSafeCondition)!;
+    // 前提パネルをどのターゲットでも触れない孤立パネルにする
+    const orphan = { ...s.panels[0]!, id: 'orphan_panel' };
+    s.panels.push(orphan);
+    target.highRiskSafeCondition = { requiredUnlockedPanelIds: ['orphan_panel'] };
+    const errors = run(s);
+    expect(errors.some((e) => e.includes(`[target:${target.id}]`) && e.includes('前提詰まり'))).toBe(true);
+  });
+
+  it('ハイリスク条件付きターゲットで unsafeReactions が欠けると弾く', () => {
+    const s = clone('case07_maritime_logistics');
+    const target = s.statements
+      .flatMap((st) => st.targets)
+      .find((t) => t.highRiskSafeCondition && Object.keys(t.unsafeReactions ?? {}).length > 0)!;
+    target.unsafeReactions = {};
+    const errors = run(s);
+    expect(errors.some((e) => e.includes(`[target:${target.id}]`) && e.includes('unsafeReactions'))).toBe(true);
+  });
+
+  it('パネル共有の追加証言が miss 反応しかないと弾く（c0_t6 型）', () => {
+    const s = clone('case00_tutorial');
+    const shared = s.statements.find((st) => !st.initiallyVisible && st.targets.some((t) =>
+      s.statements.some((o) => o.id !== st.id && o.targets.some((x) => x.panelId === t.panelId))
+    ))!;
+    const target = shared.targets.find((t) =>
+      s.statements.some((o) => o.id !== shared.id && o.targets.some((x) => x.panelId === t.panelId))
+    )!;
+    for (const r of Object.values(target.reactions)) r.feedbackTag = 'miss';
+    const errors = run(s);
+    expect(errors.some((e) => e.includes(`[target:${target.id}]`) && e.includes('パネル共有'))).toBe(true);
   });
 });

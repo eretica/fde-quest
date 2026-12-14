@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { CaseScenario, GlossaryEntry, LevelRule, SkillCard } from '@/types';
+import { SUMMARIZE_CARD_IDS } from './commonCards';
+import { checkScenarioSolvability } from './solvability';
 
 const expressionSchema = z.enum([
   'neutral',
@@ -853,6 +855,17 @@ export function validateGameData(params: {
       if (cond.minTrust !== undefined && cond.minTrust > scenario.maxTrust) {
         errors.push(`${iCtx} inspireWhen.minTrust が maxTrust を超えています`);
       }
+    }
+
+    // 攻略不能パターンの静的検知（ターゲット単位の攻略可能性／ハイリスク前提の循環／共有パネル追加証言）
+    {
+      const scenarioCards: SkillCard[] = [
+        ...scenario.commonCardIds
+          .map((cid) => commonCards.find((c) => c.id === cid))
+          .filter((c): c is SkillCard => Boolean(c)),
+        ...scenario.caseCards,
+      ];
+      errors.push(...checkScenarioSolvability(scenario, scenarioCards, SUMMARIZE_CARD_IDS));
     }
 
     // 案件特化カードの死にカードチェック（その案件内で最低1回は活躍すること）

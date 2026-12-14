@@ -1036,7 +1036,7 @@ export function HearingScreen() {
                           )}
                         </div>
 
-                        <p className="text-sm leading-relaxed text-ink font-medium">
+                        <p className="text-sm leading-loose text-ink font-medium">
                           {segments.map((seg, idx) => {
                             if (seg.type === 'text' || !seg.target) {
                               return (
@@ -1107,14 +1107,14 @@ export function HearingScreen() {
                                     prev === targetKey ? null : prev
                                   )
                                 }
-                                className={`relative inline-flex items-center gap-0.5 mx-0.5 px-1.5 py-0.5 rounded-md border-2 font-black transition-all align-baseline ${chipStyle} ${
+                                className={`relative inline-flex items-center gap-0.5 mx-0.5 px-1.5 py-px rounded-md border-2 font-black transition-all align-baseline ${chipStyle} ${
                                   isAimed
-                                    ? 'z-10 ring-4 ring-accent-danger ring-offset-1 scale-[1.12] shadow-pop bg-sticky-yellow cursor-crosshair'
+                                    ? 'z-10 ring-2 ring-accent-danger bg-sticky-yellow cursor-crosshair'
                                     : isSelected
-                                      ? 'ring-2 ring-accent-primary ring-offset-1 scale-[1.03] shadow-pop-sm'
+                                      ? 'ring-2 ring-accent-primary ring-offset-1 shadow-pop-sm'
                                       : selectedCardId
-                                        ? 'hover:scale-[1.04] hover:shadow-pop-sm cursor-crosshair animate-pulse'
-                                        : 'hover:-translate-y-0.5 hover:shadow-pop-sm cursor-pointer'
+                                        ? 'hover:shadow-pop-sm cursor-crosshair animate-pulse'
+                                        : 'hover:shadow-pop-sm cursor-pointer'
                                 } disabled:opacity-60 disabled:cursor-not-allowed`}
                                 title={
                                   rawPanelState === 'unlocked' && !targetResolved
@@ -1126,23 +1126,19 @@ export function HearingScreen() {
                                       : 'クリックして曖昧語を深掘り'
                                 }
                               >
+                                {/* バッジは語句の直前にインライン配置（absolute で上の行に被せない） */}
                                 {isHot && !isAimed && (
-                                  <motion.span
-                                    animate={{ scale: [1, 1.1, 1] }}
-                                    transition={{ repeat: Infinity, duration: 1 }}
-                                    className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-orange-500 text-white border-2 border-ink text-xs font-black shadow-pop-sm"
+                                  <span
+                                    data-testid="hot-badge"
+                                    className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-orange-500 text-white border border-ink text-[11px] leading-4 font-black animate-pulse"
                                   >
-                                    🔥 今が聞きどき！
-                                  </motion.span>
+                                    🔥 今が聞きどき
+                                  </span>
                                 )}
                                 {isAimed && (
-                                  <motion.span
-                                    initial={{ opacity: 0, y: 4, scale: 0.8 }}
-                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                    className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full bg-accent-danger text-white border-2 border-ink text-xs font-black shadow-pop-sm"
-                                  >
+                                  <span className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-accent-danger text-white border border-ink text-[11px] leading-4 font-black">
                                     🎯 ぶつける！
-                                  </motion.span>
+                                  </span>
                                 )}
                                 <span>{seg.text}</span>
                                 {panelState === 'unlocked' && (

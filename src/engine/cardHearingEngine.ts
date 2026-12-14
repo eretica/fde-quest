@@ -1460,7 +1460,8 @@ export function applyHearingOutcome(
       nextPanelStates[rTarget.panelId] === 'unlocked' &&
       gradeOk &&
       outcome.feedbackTag !== 'miss' &&
-      outcome.feedbackTag !== 'landmine_hit' &&
+      // 地雷パネルの発掘成功は landmine_hit＋非負の信頼変化で表現される（逆効果の landmine_hit は負）
+      (outcome.feedbackTag !== 'landmine_hit' || outcome.trustDelta >= 0) &&
       !nextResolved.includes(rTarget.id)
     ) {
       nextResolved.push(rTarget.id);
