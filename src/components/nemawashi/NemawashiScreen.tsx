@@ -424,7 +424,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const shownIdsRef = useRef<Set<string>>(new Set());
   const flyingRef = useRef<string[]>([]);
   flyingRef.current = flyingIds;
-  /** 仲間集めの冒頭: 「どちらから口説きますか？」で相手を選ばせる */
+  /** 仲間集めの冒頭: 「どちらに先に相談しますか？」で相手を選ばせる */
   const [pickerOpen, setPickerOpen] = useState<boolean>(
     !boss && (config?.stakeholders.length ?? 0) > 0 && (nemawashi?.visitedStakeholderIds.length ?? 0) === 0
   );
@@ -1634,10 +1634,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const stakeholderCount = config.stakeholders.length;
   const pickerTitle =
     stakeholderCount === 1
-      ? 'まずはこの人を口説こう'
+      ? 'まずはこの人に相談しよう'
       : stakeholderCount === 2
-        ? 'どちらから口説きますか？'
-        : '誰から口説きますか？';
+        ? 'どちらに先に相談しますか？'
+        : '誰に先に相談しますか？';
 
   const pickStakeholder = (id: string) => {
     if (!pickerOpen) return;
@@ -1670,7 +1670,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             <Handshake className="w-4 h-4 text-accent-primary" aria-hidden /> 仲間集め — 作戦会議
           </h1>
           <span className="hidden md:inline text-xs font-bold text-ink-muted truncate">
-            現場の仲間を口説いて味方にしよう。味方は決裁バトルで助け舟を出してくれる。
+            現場の懸念に答えて味方を増やそう。味方は決裁バトルで助け舟を出してくれる。
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -1714,7 +1714,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <section aria-label="会議メンバー" className="shrink-0 card-pop-sm bg-board-surface p-2.5 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
               <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-accent-primary" aria-hidden /> 口説く相手
+                <Users className="w-4 h-4 text-accent-primary" aria-hidden /> 相談する相手
               </h2>
               <span className="text-xs font-bold text-ink-muted">クリックで切替</span>
             </div>
@@ -1827,7 +1827,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
       {handTray}
 
-      {/* ===== 冒頭: 「どちらから口説きますか？」 ===== */}
+      {/* ===== 冒頭: 「どちらに先に相談しますか？」 ===== */}
       <AnimatePresence>
         {pickerOpen && (
           <motion.div
@@ -1843,7 +1843,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {pickerOpen && (
         <div
           role="dialog"
-          aria-label="口説く相手を選ぶ"
+          aria-label="相談する相手を選ぶ"
           className="absolute inset-0 z-40 overflow-y-auto flex flex-col items-center justify-center gap-4 p-4"
         >
           <motion.div
@@ -1858,7 +1858,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             <p className="mt-1 text-xs sm:text-sm font-bold text-ink-muted">
               {stakeholderCount === 1
                 ? '味方にすると、決裁バトルで助け舟を出してくれます。'
-                : '口説く順番は自由。選んだ相手は左の一覧に入り、あとからいつでも切り替えられます。'}
+                : '相談する順番は自由。選んだ相手は左の一覧に入り、あとからいつでも切り替えられます。'}
             </p>
           </motion.div>
           <div className="flex flex-wrap justify-center gap-3 sm:gap-4 max-w-[1180px]">
@@ -1902,7 +1902,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     🤝 味方にすると：<span className="font-bold">{s.meeting.allyBenefit}</span>
                   </div>
                   <span className="mt-auto self-end inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-sticky-yellow px-2.5 py-1 text-xs font-black text-ink shadow-pop-sm group-hover:translate-x-0.5 transition-transform">
-                    この人から口説く <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+                    この人に相談する <ArrowRight className="w-3.5 h-3.5" aria-hidden />
                   </span>
                 </motion.button>
               );
