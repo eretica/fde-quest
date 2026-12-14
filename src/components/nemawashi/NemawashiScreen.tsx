@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MutableRefObject, ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -44,6 +44,8 @@ import type {
   MeetingCandidateCard,
   MeetingHook,
   MeetingStance,
+  NemawashiConfig,
+  NemawashiSessionState,
   StakeholderStatus,
 } from '@/types';
 
@@ -88,6 +90,20 @@ const GRADE_MARK: Record<ExecutiveGrade, string> = {
   good: '✅',
   conditional_pass: '🟡',
   fail: '❌',
+};
+
+const GRADE_LABEL: Record<ExecutiveGrade, string> = {
+  perfect: '完全突破',
+  good: '突破',
+  conditional_pass: '条件付きで通過',
+  fail: '押し切られた',
+};
+
+const STATUS_RESULT: Record<StakeholderStatus, string> = {
+  unvisited: '・',
+  hold: '😠 保留のまま',
+  conditional: '🟡 条件付きで協力',
+  allied: '🤝 味方になった',
 };
 
 const EXECUTIVE_KEY = 'president';
@@ -384,6 +400,237 @@ const SPARKS = Array.from({ length: 14 }, (_, i) => ({
   glyph: ['✨', '⭐', '💫'][i % 3] as string,
 }));
 
+// ===== 自動で次の相手／懸念へ進むための判定 =====
+
+/** その部長に、もう操作（3択・再挑戦）が残っていないか。engine の拒否条件と同じ基準で判定する */
+function isStakeholderFinished(state: NemawashiSessionState, id: string): boolean {
+  if ((state.stakeholderStates[id] ?? 'unvisited') === 'allied') return true;
+  if (state.softenedIds.includes(id)) return false;
+  return state.visitedStakeholderIds.includes(id) && state.spareActionsLeft < 1;
+}
+
+/** 並び順で fromId の次から一周して、条件を満たす最初の id */
+function nextInRing(ids: string[], fromId: string, ok: (id: string) => boolean): string | undefined {
+  const start = ids.indexOf(fromId);
+  for (let i = 1; i <= ids.length; i += 1) {
+    const id = ids[(start + i + ids.length) % ids.length];
+    if (id !== undefined && id !== fromId && ok(id)) return id;
+  }
+  return undefined;
+}
+
+function nextUnvisitedStakeholder(
+  config: NemawashiConfig,
+  state: NemawashiSessionState,
+  fromId: string
+): string | undefined {
+  return nextInRing(
+    config.stakeholders.map((s) => s.id),
+    fromId,
+    (id) => !state.visitedStakeholderIds.includes(id)
+  );
+}
+
+function nextOpenConcern(
+  config: NemawashiConfig,
+  state: NemawashiSessionState,
+  fromId: string
+): string | undefined {
+  return nextInRing(
+    config.executiveQuestions.map((q) => q.id),
+    fromId,
+    (id) => !state.executiveResults.some((r) => r.questionId === id)
+  );
+}
+
+/** 仲間集めで「次のステップ（決裁バトル）」が唯一の次の行動になったか */
+function alliesFinalReady(config: NemawashiConfig, state: NemawashiSessionState): boolean {
+  return config.stakeholders.every(
+    (s) => state.visitedStakeholderIds.includes(s.id) && !state.softenedIds.includes(s.id)
+  );
+}
+
+type NextPlan = { kind: 'auto'; nextKey: string } | { kind: 'final' } | { kind: 'stay' };
+
+/** 3択で決着した直後に、自動で次へ進むか／最後の誘導を出すか／その場に留まるか */
+function planAfterResolve(
+  boss: boolean,
+  config: NemawashiConfig,
+  state: NemawashiSessionState,
+  key: string
+): NextPlan {
+  if (boss) {
+    if (!state.executiveResults.some((r) => r.questionId === key)) return { kind: 'stay' };
+    const next = nextOpenConcern(config, state, key);
+    return next ? { kind: 'auto', nextKey: next } : { kind: 'final' };
+  }
+  if (!isStakeholderFinished(state, key)) {
+    // 予備の1手で再挑戦できる間は勝手に進めない（全員と話し終えていれば最後の誘導だけ出す）
+    return alliesFinalReady(config, state) ? { kind: 'final' } : { kind: 'stay' };
+  }
+  const next = nextUnvisitedStakeholder(config, state, key);
+  if (next) return { kind: 'auto', nextKey: next };
+  return alliesFinalReady(config, state) ? { kind: 'final' } : { kind: 'stay' };
+}
+
+/** 読む時間: 相手の返答（タイプ送り済みなので軽め）＋コーチング（一括表示なので文字数ぶん）を見積もる */
+function readingMs(reply: string, coaching: string): number {
+  const r = Array.from(reply).length;
+  const c = Array.from(coaching).length;
+  return Math.min(14000, Math.max(5000, 2500 + r * 35 + c * 80));
+}
+
+/** 直前の操作（カーソル移動・スクロール・キー入力）からこの時間は「読んでいる」とみなして止める */
+const READING_ACTIVITY_HOLD_MS = 1500;
+
+interface PendingGate {
+  key: string;
+  entryId: number;
+  typed: boolean;
+  readMs: number;
+}
+
+interface AutoAdvance {
+  id: number;
+  fromKey: string;
+  nextKey: string;
+  totalMs: number;
+}
+
+interface StepCut {
+  id: number;
+  eyebrow: string;
+  title: string;
+  sub: string;
+  character?: CharacterProfile;
+}
+
+/** 結果と「次は〇〇」を示し、読む時間のバーが満ちたら自動で進む（ホバー中・操作中・合意書を開いている間は止まる） */
+function AutoAdvancePanel({
+  plan,
+  resultLine,
+  nextLine,
+  nextCharacter,
+  externalPause,
+  activityAt,
+  onGo,
+  onStay,
+}: {
+  plan: AutoAdvance;
+  resultLine: ReactNode;
+  nextLine: string;
+  nextCharacter?: CharacterProfile;
+  externalPause: boolean;
+  activityAt: MutableRefObject<number>;
+  onGo: () => void;
+  onStay: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const hoverRef = useRef(false);
+  const pauseRef = useRef(externalPause);
+  pauseRef.current = externalPause;
+  const onGoRef = useRef(onGo);
+  onGoRef.current = onGo;
+
+  useEffect(() => {
+    let elapsed = 0;
+    let last = performance.now();
+    let fired = false;
+    let raf = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 100);
+      last = now;
+      const hasSelection = (window.getSelection()?.toString() ?? '').length > 0;
+      const hold =
+        hoverRef.current ||
+        pauseRef.current ||
+        document.hidden ||
+        hasSelection ||
+        Date.now() - activityAt.current < READING_ACTIVITY_HOLD_MS;
+      setPaused((p) => (p === hold ? p : hold));
+      if (!hold) elapsed += dt;
+      const ratio = Math.min(1, elapsed / plan.totalMs);
+      setProgress(ratio);
+      if (ratio >= 1 && !fired) {
+        fired = true;
+        onGoRef.current();
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [plan.id, plan.totalMs, activityAt]);
+
+  const remainSec = Math.max(1, Math.ceil(((1 - progress) * plan.totalMs) / 1000));
+  return (
+    <motion.section
+      key={plan.id}
+      aria-label="次へ進む案内"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 10 }}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+      }}
+      className="relative shrink-0 card-pop-sm bg-board-surface px-3 py-2 flex flex-col gap-1.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          {nextCharacter && <CharacterAvatar character={nextCharacter} expression="neutral" size="sm" />}
+          <div className="min-w-0">
+            <div className="jp-wrap text-xs sm:text-sm font-black text-ink leading-snug">{resultLine}</div>
+            <div className="jp-wrap text-base sm:text-lg font-black text-ink leading-tight flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-md border-2 border-ink bg-sticky-yellow px-1.5 py-px text-xs">
+                NEXT
+              </span>
+              {nextLine}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onStay}
+            className="btn-pop px-3 py-1 rounded-lg bg-board-surface text-ink text-xs font-black"
+          >
+            ここに残る
+          </button>
+          <button
+            type="button"
+            onClick={onGo}
+            className="btn-pop px-4 py-1.5 rounded-lg bg-sticky-yellow text-ink text-sm font-black inline-flex items-center gap-1"
+          >
+            すぐ進む <ArrowRight className="w-4 h-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <div
+          className="h-2.5 flex-1 rounded-full border-2 border-ink bg-board-subtle overflow-hidden"
+          role="progressbar"
+          aria-label="自動で進むまでの時間"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+        >
+          <div
+            className={`h-full ${paused ? 'bg-ink/25' : 'bg-gradient-to-r from-sticky-mint via-sticky-sky to-sticky-yellow'}`}
+            style={{ width: `${progress * 100}%` }}
+          />
+        </div>
+        <span className="w-[150px] shrink-0 text-right text-[11px] font-black text-ink-muted">
+          {paused ? '⏸ 読んでいる間は待ちます' : `あと約${remainSec}秒で自動で進む`}
+        </span>
+      </div>
+    </motion.section>
+  );
+}
+
 export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
   const nemawashi = useGameStore((s) => s.nemawashi);
@@ -433,6 +680,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [dockHint, setDockHint] = useState(false);
   const [intro, setIntro] = useState(boss);
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** 3択で決着した直後: 相手の返答が送り終わるのを待っている（読めないまま切り替えない） */
+  const [gate, setGate] = useState<PendingGate | null>(null);
+  /** 返答を読み終えたら自動で次の相手／懸念へ（バー付き） */
+  const [advance, setAdvance] = useState<AutoAdvance | null>(null);
+  /** 次の話題へ切り替わる瞬間の短いカットイン */
+  const [stepCut, setStepCut] = useState<StepCut | null>(null);
+  /** 対話ステージでの最後の操作時刻（読んでいる間は自動遷移のバーを止める） */
+  const activityAt = useRef(0);
 
   const seq = useRef(0);
   const timers = useRef<number[]>([]);
@@ -587,6 +842,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidateKey, boss]);
 
+  // 返答が送り終わり、カットイン（味方に寝返った！等）も明けたら、次の一手を決める
+  useEffect(() => {
+    if (!gate?.typed || cutin || intro || !config) return;
+    const state = useGameStore.getState().nemawashi;
+    setGate(null);
+    if (!state) return;
+    const plan = planAfterResolve(boss, config, state, gate.key);
+    if (plan.kind !== 'auto') return;
+    seq.current += 1;
+    setAdvance({ id: seq.current, fromKey: gate.key, nextKey: plan.nextKey, totalMs: gate.readMs });
+  }, [gate, cutin, intro, boss, config]);
+
   if (!scenario || !config || !nemawashi) return null;
 
   const isExecutive = boss;
@@ -660,6 +927,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     seq.current += 1;
     const entry: Exchange = { id: seq.current, tone, text };
     setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
+    return entry.id;
   };
   const react = (key: string, expression: Expression, shake = true) => {
     setExprOverride((prev) => ({ ...prev, [key]: expression }));
@@ -672,12 +940,61 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     later(() => setCutin((cur) => (cur?.id === id ? null : cur)), ms);
   };
 
-  const selectTarget = (id: string) => {
-    if (busy) return;
-    sfx.playClick();
-    setActiveId(id);
+  /** 手動で相手・懸念を切り替えたら、予約していた自動遷移は取り消す */
+  const cancelAuto = () => {
+    setGate(null);
+    setAdvance(null);
+  };
+
+  const switchTo = (id: string) => {
     setHookId(null);
     setCardId(null);
+    if (boss) setConcernId(id);
+    else setActiveId(id);
+  };
+
+  const selectTarget = (id: string) => {
+    if (busy || stepCut) return;
+    sfx.playClick();
+    if (id !== targetKey) cancelAuto();
+    switchTo(id);
+  };
+
+  const labelOfKey = (key: string) => {
+    if (boss) {
+      const q = config.executiveQuestions.find((x) => x.id === key);
+      return q ? `${THEME_LABEL[q.theme]}の懸念` : '';
+    }
+    const s = config.stakeholders.find((x) => x.id === key);
+    const ch = s ? characterOf(s.characterId) : undefined;
+    return ch ? `${ch.name}（${s?.departmentLabel}）` : '';
+  };
+
+  /** 次の話題へ: 短い切り替えカットインの裏で相手／懸念を差し替える */
+  const runAdvance = (plan: AutoAdvance) => {
+    if (stepCut) return;
+    setAdvance((cur) => (cur?.id === plan.id ? null : cur));
+    setGate(null);
+    const nextStakeholder = boss ? undefined : config.stakeholders.find((s) => s.id === plan.nextKey);
+    seq.current += 1;
+    const id = seq.current;
+    sfx.playNewStatement();
+    setStepCut({
+      id,
+      eyebrow: boss ? 'NEXT TOPIC' : 'NEXT MEETING',
+      title: boss ? `次の話題：${labelOfKey(plan.nextKey)}` : `次は ${labelOfKey(plan.nextKey)} に相談`,
+      sub: boss
+        ? `${executive?.name ?? '決裁者'}が、次の懸念を切り出す…！`
+        : '光るワードを押して、現場の懸念に切り返そう。',
+      character: boss ? executive : nextStakeholder ? characterOf(nextStakeholder.characterId) : undefined,
+    });
+    later(() => switchTo(plan.nextKey), 520);
+    later(() => setStepCut((cur) => (cur?.id === id ? null : cur)), 1500);
+  };
+
+  const stayHere = () => {
+    sfx.playClick();
+    setAdvance(null);
   };
 
   const handlePlay = () => {
@@ -805,8 +1122,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     push(key, 'player', quoteLine(choice.label));
     setBusy(true);
     later(() => {
-      push(key, 'target', quoteLine(action.dialogue));
+      const entryId = push(key, 'target', quoteLine(action.dialogue));
       if (action.coaching) push(key, 'coach', `🧭 ${action.coaching}`);
+      setGate({ key, entryId, typed: false, readMs: readingMs(action.dialogue, action.coaching ?? '') });
       setFdeExpr(
         action.status === 'allied' ? 'excited' : action.status === 'conditional' ? 'confident' : 'sweating'
       );
@@ -847,8 +1165,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     push(key, 'player', quoteLine(policy.label));
     setBusy(true);
     later(() => {
-      push(key, 'target', quoteLine(result.dialogue));
+      const entryId = push(key, 'target', quoteLine(result.dialogue));
       push(key, 'coach', `🧭 ${result.coaching}`);
+      setGate({ key, entryId, typed: false, readMs: readingMs(result.dialogue, result.coaching) });
       react(key, GRADE_EXPRESSION[result.grade]);
       if (result.grade === 'fail') sfx.playBadHit();
       else if (result.grade === 'perfect') sfx.playPanelFanfare();
@@ -927,6 +1246,34 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const agreementTotal = config.stakeholders.length + config.executiveQuestions.length;
   const glowIds = candidates.map((c) => c.cardId);
 
+  // ===== 次の相手／懸念への導線 =====
+  const finalReady = boss ? allResolved : alliesFinalReady(config, nemawashi);
+  const manualNextKey = boss
+    ? nextOpenConcern(config, nemawashi, concernId)
+    : nextUnvisitedStakeholder(config, nemawashi, activeId);
+  const retryable =
+    !boss && Boolean(stakeholder) && alreadyVisited && !stakeholderAllied && !softened && !stageClosed;
+  /** 決着済みを見返しているとき／再挑戦できるときに出す、手動の「次へ」 */
+  const manualNextButton =
+    manualNextKey && !advance && !stepCut ? (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => selectTarget(manualNextKey)}
+        className="btn-pop mt-1.5 flex w-fit items-center gap-1 rounded-lg bg-board-surface px-2.5 py-0.5 text-xs font-black text-ink"
+      >
+        {boss ? '次の話題へ：' : '次は '}
+        {labelOfKey(manualNextKey)}
+        {boss ? '' : ' に相談'}
+        <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+      </button>
+    ) : null;
+  const ctaVisible =
+    finalReady && !gate && !advance && !stepCut && !busy && !(Boolean(hookId) && !cardsLocked) && !pickerOpen;
+  const markActivity = () => {
+    activityAt.current = Date.now();
+  };
+
   // ===== 共通パーツ（見た目は mode で切り替える） =====
 
   const statementEl = (
@@ -993,7 +1340,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               variant={variant}
               speaker={activeCharacter}
               fdeExpression={fdeExpr}
-              onTyped={() => seen.current.add(`e:${e.id}`)}
+              onTyped={() => {
+                seen.current.add(`e:${e.id}`);
+                setGate((g) => (g && g.entryId === e.id && !g.typed ? { ...g, typed: true } : g));
+              }}
             />
           ))}
         </div>
@@ -1092,16 +1442,27 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {stageClosed && !isExecutive && stakeholderAllied && (
         <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-black">
           🤝 {activeCharacter.name}は味方になりました。決裁バトルでは『{benefitFor(activeId)}』の追及に助け舟を出してくれます。
+          {manualNextButton}
         </div>
       )}
       {stageClosed && !isExecutive && !stakeholderAllied && (
         <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
           予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
+          {manualNextButton}
+        </div>
+      )}
+      {retryable && !busy && (
+        <div className="rounded-xl border-2 border-ink bg-sticky-yellow/40 px-3 py-2 text-sm font-bold text-ink">
+          <span className="jp-wrap">
+            🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{activeCharacter.name}に再挑戦できます。光るワードからもう一度切り返そう。
+          </span>
+          {manualNextButton}
         </div>
       )}
       {stageClosed && isExecutive && resolvedResult && (
         <div className="rounded-xl border-2 border-ink bg-sticky-yellow/50 px-3 py-2 text-sm font-black text-ink">
           {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
+          {manualNextButton}
         </div>
       )}
     </div>
@@ -1333,6 +1694,134 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     </section>
   );
 
+  const advanceResultLine = (() => {
+    if (!advance) return null;
+    const label = labelOfKey(advance.fromKey);
+    if (boss) {
+      const r = results.find((x) => x.questionId === advance.fromKey);
+      return r ? `${GRADE_MARK[r.grade]} ${label}は「${GRADE_LABEL[r.grade]}」で決着` : `${label}は決着`;
+    }
+    const st = nemawashi.stakeholderStates[advance.fromKey] ?? 'unvisited';
+    return `${STATUS_RESULT[st]} — ${label}との相談はここまで`;
+  })();
+  const advanceNextStakeholder = advance && !boss
+    ? config.stakeholders.find((s) => s.id === advance.nextKey)
+    : undefined;
+
+  const finalCta = (
+    <motion.section
+      key="final-cta"
+      aria-label="次のステップへ"
+      initial={{ opacity: 0, y: 16, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className="relative shrink-0 card-pop bg-gradient-to-r from-sticky-mint/60 via-board-surface to-sticky-yellow/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 overflow-hidden"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-black text-ink-muted">
+          {boss ? `懸念 ${resolvedCount}/${config.executiveQuestions.length} すべて決着` : `味方 ${alliedCount}/${config.stakeholders.length} — 全員と相談しました`}
+        </div>
+        <div className="jp-wrap text-lg sm:text-2xl font-black text-ink leading-tight">
+          {boss ? '⚖️ すべての懸念に答えた！ 最後は決裁を仰ごう' : '🤝 根回し完了！ 次はいよいよ決裁バトル'}
+        </div>
+        {!boss && config.stakeholders.some((s) => !isStakeholderFinished(nemawashi, s.id)) && (
+          <div className="jp-wrap mt-0.5 text-xs font-bold text-ink-muted">
+            予備の1手で再挑戦したい相手がいれば、左の一覧から選んで光るワードを押せます。
+          </div>
+        )}
+      </div>
+      <motion.button
+        type="button"
+        disabled={busy}
+        onClick={boss ? handleFinish : handleProceed}
+        animate={{
+          scale: [1, 1.06, 1],
+          boxShadow: [
+            '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
+            '4px 4px 0 #1F2430, 0 0 26px 10px rgba(251,191,36,0.85)',
+            '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
+          ],
+        }}
+        transition={{ duration: 1.4, repeat: Infinity }}
+        className="btn-pop shrink-0 px-6 py-3 rounded-xl bg-sticky-yellow text-ink text-lg sm:text-xl font-black inline-flex items-center gap-2"
+      >
+        {boss ? (
+          <>
+            <Gavel className="w-6 h-6" aria-hidden /> 最終決裁を仰ぐ
+          </>
+        ) : (
+          <>
+            <Gavel className="w-6 h-6" aria-hidden /> 決裁バトルへ進む
+          </>
+        )}
+        <ArrowRight className="w-6 h-6" aria-hidden />
+      </motion.button>
+    </motion.section>
+  );
+
+  const trayArea = advance ? (
+    <AutoAdvancePanel
+      key={`adv-${advance.id}`}
+      plan={advance}
+      resultLine={advanceResultLine}
+      nextLine={boss ? `次の話題：${labelOfKey(advance.nextKey)}` : `次は ${labelOfKey(advance.nextKey)} に相談`}
+      nextCharacter={
+        boss ? undefined : advanceNextStakeholder ? characterOf(advanceNextStakeholder.characterId) : undefined
+      }
+      externalPause={Boolean(cutin) || sheetOpen || intro}
+      activityAt={activityAt}
+      onGo={() => runAdvance(advance)}
+      onStay={stayHere}
+    />
+  ) : ctaVisible ? (
+    finalCta
+  ) : (
+    handTray
+  );
+
+  const stepCutOverlay = (
+    <AnimatePresence>
+      {stepCut && (
+        <motion.div
+          key={stepCut.id}
+          className="fixed inset-0 z-[55] flex items-center justify-center bg-board-bg/70 backdrop-blur-[2px]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div
+            aria-hidden
+            className="absolute -inset-x-8 h-[190px] -skew-y-2 bg-gradient-to-r from-sticky-sky via-sticky-mint to-sticky-yellow border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
+            initial={{ scaleX: 0, originX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+          />
+          <motion.div
+            initial={{ x: '60vw', opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24, delay: 0.08 }}
+            className="relative flex items-center gap-5 px-6"
+          >
+            {stepCut.character && (
+              <CharacterAvatar
+                character={stepCut.character}
+                expression="neutral"
+                size="lg"
+                className="!w-28 !h-28 !rounded-[24px] !border-4 !border-white"
+              />
+            )}
+            <div className="text-left">
+              <div className="text-sm font-black tracking-[0.4em] text-ink">{stepCut.eyebrow}</div>
+              <div className="text-3xl sm:text-5xl font-black text-ink drop-shadow-[3px_3px_0_#ffffff]">
+                {stepCut.title}
+              </div>
+              <div className="mt-1 text-sm sm:text-base font-black text-ink">{stepCut.sub}</div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   const cutinOverlay = (
     <AnimatePresence>
       {cutin && cutin.kind === 'breakthrough' && (
@@ -1451,13 +1940,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     <button
                       key={q.id}
                       type="button"
-                      onClick={() => {
-                        if (busy) return;
-                        sfx.playClick();
-                        setConcernId(q.id);
-                        setHookId(null);
-                        setCardId(null);
-                      }}
+                      onClick={() => selectTarget(q.id)}
                       aria-pressed={chosen}
                       className={`btn-pop text-xs font-black rounded-lg px-2.5 py-1 ${
                         chosen ? 'bg-sticky-yellow text-ink' : 'bg-board-surface text-ink hover:bg-board-subtle'
@@ -1580,6 +2063,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <div
                 ref={stageRef}
                 aria-label="対話ステージ"
+                onPointerMove={markActivity}
+                onWheel={markActivity}
+                onKeyDown={markActivity}
                 className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 pt-1 pl-4 scroll-smooth"
               >
                 {dialoguePane}
@@ -1587,7 +2073,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             </section>
           </div>
 
-          {handTray}
+          {trayArea}
         </div>
 
         {/* オープニング（明るい紙面のまま、金の帯で「最後の関門」を告げる） */}
@@ -1625,6 +2111,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             </motion.div>
           )}
         </AnimatePresence>
+        {stepCutOverlay}
         {cutinOverlay}
       </BossRoom>
     );
@@ -1667,7 +2154,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             STEP 2
           </span>
           <h1 className="text-sm sm:text-base font-black text-ink shrink-0 flex items-center gap-1.5">
-            <Handshake className="w-4 h-4 text-accent-primary" aria-hidden /> 仲間集め — 作戦会議
+            <Handshake className="w-4 h-4 text-accent-primary" aria-hidden /> 仲間集め（根回し）
           </h1>
           <span className="hidden md:inline text-xs font-bold text-ink-muted truncate">
             現場の懸念に答えて味方を増やそう。味方は決裁バトルで助け舟を出してくれる。
@@ -1811,7 +2298,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </span>
             )}
           </div>
-          <div ref={stageRef} className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 scroll-smooth">
+          <div
+            ref={stageRef}
+            onPointerMove={markActivity}
+            onWheel={markActivity}
+            onKeyDown={markActivity}
+            className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 scroll-smooth">
             {pickerOpen ? null : dialoguePane}
           </div>
         </section>
@@ -1825,7 +2317,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         />
       </div>
 
-      {handTray}
+      {trayArea}
 
       {/* ===== 冒頭: 「どちらに先に相談しますか？」 ===== */}
       <AnimatePresence>
@@ -1852,7 +2344,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             className="text-center"
           >
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-board-manila border-2 border-ink text-xs font-black">
-              <Handshake className="w-3.5 h-3.5" aria-hidden /> STEP 2 仲間集め
+              <Handshake className="w-3.5 h-3.5" aria-hidden /> STEP 2 仲間集め（根回し）
             </span>
             <h2 className="mt-2 text-2xl sm:text-3xl font-black text-ink">{pickerTitle}</h2>
             <p className="mt-1 text-xs sm:text-sm font-bold text-ink-muted">
@@ -1912,6 +2404,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       )}
 
       <CardFlightOverlay flights={flights} />
+      {stepCutOverlay}
       {cutinOverlay}
     </div>
   );

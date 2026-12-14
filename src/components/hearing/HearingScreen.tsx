@@ -843,7 +843,7 @@ export function HearingScreen() {
             }}
             className="btn-pop px-3.5 py-1 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1"
           >
-            <span>{scenario?.nemawashi ? '🤝 仲間集めへ' : '提案書作成へ'}</span>
+            <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書作成へ'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -878,7 +878,7 @@ export function HearingScreen() {
                 }}
                 className="btn-pop px-4 py-1.5 rounded-lg bg-board-surface font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
               >
-                <span>{scenario?.nemawashi ? '🤝 仲間集めへ' : '提案書ビルダーへ進む'}</span>
+                <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書ビルダーへ進む'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
