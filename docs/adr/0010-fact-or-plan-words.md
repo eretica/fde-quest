@@ -1,6 +1,10 @@
 # ADR-0010: 光るワードを「🔍本当に？（事実）／🧭どうするの？（提案）」に分け、操作を1種類にそろえる
 
-- ステータス: Accepted（`case00_tutorial` で先行適用。他案件は従来方式のまま）
+- ステータス: **Deprecated（2026-12-15 廃止）**。コード・型・テストから撤去済み。以下は当時の記録
+- 廃止理由: 実プレイで「🔍／🧭のどちらを押せば何が起きるのか分からない」という声が出た。色分け・鍵・提案カード・凡例・次の一手の案内と、操作の分岐と説明が増えたぶん、迷いがかえって増えた。
+- 置き換え: CASE-02 と同じ一本道（光るワード → 事実カード → そのまま3択）に戻し、迷い対策は見出し「① 事実を示す」「② 進め方を提案する」だけにした。
+  事実では答えにならない問い（旧「誰が責任を取る」）は「誰がどこまで確かめた」など、事実で答えられる言い回しに直し、責任の分担は3択で決める。
+  ccac5f5 のうち会話の直し（地雷の中身を明かさない言い回し、未解放の根拠をコーチングで伏せる `missingPanelLabel` など）は残した。
 - 対象: `src/types/nemawashi.ts`, `src/engine/nemawashiEngine.ts`, `src/store/useGameStore.ts`, `src/components/nemawashi/{NemawashiScreen,AllyHand}.tsx`, `src/data/cases/case00_tutorial/scenario.ts`, `scripts/qa-paths.ts`
 
 ## 背景

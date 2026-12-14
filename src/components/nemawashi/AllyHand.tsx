@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { Award, Compass, Layers, Lock } from 'lucide-react';
+import { Award, Layers, Lock } from 'lucide-react';
 import { PANEL_CATEGORY_VISUALS } from '@/components/common';
 import type { PanelCategory } from '@/types';
 
-/** 仲間集めの手札カードの種類（事実＝ホワイトボード由来／お墨付き＝味方由来／未獲得＝🔒／提案＝🧭進め方の案） */
-export type HandCardKind = 'fact' | 'endorse' | 'locked' | 'plan';
+/** 仲間集めの手札カードの種類（事実＝ホワイトボード由来／お墨付き＝味方由来／未獲得＝🔒） */
+export type HandCardKind = 'fact' | 'endorse' | 'locked';
 
 export interface HandCardFaceProps {
   kind: HandCardKind;
@@ -41,24 +41,14 @@ export function HandCardFace({
   const band =
     kind === 'endorse'
       ? 'bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-200'
-      : kind === 'plan'
-        ? 'bg-amber-300'
-        : kind === 'locked'
-          ? 'bg-board-subtle'
-          : (visual?.headerBg ?? 'bg-sticky-yellow');
+      : kind === 'locked'
+        ? 'bg-board-subtle'
+        : (visual?.headerBg ?? 'bg-sticky-yellow');
   const body =
-    kind === 'endorse'
-      ? 'bg-[#FFFBE6]'
-      : kind === 'plan'
-        ? 'bg-amber-50'
-        : kind === 'locked'
-          ? 'bg-fog-pattern'
-          : 'bg-board-surface';
+    kind === 'endorse' ? 'bg-[#FFFBE6]' : kind === 'locked' ? 'bg-fog-pattern' : 'bg-board-surface';
   const icon =
     kind === 'endorse' ? (
       <Award className="w-3 h-3" strokeWidth={2.5} />
-    ) : kind === 'plan' ? (
-      <Compass className="w-3 h-3" strokeWidth={2.5} />
     ) : kind === 'locked' ? (
       <Lock className="w-3 h-3" strokeWidth={2.5} />
     ) : (

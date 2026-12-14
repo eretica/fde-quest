@@ -6,7 +6,6 @@ import type {
   ExecutiveAnswerOutput,
   ExecutiveAnswerResult,
   ExecutiveGrade,
-  ExecutiveProposalOutput,
   HearingSessionState,
   MeetingCandidateCard,
   MeetingAgreement,
@@ -15,7 +14,6 @@ import type {
   MeetingStance,
   MeetingTarget,
   MeetingHook,
-  MeetingHookKind,
   NemawashiActionResult,
   NemawashiConfig,
   NemawashiDecision,
@@ -728,17 +726,12 @@ export function getRecommendedMeetingCards(
   if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
 
   const endorsementIds = endorsementIdSet(config);
-  // 「本当に？／どうするの？」方式の会議では、🔍ワードの手札は聞き込みで掘った事実カードだけにする
-  const factOnly = meetingUsesProposalHand(meeting);
-  const isOwnable = (id: string) =>
-    (target.kind !== 'executive' && !factOnly) || !endorsementIds.has(id);
+  const isOwnable = (id: string) => target.kind !== 'executive' || !endorsementIds.has(id);
   const owned = listMeetingCardIds(state, scenario).filter(isOwnable);
   const ownedSet = new Set(owned);
   const focusHook = hookId ? meeting.hooks.find((h) => h.id === hookId) : undefined;
   if (hookId && !focusHook) throw new Error(`未定義の反論語句です: ${hookId}`);
-  // 🧭どうするの？ワードの手札は提案カード（getMeetingProposalIds）で、事実カードは並べない
-  if (focusHook?.kind === 'plan') return [];
-  const hooksInScope = focusHook ? [focusHook] : meeting.hooks.filter((h) => h.kind !== 'plan');
+  const hooksInScope = focusHook ? [focusHook] : meeting.hooks;
   const relevant = [
     ...new Set(
       focusHook
@@ -824,36 +817,6 @@ function endorsementIdSet(config: NemawashiConfig): Set<string> {
   );
 }
 
-const PLAN_HOOK_NEEDS_PROPOSAL =
-  '「どうするの？」のワードには、事実カードではなく提案カード（進め方の案）で答えます。';
-const PLAN_HOOK_LOCKED =
-  '進め方を決める前に、「本当に？」のワードへ事実カードをぶつけて、状況をそろえましょう。';
-
-/** 会議が「🔍本当に？／🧭どうするの？」方式か（plan ワードを1つでも持つ）。未指定の案件は従来方式 */
-export function meetingUsesProposalHand(meeting: { hooks: MeetingHook[] }): boolean {
-  return meeting.hooks.some((h) => h.kind === 'plan');
-}
-
-/** ワードの種類。従来方式の会議（kind 未指定）は undefined */
-export function meetingHookKind(hook: MeetingHook): MeetingHookKind | undefined {
-  return hook.kind;
-}
-
-/**
- * 🧭どうするの？ワードを押したときに手札へ並べる提案カードのID（部長は choices、決裁者は policies）。
- * 並びは従来の3択と同じ決定的シャッフル。
- */
-export function getMeetingProposalIds(scenario: CaseScenario, target: MeetingTarget): string[] {
-  const config = requireConfig(scenario);
-  if (target.kind === 'stakeholder') {
-    const s = findStakeholder(config, target.id);
-    return shuffleOptionsDeterministic(s.meeting.choices, scenario.id, s.id).map((c) => c.id);
-  }
-  const q = config.executiveQuestions.find((x) => x.id === target.id);
-  if (!q) throw new Error(`未定義の質問です: ${target.id}`);
-  return shuffleOptionsDeterministic(q.policies, scenario.id, q.id).map((p) => p.id);
-}
-
 function cardPitch(config: NemawashiConfig, cardId: string): string {
   return config.cardFaces[cardId]?.pitch ?? cardId;
 }
@@ -896,9 +859,6 @@ export function playCardOnStakeholder(
 
   const status = state.stakeholderStates[stakeholderId] ?? 'unvisited';
   const isRevisit = state.visitedStakeholderIds.includes(stakeholderId);
-  if (hook.kind === 'plan') {
-    return rejectedPlay(state, PLAN_HOOK_NEEDS_PROPOSAL, playerLine);
-  }
   if (!listMeetingCardIds(state, scenario).includes(cardId)) {
     return rejectedPlay(state, 'そのカードは手札にありません。', playerLine);
   }
@@ -1070,9 +1030,6 @@ export function playCardOnExecutive(
 
   if (state.executiveResults.some((r) => r.questionId === questionId)) {
     return rejectedPlay(state, 'この懸念はすでに決着しています。', playerLine);
-  }
-  if (hook.kind === 'plan') {
-    return rejectedPlay(state, PLAN_HOOK_NEEDS_PROPOSAL, playerLine);
   }
   if (!listMeetingCardIds(state, scenario).includes(cardId)) {
     return rejectedPlay(state, 'そのカードは手札にありません。', playerLine);
@@ -1317,67 +1274,4 @@ export function concludeMeeting(
     softenedIds: [],
     executiveResults: [...state.executiveResults, ...filled],
   };
-}
-
-/**
- * 部長の🧭どうするの？ワードに提案カード（勝負どころの選択肢）をぶつける（ADR-0010）。
- * 先に🔍本当に？ワードへ事実カードが刺さって軟化していることが前提。判定は resolveStakeholderChoice と同じ。
- */
-export function playProposalOnStakeholder(
-  state: NemawashiSessionState,
-  stakeholderId: string,
-  hookId: string,
-  choiceId: string,
-  scenario: CaseScenario
-): NemawashiActionResult {
-  const config = requireConfig(scenario);
-  const stakeholder = findStakeholder(config, stakeholderId);
-  const hook = findHook(stakeholder.meeting.hooks, hookId);
-  const previous = state.stakeholderStates[stakeholderId] ?? 'unvisited';
-  if (hook.kind !== 'plan') {
-    return rejected(state, '「本当に？」のワードには、提案カードではなく事実カードで答えます。', previous);
-  }
-  if (!state.softenedIds.includes(stakeholderId)) {
-    return rejected(state, PLAN_HOOK_LOCKED, previous);
-  }
-  const choice = stakeholder.meeting.choices.find((c) => c.id === choiceId);
-  const out = resolveStakeholderChoice(state, stakeholderId, choiceId, scenario);
-  if (!out.ok || !choice || choice.quality === 'bad') return out;
-  return { ...out, state: { ...out.state, hitHookIds: withHitHook(out.state, stakeholderId, hookId) } };
-}
-
-/**
- * 決裁者の🧭どうするの？ワードに提案カード（方針）をぶつける（ADR-0010）。
- * 先に🔍ワードへ事実カードが刺さる（または「未確認を明示して答える」を選ぶ）ことが前提。判定は resolveExecutiveChoice と同じ。
- */
-export function playProposalOnExecutive(
-  state: NemawashiSessionState,
-  questionId: string,
-  hookId: string,
-  policyId: string,
-  scenario: CaseScenario
-): ExecutiveProposalOutput {
-  const config = requireConfig(scenario);
-  const question = config.executiveQuestions.find((q) => q.id === questionId);
-  if (!question) throw new Error(`未定義の質問です: ${questionId}`);
-  const hook = findHook(question.meeting.hooks, hookId);
-  if (state.executiveResults.some((r) => r.questionId === questionId)) {
-    return { ok: false, state, rejectedReason: 'この懸念はすでに決着しています。' };
-  }
-  if (hook.kind !== 'plan') {
-    return {
-      ok: false,
-      state,
-      rejectedReason: '「本当に？」のワードには、提案カードではなく事実カードで答えます。',
-    };
-  }
-  if (!state.softenedIds.includes(questionId)) {
-    return { ok: false, state, rejectedReason: PLAN_HOOK_LOCKED };
-  }
-  const out = resolveExecutiveChoice(state, questionId, policyId, scenario);
-  const next =
-    out.result.grade === 'fail'
-      ? out.state
-      : { ...out.state, hitHookIds: withHitHook(out.state, questionId, hookId) };
-  return { ok: true, state: next, result: out.result };
 }

@@ -8,17 +8,13 @@ import {
   createInitialNemawashiState,
   keyPanelCoverage,
   getMeetingStance,
-  getMeetingProposalIds,
   getRecommendedMeetingCards,
   listMeetingCardIds,
-  meetingUsesProposalHand,
   MAX_MEETING_CANDIDATES,
   MIN_MEETING_CANDIDATES,
   openExecutiveWithoutEvidence,
   playCardOnExecutive,
   playCardOnStakeholder,
-  playProposalOnExecutive,
-  playProposalOnStakeholder,
   previewApprovalPercent,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
@@ -900,9 +896,8 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () =
     expect(o1.result.comboTriggered).toBe(true);
     state = o1.state;
 
-    // 「誰が責任を取る」は🧭どうするの？ワード: 事実カードは受け付けない（ADR-0010）
-    expect(playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_owner', 'c0_p_scope_fit', sc).outcome).toBe('rejected');
-    const p2 = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', sc);
+    // 第2問は「誰がどこまで確かめたか」のワードに、共有フォルダの実態（事実）で答える
+    const p2 = playCardOnExecutive(state, 'c0_eq2', 'c0_mh_eq2_owner', 'c0_p_data_mine', sc);
     expect(p2.outcome).toBe('hit');
     expect(p2.assist?.stakeholderId).toBe(HR_ID);
     const o2 = resolveExecutiveChoice(p2.state, 'c0_eq2', 'c0_eq2_best', sc);
@@ -1151,129 +1146,5 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () =
     for (const c of quiz.choices) expect(mainLabels).not.toContain(c.label);
     expect(quiz.prompt).toContain('閲覧');
     expect(quiz.choices.find((c) => c.isCorrect)!.explanation).toContain('閲覧できる');
-  });
-});
-
-describe('ADR-0010: 🔍本当に？（事実）／🧭どうするの？（提案）の光るワード（case00_tutorial）', () => {
-  const sc = CASE_00_SCENARIO;
-  const config = sc.nemawashi!;
-  const IT_ID = 'c0_nm_it';
-  const HR_ID = 'c0_nm_hr';
-  const allUnlocked = (): Record<string, PanelRevealState> =>
-    Object.fromEntries(sc.panels.map((p) => [p.id, 'unlocked' as PanelRevealState]));
-  const meetings = [
-    ...config.stakeholders.map((s) => ({ id: s.id, kind: 'stakeholder' as const, meeting: s.meeting })),
-    ...config.executiveQuestions.map((q) => ({ id: q.id, kind: 'executive' as const, meeting: q.meeting })),
-  ];
-  const panelIds = new Set(sc.panels.map((p) => p.id));
-
-  it('全ての会議が、事実ワード1つ以上＋提案ワードちょうど1つで構成され、事実ワードには事実パネルだけが刺さる', () => {
-    for (const { id, meeting } of meetings) {
-      expect(meetingUsesProposalHand(meeting), id).toBe(true);
-      const facts = meeting.hooks.filter((h) => h.kind === 'fact');
-      const plans = meeting.hooks.filter((h) => h.kind === 'plan');
-      expect(facts.length, id).toBeGreaterThanOrEqual(1);
-      expect(plans, id).toHaveLength(1);
-      expect(meeting.hooks.every((h) => h.kind === 'fact' || h.kind === 'plan'), id).toBe(true);
-      for (const h of facts) {
-        expect(h.fitCardIds.length, h.id).toBeGreaterThan(0);
-        for (const c of h.fitCardIds) expect(panelIds.has(c), `${h.id}/${c}`).toBe(true);
-      }
-      for (const h of plans) expect(h.fitCardIds, h.id).toEqual([]);
-    }
-  });
-
-  it('「誰が責任を取る」は事実ではなく提案で答えるワードになっている', () => {
-    const eq2 = config.executiveQuestions.find((q) => q.id === 'c0_eq2')!;
-    expect(eq2.meeting.hooks.find((h) => h.text === '誰が責任を取る')?.kind).toBe('plan');
-  });
-
-  it('提案カードは短い見出しを持ち、手札に3択（部長）／方針（決裁者）がそのまま並ぶ', () => {
-    for (const s of config.stakeholders) {
-      const ids = getMeetingProposalIds(sc, { kind: 'stakeholder', id: s.id });
-      expect([...ids].sort()).toEqual(s.meeting.choices.map((c) => c.id).sort());
-      for (const c of s.meeting.choices) expect(Array.from(c.cardHeadline ?? '').length, c.id).toBeLessThanOrEqual(20);
-      for (const c of s.meeting.choices) expect(c.cardHeadline, c.id).toBeTruthy();
-    }
-    for (const q of config.executiveQuestions) {
-      const ids = getMeetingProposalIds(sc, { kind: 'executive', id: q.id });
-      expect([...ids].sort()).toEqual(q.policies.map((p) => p.id).sort());
-      for (const p of q.policies) expect(p.cardHeadline, p.id).toBeTruthy();
-      for (const p of q.policies) expect(Array.from(p.cardHeadline ?? '').length, p.id).toBeLessThanOrEqual(20);
-    }
-  });
-
-  it('🔍ワードの手札は事実カードだけ（お墨付きは並ばない）、🧭ワードには事実カードを出さない', () => {
-    let state = createInitialNemawashiState(sc, allUnlocked());
-    state = playProposalOnStakeholder(
-      playCardOnStakeholder(state, IT_ID, 'c0_mh_it_load', 'c0_p_root', sc).state,
-      IT_ID,
-      'c0_mh_it_plan',
-      'c0_mc_it_best',
-      sc
-    ).state;
-    expect(state.endorsements.map((e) => e.endorsementId)).toContain('c0_en_it');
-    for (const hook of config.stakeholders[1]!.meeting.hooks) {
-      const picked = getRecommendedMeetingCards(sc, state, { kind: 'stakeholder', id: HR_ID }, hook.id);
-      if (hook.kind === 'plan') expect(picked).toEqual([]);
-      else for (const c of picked) expect(panelIds.has(c.cardId), c.cardId).toBe(true);
-    }
-    expect(playCardOnStakeholder(state, HR_ID, 'c0_mh_hr_plan', 'c0_p_data_mine', sc).outcome).toBe('rejected');
-  });
-
-  it('2段階: 事実で状況をそろえる前は提案を出せず、そろえた後に提案で味方・合意が決まる（提案ワードも合意済みになる）', () => {
-    const base = createInitialNemawashiState(sc, allUnlocked());
-    const early = playProposalOnStakeholder(base, HR_ID, 'c0_mh_hr_plan', 'c0_mc_hr_best', sc);
-    expect(early.ok).toBe(false);
-    expect(early.state).toBe(base);
-    // 🔍ワードに提案は出せない
-    const hit = playCardOnStakeholder(base, HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', sc);
-    expect(hit.outcome).toBe('hit');
-    expect(playProposalOnStakeholder(hit.state, HR_ID, 'c0_mh_hr_pdf', 'c0_mc_hr_best', sc).ok).toBe(false);
-    const act = playProposalOnStakeholder(hit.state, HR_ID, 'c0_mh_hr_plan', 'c0_mc_hr_best', sc);
-    expect(act.status).toBe('allied');
-    expect(act.state.hitHookIds[HR_ID]).toEqual(['c0_mh_hr_pdf', 'c0_mh_hr_plan']);
-    expect(act.state.agreements.map((a) => a.sourceId)).toEqual([HR_ID]);
-
-    // 却下（bad）は保留で、提案ワードは合意済みにならない
-    const bad = playProposalOnStakeholder(hit.state, HR_ID, 'c0_mh_hr_plan', 'c0_mc_hr_bad', sc);
-    expect(bad.status).toBe('hold');
-    expect(bad.state.hitHookIds[HR_ID]).toEqual(['c0_mh_hr_pdf']);
-  });
-
-  it('決裁者: 事実→追及→提案で、従来の3択と同じ判定（味方2人ならSランク）', () => {
-    let state = createInitialNemawashiState(sc, allUnlocked());
-    for (const [id, fact, card, plan, choice] of [
-      [IT_ID, 'c0_mh_it_load', 'c0_p_root', 'c0_mh_it_plan', 'c0_mc_it_best'],
-      [HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mh_hr_plan', 'c0_mc_hr_best'],
-    ] as const) {
-      const hit = playCardOnStakeholder(state, id, fact, card, sc);
-      state = playProposalOnStakeholder(hit.state, id, plan, choice, sc).state;
-    }
-    for (const [q, fact, card, plan, policy] of [
-      ['c0_eq1', 'c0_mh_eq1_time', 'c0_p_budget', 'c0_mh_eq1_plan', 'c0_eq1_best'],
-      ['c0_eq2', 'c0_mh_eq2_leak', 'c0_p_data_mine', 'c0_mh_eq2_owner', 'c0_eq2_best'],
-    ] as const) {
-      const before = playProposalOnExecutive(state, q, plan, policy, sc);
-      expect(before.ok).toBe(false);
-      const hit = playCardOnExecutive(state, q, fact, card, sc);
-      expect(hit.outcome).toBe('hit');
-      const out = playProposalOnExecutive(hit.state, q, plan, policy, sc);
-      expect(out.ok).toBe(true);
-      if (!out.ok) return;
-      expect(out.result.grade).toBe('perfect');
-      expect(out.state.hitHookIds[q]).toContain(plan);
-      state = out.state;
-    }
-    const summary = buildNemawashiFinalSummary(concludeMeeting(state, sc), sc, null);
-    expect(summary.decision).toBe('approved');
-    expect(summary.rank).toBe('S');
-  });
-
-  it('他案件（case01）は従来方式のまま（kind 未指定）', () => {
-    const c1 = scenario.nemawashi!;
-    for (const m of [...c1.stakeholders.map((s) => s.meeting), ...c1.executiveQuestions.map((q) => q.meeting)]) {
-      expect(meetingUsesProposalHand(m)).toBe(false);
-    }
   });
 });

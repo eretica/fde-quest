@@ -47,25 +47,16 @@ export interface MeetingCardFace {
   pitch: string;
 }
 
-/**
- * 光るワードの種類（任意・ADR-0010）。未指定の案件は従来どおり「ワード→事実カード→3択」。
- * - fact: 🔍 本当に？ … 事実カード（聞き込みで掘った内容）で状況を確かめる
- * - plan: 🧭 どうするの？ … 提案カード（勝負どころの選択肢）で進め方を答える。fact が刺さって状況がそろうまでは押せない
- */
-export type MeetingHookKind = 'fact' | 'plan';
-
 /** 相手の発言中にハイライトされる「引っかかり語句」 */
 export interface MeetingHook {
   id: string;
   /** statement にそのまま含まれる部分文字列 */
   text: string;
-  /** ワードの種類（任意）。plan を1つでも持つ会議は「ワード→手札→ぶつける」の1操作に統一される */
-  kind?: MeetingHookKind;
-  /** この語句に刺さるカードID（パネルIDまたはお墨付きID）。kind: 'plan' では空配列（提案カードで答える） */
+  /** この語句に刺さるカードID（パネルIDまたはお墨付きID） */
   fitCardIds: string[];
-  /** ズレたカードをぶつけられたときの相手の返し（kind: 'plan' では未使用でも自然な台詞を書く） */
+  /** ズレたカードをぶつけられたときの相手の返し */
   missReaction: string;
-  /** なぜズレたかの短いコーチング。kind: 'plan' では「状況がそろう前に押したとき」の案内に使う */
+  /** なぜズレたかの短いコーチング */
   missCoaching: string;
 }
 
@@ -82,8 +73,6 @@ export interface MeetingChoice {
   agreementClause?: string;
   /** 合意書の条項見出し（例: 目的・測定と初回範囲） */
   articleTitle?: string;
-  /** 提案カードとして手札に並べるときの短い見出し（全角20字以内。未指定なら label） */
-  cardHeadline?: string;
 }
 
 export interface StakeholderMeeting {
@@ -156,8 +145,6 @@ export interface ExecutivePolicyOption {
   agreementClause?: string;
   /** 合意書の条項見出し */
   articleTitle?: string;
-  /** 提案カードとして手札に並べるときの短い見出し（全角20字以内。未指定なら summary） */
-  cardHeadline?: string;
   comboDialogue?: string;
   comboAllyCharacterId?: string;
   passDialogue: string;
@@ -293,11 +280,6 @@ export interface MeetingPlayResult {
   noAssistCoaching?: string;
   rejectedReason?: string;
 }
-
-/** 決裁者の「どうするの？」ワードに提案カードをぶつけた結果 */
-export type ExecutiveProposalOutput =
-  | { ok: true; state: NemawashiSessionState; result: ExecutiveAnswerResult }
-  | { ok: false; state: NemawashiSessionState; rejectedReason: string };
 
 /** visit / recover の結果（state は新しいオブジェクト） */
 export interface NemawashiActionResult {

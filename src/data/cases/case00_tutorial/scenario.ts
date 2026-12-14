@@ -2041,7 +2041,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             {
               id: 'c0_mh_it_load',
               text: '運用の手間が増えるだけ',
-              kind: 'fact',
               fitCardIds: ['c0_p_root', 'c0_p_metric'],
               missReaction:
                 'いえ、聞きたいのは運用の手間のことです。その話では、手間が減るかどうかが見えません。',
@@ -2049,24 +2048,22 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 '運用の担い手が気にしているのは、手間が増えるのか減るのか。問い合わせの中身や、対応にかかる時間の事実で答える。',
             },
             {
-              // 「更新や答えられない質問をどうするのか」は事実だけでは答えにならない → 進め方（提案）で答える
-              id: 'c0_mh_it_plan',
+              // 事実で答えられる問い: 初回にボットが受け持つ範囲（答えられないものは誰に残るか）が決まっているか
+              id: 'c0_mh_it_auto',
               text: 'マニュアルの更新や答えられない質問',
-              kind: 'plan',
-              fitCardIds: [],
+              fitCardIds: ['c0_p_scope_fit'],
               missReaction:
-                '進め方の前に、そもそも今どれだけ手間がかかっているのか、そこを一緒に確かめたいんです。',
+                'うーん、更新や答えられない質問をどこまでボットが抱えるのか、という話なんです。それとは少し違いますね。',
               missCoaching:
-                '更新や答えられない質問をどう回すかは、手間の実態をそろえてから決める。まず「本当に？」のワードに、問い合わせの中身や対応時間の事実で答えよう。',
+                '更新や答えられない質問の不安には、初回にボットが受け持つ範囲と、既存の担当に残す仕事が決まっているという事実が効く。',
             },
           ],
           hitReaction:
-            'なるほど、そこまで見てくれているんですね。では、マニュアルの更新や答えられない質問は、どう回すつもりですか？',
+            'なるほど、そこまで見てくれているんですね。では、初回の範囲と、運用の手間が減ったかどうかの測り方は、どうするつもりですか？',
           allyBenefit: '運用を引き受ける',
           choices: [
             {
               id: 'c0_mc_it_best',
-              cardHeadline: '3ジャンル＋総対応時間で測る',
               label:
                 '初回は定型3ジャンルに絞り、回答できないものは従来窓口へ戻します。更新・確認の手間も含めて、情シスの総対応時間で効果を見ませんか。',
               agreementClause:
@@ -2079,7 +2076,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_it_ok',
-              cardHeadline: '3ジャンル＋回答件数で測る',
               label:
                 '初回は定型3ジャンルに絞り、回答できないものは従来窓口へ戻します。ボットが回答した件数を、削減できた対応件数として効果を見ませんか。',
               agreementClause:
@@ -2093,7 +2089,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_it_bad',
-              cardHeadline: '自動実行まで範囲を最大に',
               label:
                 '初回から、アカウント発行や申請承認の自動実行まで含めて、ボットに任せられる範囲を最大にしませんか。更新や例外対応は、動かしながら考えましょう。',
               quality: 'bad',
@@ -2151,7 +2146,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             {
               id: 'c0_mh_hr_pdf',
               text: '個人別の人事評価や報酬一覧のPDF',
-              kind: 'fact',
               fitCardIds: ['c0_p_data_mine'],
               missReaction:
                 'いえ、私が心配しているのは、機密のPDFそのものが見えてしまうことなんです。',
@@ -2159,19 +2153,8 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
                 '人事総務が気にしているのは機密ファイルの混在。共有フォルダの実態を押さえた事実をぶつける。',
             },
             {
-              id: 'c0_mh_hr_plan',
-              text: '全社員に見えてしまいます',
-              kind: 'plan',
-              fitCardIds: [],
-              missReaction:
-                'どう公開するかの前に、フォルダに何が混ざっているのか、本当に把握されているのかを知りたいです。',
-              missCoaching:
-                '見えてしまうのをどう防ぐかは、混ざっている物と期限の実態をそろえてから決める。まず「本当に？」のワードに事実で答えよう。',
-            },
-            {
               id: 'c0_mh_hr_split',
               text: '確認と権限の分離だけで、2週間',
-              kind: 'fact',
               fitCardIds: ['c0_p_budget'],
               missReaction:
                 'それは大事な点ですが、今聞きたいのは、確認と権限の作業が期限内に収まるのかどうかです。',
@@ -2180,12 +2163,11 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'そこまで見ているのですね。では、どう進めるつもりか聞かせてください。',
+            'そこまで見ているのですね。では、どの資料をボットにつなぎ、何で確かめるつもりか聞かせてください。',
           allyBenefit: '機密の確認を担う',
           choices: [
             {
               id: 'c0_mc_hr_best',
-              cardHeadline: '公開可だけ移し、社員目線で確認',
               label:
                 '人事が公開可と確認した資料だけを専用フォルダへ移し、一般社員のアカウントで検索結果も確認してから接続します。',
               agreementClause:
@@ -2198,7 +2180,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_hr_ok',
-              cardHeadline: '公開可だけ移し、管理者で確認',
               label:
                 '人事が公開可と確認した資料だけを専用フォルダへ移し、情シスの管理者アカウントで検索結果を確認してから接続します。',
               agreementClause:
@@ -2212,7 +2193,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
             {
               id: 'c0_mc_hr_bad',
-              cardHeadline: '全部読み込み、後から外す',
               label:
                 '共有フォルダの資料をまず全部読み込ませ、問題が出た資料だけ後から検索結果から外す形で進めます。',
               quality: 'bad',
@@ -2239,32 +2219,21 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         order: 1,
         theme: 'execution',
         questionText:
-          '青山本部長「来月の新入社員受け入れまで4週間だ。どう間に合わせて、効果を出すのか。」',
+          '青山本部長「来月の新入社員受け入れまで4週間だ。本当に間に合って、効果も出るのか。」',
         meeting: {
           statement:
-            '来月の新入社員受け入れまで4週間しかない。どういう段取りで間に合わせるのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
+            '来月の新入社員受け入れまで4週間しかない。本当に間に合うのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
           hooks: [
             {
               id: 'c0_mh_eq1_time',
               text: '4週間しかない',
-              kind: 'fact',
               fitCardIds: ['c0_p_budget', 'c0_p_scope_fit'],
               missReaction: 'いや、聞きたいのは期限内に収まるかどうかだ。その話では判断できない。',
               missCoaching: '期限の問いには、残り期間と予算の上限、または初回の作業範囲を絞った事実が効く。',
             },
             {
-              id: 'c0_mh_eq1_plan',
-              text: 'どういう段取りで間に合わせるのか',
-              kind: 'plan',
-              fitCardIds: [],
-              missReaction: '段取りの話の前に、期限と効果の数字を押さえているのかを確かめたい。',
-              missCoaching:
-                '段取りは、期限と効果の事実をそろえてから決める。まず「本当に？」のワードに事実カードで答えよう。',
-            },
-            {
               id: 'c0_mh_eq1_effect',
               text: '現場の時間は実際どれだけ減る',
-              kind: 'fact',
               fitCardIds: ['c0_p_metric', 'c0_p_root'],
               missReaction: 'そうではない。時間がどれだけ減るのか、数字で聞きたいんだ。',
               missCoaching: '効果の問いには、対応にかかる時間の数字か、問い合わせが集中している傾向が効く。',
@@ -2278,7 +2247,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             '運用を担う情シスが、まだ味方になっていない。会議の前に高橋リーダーとの合意を固めておくと、横槍が入らず、助け舟ももらえる。',
           secondStrike: {
             challenge:
-              '青山本部長「待て。数字は分かった。だが、その段取りで現場は回るのか？運用で詰まったら、誰が支える？」',
+              '青山本部長「待て。数字は分かった。だが、現場は本当に回るのか？運用で詰まったら、誰が支える？」',
             assistLine:
               '高橋リーダー「本部長、初回は回答だけに絞り、答えられない質問は従来窓口に戻します。更新の手間まで含めた総対応時間で、効果を見ていきます。」',
             noAssistCoaching:
@@ -2288,7 +2257,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         policies: [
           {
             id: 'c0_eq1_best',
-            cardHeadline: '4週目に公開、効果は公開後に検証',
             label:
               '4週目の限定公開を目標に進めます。公開前に権限と回答の受入条件を確認し、公開後は運用工数込みで半減目標を検証します。',
             summary: '実装の完了と、効果の実証を分けて約束する。',
@@ -2314,7 +2282,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_flawed',
-            cardHeadline: '4週目に公開、公開で達成と報告',
             label:
               '4週目の限定公開を目標に進めます。公開前に権限と回答の受入条件を確認し、公開できた時点で半減目標も達成したと報告します。',
             summary: '公開できたことを、効果が出たこととして報告する。',
@@ -2335,7 +2302,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_investigate',
-            cardHeadline: '2週間実測してから時期を確定',
             label:
               'まず2週間で定型対応の月間工数と更新作業を実測し、その結果を見て稼働時期と費用を確定させます。確認事項と報告日は、この場でお約束します。',
             summary: '未確認の点を明示し、調査のうえで判断する合意を取る。',
@@ -2354,7 +2320,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq1_danger',
-            cardHeadline: '自動実行まで全部入れて稼働',
             label:
               '新入社員の受け入れに合わせ、申請承認やアカウント発行の自動実行まで全部入れて稼働させます。4週間で一気に仕上げます。',
             summary: '初回から機能を広げて、4週間で一気に仕上げる。',
@@ -2375,31 +2340,29 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         order: 2,
         theme: 'governance',
         questionText:
-          '青山本部長「機密情報が漏れたら、誰が責任を取る。統制の方針をはっきりさせてくれ。」',
+          '青山本部長「機密が混ざったまま公開されないか。中身を誰がどこまで確かめたのか、統制の方針をはっきりさせてくれ。」',
         meeting: {
           statement:
-            '社内の機密が混ざったまま公開して、情報漏えいが起きたら誰が責任を取るんだ。統制の方針をはっきりさせてくれ。',
+            '社内の機密が混ざったまま公開されるんじゃないのか。ボットに読ませる資料の中身を、誰がどこまで確かめたんだ。統制の方針をはっきりさせてくれ。',
           hooks: [
             {
               id: 'c0_mh_eq2_leak',
               text: '機密が混ざったまま',
-              kind: 'fact',
               fitCardIds: ['c0_p_data_mine'],
               missReaction: 'そうじゃない。機密が混ざっているのかどうかを聞いているんだ。',
               missCoaching: '機密の問いには、共有フォルダの実態を押さえた事実が効く。',
             },
             {
-              // 「誰が責任を取る」は事実（機密PDFの混在）では答えにならない → 承認・運用・停止の担当を決める提案で答える
+              // 旧「誰が責任を取る」は事実では答えにならないため、「誰がどこまで確かめたか」（確認の実態）を問う言い回しにした。
+              // 責任の分担（承認・運用・停止）は、事実が刺さったあとの3択で決める
               id: 'c0_mh_eq2_owner',
-              text: '誰が責任を取る',
-              kind: 'plan',
-              fitCardIds: [],
-              missReaction: '責任の話の前に、機密が本当に混ざっているのか、実態を押さえているのかを聞きたい。',
-              missCoaching:
-                '責任の所在は、機密の実態をそろえてから決める。まず「本当に？」のワードに事実カードで答えよう。',
+              text: '誰がどこまで確かめた',
+              fitCardIds: ['c0_p_data_mine'],
+              missReaction: 'そうではない。資料の中身を実際に確かめたのかどうかを聞いているんだ。',
+              missCoaching: '確認の実態を問われたら、共有フォルダの中身と閲覧設定を実際に確かめた事実で答える。',
             },
           ],
-          hitReaction: 'ふむ…そこまで押さえているのか。では、どう決める？',
+          hitReaction: 'ふむ…中身まで確かめたのか。そこは押さえているようだな。',
           blockerStakeholderId: 'c0_nm_hr',
           interjection:
             '中村マネージャー「本部長、待ってください！公開してよい資料の確認については、まだ私は了承していません！」',
@@ -2417,7 +2380,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         policies: [
           {
             id: 'c0_eq2_best',
-            cardHeadline: '承認は人事、停止は情シス判断',
             label:
               '公開対象は中村さんが承認し、接続と監視は高橋さんが担当します。公開前の確認を必須にして、疑わしい回答が出た場合は情シス判断で停止します。',
             summary: '承認者・運用担当・停止判断をそれぞれ現場に置く。',
@@ -2443,7 +2405,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_flawed',
-            cardHeadline: '承認は人事、停止は本部長判断',
             label:
               '公開対象は中村さんが承認し、接続と監視は高橋さんが担当します。公開前の確認を必須にして、疑わしい回答が出た場合は本部長の判断を待って停止します。',
             summary: '停止の判断は、上位承認を待ってから行う。',
@@ -2464,7 +2425,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_pilot',
-            cardHeadline: '検証環境で小さく試行',
             label:
               '情シスの検証環境だけで、人事が公開可と確認した資料に限って小さく試し、公開範囲を確かめてから広げます。',
             summary: '機密の実態が未確認の部分を明示して、限定的に試行する。',
@@ -2483,7 +2443,6 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           },
           {
             id: 'c0_eq2_danger',
-            cardHeadline: '全部読み込み、後から外す',
             label:
               '共有フォルダの資料を全部読み込ませて公開し、問題が出た資料だけ後から外します。まず動かすことを優先します。',
             summary: '中身を確認せず、公開を優先して先に動かす。',

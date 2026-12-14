@@ -645,26 +645,6 @@ function runNemawashiEnding(
       violations.push({ code: 'dead_end', message: `社長質問 ${q.id} に安全な方針がありません（進行不能）` });
     }
   }
-  // ADR-0010: 「🔍本当に？／🧭どうするの？」方式の会議は、事実ワード（刺さる事実パネルあり）→提案ワードの2段階が必ず通れること
-  const panelIdSet = new Set(scenario.panels.map((p) => p.id));
-  const meetings = [
-    ...config.stakeholders.map((s) => ({ id: s.id, meeting: s.meeting, proposals: s.meeting.choices.length })),
-    ...config.executiveQuestions.map((q) => ({ id: q.id, meeting: q.meeting, proposals: q.policies.length })),
-  ];
-  for (const { id, meeting, proposals } of meetings) {
-    const plans = meeting.hooks.filter((h) => h.kind === 'plan');
-    if (plans.length === 0) continue;
-    const facts = meeting.hooks.filter((h) => h.kind === 'fact');
-    if (facts.length === 0 || facts.some((h) => !h.fitCardIds.some((c) => panelIdSet.has(c)))) {
-      violations.push({ code: 'dead_end', message: `会議 ${id} の「本当に？」ワードに刺さる事実カードがありません（状況をそろえられない）` });
-    }
-    if (meeting.hooks.some((h) => !h.kind)) {
-      violations.push({ code: 'dead_end', message: `会議 ${id} に種類（本当に？／どうするの？）のないワードが混在しています` });
-    }
-    if (plans.some((h) => h.fitCardIds.length > 0) || proposals === 0) {
-      violations.push({ code: 'dead_end', message: `会議 ${id} の「どうするの？」ワードに出せる提案カードがありません` });
-    }
-  }
 
   let state: NemawashiSessionState = createInitialNemawashiState(scenario, hearing.panelStates);
   const stakeholderName = (id: string): string => config.stakeholders.find((s) => s.id === id)?.departmentLabel ?? id;

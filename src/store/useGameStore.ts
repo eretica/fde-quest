@@ -23,8 +23,6 @@ import {
   playCardOnStakeholder,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
-  playProposalOnExecutive,
-  playProposalOnStakeholder,
   resolveInterruptChoice as resolveInterruptChoiceInEngine,
   resolveStakeholderChoice,
 } from '@/engine';
@@ -129,16 +127,12 @@ export interface GameStoreActions {
   /** 軟化した部長への勝負どころ3択 */
   chooseStakeholderPolicy: (
     stakeholderId: string,
-    choiceId: string,
-    /** 🧭どうするの？ワードから提案カードとして出した場合のワードID（ADR-0010） */
-    hookId?: string
+    choiceId: string
   ) => NemawashiActionResult | null;
   /** 社長の懸念への勝負どころ3択 */
   chooseExecutivePolicy: (
     questionId: string,
-    policyId: string,
-    /** 🧭どうするの？ワードから提案カードとして出した場合のワードID（ADR-0010） */
-    hookId?: string
+    policyId: string
   ) => ExecutiveAnswerResult | null;
   /** 刺さるカードがなくても、未確認を明示して社長の3択へ進む */
   openExecutiveFloor: (questionId: string) => void;
@@ -443,30 +437,22 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     return play;
   },
 
-  chooseStakeholderPolicy: (stakeholderId, choiceId, hookId) => {
+  chooseStakeholderPolicy: (stakeholderId, choiceId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
     const scenario = SCENARIOS_BY_ID[selectedScenarioId];
     if (!scenario?.nemawashi) return null;
-    const action = hookId
-      ? playProposalOnStakeholder(nemawashi, stakeholderId, hookId, choiceId, scenario)
-      : resolveStakeholderChoice(nemawashi, stakeholderId, choiceId, scenario);
+    const action = resolveStakeholderChoice(nemawashi, stakeholderId, choiceId, scenario);
     set({ nemawashi: action.state });
     return action;
   },
 
-  chooseExecutivePolicy: (questionId, policyId, hookId) => {
+  chooseExecutivePolicy: (questionId, policyId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
     const scenario = SCENARIOS_BY_ID[selectedScenarioId];
     if (!scenario?.nemawashi) return null;
     if (nemawashi.executiveResults.some((r) => r.questionId === questionId)) return null;
-    if (hookId) {
-      const proposal = playProposalOnExecutive(nemawashi, questionId, hookId, policyId, scenario);
-      if (!proposal.ok) return null;
-      set({ nemawashi: proposal.state });
-      return proposal.result;
-    }
     const output = resolveExecutiveChoice(nemawashi, questionId, policyId, scenario);
     set({ nemawashi: output.state });
     return output.result;
