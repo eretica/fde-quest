@@ -1,84 +1,58 @@
 import { motion } from 'framer-motion';
+import { ClipboardList } from 'lucide-react';
+import { RequirementPanelCard } from '@/components/common';
 import type { CaseScenario, PanelRevealState } from '@/types';
-import { ROLE_BADGE } from './meetingTheme';
 
 export interface EvidenceWhiteboardProps {
   scenario: CaseScenario;
   panelStates: Record<string, PanelRevealState>;
-  /** パネルID → 手札に出る短い見出し */
-  headlineOf: (panelId: string) => string | undefined;
   /** いま光らせるパネルID（光るワードをクリックして飛来する候補カード） */
   glowIds: string[];
+  className?: string;
 }
 
-/** 右ペイン『🗂 発掘ホワイトボード』。前半で探り当てた事実が貼られ、未獲得は点線のグレー枠。 */
-export function EvidenceWhiteboard({
-  scenario,
-  panelStates,
-  headlineOf,
-  glowIds,
-}: EvidenceWhiteboardProps) {
+/**
+ * 右ペイン『ホワイトボード：発掘要件』。相談画面のホワイトボードと同じ付箋（RequirementPanelCard）をそのまま貼り、
+ * 光るワードを押すと関係する付箋が光って手札へ飛び出す（飛来元は data-wb-card）。
+ */
+export function EvidenceWhiteboard({ scenario, panelStates, glowIds, className = '' }: EvidenceWhiteboardProps) {
   const unlockedCount = scenario.panels.filter((p) => panelStates[p.id] === 'unlocked').length;
   return (
     <section
       aria-label="発掘ホワイトボード"
-      className="rounded-2xl border-[3px] border-ink bg-white p-2.5 shadow-[4px_4px_0_#1F2430] flex flex-col gap-2 bg-[linear-gradient(#e8eef5_1px,transparent_1px),linear-gradient(90deg,#e8eef5_1px,transparent_1px)] bg-[length:18px_18px]"
+      className={`card-pop-sm bg-board-surface p-3 flex flex-col gap-2 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b-2 border-ink/50 pb-1">
-        <h2 className="text-sm font-black">🗂 発掘ホワイトボード</h2>
-        <span className="text-[11px] font-black rounded-full border-2 border-ink bg-sticky-yellow px-2 py-0.5">
-          武器 {unlockedCount}/{scenario.panels.length}
-        </span>
+      <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
+        <div className="min-w-0">
+          <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
+            <ClipboardList className="w-4 h-4 text-accent-primary" />
+            <span>ホワイトボード：発掘要件</span>
+          </h2>
+          <p className="text-xs font-bold text-ink-muted">
+            前半で集めた事実 {unlockedCount} / {scenario.panels.length} 枚が武器になる
+          </p>
+        </div>
       </div>
-      <p className="text-[11px] font-bold leading-snug text-ink/70">
-        前半で自分が探り当てた事実です。光るワードを押すと、関係しそうな事実がここから手札へ飛び出します。
-      </p>
-      <div className="grid grid-cols-1 gap-1.5">
-        {scenario.panels.map((p) => {
-          const open = panelStates[p.id] === 'unlocked';
-          const glow = open && glowIds.includes(p.id);
-          if (!open) {
+      <div data-wb-scroll className="flex-1 lg:min-h-0 lg:overflow-y-auto p-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 pb-1">
+          {scenario.panels.map((p) => {
+            const state = panelStates[p.id] ?? 'locked';
+            const glow = glowIds.includes(p.id);
             return (
-              <div
+              <motion.div
                 key={p.id}
                 data-wb-card={p.id}
-                className="rounded-lg border-2 border-dashed border-slate-400 bg-slate-100/80 px-2 py-1.5 text-slate-500"
-                aria-label="未獲得の事実"
+                animate={glow ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+                transition={{ duration: 0.35 }}
+                className={`relative rounded-xl ${
+                  glow ? 'ring-4 ring-yellow-300 shadow-[0_0_16px_4px_rgba(250,204,21,0.8)]' : ''
+                }`}
               >
-                <div className="text-[10px] font-black">🔒 未獲得</div>
-                <div className="text-xs font-bold leading-snug blur-[0.6px] line-clamp-2">
-                  {p.fogTitle}
-                </div>
-              </div>
+                <RequirementPanelCard panel={p} state={state} compact />
+              </motion.div>
             );
-          }
-          const badge = ROLE_BADGE[p.category];
-          return (
-            <motion.div
-              key={p.id}
-              data-wb-card={p.id}
-              animate={
-                glow
-                  ? {
-                      scale: [1, 1.05, 1],
-                      boxShadow: [
-                        '0 0 0 0 rgba(251,191,36,0)',
-                        '0 0 18px 6px rgba(251,191,36,0.85)',
-                        '0 0 10px 3px rgba(251,191,36,0.55)',
-                      ],
-                    }
-                  : { scale: 1, boxShadow: '0 0 0 0 rgba(251,191,36,0)' }
-              }
-              transition={{ duration: 0.6 }}
-              className={`rounded-lg border-2 px-2 py-1.5 ${badge.cls} ${glow ? 'ring-2 ring-amber-400' : ''}`}
-            >
-              <div className="text-[10px] font-black leading-tight">{badge.label}</div>
-              <div className="text-xs font-black leading-snug break-words">
-                {headlineOf(p.id) ?? p.title}
-              </div>
-            </motion.div>
-          );
-        })}
+          })}
+        </div>
       </div>
     </section>
   );

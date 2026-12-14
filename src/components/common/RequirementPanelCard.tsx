@@ -31,7 +31,7 @@ export interface RequirementPanelCardProps {
   onClick?: () => void;
 }
 
-interface CategoryVisual {
+export interface CategoryVisual {
   label: string;
   headerBg: string;
   bodyBg: string;
@@ -39,7 +39,7 @@ interface CategoryVisual {
   icon: React.ReactNode;
 }
 
-const CATEGORY_VISUALS: Record<PanelCategory, CategoryVisual> = {
+export const PANEL_CATEGORY_VISUALS: Record<PanelCategory, CategoryVisual> = {
   root_cause: {
     label: '根本原因',
     headerBg: 'bg-sticky-yellow',
@@ -114,7 +114,7 @@ export const RequirementPanelCard: React.FC<RequirementPanelCardProps> = ({
     return undefined;
   }, [state]);
 
-  const visual = CATEGORY_VISUALS[panel.category];
+  const visual = PANEL_CATEGORY_VISUALS[panel.category];
   const isInteractive = selectable && Boolean(onClick);
   const isLandmine =
     panel.severity === 'critical_landmine' || panel.category === 'landmine';

@@ -8,6 +8,7 @@ export {
 export { StampOverlay, type StampOverlayProps } from './StampOverlay';
 export {
   RequirementPanelCard,
+  PANEL_CATEGORY_VISUALS,
   type RequirementPanelCardProps,
 } from './RequirementPanelCard';
 export { SkillCardView, type SkillCardViewProps } from './SkillCardView';
