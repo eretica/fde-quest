@@ -29,8 +29,11 @@ import {
   evaluateObjection,
   evaluateProposal,
   getInterruptChoicesForDisplay,
+  getMeetingHand,
   getQuestionChoices,
   MAX_EXECUTIVE_EVIDENCE,
+  playMeetingCardAuto,
+  resolveMeetingHookForCard,
   recoverPanelInNemawashi,
   resolveInterruptChoice,
   visitStakeholder,
@@ -691,6 +694,14 @@ function runNemawashiEnding(
       }
     }
     if (!best) return null;
+    // 会議UIでも同じ相手を軟化できるか（語句2つの相手は2回当てる）。評価は visitStakeholder のまま（経路・ランク不変）
+    const meeting = simulateMeetingSoften(scenario, cur, stakeholderId);
+    if (!trial && best.res.status && best.res.status !== 'hold' && !meeting.softened) {
+      violations.push({
+        code: 'meeting_unsoftenable',
+        message: `根回し相手 ${stakeholderId} は ${best.res.status} 判定なのに、会議の手札では全ての懸念に刺さるカードがそろわない`,
+      });
+    }
     if (!trial && record) {
       const approach = stakeholder.approaches.find((a) => a.id === best!.approachId)!;
       visitLog.push({
@@ -701,6 +712,8 @@ function runNemawashiEnding(
         approach: approach.label,
         evidencePresented: knownPanelsLabel(scenario, best.panels),
         status: best.res.status,
+        meetingPlays: meeting.plays,
+        meetingSoftened: meeting.softened,
         reply: best.res.dialogue,
         coaching: best.res.coaching,
       });
@@ -810,6 +823,31 @@ function runNemawashiEnding(
     },
   };
   void level;
+}
+
+/**
+ * 仲間集めの会議を手札から最短で進めたときの手数（刺さるカードを1枚ずつ出す）。
+ * 語句が2つ以上ある相手は全語句に刺さるまで出す（ADR-0015）。軟化できなければ softened=false。
+ */
+function simulateMeetingSoften(
+  scenario: CaseScenario,
+  state: NemawashiSessionState,
+  stakeholderId: string
+): { plays: number; softened: boolean } {
+  const target = { kind: 'stakeholder' as const, id: stakeholderId };
+  let s = state;
+  let plays = 0;
+  for (let i = 0; i < 6; i++) {
+    const hand = getMeetingHand(scenario, s, target).filter((c) => !c.locked);
+    const fit = hand.find((c) => resolveMeetingHookForCard(scenario, s, target, c.cardId).fit);
+    if (!fit) return { plays, softened: false };
+    const r = playMeetingCardAuto(s, target, fit.cardId, scenario);
+    plays += 1;
+    if (r.outcome !== 'hit') return { plays, softened: false };
+    s = r.state;
+    if (s.softenedIds.includes(stakeholderId)) return { plays, softened: true };
+  }
+  return { plays, softened: false };
 }
 
 function runExecutive(

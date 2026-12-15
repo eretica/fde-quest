@@ -15,6 +15,7 @@ import { SCENARIOS_BY_ID } from '@/data';
 import {
   getMeetingStance,
   getMeetingHand,
+  getPendingHookHits,
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
@@ -22,7 +23,7 @@ import {
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, FdePlayerAvatar, type FdePlayerExpression } from '@/components/common';
+import { CharacterAvatar, FdePlayerAvatar, GlossaryText, type FdePlayerExpression } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { AgreementSheet } from './AgreementSheet';
 import { WorkloadAftermath } from './WorkloadAftermath';
@@ -111,6 +112,9 @@ const STATUS_RESULT: Record<StakeholderStatus, string> = {
 
 const EXECUTIVE_KEY = 'president';
 
+/** 語句が2つ以上ある相手に1つ目が刺さったときの案内（どのカードが刺さるかは言わない） */
+const PARTIAL_GUIDE = '相手はまだ気にしていることがあるようだ。手札からもう1枚選ぼう。';
+
 /** 迷い対策の見出し: 事実カードを選ぶ場面と、進め方（3択）を選ぶ場面 */
 const STEP_HEADING = {
   fact: '① 事実を示す',
@@ -149,6 +153,7 @@ function Statement({
   text,
   hooks,
   sealByHookId,
+  doneHookIds = [],
   instant,
   pitch,
   variant,
@@ -157,6 +162,8 @@ function Statement({
   text: string;
   hooks: MeetingHook[];
   sealByHookId: Record<string, HookSeal>;
+  /** 語句が2つ以上ある相手で、今回すでに刺さった語句（小さなチェックと薄い表示。残りは通常のマーカー） */
+  doneHookIds?: string[];
   instant: boolean;
   pitch: number;
   variant: Variant;
@@ -174,16 +181,29 @@ function Statement({
     let cursor = 0;
     for (const { hook, start } of spots) {
       if (start < cursor) continue;
-      if (start > cursor) nodes.push(text.slice(cursor, start));
+      if (start > cursor) nodes.push(<GlossaryText key={`t${cursor}`} text={text.slice(cursor, start)} />);
       const seal = sealByHookId[hook.id];
+      const answered = !seal && doneHookIds.includes(hook.id);
       nodes.push(
         <span
           key={hook.id}
           className={`px-0.5 rounded-sm box-decoration-clone ${
-            seal ? 'bg-sticky-mint/60' : 'bg-[linear-gradient(transparent_55%,rgba(253,224,71,0.7)_55%)]'
+            seal
+              ? 'bg-sticky-mint/60'
+              : answered
+                ? 'text-ink-muted bg-[linear-gradient(transparent_80%,rgba(16,185,129,0.35)_80%)]'
+                : 'bg-[linear-gradient(transparent_55%,rgba(253,224,71,0.7)_55%)]'
           }`}
         >
-          {hook.text}
+          <GlossaryText text={hook.text} />
+          {answered && (
+            <span
+              aria-label="答えた懸念"
+              className="ml-0.5 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 text-emerald-700 px-1 py-px whitespace-nowrap"
+            >
+              ✓
+            </span>
+          )}
           {seal && (
             <span className="ml-1 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5 whitespace-nowrap">
               {seal === 'full' ? '✅ 合意済み' : '△ 条件付き合意'}
@@ -193,7 +213,7 @@ function Statement({
       );
       cursor = start + hook.text.length;
     }
-    if (cursor < text.length) nodes.push(text.slice(cursor));
+    if (cursor < text.length) nodes.push(<GlossaryText key={`t${cursor}`} text={text.slice(cursor)} />);
   }
   const frame =
     variant === 'boss'
@@ -270,7 +290,9 @@ function FeedBubble({
         className="rounded-xl border-2 border-accent-success/70 bg-sticky-mint/20 px-3 py-1.5 flex items-start gap-2 text-xs sm:text-sm font-bold leading-snug text-ink"
       >
         <Lightbulb className="w-4 h-4 text-accent-success shrink-0 mt-0.5" aria-hidden />
-        <span className="jp-wrap whitespace-pre-line min-w-0">{entry.text.replace(/^🧭\s*/, '')}</span>
+        <span className="jp-wrap whitespace-pre-line min-w-0">
+          <GlossaryText text={entry.text.replace(/^🧭\s*/, '')} />
+        </span>
       </motion.div>
     );
   }
@@ -285,7 +307,7 @@ function FeedBubble({
           className={`min-w-0 max-w-[88%] bg-sticky-sky/25 border-2 border-accent-primary rounded-2xl rounded-tr-sm px-3 py-2 font-bold text-ink leading-relaxed ${textSize}`}
         >
           <div className="text-xs font-black text-accent-primary mb-0.5">あなた（FDE）</div>
-          <span className="jp-wrap whitespace-pre-line">{shown}</span>
+          <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
         </div>
         <div className="shrink-0 flex flex-col items-center gap-0.5">
           <FdePlayerAvatar expression={fdeExpression} size="sm" />
@@ -305,7 +327,7 @@ function FeedBubble({
           done ? '' : 'cursor-pointer'
         }`}
       >
-        <span className="jp-wrap whitespace-pre-line">{shown}</span>
+        <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
       </motion.div>
     );
   }
@@ -330,7 +352,7 @@ function FeedBubble({
             : 'bg-board-bg border-ink font-bold'
         }`}
       >
-        <span className="jp-wrap whitespace-pre-line">{shown}</span>
+        <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
       </div>
     </motion.div>
   );
@@ -732,6 +754,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   if (!activeCharacter) return null;
 
   const softened = nemawashi.softenedIds.includes(targetKey);
+  /** 語句が2つ以上ある相手で、今回すでに刺さった語句（まだ軟化していない途中経過） */
+  const answeredHookIds = isExecutive ? [] : getPendingHookHits(nemawashi, targetKey);
+  const partialProgress = !softened && answeredHookIds.length > 0;
   const results = nemawashi.executiveResults;
   const resolvedResult = isExecutive
     ? results.find((r) => r.questionId === concernId)
@@ -900,6 +925,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       setFdeExpr('excited');
       react(key, isExecutive ? 'guarded' : 'impressed');
       push(key, 'target', quoteLine(play.reaction));
+      if (!isExecutive && play.partial) {
+        // 語句が2つ以上ある相手: 1つ目が刺さっただけではまだ軟化しない。相手が残りの懸念を切り出し、手札が入れ替わる
+        later(() => {
+          sfx.playPanelHint();
+          // 手札帯にも同じ案内を出すので、会話にはコーチング（なければ案内）を1つだけ載せる
+          push(key, 'coach', `🧭 ${play.coaching || PARTIAL_GUIDE}`);
+        }, 260);
+        later(() => setBusy(false), 320);
+        return;
+      }
       if (!isExecutive) {
         // 的確な証拠が刺さった = 突破口が開いた！ ポジティブな演出で「勝負どころ」へ
         later(() => {
@@ -1241,6 +1276,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         text={meeting.statement}
         hooks={meeting.hooks}
         sealByHookId={sealByHookId}
+        doneHookIds={answeredHookIds}
         instant={seen.current.has(`s:${targetKey}`)}
         pitch={isExecutive ? 0.8 : 1.1}
         variant={variant}
@@ -1596,6 +1632,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 <span className="font-black text-accent-primary">💬 このカードで切り返す：</span>
                 <span className="font-extrabold">『{selectedFace.pitch}』</span>
               </>
+            ) : partialProgress ? (
+              <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
             ) : (
               <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう。</span>
             )}
@@ -1788,12 +1826,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 )}
                 <div className="min-w-0 flex-1 rounded-xl rounded-tl-sm border-2 border-ink bg-board-bg px-3 py-1.5">
                   <div className="text-[11px] font-black text-ink-muted">{promptCharacter?.name ?? ''}の返答</div>
-                  <p className="jp-wrap text-sm font-bold text-ink leading-relaxed">{quoteLine(nextPrompt.reply)}</p>
+                  <p className="jp-wrap text-sm font-bold text-ink leading-relaxed">
+                    <GlossaryText text={quoteLine(nextPrompt.reply)} />
+                  </p>
                 </div>
               </div>
               {nextPrompt.coaching && (
                 <div className="jp-wrap rounded-lg border-2 border-accent-primary/50 bg-sticky-sky/20 px-3 py-1.5 text-xs sm:text-sm font-bold text-ink leading-relaxed">
-                  🧭 {nextPrompt.coaching}
+                  🧭 <GlossaryText text={nextPrompt.coaching} />
                 </div>
               )}
             </div>

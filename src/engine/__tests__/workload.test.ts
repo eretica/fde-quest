@@ -163,10 +163,10 @@ describe('後半への時間差の影響（ADR-0011）', () => {
       effects: fin.effects,
       spareActionsDelta: fin.spareActionsDelta,
     });
-    const first = persuade(nm, 'c1_nm_veteran', 'c1_mh_vet_know', 'c1_p_field_mine', 'c1_mc_vet_best');
+    const first = persuade(nm, 'c1_nm_veteran', 'c1_mh_vet_input', 'c1_p_field_mine', 'c1_mc_vet_best');
     expect(first.status).toBe('conditional');
     expect(first.dialogue).toContain('フォルダがまだ届いていない');
-    const retry = persuade(first.state, 'c1_nm_veteran', 'c1_mh_vet_know', 'c1_p_field_mine', 'c1_mc_vet_best');
+    const retry = persuade(first.state, 'c1_nm_veteran', 'c1_mh_vet_input', 'c1_p_field_mine', 'c1_mc_vet_best');
     expect(retry.status).toBe('allied');
     expect(retry.state.spareActionsLeft).toBe(0);
   });
@@ -178,8 +178,8 @@ describe('後半への時間差の影響（ADR-0011）', () => {
       effects: fin.effects,
       spareActionsDelta: fin.spareActionsDelta,
     });
-    nm = persuade(nm, 'c1_nm_veteran', 'c1_mh_vet_know', 'c1_p_field_mine', 'c1_mc_vet_best').state;
-    nm = persuade(nm, 'c1_nm_it', 'c1_mh_it_ops', 'c1_en_veteran', 'c1_mc_it_best').state;
+    nm = persuade(nm, 'c1_nm_veteran', 'c1_mh_vet_input', 'c1_p_field_mine', 'c1_mc_vet_best').state;
+    nm = persuade(nm, 'c1_nm_it', 'c1_mh_it_data', 'c1_p_data_mine', 'c1_mc_it_best').state;
     const play = playCardOnExecutive(nm, 'c1_eq2', 'c1_mh_eq2_data', 'c1_p_data_mine', scenario);
     const out = resolveExecutiveChoice(play.state, 'c1_eq2', 'c1_eq2_best', scenario);
     expect(out.result.grade).toBe('good');

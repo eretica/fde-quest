@@ -101,6 +101,8 @@ export {
   getRecommendedMeetingCards,
   getMeetingHand,
   resolveMeetingHookForCard,
+  requiresAllHooks,
+  getPendingHookHits,
   playMeetingCardAuto,
   listMeetingCardIds,
   MAX_MEETING_CANDIDATES,

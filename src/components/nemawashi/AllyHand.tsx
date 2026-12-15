@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Award, Layers, Lock } from 'lucide-react';
-import { PANEL_CATEGORY_VISUALS } from '@/components/common';
+import { GlossaryText, PANEL_CATEGORY_VISUALS } from '@/components/common';
 import type { PanelCategory } from '@/types';
 
 /** 仲間集めの手札カードの種類（事実＝ホワイトボード由来／お墨付き＝味方由来／未獲得＝🔒） */
@@ -93,7 +93,7 @@ export function HandCardFace({
             rich ? 'text-sm line-clamp-1' : 'text-[13px] line-clamp-2'
           } ${kind === 'locked' ? 'text-ink-muted' : 'text-ink'}`}
         >
-          {headline}
+          <GlossaryText text={headline} interactive={false} />
         </p>
         {sub && (
           <p
@@ -101,19 +101,19 @@ export function HandCardFace({
               Array.from(headline).length > 12 || footer ? 'line-clamp-1' : 'line-clamp-2'
             }`}
           >
-            {sub}
+            <GlossaryText text={sub} interactive={false} />
           </p>
         )}
         {detail && (
           <p className="text-[11px] font-bold text-ink-muted leading-snug line-clamp-2 [@media(min-height:860px)]:line-clamp-3">
             <span className="mr-1 font-black text-ink">🔎 わかったこと</span>
-            {detail}
+            <GlossaryText text={detail} interactive={false} />
           </p>
         )}
         {pitch && (
           <p className="mt-auto rounded-md border border-ink/20 bg-white/70 px-1.5 py-0.5 text-[11px] font-bold text-ink leading-snug line-clamp-2">
             <span className="mr-1 font-black text-accent-primary">💬 言えること</span>
-            {pitch}
+            <GlossaryText text={pitch} interactive={false} />
           </p>
         )}
         {footer && <div className="mt-auto pt-0.5">{footer}</div>}

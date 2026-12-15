@@ -26,6 +26,7 @@ import type {
   NemawashiWorkloadEffects,
   PanelRevealState,
   StakeholderApproach,
+  StakeholderMeeting,
   StakeholderStatus,
 } from '@/types';
 
@@ -902,6 +903,29 @@ function meetingOf(config: NemawashiConfig, target: MeetingTarget) {
   return meeting;
 }
 
+/** 仲間集めで、語句が2つ以上ある相手は全語句に刺さってはじめて軟化する（1つなら従来どおり1枚で軟化） */
+export function requiresAllHooks(meeting: StakeholderMeeting): boolean {
+  return meeting.hooks.length >= 2;
+}
+
+/** 今回の切り返しで刺さり済みの語句ID（仲間集め・語句2つ以上の相手のみ。軟化・再挑戦で空に戻る） */
+export function getPendingHookHits(state: NemawashiSessionState, stakeholderId: string): string[] {
+  return state.pendingHookHits?.[stakeholderId] ?? [];
+}
+
+/** いま手札を向けるべき語句（語句2つ以上の仲間集めでは、今回まだ刺さっていない語句だけ） */
+function openHooksOf(
+  meeting: { hooks: MeetingHook[] },
+  state: NemawashiSessionState,
+  target: MeetingTarget
+): MeetingHook[] {
+  if (target.kind !== 'stakeholder') return meeting.hooks;
+  const pending = new Set(getPendingHookHits(state, target.id));
+  if (pending.size === 0) return meeting.hooks;
+  const open = meeting.hooks.filter((h) => !pending.has(h.id));
+  return open.length > 0 ? open : meeting.hooks;
+}
+
 /**
  * 語句選択なしの手札（ADR-0014）: いまの相手／懸念の全反論語句について getRecommendedMeetingCards を引いた和集合。
  * 各語句の候補（刺さる手持ち＋ダミー＋🔒未獲得）をそのまま束ねるので、刺さるカードだけが並ぶことはない。
@@ -915,9 +939,35 @@ export function getMeetingHand(
   const config = requireConfig(scenario);
   const meeting = meetingOf(config, target);
   const byId = new Map<string, MeetingCandidateCard>();
-  for (const hook of meeting.hooks) {
+  // 語句2つ以上の相手に1つ目が刺さったら、残りの語句の候補だけに入れ替える（刺さり済み語句の候補は外す）
+  for (const hook of openHooksOf(meeting, state, target)) {
     for (const cand of getRecommendedMeetingCards(scenario, state, target, hook.id)) {
       if (!byId.has(cand.cardId)) byId.set(cand.cardId, cand);
+    }
+  }
+  // 刺さり済み語句にしか刺さらないカードは、残りの語句のダミーにも出さない（同じ切り返しの出し直しを防ぐ）
+  if (target.kind === 'stakeholder') {
+    const pending = new Set(getPendingHookHits(state, target.id));
+    if (pending.size > 0) {
+      const open = meeting.hooks.filter((h) => !pending.has(h.id));
+      const spent = new Set(
+        meeting.hooks
+          .filter((x) => pending.has(x.id))
+          .flatMap((h) => h.fitCardIds)
+          .filter((id) => !open.some((o) => o.fitCardIds.includes(id)))
+      );
+      for (const id of spent) byId.delete(id);
+      // 外した分で手札が薄くなったら、ほかの手持ち（刺さらないダミー）で最低枚数まで補う
+      const unlockedCount = () => [...byId.values()].filter((c) => !c.locked).length;
+      const filler = shuffleOptionsDeterministic(
+        listMeetingCardIds(state, scenario).filter((id) => !spent.has(id) && !byId.has(id)),
+        scenario.id,
+        `${target.id}:refill`
+      );
+      for (const id of filler) {
+        if (unlockedCount() >= MIN_MEETING_CANDIDATES) break;
+        byId.set(id, { cardId: id, locked: false });
+      }
     }
   }
   const all = [...byId.values()];
@@ -945,8 +995,10 @@ export function resolveMeetingHookForCard(
   cardId: string
 ): { hookId: string; fit: boolean } {
   const config = requireConfig(scenario);
-  const { hooks } = meetingOf(config, target);
-  if (hooks.length === 0) throw new Error(`反論語句が未定義です: ${target.id}`);
+  const meeting = meetingOf(config, target);
+  if (meeting.hooks.length === 0) throw new Error(`反論語句が未定義です: ${target.id}`);
+  // 語句2つ以上の仲間集めでは、今回すでに刺さった語句は対象外（残りの語句に刺さらなければ miss）
+  const hooks = openHooksOf(meeting, state, target);
   const hit = new Set(state.hitHookIds[target.id] ?? []);
   const unresolvedFirst = (list: MeetingHook[]) => list.find((h) => !hit.has(h.id)) ?? list[0];
   const fitting = hooks.filter((h) => h.fitCardIds.includes(cardId));
@@ -1027,7 +1079,10 @@ function rejectedPlay(
   };
 }
 
-/** 部長の反論語句に手札をぶつける。的確なら軟化し、勝負どころ3択へ進める。ズレても手詰まりにはならない */
+/**
+ * 部長の反論語句に手札をぶつける。的確なら軟化し、勝負どころ3択へ進める。ズレても手詰まりにはならない。
+ * 語句が2つ以上ある相手は、1つ目が刺さると partial（相手が残りの懸念を切り出す）で、全語句に刺さって軟化する（順不同）。
+ */
 export function playCardOnStakeholder(
   state: NemawashiSessionState,
   stakeholderId: string,
@@ -1056,6 +1111,22 @@ export function playCardOnStakeholder(
     return rejectedPlay(state, '予備の1手を使い切っています。再挑戦はできません。', playerLine);
   }
 
+  const multi = requiresAllHooks(meeting);
+  const pending = multi ? getPendingHookHits(state, stakeholderId) : [];
+  if (pending.includes(hookId)) {
+    // 今回すでに刺さった語句へ重ねても前に進まない。残りの懸念に向けた返しで miss 扱い
+    const open = meeting.hooks.find((h) => !pending.includes(h.id)) ?? hook;
+    return {
+      state,
+      outcome: 'miss',
+      playerLine,
+      reaction: open.missReaction,
+      coaching: open.missCoaching,
+      interrupted: false,
+      remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id),
+    };
+  }
+
   if (!hook.fitCardIds.includes(cardId)) {
     return {
       state,
@@ -1064,9 +1135,47 @@ export function playCardOnStakeholder(
       reaction: hook.missReaction,
       coaching: hook.missCoaching,
       interrupted: false,
+      ...(multi
+        ? { remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id) }
+        : {}),
     };
   }
 
+  const nextPending = [...pending, hookId];
+  const remainingHookIds = multi
+    ? meeting.hooks.filter((h) => !nextPending.includes(h.id)).map((h) => h.id)
+    : [];
+  if (remainingHookIds.length > 0) {
+    // 1つ目が刺さった: まだ軟化せず、相手が残りの懸念を自分から切り出す
+    const reaction = hook.followUp ?? meeting.hitReaction;
+    const coaching = hook.followUpCoaching ?? '';
+    const partialLog: NemawashiTurnLog = {
+      kind: 'card_play',
+      targetId: stakeholderId,
+      summary: `${stakeholder.departmentLabel}の懸念の1つに的確な切り返し`,
+      dialogue: reaction,
+      coaching,
+      usedSpareAction: false,
+    };
+    return {
+      state: {
+        ...state,
+        pendingHookHits: { ...(state.pendingHookHits ?? {}), [stakeholderId]: nextPending },
+        hitHookIds: withHitHook(state, stakeholderId, hookId),
+        logs: [...state.logs, partialLog],
+      },
+      outcome: 'hit',
+      playerLine,
+      reaction,
+      coaching,
+      interrupted: false,
+      partial: true,
+      remainingHookIds,
+    };
+  }
+
+  const { [stakeholderId]: _cleared, ...restPending } = state.pendingHookHits ?? {};
+  void _cleared;
   const log: NemawashiTurnLog = {
     kind: 'card_play',
     targetId: stakeholderId,
@@ -1080,6 +1189,7 @@ export function playCardOnStakeholder(
       ...state,
       softenedIds: [...state.softenedIds, stakeholderId],
       hitHookIds: withHitHook(state, stakeholderId, hookId),
+      ...(state.pendingHookHits ? { pendingHookHits: restPending } : {}),
       logs: [...state.logs, log],
     },
     outcome: 'hit',
@@ -1087,6 +1197,7 @@ export function playCardOnStakeholder(
     reaction: meeting.hitReaction,
     coaching: '',
     interrupted: false,
+    ...(multi ? { remainingHookIds: [] } : {}),
   };
 }
 

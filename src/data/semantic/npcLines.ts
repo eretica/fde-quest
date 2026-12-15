@@ -130,7 +130,10 @@ export function collectNpcLines(scenario: CaseScenario): NpcLine[] {
       push('recovery.recoveryDialogue', s.recovery.recoveryDialogue);
       push('meeting.statement', s.meeting.statement);
       push('meeting.hitReaction', s.meeting.hitReaction);
-      for (const h of s.meeting.hooks) push(`meeting.hooks[${h.id}].missReaction`, h.missReaction);
+      for (const h of s.meeting.hooks) {
+        push(`meeting.hooks[${h.id}].missReaction`, h.missReaction);
+        if (h.followUp) push(`meeting.hooks[${h.id}].followUp`, h.followUp);
+      }
       for (const c of s.meeting.choices) push(`meeting.choices[${c.id}].reply`, c.reply);
     }
     for (const q of nm.executiveQuestions) {

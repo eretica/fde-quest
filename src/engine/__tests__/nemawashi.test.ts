@@ -22,6 +22,7 @@ import {
   visitStakeholder,
 } from '@/engine';
 import type { NemawashiSessionState, PanelRevealState } from '@/types';
+import { softenStakeholder } from './meetingTestUtils';
 
 const VETERAN = 'c1_nm_veteran';
 const IT = 'c1_nm_it';
@@ -198,11 +199,10 @@ describe('根回し＆社長ボス戦エンジン (case01)', () => {
 // ===== 最終決裁会議（反論語句 × カード → 3択） =====
 
 const HOOK = {
-  vetKnow: 'c1_mh_vet_know',
   vetInput: 'c1_mh_vet_input',
-  itOps: 'c1_mh_it_ops',
   itData: 'c1_mh_it_data',
   salesStart: 'c1_mh_sales_start',
+  salesKpi: 'c1_mh_sales_kpi',
   eq1Why: 'c1_mh_eq1_why',
   eq2Data: 'c1_mh_eq2_data',
   eq3Stop: 'c1_mh_eq3_stop',
@@ -216,14 +216,16 @@ function persuade(
   cardId: string,
   choiceId: string
 ) {
-  const play = playCardOnStakeholder(state, id, hookId, cardId, scenario);
+  // 語句が2つある相手（営業部長）は、残りの語句にも刺さるカードを続けて出して軟化させる
+  const play = softenStakeholder(state, id, hookId, cardId, scenario);
   expect(play.outcome).toBe('hit');
+  expect(play.partial).toBeFalsy();
   return resolveStakeholderChoice(play.state, id, choiceId, scenario);
 }
 
 function allyEveryone(state: NemawashiSessionState): NemawashiSessionState {
-  let s = persuade(state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', 'c1_mc_vet_best').state;
-  s = persuade(s, IT, HOOK.itOps, 'c1_en_veteran', 'c1_mc_it_best').state;
+  let s = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best').state;
+  s = persuade(s, IT, HOOK.itData, 'c1_p_data_mine', 'c1_mc_it_best').state;
   s = persuade(s, SALES, HOOK.salesStart, 'c1_p_root', 'c1_mc_sales_best').state;
   return s;
 }
@@ -237,7 +239,7 @@ describe('最終決裁会議 (case01)', () => {
       'oppose',
     ]);
 
-    const vet = persuade(state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', 'c1_mc_vet_best');
+    const vet = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best');
     expect(vet.status).toBe('allied');
     expect(vet.newEndorsementId).toBe('c1_en_veteran');
     expect(vet.state.softenedIds).toEqual([]);
@@ -381,14 +383,14 @@ describe('最終決裁会議 (case01)', () => {
     expect(hold.status).toBe('hold');
     expect(hold.state.agreements).toEqual([]);
 
-    const allied = persuade(state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', 'c1_mc_vet_best');
+    const allied = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best');
     state = allied.state;
-    expect(state.hitHookIds[VETERAN]).toContain(HOOK.vetKnow);
+    expect(state.hitHookIds[VETERAN]).toContain(HOOK.vetInput);
     expect(state.agreements).toHaveLength(1);
     expect(state.agreements[0]).toMatchObject({ sourceId: VETERAN, kind: 'stakeholder', seal: 'full' });
     expect(state.agreements[0]!.clause.length).toBeGreaterThan(5);
 
-    const cond = persuade(state, IT, HOOK.itOps, 'c1_en_veteran', 'c1_mc_it_ok');
+    const cond = persuade(state, IT, HOOK.itData, 'c1_p_data_mine', 'c1_mc_it_ok');
     expect(cond.status).toBe('conditional');
     state = cond.state;
     expect(state.agreements.map((a) => [a.sourceId, a.seal])).toEqual([
@@ -421,14 +423,14 @@ describe('最終決裁会議 (case01)', () => {
 
   it('ズレたカードは軟化せず、相手が自然に返して理由のコーチングが付く（手詰まりにならない）', () => {
     const state = createInitialNemawashiState(scenario, panelStates());
-    const miss = playCardOnStakeholder(state, VETERAN, HOOK.vetKnow, 'c1_p_metric', scenario);
+    const miss = playCardOnStakeholder(state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario);
     expect(miss.outcome).toBe('miss');
-    expect(miss.reaction).toContain('そこじゃない');
+    expect(miss.reaction).toContain('入力が増えるのか');
     expect(miss.coaching.length).toBeGreaterThan(10);
     expect(miss.state).toBe(state);
     expect(miss.state.softenedIds).toEqual([]);
     // 続けて正しいカードで切り返せる
-    const hit = playCardOnStakeholder(miss.state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', scenario);
+    const hit = playCardOnStakeholder(miss.state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', scenario);
     expect(hit.outcome).toBe('hit');
     expect(hit.state.softenedIds).toEqual([VETERAN]);
     // 軟化中に重ねてぶつけることはできない
@@ -439,13 +441,13 @@ describe('最終決裁会議 (case01)', () => {
 
   it('3択: ok は条件付き、bad は保留。再挑戦は予備1手を消費し、味方に昇格できる', () => {
     let state = createInitialNemawashiState(scenario, panelStates());
-    const ok = persuade(state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', 'c1_mc_vet_ok');
+    const ok = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_ok');
     expect(ok.status).toBe('conditional');
     expect(getMeetingStance(ok.state, VETERAN)).toBe('wait');
     expect(ok.state.endorsements[0]?.conditional).toBe(true);
     expect(ok.state.spareActionsLeft).toBe(1);
 
-    const retry = persuade(ok.state, VETERAN, HOOK.vetKnow, 'c1_p_field_mine', 'c1_mc_vet_best');
+    const retry = persuade(ok.state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best');
     expect(retry.status).toBe('allied');
     expect(retry.state.spareActionsLeft).toBe(0);
     expect(retry.state.endorsements.filter((e) => e.endorsementId === 'c1_en_veteran')).toEqual([
@@ -483,10 +485,12 @@ describe('最終決裁会議 (case01)', () => {
     expect(rec.ok).toBe(true);
     state = rec.state;
     expect(listMeetingCardIds(state, scenario)).toContain('c1_p_root');
-    // 必要パネル(metric)が欠けているので、best でも条件付きに留まる
-    const r = persuade(state, SALES, HOOK.salesStart, 'c1_p_root', 'c1_mc_sales_best');
-    expect(r.status).toBe('conditional');
-    expect(r.missingPanelIds).toEqual(['c1_p_metric']);
+    // 語句が2つある営業部長: 回収した真因で1つ目には刺さるが、成果の数字（metric）が欠けていると軟化まで届かない
+    const r = softenStakeholder(state, SALES, HOOK.salesStart, 'c1_p_root', scenario);
+    expect(r.outcome).toBe('hit');
+    expect(r.partial).toBe(true);
+    expect(r.remainingHookIds).toEqual([HOOK.salesKpi]);
+    expect(r.state.softenedIds).not.toContain(SALES);
   });
 
   it('味方ゼロ・手札ゼロでも、未確認を明示して調査合意に着地し、保留で詰まらない', () => {
@@ -754,7 +758,7 @@ describe('CASE-01 チュートリアルのコンパクト最終決裁会議 (cas
       [IT_ID, 'c0_mh_it_load', 'c0_p_root', 'c0_mc_it_best'],
       [HR_ID, 'c0_mh_hr_pdf', 'c0_p_data_mine', 'c0_mc_hr_best'],
     ] as const) {
-      const play = playCardOnStakeholder(state, id, hook, card, sc);
+      const play = softenStakeholder(state, id, hook, card, sc);
       expect(play.outcome).toBe('hit');
       const act = resolveStakeholderChoice(play.state, id, choice, sc);
       expect(act.status).toBe('allied');
@@ -850,7 +854,7 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () =
     );
 
   const ally = (state: NemawashiSessionState, id: string, hook: string, card: string, choice: string) => {
-    const play = playCardOnStakeholder(state, id, hook, card, sc);
+    const play = softenStakeholder(state, id, hook, card, sc);
     expect(play.outcome).toBe('hit');
     return resolveStakeholderChoice(play.state, id, choice, sc);
   };

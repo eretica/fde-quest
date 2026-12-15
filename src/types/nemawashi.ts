@@ -58,6 +58,13 @@ export interface MeetingHook {
   missReaction: string;
   /** なぜズレたかの短いコーチング */
   missCoaching: string;
+  /**
+   * 仲間集めで語句が2つ以上ある相手のみ: この語句に先に刺さったあと、相手がまだ残っている懸念を自分から切り出す台詞。
+   * 語句が2つ以上の相手は、全語句に刺さってはじめて軟化する（順番は自由）。未設定なら hitReaction で代用する。
+   */
+  followUp?: string;
+  /** followUp を出したときのコーチング（どのカードが刺さるかは書かない） */
+  followUpCoaching?: string;
 }
 
 export type MeetingChoiceQuality = 'best' | 'ok' | 'bad';
@@ -216,6 +223,11 @@ export interface NemawashiSessionState {
   executivePlays: Record<string, string[]>;
   /** 相手（部長ID／社長の質問ID）ごとに「刺さった」光るワードID。合意済みバッジの表示に使う */
   hitHookIds: Record<string, string[]>;
+  /**
+   * 仲間集め: 語句が2つ以上ある相手について、今回の切り返しで刺さり済みの語句ID（全語句そろうと軟化してクリア）。
+   * 再挑戦では空から数え直す。未設定（旧セーブ）は空扱い。
+   */
+  pendingHookHits?: Record<string, string[]>;
   /** 社長の質問ID → 決裁者の追及に助け舟を出した味方の部長ID（味方がいなければ未設定） */
   assistedBy: Record<string, string>;
   /** 勝ち取った『プロジェクト合意書』の条項（相手ごとに最新の1行） */
@@ -279,6 +291,13 @@ export interface MeetingPlayResult {
   /** 助け舟がなかったときのコーチング */
   noAssistCoaching?: string;
   rejectedReason?: string;
+  /**
+   * 仲間集めで語句が2つ以上ある相手に、まだ刺さっていない語句が残っている（outcome は 'hit' のまま、軟化はしない）。
+   * reaction は刺さった語句の followUp（相手が残りの懸念を切り出す台詞）。
+   */
+  partial?: boolean;
+  /** 部長への切り返しで、まだ刺さっていない語句ID（軟化したら空配列） */
+  remainingHookIds?: string[];
 }
 
 /** visit / recover の結果（state は新しいオブジェクト） */
