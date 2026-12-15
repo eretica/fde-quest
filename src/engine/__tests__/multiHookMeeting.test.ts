@@ -8,6 +8,7 @@ import {
   getRecommendedMeetingCards,
   playCardOnStakeholder,
   playMeetingCardAuto,
+  recoverPanelInNemawashi,
   requiresAllHooks,
   resolveStakeholderChoice,
 } from '@/engine';
@@ -155,6 +156,79 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(first.partial).toBe(true);
     const hand = getMeetingHand(sc0, first.state, target);
     expect(hand.find((c) => c.cardId === 'c0_p_budget')?.locked).toBe(true);
+  });
+
+  it('予算の事実を聞き逃しても、人事総務への追加確認（予備の1手）で回収して軟化まで届く', () => {
+    const state = createInitialNemawashiState(sc0, panels(sc0, ['c0_p_budget']));
+    const first = playMeetingCardAuto(state, target, 'c0_p_data_mine', sc0);
+    const hand = getMeetingHand(sc0, first.state, target);
+    expect(hand.find((c) => c.cardId === 'c0_p_budget')?.recoveryStakeholderId).toBe(HR);
+    const rec = recoverPanelInNemawashi(first.state, HR, sc0);
+    expect(rec.ok).toBe(true);
+    expect(rec.state.panelStates['c0_p_budget']).toBe('unlocked');
+    // 初回の相談の途中経過は、予備の1手を使っても残る
+    expect(getPendingHookHits(rec.state, HR)).toEqual([PDF]);
+    const second = playMeetingCardAuto(rec.state, target, 'c0_p_budget', sc0);
+    expect(second.state.softenedIds).toContain(HR);
+    const done = resolveStakeholderChoice(second.state, HR, 'c0_mc_hr_best', sc0);
+    expect(done.ok).toBe(true);
+    expect(done.status).toBe('allied');
+  });
+});
+
+describe('予備の1手が尽きたら、途中の再挑戦は打ち切る（選べない3択を残さない）', () => {
+  const hrT = { kind: 'stakeholder' as const, id: HR };
+  const itT = { kind: 'stakeholder' as const, id: IT };
+  /** 情シス・人事総務を両方「条件付き」にした状態（予備の1手は1） */
+  const bothConditional = () => {
+    let s = createInitialNemawashiState(sc0, panels(sc0));
+    s = playMeetingCardAuto(s, itT, 'c0_p_root', sc0).state;
+    s = resolveStakeholderChoice(s, IT, 'c0_mc_it_ok', sc0).state;
+    s = playMeetingCardAuto(s, hrT, 'c0_p_data_mine', sc0).state;
+    s = playMeetingCardAuto(s, hrT, 'c0_p_budget', sc0).state;
+    s = resolveStakeholderChoice(s, HR, 'c0_mc_hr_ok', sc0).state;
+    expect(s.stakeholderStates[IT]).toBe('conditional');
+    expect(s.stakeholderStates[HR]).toBe('conditional');
+    expect(s.spareActionsLeft).toBe(1);
+    return s;
+  };
+
+  it('人事を軟化させたまま情シスの再挑戦で予備を使い切ると、人事の軟化は解除され3択は出ない', () => {
+    let s = bothConditional();
+    s = playMeetingCardAuto(s, hrT, 'c0_p_data_mine', sc0).state;
+    s = playMeetingCardAuto(s, hrT, 'c0_p_budget', sc0).state;
+    expect(s.softenedIds).toContain(HR);
+    s = playMeetingCardAuto(s, itT, 'c0_p_root', sc0).state;
+    const it2 = resolveStakeholderChoice(s, IT, 'c0_mc_it_best', sc0);
+    expect(it2.ok).toBe(true);
+    expect(it2.state.spareActionsLeft).toBe(0);
+    expect(it2.state.softenedIds).not.toContain(HR);
+    expect(it2.state.stakeholderStates[HR]).toBe('conditional');
+    // 人事の3択・カードは理由付きで拒否される（UIは理由を表示する）
+    const hrChoice = resolveStakeholderChoice(it2.state, HR, 'c0_mc_hr_best', sc0);
+    expect(hrChoice.ok).toBe(false);
+    expect(hrChoice.rejectedReason).toBeTruthy();
+    expect(playMeetingCardAuto(it2.state, hrT, 'c0_p_data_mine', sc0).outcome).toBe('rejected');
+  });
+
+  it('途中まで刺さった再挑戦も、追加確認で予備を使い切ると途中経過が消える', () => {
+    let s = bothConditional();
+    s = playMeetingCardAuto(s, hrT, 'c0_p_data_mine', sc0).state;
+    expect(getPendingHookHits(s, HR)).toEqual([PDF]);
+    const locked = { ...s, panelStates: { ...s.panelStates, c0_p_metric: 'locked' as const } };
+    const rec = recoverPanelInNemawashi(locked, IT, sc0);
+    expect(rec.ok).toBe(true);
+    expect(rec.state.spareActionsLeft).toBe(0);
+    expect(getPendingHookHits(rec.state, HR)).toEqual([]);
+  });
+
+  it('予備が残っている間は、別の相手へ切り替えても軟化は保たれる', () => {
+    let s = bothConditional();
+    s = playMeetingCardAuto(s, hrT, 'c0_p_data_mine', sc0).state;
+    s = playMeetingCardAuto(s, hrT, 'c0_p_budget', sc0).state;
+    s = playMeetingCardAuto(s, itT, 'c0_p_root', sc0).state;
+    expect(s.softenedIds).toEqual(expect.arrayContaining([HR, IT]));
+    expect(s.spareActionsLeft).toBe(1);
   });
 });
 

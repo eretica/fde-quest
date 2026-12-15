@@ -789,6 +789,38 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   );
 
   const cardIds = listMeetingCardIds(nemawashi, scenario);
+  /**
+   * 仲間集めで、まだ答えていない懸念のうち、答えられる事実が手元になく追加確認でも回収できないもの。
+   * 予備の1手が残っていても取り戻せないので、理由（聞けていない事実）をそのまま示す。
+   */
+  const unanswerableHook =
+    !isExecutive && !softened && !stageClosed
+      ? meeting.hooks
+          .filter((h) => !answeredHookIds.includes(h.id))
+          .find((h) =>
+            h.fitCardIds.every((fid) => {
+              const panel = scenario.panels.find((p) => p.id === fid);
+              if (!panel) return false; // お墨付きは後から得られる
+              if (nemawashi.panelStates[fid] === 'unlocked') return false;
+              const recoverable =
+                nemawashi.spareActionsLeft > 0 &&
+                config.stakeholders.some((s) => s.recovery.panelId === fid);
+              return !recoverable;
+            })
+          )
+      : undefined;
+  const unanswerableNote = unanswerableHook
+    ? `相手の懸念『${unanswerableHook.text}』に答えるには「${
+        scenario.panels.find((p) => p.id === unanswerableHook.fitCardIds[0])?.fogTitle ?? '前半の事実'
+      }」が必要だが、前半で聞けておらず、${
+        nemawashi.spareActionsLeft < 1 &&
+        unanswerableHook.fitCardIds.some((fid) =>
+          config.stakeholders.some((s) => s.recovery.panelId === fid)
+        )
+          ? '予備の1手もないため追加確認できない'
+          : '追加確認でも回収できない'
+      }。今回は${activeCharacter.name}を説得しきれない。`
+    : null;
   const faceOf = (id: string) => config.cardFaces[id];
   const endorsementInfo = (id: string) => {
     const owner = config.stakeholders.find((s) =>
@@ -1025,7 +1057,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const character = characterOf(stakeholder.characterId);
     sfx.playPlayerSpeak();
     const action = chooseStakeholderPolicy(key, choiceId);
-    if (!action || !action.ok || !choice) return;
+    if (!action || !choice) return;
+    if (!action.ok) {
+      // 選べない理由を黙って捨てない（無反応に見えるため）
+      setFdeExpr('thinking');
+      push(key, 'coach', `🧭 ${action.rejectedReason ?? ''}`);
+      return;
+    }
     push(key, 'player', quoteLine(choice.label));
     setBusy(true);
     later(() => {
@@ -1534,7 +1572,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 <Search className="w-3 h-3" aria-hidden /> 予備の1手で取りに行く
               </button>
             ) : (
-              <span className="text-[10px] font-black text-ink-soft">予備の1手がなく、今回は取り戻せない</span>
+              <span className="text-[10px] font-black text-ink-soft">
+                {nemawashi.spareActionsLeft < 1
+                  ? '予備の1手がなく、今回は取り戻せない'
+                  : '前半で聞けていない事実。追加確認では聞けず、今回は取り戻せない'}
+              </span>
             )
           }
         />
@@ -1632,6 +1674,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 <span className="font-black text-accent-primary">💬 このカードで切り返す：</span>
                 <span className="font-extrabold">『{selectedFace.pitch}』</span>
               </>
+            ) : unanswerableNote ? (
+              <span className="font-black text-ink">🔒 {unanswerableNote}</span>
             ) : partialProgress ? (
               <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
             ) : (

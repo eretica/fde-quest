@@ -228,6 +228,27 @@ export function visitStakeholder(
 }
 
 /** 根回し結果を状態へ反映する共通処理（再訪で結果が下がることはない・お墨付きの付与・予備手の消費） */
+/**
+ * 予備の1手が尽きたら、途中まで進めていた再挑戦（訪問済みの相手の軟化・途中の刺さり）を打ち切る。
+ * 再挑戦の3択は予備の1手を必要とするため、残すと「選べない3択」が表示され続ける。
+ * 初回の相談（未訪問）と決裁バトルの懸念（softenedIds に入る questionId）は対象外。
+ */
+function releaseStaleRetries(state: NemawashiSessionState): NemawashiSessionState {
+  if (state.spareActionsLeft >= 1) return state;
+  const stale = (id: string) =>
+    state.visitedStakeholderIds.includes(id) && state.stakeholderStates[id] !== 'allied';
+  const softenedIds = state.softenedIds.filter((id) => !stale(id));
+  const pending = state.pendingHookHits;
+  const pendingHookHits = pending
+    ? Object.fromEntries(Object.entries(pending).filter(([id]) => !stale(id)))
+    : pending;
+  const changed =
+    softenedIds.length !== state.softenedIds.length ||
+    (pending && Object.keys(pendingHookHits ?? {}).length !== Object.keys(pending).length);
+  if (!changed) return state;
+  return { ...state, softenedIds, ...(pending ? { pendingHookHits } : {}) };
+}
+
 function commitStakeholderOutcome(
   state: NemawashiSessionState,
   stakeholder: NemawashiStakeholder,
@@ -261,7 +282,7 @@ function commitStakeholderOutcome(
   };
 
   return {
-    state: {
+    state: releaseStaleRetries({
       ...state,
       stakeholderStates: { ...state.stakeholderStates, [stakeholder.id]: status },
       visitedStakeholderIds: isRevisit
@@ -270,7 +291,7 @@ function commitStakeholderOutcome(
       spareActionsLeft: isRevisit ? state.spareActionsLeft - 1 : state.spareActionsLeft,
       endorsements,
       logs: [...state.logs, log],
-    },
+    }),
     status,
     newEndorsementId,
   };
@@ -303,13 +324,13 @@ export function recoverPanelInNemawashi(
   };
 
   return {
-    state: {
+    state: releaseStaleRetries({
       ...state,
       panelStates: { ...state.panelStates, [recovery.panelId]: 'unlocked' },
       recoveredPanelIds: [...state.recoveredPanelIds, recovery.panelId],
       spareActionsLeft: state.spareActionsLeft - 1,
       logs: [...state.logs, log],
-    },
+    }),
     ok: true,
     dialogue: recovery.recoveryDialogue,
     coaching: recovery.coaching,
