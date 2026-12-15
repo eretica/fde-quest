@@ -1,0 +1,197 @@
+/**
+ * ADR-0013 決定論の意味整合検査: 各検査に意図的な欠陥を与えると検出すること、
+ * および実データで FAIL 0（既知は allowlist）であることを確かめる（npm run verify の [3/5] で実行される）。
+ */
+import { describe, expect, it } from 'vitest';
+import { SCENARIOS } from '@/data';
+import { CASE_04_SCENARIO } from '@/data/cases/case04_buzzword_corp';
+import { applyAllowlist, runSemanticChecks, type SemanticFinding } from '@/data/semantic';
+import { checkDialoguePresence, stripSpeakerLabel } from '@/data/semantic/checkDialoguePresence';
+import { checkMetaWords, findMetaWords } from '@/data/semantic/checkMetaWords';
+import { checkObjectionPremise } from '@/data/semantic/checkObjectionPremise';
+import { checkScoringInvariants, scoreProposalPlacement } from '@/data/semantic/checkScoringInvariants';
+import { checkUnheardNumbers } from '@/data/semantic/checkUnheardNumbers';
+import { collectNpcLines } from '@/data/semantic/npcLines';
+import { extractNumberTokens, tokenAppearsIn, tokensOf } from '@/data/semantic/numbers';
+import type { CaseScenario, ClientStatement, ProposalPlacement } from '@/types';
+
+const clone = (s: CaseScenario): CaseScenario => structuredClone(s);
+const codes = (fs: SemanticFinding[]): string[] => fs.map((f) => f.code);
+const firstReaction = (st: ClientStatement) => Object.values(st.targets[0]!.reactions)[0]!;
+
+describe('数値トークン', () => {
+  it('表記ゆれ（全角・桁区切り・週/週間・割/%）を同じ数値として扱う', () => {
+    expect(extractNumberTokens('予算は２５０万円、期間は6週間').map((t) => t.canonical)).toEqual(['250万円', '6週']);
+    expect(tokenAppearsIn(extractNumberTokens('6週')[0]!, tokensOf('６週間で'))).toBe(true);
+    expect(tokenAppearsIn(extractNumberTokens('250万円')[0]!, tokensOf('250万の枠'))).toBe(true);
+    expect(tokenAppearsIn(extractNumberTokens('20%')[0]!, tokensOf('2割ほど'))).toBe(true);
+    expect(tokenAppearsIn(extractNumberTokens('1,500枚')[0]!, tokensOf('1500枚'))).toBe(true);
+    expect(tokenAppearsIn(extractNumberTokens('300万円')[0]!, tokensOf('250万円'))).toBe(false);
+  });
+  it('単位のない数字（P-01・年号のない番号）は拾わない', () => {
+    expect(extractNumberTokens('P-01 と LM-02 を出す')).toEqual([]);
+  });
+});
+
+describe('検査A: 反論×許容提案', () => {
+  it('成功台詞が、許容された別の案にしかない数値を言うと FAIL', () => {
+    const s = clone(CASE_04_SCENARIO);
+    const scope = s.proposalChapters.find((c) => c.slotId === 'scope')!;
+    const best = scope.options.find((o) => o.grade === 'best')!;
+    best.summary += '（7人体制で回す）';
+    const obj = s.objections.find((o) => o.id === 'c4_obj3')!;
+    obj.premiseChapters = { scope: ['best', 'accepted'] };
+    obj.successDialogue += ' 7人体制なら回せますね。';
+    const r = checkObjectionPremise([s]);
+    const f = r.findings.find((x) => x.code === 'number_from_other_option');
+    expect(f?.level).toBe('FAIL');
+    expect(f?.message).toContain('7人');
+  });
+  it('出典のない数値は WARN（number_unsourced）', () => {
+    const s = clone(CASE_04_SCENARIO);
+    s.objections[0]!.successDialogue += ' 99時間は減るだろう。';
+    const r = checkObjectionPremise([s]);
+    expect(r.findings.find((x) => x.code === 'number_unsourced')?.level).toBe('WARN');
+  });
+  it('許容案の根拠パネルが counterPanelIds と無関係なら WARN', () => {
+    const s = clone(CASE_04_SCENARIO);
+    const obj = s.objections.find((o) => o.id === 'c4_obj3')!;
+    obj.counterPanelIds = ['c4_p_roi_mine'];
+    obj.mustIncludePanelIds = undefined;
+    const r = checkObjectionPremise([s]);
+    expect(r.findings.some((x) => x.code === 'premise_panels_not_in_counter' && x.key.includes('c4_obj3'))).toBe(true);
+  });
+  it('premiseChapters 未宣言の反論は合格扱いにせず、検査対象率から外す', () => {
+    const s = clone(CASE_04_SCENARIO);
+    s.objections[0]!.premiseChapters = undefined;
+    const cov = checkObjectionPremise([s]).coverage[0]!;
+    expect(cov.examined).toBe(s.objections.length - 1);
+    expect(cov.total).toBe(s.objections.length);
+  });
+});
+
+describe('検査B: 採点不変条件', () => {
+  it('実エンジンでは、全 best 構成が危険案入り構成より上の rank になる', () => {
+    const s = CASE_04_SCENARIO;
+    const place = (grade: 'best' | 'risky') =>
+      Object.fromEntries(s.proposalChapters.map((c) => [c.slotId, c.options.find((o) => o.grade === grade)!.id]));
+    expect(scoreProposalPlacement(s, place('best')).rank).toBe('S');
+    expect(scoreProposalPlacement(s, place('risky')).axes.landmineAvoidance).toBeLessThanOrEqual(40);
+  });
+  it('地雷回避の上限を掛け忘れた採点（意図的な欠陥）を検出する', () => {
+    const broken = (scenario: CaseScenario, placement: ProposalPlacement) => {
+      const r = scoreProposalPlacement(scenario, placement);
+      return { ...r, rank: 'S' as const, totalScore: 100, axes: { ...r.axes, landmineAvoidance: 100 }, triggeredBurnouts: [] };
+    };
+    const r = checkScoringInvariants([CASE_04_SCENARIO], { scorer: broken });
+    expect(codes(r.findings)).toEqual(
+      expect.arrayContaining(['risky_landmine_axis_uncapped', 'risky_rank_not_below_best', 'risky_without_penalty'])
+    );
+    expect(r.findings.every((f) => f.level === 'FAIL')).toBe(true);
+  });
+  it('best 案のない章があると FAIL', () => {
+    const s = clone(CASE_04_SCENARIO);
+    s.proposalChapters[0]!.options = s.proposalChapters[0]!.options.filter((o) => o.grade !== 'best');
+    expect(codes(checkScoringInvariants([s]).findings)).toContain('no_all_best_combo');
+  });
+});
+
+describe('検査C: 登場者・「先ほど」', () => {
+  it('同席していない人物への呼びかけ・自分への敬称・同席者の不在扱い・第一声の「先ほど」を WARN', () => {
+    const s = clone(CASE_04_SCENARIO);
+    s.characters.push({ ...s.characters[0]!, id: 'zz_absent', name: '欠席 太郎' });
+    const st0 = s.statements.find((x) => x.initiallyVisible)!;
+    const speaker = s.characters.find((c) => c.id === st0.speakerId)!;
+    const hearingSpeakers = new Set(
+      collectNpcLines(s).filter((l) => l.scene.startsWith('hearing')).map((l) => l.speakerId)
+    );
+    const other = s.characters.find((c) => c.id !== speaker.id && hearingSpeakers.has(c.id))!;
+    const fam = (n: string) => n.split(' ')[0];
+    st0.text = `先ほど申し上げた通りです。${st0.text}`;
+    firstReaction(st0).dialogue = `欠席さん、どう思います？ ${fam(speaker.name)}さんとしては賛成です。${fam(other.name)}は今日は不在ですが。`;
+    const r = checkDialoguePresence([s]);
+    expect(codes(r.findings)).toEqual(
+      expect.arrayContaining(['first_line_back_reference', 'absent_addressed', 'self_honorific', 'present_said_absent'])
+    );
+    expect(r.findings.every((f) => f.level === 'WARN')).toBe(true);
+  });
+  it('先頭の話者ラベルは台詞本文から外す', () => {
+    expect(stripSpeakerLabel('【助け舟アシスト】田村さん「直近2年なら私が引き受けます。」')).toBe('直近2年なら私が引き受けます。');
+    expect(stripSpeakerLabel('そのままの台詞です。')).toBe('そのままの台詞です。');
+  });
+});
+
+describe('検査D: メタ語', () => {
+  it('ゲームの仕組みの語は検出し、普通の複合語・普通語は許可する', () => {
+    expect(findMetaWords('そのカードを切ってください').map((m) => m.word)).toEqual(['カード']);
+    expect(findMetaWords('プレイヤーの手札が足りない').map((m) => m.word)).toEqual(['プレイヤー', '手札']);
+    expect(findMetaWords('ICカードとタッチパネルで受付し、権限を解放します')).toEqual([]);
+  });
+  it('NPC台詞にメタ語を入れると FAIL', () => {
+    const s = clone(CASE_04_SCENARIO);
+    s.statements[0]!.text += ' この設計意図はパネルを開けば分かります。';
+    const r = checkMetaWords([s]);
+    expect(r.findings.filter((f) => f.level === 'FAIL').map((f) => f.message).join()).toMatch(/設計意図|パネル/);
+  });
+});
+
+describe('検査E: 未聴取数値の漏れ', () => {
+  it('根拠パネルにしかない数値を反論の失敗コーチングで言うと WARN', () => {
+    const s = clone(CASE_04_SCENARIO);
+    const obj = s.objections[0]!;
+    const panel = s.panels.find((p) => p.id === obj.counterPanelIds[0])!;
+    panel.summary += ' 対象は777件。';
+    obj.failCoaching = `${obj.failCoaching ?? ''} 777件の実態を示すべきでした。`;
+    const r = checkUnheardNumbers([s]);
+    const f = r.findings.find((x) => x.location === `objections[${obj.id}].failCoaching` && x.message.includes('777件'));
+    expect(f?.level).toBe('WARN');
+  });
+  it('その場で確定したパネルの数値は漏れにしない', () => {
+    const s = clone(CASE_04_SCENARIO);
+    const before = checkUnheardNumbers([s]).findings.length;
+    const st = s.statements[0]!;
+    const t = st.targets[0]!;
+    const r = Object.values(t.reactions).find((x) => x.revealTo === 'unlocked');
+    if (r) {
+      s.panels.find((p) => p.id === t.panelId)!.summary += ' 年間888時間。';
+      r.coachingFeedback = `${r.coachingFeedback ?? ''} 年間888時間が見えました。`;
+    }
+    expect(checkUnheardNumbers([s]).findings.length).toBe(before);
+  });
+});
+
+describe('allowlist', () => {
+  const f: SemanticFinding = {
+    check: 'A',
+    code: 'number_from_other_option',
+    level: 'FAIL',
+    caseId: 'x',
+    key: 'A:number_from_other_option:x:o1',
+    location: 'objections[o1]',
+    message: 'm',
+  };
+  it('登録済みの FAIL は理由付きで ALLOWED に落とし、未使用の登録は古い登録として返す', () => {
+    const r = applyAllowlist([f], [
+      { key: f.key, reason: '別タスクで修正予定' },
+      { key: 'A:number_from_other_option:x:gone', reason: '直した' },
+    ]);
+    expect(r.findings[0]!.level).toBe('ALLOWED');
+    expect(r.findings[0]!.allowReason).toBe('別タスクで修正予定');
+    expect(r.staleAllowKeys).toEqual(['A:number_from_other_option:x:gone']);
+  });
+});
+
+describe('実データ（verify ゲート）', () => {
+  const report = runSemanticChecks(SCENARIOS);
+  it('FAIL 0（既知の指摘は allowlist に理由付きで登録）', () => {
+    const fails = report.findings.filter((x) => x.level === 'FAIL').map((x) => `${x.key} ${x.message}`);
+    expect(fails).toEqual([]);
+  });
+  it('allowlist に古い登録がない', () => {
+    expect(report.staleAllowKeys).toEqual([]);
+  });
+  it('5検査すべての検査対象率を出す', () => {
+    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(23);
+  });
+});

@@ -16,6 +16,7 @@
     "eval": "PRINT_EVAL_REPORT=1 vitest run src/data/__tests__/eval.test.ts",
     "playtest": "node scripts/playtest-cli.mjs",
     "qa:paths": "node scripts/qa-paths-cli.mjs",
+    "check:semantic": "node scripts/check-semantic-cli.mjs",
     "qa:audit": "bash scripts/qa-audit.sh",
     "qa:personas": "node scripts/qa-personas.mjs",
     "verify": "bash scripts/verify-content.sh",
