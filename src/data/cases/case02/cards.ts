@@ -18,12 +18,12 @@ export const CASE_02_CARDS: SkillCard[] = [
     riskLevel: 'low',
     unlockLevel: 1,
     description:
-      '「基幹CRMにAPIで繋げばいい」という楽観を一次検証し、15年物オンプレ制約・API不在・夜間CSVバッチ仕様を炙り出す。',
-    effectSummary: 'オンプレCRMのAPI不在＆夜間CSVバッチ地雷を解放（チェイン対応）',
+      '「基幹CRMにAPIで繋げばいい」という楽観を、情シス側の一次情報で検証する。基幹の作りと、データを今どう受け渡しているかを確かめる。',
+    effectSummary: '基幹CRMとの接続の現実を確認（チェイン対応）',
     actionPreview:
-      '基幹CRMの種別と、APIの有無・夜間バッチのみかを情シス視点で確認します。',
+      '基幹CRMの作りと、データを今どんな方式・頻度で受け渡しているかを情シス視点で確認します。',
     exampleUtterance:
-      '基幹CRMとの接続方式ですが、リアルタイムに叩けるREST APIは公開されていますか？ それともオンプレで夜間バッチ前提でしょうか？',
+      '基幹CRMとは、今どんな方式・タイミングでデータをやり取りしていますか？ 外部のシステムから参照する手段も教えてください。',
     icon: 'Network',
     condition: {
       prefersHintedTarget: true,
@@ -89,12 +89,12 @@ export const CASE_02_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '生命保険の契約変更をAIへ書き込み許可することの法的リスク・監査ログ義務・情シスセキュリティ審査（6週間）の必須ゲートを一括露出する。',
-    effectSummary: '書き込みNGの法務地雷＆情シス6週間審査を一括解放',
+      'AIにどこまで任せてよいか、金融機関としての法務・監査の条件と、本番までに通る社内審査の段取りを確かめる。',
+    effectSummary: 'AIに任せる権限範囲・監査条件と社内審査の段取りを確認',
     actionPreview:
-      '金融ガイドライン上の書き込み制限・監査ログ要件と審査期間を確認します。',
+      'AIに任せてよい権限の範囲、監査の条件、本番前の審査の段取りを確認します。',
     exampleUtterance:
-      '保険契約変更の書き込み権限をAIへ渡す際の金融ガイドライン制約、監査ログ要件、情シス審査の所要期間を確認させてください。',
+      'AIにどこまでの操作を任せてよいか、金融機関としての法務・監査の条件と、本番前に必要な審査の段取りを教えていただけますか？',
     icon: 'ShieldAlert',
     inspireWhen: {
       anyPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
@@ -113,8 +113,8 @@ export const CASE_02_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 3,
     description:
-      '信頼を築いた上で、情シス部長の不信感やコールセンター長の「人員削減＝部署縮小」警戒など、縦割り組織の隠れた反対勢力を可視化する。',
-    effectSummary: '信頼55以上で使用可。情シス＆現場の社内政治地雷を解放',
+      '信頼を築いた上で、本番導入に関わる各部門のキーマンが何を懸念し、何を守りたいのかを確かめ、縦割り組織の利害を可視化する。',
+    effectSummary: '信頼55以上で使用可。部門ごとの懸念と利害を確認',
     actionPreview:
       '各キーマンが何を恐れ、何を守りたいのか、利害と反対要因を確認します。',
     exampleUtterance:
@@ -141,12 +141,12 @@ export const CASE_02_CARDS: SkillCard[] = [
     riskLevel: 'low',
     unlockLevel: 3,
     description:
-      '集めた事実を束ね、顧客直接応答を捨てて「オペレーター横付け型Co-pilot（3画面要約＋ドラフト提示・HITL）」へピボットするFDEの奥義。',
+      '集めた事実を束ね、全自動の構想から、人が最終判断を持つ支援型へスコープを切り直すFDEの奥義。',
     effectSummary: '真因・基幹制約・法務条件の3パネル確定後に盤面全体で使用可。突破口パネル(BT-01)を解放',
     actionPreview:
       '顧客直応答ではなく、オペレーター横で要約・回答案を出す型への転換を提案します。',
     exampleUtterance:
-      '顧客へ直接返すAIではなく、オペレーターの隣で3画面を要約し回答ドラフトを出すCo-pilot型なら全員が納得しませんか？',
+      'ここまで伺った制約を踏まえると、AIがお客様へ直接返すのではなく、オペレーターの判断を支える形に絞るのはどうでしょう？',
     icon: 'Scissors',
     inspireWhen: {
       anyPanelIds: ['c2_p_root', 'c2_p_legal_mine'],
