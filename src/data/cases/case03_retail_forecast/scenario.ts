@@ -648,7 +648,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '焦りの背景は掴めました。次は「予算と期限は？」で、小さく始める枠の具体値を確定させましょう。',
+                '焦りの背景は掴めました。次は「数字・頻度を聞く」で、小さく始める枠（期間・予算・店舗数）の具体値を確定させましょう（「予算と期限は？」が手札にあれば最短）。',
             },
             card_concrete: {
               playerQuestion:
@@ -1636,6 +1636,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       counterPanelIds: ['c3_p_system_mine', 'c3_p_breakthrough', 'c3_p_root'],
       mustIncludePanelIds: ['c3_p_system_mine', 'c3_p_breakthrough'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], integration: ['best'] },
       successCutIn: '止める条件で合意！',
       successDialogue:
         'ふむ……基幹にガードがないことを分かったうえで、店長が承認した数量だけを流す、という線で考えているわけですね。それなら条件があります。上下限キャップと異常値アラートを入れて、承認前の数字は基幹に流さないこと。その設計で進めるなら、協力しましょう。',
@@ -1663,6 +1664,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough'],
       mustIncludePanelIds: ['c3_p_data_mine', 'c3_p_manager_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], data: ['best', 'accepted'], pilot: ['best', 'accepted'] },
       successCutIn: '店長の条件を引き出した！',
       successDialogue:
         '……売り切れた日のデータに穴があることも、責任が決まってないことも、分かってはいるんだな。だったら条件だ。売り切れ日の分はちゃんと補正すること。パイロット中にAIのせいで出た廃棄は本部が持って、俺の査定には響かせないこと。最終承認は俺で、直したときは理由を残す。責任を俺一人に押し付けないと約束するなら、試してやってもいい。',
@@ -1690,6 +1692,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       counterPanelIds: ['c3_p_metric', 'c3_p_budget', 'c3_p_root'],
       mustIncludePanelIds: ['c3_p_metric', 'c3_p_budget'],
       requiredEvidenceCount: 2,
+      premiseChapters: { pilot: ['best', 'accepted'] },
       successCutIn: '専務決裁・パイロット承認！',
       successDialogue:
         '対象品目の廃棄率-20%と欠品率維持、この2つの数字で成否を判断する。しかも2ヶ月・500万円・3店舗の枠に収めるなら、事故の影響も限定的だ。経営会議の3割減は、その結果を見て対象を広げる計画で示してもらう。……その枠と物差しを守るなら、パイロットを承認しよう。',

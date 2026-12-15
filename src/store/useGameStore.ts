@@ -491,8 +491,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
     // 未決着の懸念を埋めて最終サマリー＆進捗反映（EvaluationResult 互換）
     const concluded = concludeMeeting(nemawashi, scenario);
-    const summary = buildNemawashiFinalSummary(concluded, scenario, hearing);
     const progress = useProgressStore.getState();
+    const summary = buildNemawashiFinalSummary(concluded, scenario, hearing, {
+      playerLevel: progress.level,
+    });
     const prevLevelInfo = getLevelInfo(progress.exp, LEVEL_RULES);
     const multiplier = NEMAWASHI_RANK_EXP_MULTIPLIER[summary.rank];
     const expGained = Math.max(
@@ -606,7 +608,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   submitObjection: (selectedPanelIds) => {
-    const { selectedScenarioId, hearing, objectionIndex, objectionResults } =
+    const { selectedScenarioId, hearing, objectionIndex, objectionResults, proposalPlacement } =
       get();
     if (!selectedScenarioId || !hearing) return null;
     const scenario = SCENARIOS_BY_ID[selectedScenarioId];
@@ -622,7 +624,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       );
     }
 
-    const turnResult = evaluateObjection(currentObjection, selectedPanelIds);
+    const turnResult = evaluateObjection(currentObjection, selectedPanelIds, {
+      chapters: scenario.proposalChapters,
+      placement: proposalPlacement,
+    });
     const nextTrust = Math.max(
       0,
       Math.min(hearing.maxTrust, hearing.trust + turnResult.trustDelta)

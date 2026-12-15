@@ -19,6 +19,7 @@ import { getScenarioCardsById, SCENARIOS_BY_ID } from '@/data';
 import {
   cardHearingEngine,
   getQuestionChoices,
+  isRepeatedHearingProbe,
   previewHearingQuestion,
   getHighRiskGuide,
   isTargetResolved,
@@ -419,7 +420,11 @@ export function HearingScreen() {
       const choices = getQuestionChoices(scenario, statementId, targetId, card.id);
       // 根拠不足のハイリスク技は3択を出さず、プレビューどおりの「時期尚早」反応を返す
       const unsafe = hearing ? getHighRiskGuide(hearing, card, scenario, targetId) : null;
-      if (choices && choices.length > 0 && !unsafe) {
+      // 既出の再質問（同じ発言に同じカード）は3択を出さず、短い「先ほどの通り」の返答にする
+      const repeated = hearing
+        ? isRepeatedHearingProbe(hearing, scenario, statementId, targetId, card)
+        : false;
+      if (choices && choices.length > 0 && !unsafe && !repeated) {
         sfx.playClick();
         setPendingChoice({ card, statementId, targetId, phrase, choices });
         return;

@@ -1881,6 +1881,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         '共有フォルダの中身を事前確認して見つけた「機密ファイル混在＆分離対策（LM-01）」の証拠を突きつけよう！',
       counterPanelIds: ['c0_p_data_mine'],
       requiredEvidenceCount: 1,
+      premiseChapters: { security: ['best', 'accepted'] },
       successCutIn: '事前確認済み！ 権限分離で完全防御！',
       successDialogue:
         'おおっ、機密ファイルが混ざっていることに、もう気づいていたのか！ 実態を押さえているなら話は早い。あとは、公開してよい資料をどう分けるか、提案の中身で確かめさせてもらうよ。',
@@ -1903,6 +1904,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         '「情シスの定型対応（月40時間）を半減し、本業のセキュリティ強化時間を確保する（P-02）」の定量KPI根拠を突きつけよう！',
       counterPanelIds: ['c0_p_metric'],
       requiredEvidenceCount: 1,
+      premiseChapters: { kpi: ['best', 'accepted'] },
       successCutIn: '定量ROIで一発納得！！',
       successDialogue:
         'なるほど。情シスの定型対応に月40時間かかっていて、減らした時間をセキュリティ本業に戻したいという話か。その数字を基準に置くなら、150万円で4週間検証する価値はある。どこまで減らすかと、実際に減ったかは、数字で見せてもらうぞ。',

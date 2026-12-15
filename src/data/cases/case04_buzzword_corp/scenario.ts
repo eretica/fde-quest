@@ -822,7 +822,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「コミットします」という掛け声に別の切り口を当てても、建前しか返りません。もう少し信頼を築いてから「ROI・成果指標の計算根拠確認」を使うか、「目的とゴールは？」で背景を探ろう。',
+                'ズレた原因：「コミットします」という掛け声に別の切り口を当てても、建前しか返りません。もう少し信頼を築いてから「ROI・成果指標の計算根拠確認」を使おう（手札にあれば「目的とゴールは？」で背景を探るのも有効）。',
             },
           },
           chainReactions: {
@@ -1011,7 +1011,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '負担の大きさが数字に！',
               coachingFeedback:
-                '人数と時間（30名・毎晩30分前後）を数字で掴めました。ただ「どこまで減れば成功か」という目標はまだ聞けていません。「目的とゴールは？」で成功の目安を聞くか、別の発言に一手挟んでから改めて「数字・頻度を聞く」で目標の数字まで確認し、成功指標（P-02）を確定させよう。なお「数字・頻度を聞く」を直後に連続で使うと尋問疲れ（信頼-8）になりますが、一手挟めば同じ発言に戻っても減点はありません。',
+                '人数と時間（30名・毎晩30分前後）を数字で掴めました。ただ「どこまで減れば成功か」という目標はまだ聞けていません。別の発言に一手挟んでから改めて「数字・頻度を聞く」で目標の数字まで確認し、成功指標（P-02）を確定させよう（手札にあれば「目的とゴールは？」で成功の目安を聞くのも近道）。なお「数字・頻度を聞く」を直後に連続で使うと尋問疲れ（信頼-8）になりますが、一手挟めば同じ発言に戻っても減点はありません。',
             },
             card_why_now: {
               playerQuestion:
@@ -1023,7 +1023,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '夜の事務作業という原因の輪郭が掴めました。次は、その作業をどこまで減らせば成功かを「目的とゴールは？」で聞き、人数と合わせて成功指標（P-02）を確定させよう。',
+                '夜の事務作業という原因の輪郭が掴めました。次は、その作業をどこまで減らせば成功かを「数字・頻度を聞く」で聞き、人数と合わせて成功指標（P-02）を確定させよう（手札にあれば「目的とゴールは？」で成功の目安を聞くのも有効）。',
             },
             c04_ai_necessity: {
               playerQuestion:
@@ -1060,7 +1060,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「残業が増えた」という現場の負担感に、作業の中身とは関係の薄い切り口を当てました。代わりに「数字・頻度を聞く」で人数・時間を、または「目的とゴールは？」で負担の背景を確認しよう。',
+                'ズレた原因：「残業が増えた」という現場の負担感に、作業の中身とは関係の薄い切り口を当てました。代わりに「数字・頻度を聞く」で人数・時間を確認しよう（手札にあれば「目的とゴールは？」で負担の背景を聞くのも有効）。',
             },
           },
           chainReactions: {
@@ -1778,6 +1778,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
         '「横文字の正体＝現場で誰が何をしている作業か」と「どれだけ減るのか」を、証拠で示そう！',
       counterPanelIds: ['c4_p_root', 'c4_p_metric', 'c4_p_breakthrough'],
       requiredEvidenceCount: 1,
+      premiseChapters: { approach: ['best', 'accepted'], mvp: ['best', 'accepted'] },
       successCutIn: '横文字を日本語に剥がした！',
       successDialogue:
         'ほう…営業の夜の日報まわりの作業を、手でやらずに済むようにする話か。横文字を外せば確かに分かりやすい。あとは、その効果が本当に出るのか、枠の中で確かめる道筋を聞かせてくれ。',
@@ -1801,6 +1802,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough'],
       mustIncludePanelIds: ['c4_p_rag_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'] },
       successCutIn: '土台と測り方で納得させた！',
       successDialogue:
         '…確かに、資料がバラバラのまま入れても最新の答えは出ませんね。それに「何時間減ったか」を示せる方が、経営会議でもずっと強いかもしれません。',
@@ -1827,6 +1829,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
         '「アジャイルの実態（完了条件がない）」と「6週間・250万円という枠」を示す証拠を突きつけよう！',
       counterPanelIds: ['c4_p_agile_mine', 'c4_p_budget'],
       requiredEvidenceCount: 2,
+      premiseChapters: { scope: ['best'] },
       successCutIn: '完了条件で炎上を封じた！',
       successDialogue:
         '…なるほど、決まっていない完了条件と範囲を先に決めて、6週間・250万円の枠に収める。それなら炎上しにくいですね。やっとまともなアジャイルの話ができました。',

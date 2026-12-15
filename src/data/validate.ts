@@ -302,6 +302,9 @@ const scenarioSchema = z.object({
         counterPanelIds: z.array(z.string().min(1)).min(1),
         requiredEvidenceCount: z.union([z.literal(1), z.literal(2)]),
         mustIncludePanelIds: z.array(z.string().min(1)).optional(),
+        premiseChapters: z
+          .record(z.string().min(1), z.array(z.enum(['best', 'accepted', 'risky'])).min(1))
+          .optional(),
         successCutIn: z.string().min(1),
         successDialogue: z.string().min(1),
         partialSuccessDialogue: z.string().min(1).optional(),
@@ -987,6 +990,19 @@ export function validateGameData(params: {
       for (const pid of obj.counterPanelIds) {
         if (!panelIds.has(pid)) {
           errors.push(`${oCtx} counterPanelId '${pid}' が存在しません`);
+        }
+      }
+      // ADR-0012: 成功セリフが前提とする採用案を必ず宣言する（危険案を選んでも論破できてしまう因果破綻の防止）
+      if (!obj.premiseChapters || Object.keys(obj.premiseChapters).length === 0) {
+        errors.push(`${oCtx} premiseChapters（成功セリフが前提とする提案の章）が未設定です`);
+      } else {
+        for (const [slotId, grades] of Object.entries(obj.premiseChapters)) {
+          if (!scenario.proposalChapters.some((ch) => ch.slotId === slotId)) {
+            errors.push(`${oCtx} premiseChapters の章 '${slotId}' が proposalChapters に存在しません`);
+          }
+          if (grades.includes('risky')) {
+            errors.push(`${oCtx} premiseChapters['${slotId}'] に risky は指定できません`);
+          }
         }
       }
     }

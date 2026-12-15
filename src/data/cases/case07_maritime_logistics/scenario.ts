@@ -1698,6 +1698,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
         '「何がどれだけ減るのか」を、数字か、測り方まで決めた進め方で示そう！',
       counterPanelIds: ['c7_p_metric', 'c7_p_breakthrough'],
       requiredEvidenceCount: 1,
+      premiseChapters: { mvp: ['best', 'accepted'] },
       successCutIn: '効く場所を事実で示した！',
       successDialogue:
         'なるほど…遅延そのものを消すのではなく、どれだけ減ったかを測れる形で約束するわけですね。それなら、経営会議でも効果を説明できそうです。',
@@ -1721,6 +1722,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
       counterPanelIds: ['c7_p_customs_mine', 'c7_p_root', 'c7_p_breakthrough'],
       mustIncludePanelIds: ['c7_p_customs_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], gate: ['best', 'accepted'] },
       successCutIn: '責任の所在を示した！',
       successDialogue:
         '…国ごとにルールも書式も違う以上、最終確認は人が持つ前提で、AIは照合の補助にとどめる。その整理であれば、法務としても検討の余地があります。',
@@ -1748,6 +1750,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
       counterPanelIds: ['c7_p_vessel_mine', 'c7_p_scope', 'c7_p_metric'],
       mustIncludePanelIds: ['c7_p_vessel_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { gate: ['best', 'accepted'], scope: ['best', 'accepted'], mvp: ['best', 'accepted'] },
       successCutIn: '現場の不安に応えた！',
       successDialogue:
         '…外部要因は変えられないと認めたうえで、保証ではなく、確かめながら進めるんですね。それなら、現場も試してみる価値はあります。',

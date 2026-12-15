@@ -10,6 +10,7 @@ export {
   previewHearingQuestion,
   getHighRiskGuide,
   isTargetResolved,
+  isRepeatedHearingProbe,
   type HearingQuestionPreview,
   shuffleQuestionChoicesForDisplay,
 } from './cardHearingEngine';
@@ -17,7 +18,7 @@ export {
   evaluateProposal,
   isProposalOptionUnlocked,
 } from './proposalEvaluator';
-export { evaluateObjection } from './objectionEngine';
+export { evaluateObjection, findPremiseMismatch, type ObjectionProposalContext } from './objectionEngine';
 export {
   evaluateFinalResult,
   getLevelInfo,

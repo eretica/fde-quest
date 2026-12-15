@@ -290,6 +290,12 @@ export interface DecisionObjection {
   requiredEvidenceCount: 1 | 2;
   /** 指定時は、論破成功にこれらのパネルを必ず含める必要がある（成功セリフが前提とする論点の欠落防止） */
   mustIncludePanelIds?: string[];
+  /**
+   * 成功セリフが前提とする提案書の章と、perfect を認める採用案の grade（ADR-0012）。
+   * 例: `{ integration: ['best'], approach: ['best', 'accepted'] }`。
+   * 採用案が risky なら failed、許容外の grade・未選択なら partial に落とし、採用案と矛盾しない汎用台詞を返す。
+   */
+  premiseChapters?: Record<ProposalSlotId, ProposalOptionGrade[]>;
   /** 完璧論破時のカットイン文言 */
   successCutIn: string;
   successDialogue: string;

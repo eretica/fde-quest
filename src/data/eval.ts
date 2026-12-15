@@ -338,7 +338,8 @@ function chooseBestProposalPlacement(
 
 function simulateBestObjections(
   scenario: CaseScenario,
-  hearing: HearingSessionState
+  hearing: HearingSessionState,
+  placement: ProposalPlacement
 ): { finalHearing: HearingSessionState; results: ObjectionTurnResult[] } {
   const unlockedIds = Object.entries(hearing.panelStates)
     .filter(([, st]) => st === 'unlocked')
@@ -356,7 +357,10 @@ function simulateBestObjections(
       if (!selected.includes(id)) selected.push(id);
     }
 
-    const res = evaluateObjection(obj, selected);
+    const res = evaluateObjection(obj, selected, {
+      chapters: scenario.proposalChapters,
+      placement,
+    });
     trust = Math.max(0, Math.min(hearing.maxTrust, trust + res.trustDelta));
     results.push(res);
     if (trust <= 0) break;
@@ -381,7 +385,8 @@ function evaluateHearingSnapshot(
   );
   const { finalHearing, results: objectionResults } = simulateBestObjections(
     scenario,
-    hearing
+    hearing,
+    placement
   );
 
   const scenarioCards = getScenarioCards(scenario);

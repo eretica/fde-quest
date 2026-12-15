@@ -426,19 +426,23 @@ function planPlacement(
     return placement;
   }
   let best: ProposalPlacement = {};
-  let bestKey = [-1, 0, -Infinity];
+  let bestKey = [-1, 0, -Infinity, -1];
   const rec = (i: number, cur: ProposalPlacement): void => {
     if (i >= chapters.length) {
       const ev = evaluateProposal(scenario, cur, hearing.panelStates);
       // 総合点が上限100で同点のとき、炎上IFが少ない案を優先する（同点なら先に見つけた案）
       const burnouts = finalize(scenario, hearing, level, ev, [], false).triggeredBurnouts.length;
-      const key = [ev.totalProposalScore, -ev.riskyCount, -burnouts];
+      // 同点なら、根拠の揃った best 案の多い配置を優先する（反論の成功セリフは採用案の grade を前提にするため。ADR-0012）
+      const bestCount = ev.slotResults.filter((r) => r.grade === 'best' && r.hasEvidenceBacking).length;
+      const key = [ev.totalProposalScore, -ev.riskyCount, -burnouts, bestCount];
       const better =
         key[0]! !== bestKey[0]!
           ? key[0]! > bestKey[0]!
           : key[1]! !== bestKey[1]!
             ? key[1]! > bestKey[1]!
-            : key[2]! > bestKey[2]!;
+            : key[2]! !== bestKey[2]!
+              ? key[2]! > bestKey[2]!
+              : key[3]! > bestKey[3]!;
       if (better) {
         bestKey = key;
         best = { ...cur };
@@ -563,11 +567,18 @@ function runEnding(
   for (const objection of [...scenario.objections].sort((a, b) => a.order - b.order)) {
     const unlocked = unlockedIds();
     let bestSel: string[] = [];
-    let bestRes = evaluateObjection(objection, []);
+    const proposalCtx = { chapters: scenario.proposalChapters, placement };
+    let bestRes = evaluateObjection(objection, [], proposalCtx);
     const rankOf = (o: ObjectionTurnResult): number => (o.outcome === 'perfect' ? 2 : o.outcome === 'partial' ? 1 : 0);
     for (const sel of combinations(unlocked, Math.max(1, objection.requiredEvidenceCount))) {
-      const res = evaluateObjection(objection, sel);
-      if (rankOf(res) > rankOf(bestRes) || (rankOf(res) === rankOf(bestRes) && res.trustDelta > bestRes.trustDelta)) {
+      const res = evaluateObjection(objection, sel, proposalCtx);
+      // 同順位・同じ信頼変化なら、反論に合う根拠を多く出した手を優先する（採用案との矛盾で落ちた場合も、根拠を出した会話を記録する）
+      const matched = (ids: string[]) => ids.filter((id) => objection.counterPanelIds.includes(id)).length;
+      if (
+        rankOf(res) > rankOf(bestRes) ||
+        (rankOf(res) === rankOf(bestRes) && res.trustDelta > bestRes.trustDelta) ||
+        (rankOf(res) === rankOf(bestRes) && res.trustDelta === bestRes.trustDelta && matched(sel) > matched(bestSel))
+      ) {
         bestRes = res;
         bestSel = sel;
       }
@@ -702,7 +713,7 @@ function runNemawashiEnding(
   }
 
   // 予備1手: 行動の全候補を試し、最終スコアが最大になるものを採用（何もしない選択も含む）
-  const finishState = (s: NemawashiSessionState, dangerous: boolean) => runExecutive(scenario, s, dangerous, false);
+  const finishState = (s: NemawashiSessionState, dangerous: boolean) => runExecutive(scenario, s, dangerous, false, level);
   const dangerous = style === 'risky';
   type Spare =
     | { kind: 'none' }
@@ -749,7 +760,7 @@ function runNemawashiEnding(
   }
   events.push(...visitLog.map((v) => v as TranscriptEvent));
 
-  const exec = runExecutive(scenario, state, dangerous, record);
+  const exec = runExecutive(scenario, state, dangerous, record, level);
   events.push(...exec.events);
   state = exec.state;
   const summary = exec.summary;
@@ -799,7 +810,8 @@ function runExecutive(
   scenario: CaseScenario,
   stateIn: NemawashiSessionState,
   dangerous: boolean,
-  record: boolean
+  record: boolean,
+  level?: number
 ) {
   const config = scenario.nemawashi!;
   let state = stateIn;
@@ -854,7 +866,7 @@ function runExecutive(
       });
     }
   }
-  const summary = buildNemawashiFinalSummary(state, scenario, null);
+  const summary = buildNemawashiFinalSummary(state, scenario, null, { playerLevel: level });
   return { state, events, summary };
 }
 

@@ -1,4 +1,5 @@
 import { shuffleOptionsDeterministic } from './proposalOrder';
+import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import type {
   AcquiredEndorsement,
   CausalReflection,
@@ -517,11 +518,87 @@ interface ReflectionCandidate {
   reflection: CausalReflection;
 }
 
+/** パネルを確定（unlocked）にできるヒアリングカードID（反応定義から静的に求める） */
+function panelUnlockerCardIds(scenario: CaseScenario, panelId: string): Set<string> {
+  const ids = new Set<string>();
+  for (const st of scenario.statements) {
+    for (const t of st.targets) {
+      const all = { ...t.reactions, ...(t.chainReactions ?? {}) };
+      if (t.panelId === panelId) {
+        for (const cid of t.effectiveCardIds) ids.add(cid);
+        for (const [cid, r] of Object.entries(all)) {
+          if (r.revealTo === 'unlocked') ids.add(cid);
+        }
+      }
+      for (const [cid, r] of Object.entries(all)) {
+        if ((r.additionalPanelUpdates ?? []).some((u) => u.panelId === panelId && u.revealTo === 'unlocked')) {
+          ids.add(cid);
+        }
+      }
+    }
+  }
+  ids.delete('default_miss');
+  return ids;
+}
+
+/** 解放判定に使う基準（プレイヤーのレベル、または持ち込みデッキ） */
+interface UnlockBasis {
+  playerLevel?: number;
+  deckCardIds?: string[];
+}
+
+/**
+ * まだ確定していない根拠パネルが、今のレベルでは聞き出せないか（ADR-0012）。
+ * 根回しの予備1手で回収できるパネルや、確定手段が見つからないパネルは対象外。
+ */
+function isPanelLockedByLevel(
+  scenario: CaseScenario,
+  config: NemawashiConfig,
+  state: NemawashiSessionState,
+  panelId: string,
+  basis: UnlockBasis
+): boolean {
+  if (state.panelStates[panelId] === 'unlocked') return false;
+  if (config.stakeholders.some((s) => s.recovery.panelId === panelId)) return false;
+  const lookup: Record<string, { unlockLevel: number }> = { ...COMMON_CARDS_BY_ID };
+  for (const c of scenario.caseCards) lookup[c.id] = c;
+  const unlockers = [...panelUnlockerCardIds(scenario, panelId)]
+    .map((id) => ({ id, card: lookup[id] }))
+    .filter((u): u is { id: string; card: { unlockLevel: number } } => Boolean(u.card));
+  if (unlockers.length === 0) return false;
+  if (basis.playerLevel !== undefined) {
+    return unlockers.every((u) => u.card.unlockLevel > basis.playerLevel!);
+  }
+  if (basis.deckCardIds && basis.deckCardIds.length > 0) {
+    const deck = new Set(basis.deckCardIds);
+    const deckLevel = basis.deckCardIds.reduce(
+      (m, id) => Math.max(m, lookup[id]?.unlockLevel ?? 1),
+      1
+    );
+    return unlockers.every((u) => !deck.has(u.id) && u.card.unlockLevel > deckLevel);
+  }
+  return false;
+}
+
+/** 相手の協力に要る根拠のうち、今のレベルでは聞き出せないもの */
+function levelLockedPanelIds(
+  scenario: CaseScenario,
+  config: NemawashiConfig,
+  state: NemawashiSessionState,
+  stakeholderId: string,
+  basis: UnlockBasis
+): string[] {
+  const s = config.stakeholders.find((x) => x.id === stakeholderId);
+  const required = s?.approaches[0]?.requiredPanelIds ?? [];
+  return required.filter((id) => isPanelLockedByLevel(scenario, config, state, id, basis));
+}
+
 function buildReflection(
   state: NemawashiSessionState,
   scenario: CaseScenario,
   config: NemawashiConfig,
-  hearing: HearingSessionState | null
+  hearing: HearingSessionState | null,
+  basis: UnlockBasis
 ): CausalReflection {
   const candidates: ReflectionCandidate[] = [];
   const exec = executiveTitle(scenario, config);
@@ -572,20 +649,44 @@ function buildReflection(
       const priorNames = (approach?.preferredPriorAllyIds ?? []).map((id) =>
         departmentLabel(config, id)
       );
+      // ADR-0012: 今のレベルでは聞き出せない根拠が要る相手を「先に味方に」と勧めない
+      const ownLocked = levelLockedPanelIds(scenario, config, state, s.id, basis);
+      const lockedPrior = (approach?.preferredPriorAllyIds ?? [])
+        .filter((id) => state.stakeholderStates[id] !== 'allied')
+        .map((id) => ({ id, panels: levelLockedPanelIds(scenario, config, state, id, basis) }))
+        .find((p) => p.panels.length > 0);
+      const lockedLabel = (ids: string[]) =>
+        ids.map((id) => missingPanelLabel(scenario, state, id)).join('」「');
+      let betterMove: string;
+      if (ownLocked.length > 0) {
+        betterMove = `${s.departmentLabel}の本音（「${lockedLabel(ownLocked)}」）は、レベルが上がると聞き出せるようになる。聞き出せれば、全面協力まで届く。今回は条件付きの協力を取り付けて進めたのが現実的な一手だった。`;
+      } else if (lockedPrior) {
+        const priorName = departmentLabel(config, lockedPrior.id);
+        betterMove = `${priorName}の本音（「${lockedLabel(lockedPrior.panels)}」）は、レベルが上がると聞き出せるようになる。聞き出せたら、先に${priorName}を味方にしてから訪問すれば、${s.departmentLabel}の全面協力まで届く。今回は条件付きの協力を取り付けて進めたのが現実的な一手だった。`;
+      } else if (priorNames.length > 0) {
+        betterMove = `先に${priorNames.join('・')}を味方にしてから訪問すれば、一度で全面協力を得られた。`;
+      } else {
+        betterMove =
+          approach?.coachingOnConditional ??
+          `${s.departmentLabel}の懸念に答える根拠と具体的な進め方を示せていれば、全面協力を得られた。`;
+      }
       candidates.push({
         weight: 70,
         reflection: {
           headline: `${s.departmentLabel}の協力が条件付きに留まった`,
           whatHappened: approach?.conditionalDialogue ?? '',
-          betterMove:
-            priorNames.length > 0
-              ? `先に${priorNames.join('・')}を味方にしてから訪問すれば、一度で全面協力を得られた。`
-              : approach?.coachingOnConditional ??
-                `${s.departmentLabel}の懸念に答える根拠と具体的な進め方を示せていれば、全面協力を得られた。`,
+          betterMove,
           whatWorked: workedBase,
         },
       });
     } else if (status === 'hold' || status === 'unvisited') {
+      const ownLocked = levelLockedPanelIds(scenario, config, state, s.id, basis);
+      const lockedNote =
+        ownLocked.length > 0
+          ? `${s.departmentLabel}の本音（「${ownLocked
+              .map((id) => missingPanelLabel(scenario, state, id))
+              .join('」「')}」）は、レベルが上がると聞き出せるようになる。今回は、手元の事実で懸念に答えて協力の条件を引き出すのが現実的な一手だった。`
+          : null;
       candidates.push({
         weight: status === 'hold' ? 65 : 60,
         reflection: {
@@ -596,6 +697,7 @@ function buildReflection(
           whatHappened:
             status === 'hold' ? approach?.holdDialogue ?? '' : s.openingConcern,
           betterMove:
+            lockedNote ??
             approach?.coachingOnHold ??
             `${s.departmentLabel}の懸念に答える根拠をヒアリングで押さえて訪問する。`,
           whatWorked: workedBase,
@@ -624,7 +726,8 @@ function buildReflection(
 export function buildNemawashiFinalSummary(
   state: NemawashiSessionState,
   scenario: CaseScenario,
-  hearing: HearingSessionState | null
+  hearing: HearingSessionState | null,
+  options: { playerLevel?: number } = {}
 ): NemawashiFinalSummary {
   const config = requireConfig(scenario);
   const results = state.executiveResults;
@@ -666,7 +769,10 @@ export function buildNemawashiFinalSummary(
     alliedCount,
     comboCount,
     agreements: state.agreements,
-    reflection: buildReflection(state, scenario, config, hearing),
+    reflection: buildReflection(state, scenario, config, hearing, {
+      playerLevel: options.playerLevel,
+      deckCardIds: hearing?.deckCardIds,
+    }),
     transferQuiz: config.transferQuiz,
     ...(state.workloadEffects ? { workloadNotes: state.workloadEffects.retroNotes } : {}),
   };

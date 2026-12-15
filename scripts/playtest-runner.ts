@@ -589,7 +589,10 @@ function cmdObjection(opts: Record<string, string>): void {
       throw new CliError(`解放済みでないパネルは使えません: ${id}`);
     }
   }
-  const result = evaluateObjection(objection, selected);
+  const result = evaluateObjection(objection, selected, {
+    chapters: scenario.proposalChapters,
+    placement: state.proposalPlacement ?? {},
+  });
   const label = { perfect: '成功', partial: '部分成功（あと一歩）', failed: '失敗' }[result.outcome];
   const before = state.hearing.trust;
   state.hearing = {

@@ -1757,6 +1757,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
         '「基準上AI単独では代替できない事実」と「最終判定を誰が担うか」を示す証拠を出そう！',
       counterPanelIds: ['c5_p_hitl', 'c5_p_breakthrough'],
       requiredEvidenceCount: 1,
+      premiseChapters: { approach: ['best', 'accepted'], mvp: ['best', 'accepted'] },
       successCutIn: '基準と責任を押さえた！',
       successDialogue:
         '…なるほど。基準上AIだけでは代替できず、最終判定は有資格の点検員が担うという前提を押さえているのなら、責任の所在も整理できます。この点は安心しました。',
@@ -1780,6 +1781,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       counterPanelIds: ['c5_p_offline', 'c5_p_hitl', 'c5_p_root'],
       mustIncludePanelIds: ['c5_p_offline'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], operation: ['best', 'accepted'] },
       successCutIn: '現場の条件で納得させた！',
       successDialogue:
         '…現場の条件は押さえていただいていますね。電波が無い前提で、点検員の目と耳が要る仕事は残す、という話なら、現場としても聞く価値があります。',
@@ -1801,12 +1803,13 @@ export const CASE_05_SCENARIO: CaseScenario = {
       order: 3,
       speakerId: 'c5_hoshino',
       argument:
-        '構想では全自動化でコスト半減と言っていたのに、書類仕事の効率化止まりでは小さすぎませんか？ 役員会で胸を張って報告できる成果になるのか、根拠を示してください。',
+        '構想では全自動化でコスト半減と言っていました。この提案で、どこに狙いを定めて何を変えるのか。役員会で胸を張って報告できる成果になるのか、根拠を示してください。',
       weaknessHint:
         '「点検でいちばん重い内業の実態（P-01）」に加えて、「効果を測れる成功指標（P-02）や、最初の約束（BT-01）」を示し、部長が守りたい役員会での立場に答えよう！',
       counterPanelIds: ['c5_p_root', 'c5_p_metric', 'c5_p_breakthrough'],
       mustIncludePanelIds: ['c5_p_root'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'], mvp: ['best', 'accepted'] },
       successCutIn: '小さく見えない理由を示した！',
       successDialogue:
         'なるほど…点検でいちばん時間を食っているのは、現場よりも戻ってからの作業だったんですね。そこに狙いを定めて、効果を確かめられる形なら、役員会でも説明できそうです。',

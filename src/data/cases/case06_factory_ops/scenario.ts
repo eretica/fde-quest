@@ -775,7 +775,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。枠（対象ライン・予算・工事の制限）は、「予算と期限は？」でストレートに聞いて確定させよう。「整理・合意形成」は方向性の確認のみで確定はしません。',
+                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。枠（対象ライン・予算・工事の制限）は、「数字・頻度を聞く」で具体的に聞いて確定させよう（手札にあれば「予算と期限は？」でストレートに聞くのが最短）。「整理・合意形成」は方向性の確認のみで確定はしません。',
             },
             default_miss: {
               playerQuestion: '3ヶ月という期間について確認させてください。',
@@ -785,7 +785,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：期間の話に、枠と関係の薄い切り口を当てたため、室長には質問の狙いが伝わりませんでした。代わりに「目的・ゴール」で期限の背景を聞いてから「数字・頻度を聞く」で予算・対象ライン・工事の制限を確認するか、手札にあれば「予算と期限は？」でストレートに聞こう。',
+                'ズレた原因：期間の話に、枠と関係の薄い切り口を当てたため、室長には質問の狙いが伝わりませんでした。代わりに「目的とゴールは？」で期限の背景を聞いてから「数字・頻度を聞く」で予算・対象ライン・工事の制限を確認しよう（手札にあれば「予算と期限は？」でストレートに聞くのが最短）。',
             },
           },
           chainReactions: {
@@ -821,7 +821,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '現状を整理！',
               coachingFeedback:
-                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。「3ヶ月・1,000万円」をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「予算と期限は？」（または「数字・頻度を聞く」）で具体的に聞いて確定させよう。',
+                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。「3ヶ月・1,000万円」をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「数字・頻度を聞く」で具体的に聞いて確定させよう（手札にあれば「予算と期限は？」も有効）。',
             },
             card_budget_deadline: {
               playerQuestion:
@@ -1815,6 +1815,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
         '「稼働ロスの主因は何か」と「どれだけ改善できるのか」を、現場の証拠で示そう！',
       counterPanelIds: ['c6_p_root', 'c6_p_metric', 'c6_p_breakthrough'],
       requiredEvidenceCount: 1,
+      premiseChapters: { approach: ['best', 'accepted'], mvp: ['best', 'accepted'] },
       successCutIn: '主因と数字で説明がついた！',
       successDialogue:
         'なるほど…どこで何を改善し、どの数字で効果を示すのかが現場の事実で説明できるなら、全ラインに広げる判断材料として役員会にも出せそうだ。あとは、それを枠の中で確かめる道筋を聞かせてくれ。',
@@ -1838,6 +1839,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       counterPanelIds: ['c6_p_data_mine', 'c6_p_root', 'c6_p_breakthrough'],
       mustIncludePanelIds: ['c6_p_data_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { alert_ops: ['best', 'accepted'] },
       successCutIn: '誤報の重さと現場の負担に答えた！',
       successDialogue:
         '…故障の記録が年に数件しかないなら、AIの判断だけで止めるのは確かに怖い。誤報の損失と現場の負担を前提に置いて考えてくれるなら、話を聞く余地はある。',
@@ -1865,6 +1867,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       counterPanelIds: ['c6_p_ot_mine', 'c6_p_budget', 'c6_p_breakthrough'],
       mustIncludePanelIds: ['c6_p_ot_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { ot_safety: ['best', 'accepted'] },
       successCutIn: '制御安全の前提を守り切った！',
       successDialogue:
         '…制御系が外部と遮断されている前提と、工事の制限を踏まえて設計するという話なら、検討の土俵には載せられる。ようやく、まともな制御安全の話ができた。',

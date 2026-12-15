@@ -606,7 +606,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '違和感キャッチ！',
               coachingFeedback:
-                '良い一歩！営業部長は中身を見ていないことが判明し、実態を知る情シス・田村さんの追加証言⑤が出現しました。次は田村さんの『スキャンしたPDFばっかり』を「整理・合意形成」で言語化するか、手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめ、地雷を確定しよう！',
+                '良い一歩！営業部長は中身を見ていないことが判明し、実態を知る情シス・田村さんの追加証言⑤が出現しました。次は田村さんの『スキャンしたPDFばっかり』を「整理・合意形成」で言語化して、地雷を確定しよう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
             },
             c01_pdf_scan: {
               playerQuestion:
@@ -646,7 +646,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！データの年数と形式のばらつきは見えてきました。ただ部長の記憶だけでは地雷は確定できません。「見積フォルダ所在確認」で中身を知る担当者につなぐか、手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめよう！',
+                '筋の良い確認です！データの年数と形式のばらつきは見えてきました。ただ部長の記憶だけでは地雷は確定できません。「見積フォルダ所在確認」で中身を知る担当者につなごう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
             },
             default_miss: {
               playerQuestion: '共有フォルダのデータについて確認させてください。',
@@ -843,7 +843,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！部長が鈴木課長の慎重さの理由を知っていて言いよどんでいる様子が見えました（LM-03の輪郭）。本音そのものは目的の質問では出ません。信頼60以上で「ベテラン営業の本音聞き出し」（Lv2で解放）を当てるとチェインで確定できます。手元にない場合、今回は輪郭止まりです。',
+                '筋の良い確認です！部長が鈴木課長の慎重さの理由を知っていて言いよどんでいる様子が見えました（LM-03の輪郭）。本音そのものは目的の質問では出ません（信頼60以上で「ベテラン営業の本音聞き出し」を当てるとチェインで確定できます）。本音を聞き出すカードはレベル2で解放され、それまでは輪郭止まりです。',
             },
             c01_veteran_voice: {
               playerQuestion:
@@ -868,7 +868,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '「たぶん」は危険信号！鈴木課長の警戒感を匂わせられました。この本音は数字の質問では確定できません。信頼60以上で懸念に踏み込んで聞く「ベテラン営業の本音聞き出し」（Lv2で解放）が手元にあれば、チェインで確定できます。手元にない場合、今回は本音の確定までは届きません。輪郭を掴めたことを次の挑戦に活かそう。',
+                '「たぶん」は危険信号！鈴木課長の警戒感を匂わせられました。この本音は数字の質問では確定できません（信頼60以上で「ベテラン営業の本音聞き出し」を当てるとチェインで確定できます）。本音を聞き出すカードはレベル2で解放され、それまでは本音の確定までは届きません。輪郭を掴めたことを次の挑戦に活かそう。',
             },
             c01_ai_necessity: {
               playerQuestion:
@@ -889,7 +889,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：表面的な質問では建前しか返ってきません。「数字・頻度を聞く」で合意の有無という事実から違和感を探るか、信頼60以上で「ベテラン営業の本音聞き出し」（手元にあれば）を使おう！',
+                'ズレた原因：表面的な質問では建前しか返ってきません。「数字・頻度を聞く」で合意の有無という事実から違和感を探ろう（信頼60以上なら「ベテラン営業の本音聞き出し」も有効）！',
             },
           },
           chainReactions: {
@@ -1192,7 +1192,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: 2,
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！保管の分かれ方は見えましたが、対象範囲はまだ決まっていません。「整理・合意形成」で「何を対象外にするか」を握るか、手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめよう。',
+                '筋の良い確認です！保管の分かれ方は見えましたが、対象範囲はまだ決まっていません。「整理・合意形成」で「何を対象外にするか」を握ろう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）。',
             },
             c01_pdf_scan: {
               playerQuestion:
@@ -1253,7 +1253,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                '情シスから決定的な手がかりが出ています！「整理・合意形成」で対象範囲を言語化するか、手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめ、データ地雷を確実にロックしよう！',
+                '情シスから決定的な手がかりが出ています！「整理・合意形成」で対象範囲を言語化して、データ地雷を確実にロックしよう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
             },
           },
           chainReactions: {
@@ -1541,6 +1541,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
         '「なぜ金額計算までAIに任せると危険なのか」と「本当に時間が溶けている工程はどこか」の両方の証拠を突きつけよう！',
       counterPanelIds: ['c1_p_ai_mine', 'c1_p_root'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'] },
       partialSuccessDialogue:
         'ふむ、片方の根拠は分かった。だが「なぜ全自動にしないのか」と「どこに効かせるのか」の両方が揃わないと、金は出せんぞ。',
       partialCoaching:
@@ -1567,6 +1568,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
         '「10年分データの現実（PDF地獄）」と「5週間・300万円の制約」の両方を示す証拠を突きつけよう！',
       counterPanelIds: ['c1_p_data_mine', 'c1_p_budget'],
       requiredEvidenceCount: 2,
+      premiseChapters: { scope: ['best', 'accepted'] },
       partialSuccessDialogue:
         'うーん、それだけだと「10年分を使い切らない理由」を役員に説明するには弱いですね。もう一手、材料が欲しいです。',
       partialCoaching:
@@ -1593,6 +1595,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
         '「現場の警戒心を把握している証拠」と「一番辛い検索だけを助けて現行運用を守る根拠」の両方を突きつけよう！',
       counterPanelIds: ['c1_p_field_mine', 'c1_p_root'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], operation: ['best'] },
       partialSuccessDialogue:
         '……気持ちは分かってるみたいだがな。それで俺の仕事の何が変わるのか、まだ見えねえぞ。',
       partialCoaching:

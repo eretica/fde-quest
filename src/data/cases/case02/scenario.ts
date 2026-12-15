@@ -1021,7 +1021,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「3ヶ月で一気に全社展開」という強気スケジュールに対し、期限と承認の段取りを確かめる問いになっていませんでした。手札にあれば「予算と期限は？」で本番までの審査期間を、「金融ガイドライン・権限監査」で審査と権限の条件を確認しよう！',
+                'ズレた原因：「3ヶ月で一気に全社展開」という強気スケジュールに対し、期限と承認の段取りを確かめる問いになっていませんでした。「金融ガイドライン・権限監査」で審査と権限の条件を確認しよう（手札にあれば「予算と期限は？」で本番までの審査期間も確かめられます）！',
             },
           },
         },
@@ -1596,6 +1596,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         '「基幹CRMとの連携の現実」と「AIに任せてよい権限の範囲」の2枚の証拠が核。審査の段取りは補助材料だ！',
       counterPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine', 'c2_p_review'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'], architecture: ['best', 'accepted'] },
       mustIncludePanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
       successCutIn: '基幹と法務の制約を押さえて論破！',
       successDialogue:
@@ -1623,6 +1624,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         '「AIは人を支える側に回り、最終回答は人が持つ」という突破口を軸に、現場の本音か、現場が本当に困っている業務のどちらかを添えて示そう！',
       counterPanelIds: ['c2_p_politics_mine', 'c2_p_breakthrough', 'c2_p_root'],
       requiredEvidenceCount: 2,
+      premiseChapters: { approach: ['best', 'accepted'] },
       mustIncludePanelIds: ['c2_p_breakthrough'],
       successCutIn: '現場の不安を三方よしで突破！',
       successDialogue:
@@ -1650,6 +1652,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         '「前回PoC失敗の真因（オーナー不在）」と「現実KPI（AHT短縮・Go/No-Go基準）」の2枚を突きつけよう！',
       counterPanelIds: ['c2_p_past_fail', 'c2_p_kpi_mine'],
       requiredEvidenceCount: 2,
+      premiseChapters: { kpi: ['best', 'accepted'] },
       mustIncludePanelIds: ['c2_p_past_fail', 'c2_p_kpi_mine'],
       successCutIn: 'CFO決裁・完全突破！！',
       successDialogue:
