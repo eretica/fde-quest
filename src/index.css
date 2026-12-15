@@ -193,3 +193,23 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+
+/* 画面切り替えの入場アニメ。fill-mode を使わないので、アニメが走らなくても要素は常に表示される */
+@keyframes phase-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.phase-enter {
+  animation: phase-enter 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .phase-enter {
+    animation: none;
+  }
+}

@@ -59,3 +59,4 @@ export {
   planSlotDelays,
   type RankSlotRevealProps,
 } from './RankSlotReveal';
+export { ErrorBoundary } from './ErrorBoundary';

@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { LEVEL_RULES, SCENARIOS_BY_ID } from '@/data';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { bgm, type BgmMood } from '@/audio/bgm';
-import { TopBar } from '@/components/common';
+import { ErrorBoundary, TopBar } from '@/components/common';
 import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
 import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
 import { HearingScreen } from '@/components/hearing/HearingScreen';
@@ -238,6 +237,11 @@ export default function App() {
     bgm.setEnabled(false);
   };
 
+  // 画面が切り替わったら先頭へ戻す（長いリザルトから戻ったときに途中位置のまま表示されない）
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [phase, showSoundRoom]);
+
   const isViewportLockedPhase =
     !showSoundRoom &&
     (phase === 'briefing' ||
@@ -315,18 +319,17 @@ export default function App() {
             : ''
         }`}
       >
-        <AnimatePresence mode="wait">
-          <motion.div
+        {/*
+          画面切り替えは CSS の入場アニメのみ（退場待ちをしない）。
+          以前の AnimatePresence(mode="wait") は退場が完了しないと次の画面が出ず、
+          戻る操作のあとに背景だけが残ることがあった。
+        */}
+        <ErrorBoundary resetKey={showSoundRoom ? 'sound_room' : phase} onReturnTitle={handleReturnTitle}>
+          <div
             key={showSoundRoom ? 'sound_room' : phase}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className={
-              isViewportLockedPhase
-                ? 'lg:h-full lg:min-h-0 lg:flex lg:flex-col'
-                : ''
-            }
+            className={`phase-enter ${
+              isViewportLockedPhase ? 'lg:h-full lg:min-h-0 lg:flex lg:flex-col' : ''
+            }`}
           >
             {showSoundRoom ? (
               <SoundRoomScreen
@@ -345,8 +348,8 @@ export default function App() {
             ) : (
               renderPhaseScreen()
             )}
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </ErrorBoundary>
       </main>
     </div>
   );
