@@ -1,3 +1,4 @@
+import { capLandmineAvoidance } from './landmineAxis';
 import type {
   BurnoutIf,
   CaseScenario,
@@ -211,7 +212,7 @@ export function evaluateFinalResult(params: {
     (unlockedPanelIds.length / Math.max(1, scenario.panels.length)) * 100
   );
 
-  const landmineAvoidance =
+  const rawLandmineAvoidance =
     landminePanels.length === 0
       ? 100
       : Math.round(
@@ -219,6 +220,12 @@ export function evaluateFinalResult(params: {
             landminePanels.length) *
             100
         );
+
+  // 危険案（risky）を選んだ経路は、地雷を取りこぼしていなくても軸を高くしない
+  const landmineAvoidance = capLandmineAvoidance(
+    rawLandmineAvoidance,
+    proposalEvaluation.riskyCount > 0
+  );
 
   const isAborted = abortedReason === 'trust_depleted';
   const proposalQuality = isAborted ? 0 : proposalEvaluation.totalProposalScore;

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { nemawashiLandmineAvoidance } from '@/engine/landmineAxis';
 import {
   LEVEL_RULES,
   getLiveMeetingScenario,
@@ -521,8 +522,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       cleared: summary.rank === 'S' || summary.rank === 'A' || summary.rank === 'B',
       axes: {
         discovery,
-        landmineAvoidance: Math.round(
-          (summary.alliedCount / Math.max(config.stakeholders.length, 1)) * 100
+        landmineAvoidance: nemawashiLandmineAvoidance(
+          summary.alliedCount,
+          config.stakeholders.length,
+          concluded.executiveResults
         ),
         proposalQuality: summary.score,
         persuasion: Math.round(

@@ -35,6 +35,7 @@ import {
   resolveInterruptChoice,
   visitStakeholder,
 } from '@/engine';
+import { nemawashiLandmineAvoidance } from '@/engine/landmineAxis';
 import type {
   CaseScenario,
   EvaluationResult,
@@ -781,6 +782,11 @@ function runNemawashiEnding(
       score: summary.score,
       alliedCount: summary.alliedCount,
       comboCount: summary.comboCount,
+      landmineAvoidance: nemawashiLandmineAvoidance(
+        summary.alliedCount,
+        scenario.nemawashi!.stakeholders.length,
+        state.executiveResults
+      ),
       unlockedPanels: knownPanelsLabel(scenario, unlocked),
       reflection: summary.reflection,
       expGained,

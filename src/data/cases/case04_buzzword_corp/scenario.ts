@@ -927,7 +927,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：期限や予算の制約には、遠回しな切り口よりストレートに「予算と期限は？」を使うのが確実です。「期日の背景→予算→試す対象の人数」の順に聞くと、枠を取りこぼしません。',
+                'ズレた原因：期限や予算の制約には、遠回しな切り口よりストレートに「予算と期限は？」を使うのが確実です。期日の背景から順に、枠の条件を一つずつ確かめると取りこぼしません。',
             },
           },
           chainReactions: {
@@ -942,7 +942,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                'ここまで聞けた範囲を前提に、「試す対象の範囲が未確定」という点を整理できました。期日の背景や「6週間・250万円」をすでに聞けていれば、そこは確認済みです。ただ、枠の全体（期間・予算・対象人数）は要約では確定しません。「予算と期限は？」で対象範囲まで聞き切ろう。',
+                'ここまで聞けた範囲を前提に、「試す対象の範囲が未確定」という点を整理できました。ただ、要約だけでは枠（期間・予算・対象範囲）までは確定しません。制約まわりは、ストレートに聞いて確かめよう。',
             },
             card_budget_deadline: {
               playerQuestion:
@@ -1826,7 +1826,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       argument:
         'アジャイルと言えば何でも許されるわけではありません。仕様もゴールも決めずに走り出して、6週間で炎上しない保証はあるんですか？',
       weaknessHint:
-        '「アジャイルの実態（完了条件がない）」と「6週間・250万円という枠」を示す証拠を突きつけよう！',
+        '「アジャイルの実態（完了条件がない）」と「検証の枠（期間・予算）」を示す証拠を突きつけよう！',
       counterPanelIds: ['c4_p_agile_mine', 'c4_p_budget'],
       requiredEvidenceCount: 2,
       premiseChapters: { scope: ['best'] },

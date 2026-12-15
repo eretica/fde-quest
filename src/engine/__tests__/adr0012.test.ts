@@ -383,3 +383,24 @@ describe('ADR-0012 根回しの振り返りはレベルで味方にできない�
     expect(summary.reflection.betterMove).toContain('レベルが上がると');
   });
 });
+
+// ---- 地雷回避軸: 危険案を選んだ経路では高得点にしない ----
+import { capLandmineAvoidance, DANGEROUS_LANDMINE_AXIS_CAP, nemawashiLandmineAvoidance } from '../landmineAxis';
+
+describe('地雷回避軸の危険案キャップ', () => {
+  it('危険案に触れた経路は軸が上限以下、触れていなければそのまま', () => {
+    expect(capLandmineAvoidance(100, true)).toBe(DANGEROUS_LANDMINE_AXIS_CAP);
+    expect(capLandmineAvoidance(100, true)).toBeLessThanOrEqual(40);
+    expect(capLandmineAvoidance(20, true)).toBe(20);
+    expect(capLandmineAvoidance(100, false)).toBe(100);
+  });
+
+  it('根回し経路: 全員味方でも危険案を採用していれば40以下（全案件の決裁者に危険案が存在する）', () => {
+    expect(nemawashiLandmineAvoidance(3, 3, [{ isDangerous: false }, { isDangerous: true }])).toBe(40);
+    expect(nemawashiLandmineAvoidance(3, 3, [{ isDangerous: false }])).toBe(100);
+    for (const sc of Object.values(SCENARIOS)) {
+      if (!sc.nemawashi) continue;
+      expect(sc.nemawashi.executiveQuestions.some((q) => q.policies.some((p) => p.isDangerous))).toBe(true);
+    }
+  });
+});
