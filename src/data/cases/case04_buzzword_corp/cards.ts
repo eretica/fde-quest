@@ -39,7 +39,7 @@ export const CASE_04_CARDS: SkillCard[] = [
     unlockLevel: 1,
     description:
       '【ハイリスク技】「RAG×AIエージェント」という掛け声に切り込む一撃。現場実態の根拠なしだと門前払いだが、根拠ありなら地雷を一撃ブレイク！',
-    effectSummary: '根拠ありでバズワード空洞化地雷を突破／根拠なしは信頼-20',
+    effectSummary: '根拠ありでAI導入の必要性を問い直せる／根拠なしは信頼-20',
     actionPreview:
       'いま見えている事実を踏まえ、その規模のAIが本当に必要か、他の打ち手と比べて確認します。',
     exampleUtterance:
@@ -62,8 +62,8 @@ export const CASE_04_CARDS: SkillCard[] = [
     riskLevel: 'low',
     unlockLevel: 2,
     description:
-      'Slack・Notion・個人ドライブなど、社内資料の置き場と「最新版はどれか」を確認し、RAGやAI以前のデータ実態の地雷を暴く。',
-    effectSummary: '資料の散在と最新版不明を確認（hintedからチェインAP1返却）',
+      'Slack・Notion・個人ドライブなど、社内資料の置き場と「最新版はどれか」を確認し、RAGやAI以前のデータの実態を確かめる。',
+    effectSummary: '資料の置き場と最新版の決め方を確認（hintedからチェインAP1返却）',
     actionPreview:
       '資料がどのツールに散らばり、最新版が分かるのかを確認します。',
     exampleUtterance:
@@ -91,8 +91,8 @@ export const CASE_04_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '「アジャイルで進めたい」の中身を確認する。何をもって完了とするか、仕様とゴールを誰がいつ決めるのかを聞き、丸投げ状態を可視化する。',
-    effectSummary: '「何かすごいデモ」丸投げ状態とスコープ肥大化リスクを解放',
+      '「アジャイルで進めたい」の中身を確認する。何をもって完了とするか、仕様とゴールを誰がいつ決めるのかを聞き、進め方の実態を可視化する。',
+    effectSummary: 'アジャイルの完了条件と範囲を、誰がいつ決めるのかを確認',
     actionPreview:
       'アジャイルの完了条件と、仕様・ゴールを誰が決めるのかを確認します。',
     exampleUtterance:
@@ -116,7 +116,7 @@ export const CASE_04_CARDS: SkillCard[] = [
     unlockLevel: 2,
     description:
       '「ROI最大化にコミット」の算出式と測定基準を確認し、信頼を築いた上で、誰がどんな成果を本当に欲しているのかという本音まで引き出す。',
-    effectSummary: '信頼60以上で使用可。ROI算出根拠ゼロと本部長の本音を解放',
+    effectSummary: '信頼60以上で使用可。ROIの算出式と測定基準、求める成果を確認',
     actionPreview:
       'ROIの計算式・測定基準と、誰がどんな成果を求めるのか確認します。',
     exampleUtterance:

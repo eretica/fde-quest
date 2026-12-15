@@ -38,8 +38,8 @@ export const CASE_06_CARDS: SkillCard[] = [
     riskLevel: 'high',
     unlockLevel: 1,
     description:
-      '【ハイリスク技】「全ラインにIoTとAIで全自動」という構想に切り込む一撃。現場の実態という根拠なしだと門前払いだが、根拠ありなら無理筋の前提をほぐせる！',
-    effectSummary: '根拠ありで全自動構想の無理筋を突破／根拠なしは信頼-20',
+      '【ハイリスク技】「全ラインにIoTとAIで全自動」という構想に切り込む一撃。現場の実態という根拠なしだと門前払いだが、根拠ありなら構想の前提を問い直せる！',
+    effectSummary: '根拠ありで全自動の規模が必要かを問い直せる／根拠なしは信頼-20',
     actionPreview:
       'いま見えている現場の事実を踏まえ、全ライン・全自動の規模が本当に必要か、他の打ち手と比べて確認します。',
     exampleUtterance:
@@ -63,7 +63,7 @@ export const CASE_06_CARDS: SkillCard[] = [
     unlockLevel: 2,
     description:
       '工作機械のPLC・制御ネットワークが外部とどうつながっているか、どこまで触ってよいのかを設備・制御の担当に確認し、制御安全の地雷を暴く。',
-    effectSummary: '制御系の外部遮断と書き込み禁止の実態を確認（hintedからチェインAP1返却）',
+    effectSummary: '制御系ネットワークの外部接続と書き込み可否を確認（hintedからチェインAP1返却）',
     actionPreview:
       '制御ネットワークが外部とつながっているか、制御側へデータを書き込んでよいかを確認します。',
     exampleUtterance:
@@ -91,8 +91,8 @@ export const CASE_06_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '重大故障の過去ログが何件あるか、誤報でラインを止めたときの損失はいくらかを確認し、予知AIを自動停止に使う前提の無理を見極める。',
-    effectSummary: '故障データの少なさと誤報停止コストを確認（hintedからチェインAP1返却）',
+      '重大故障の過去ログが何件あるか、誤報でラインを止めたときの損失はいくらかを確認し、予知AIを自動停止に使う前提が成り立つかを見極める。',
+    effectSummary: '重大故障の記録件数と誤報停止の損失を確認（hintedからチェインAP1返却）',
     actionPreview:
       '重大故障の過去ログの件数と、誤報でラインを止めたときの損失額を確認します。',
     exampleUtterance:
@@ -119,8 +119,8 @@ export const CASE_06_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '特注の割り込みや金型の段取り替えの順番を、誰が、何を使って、毎日どのくらいかけて決めているかを確認し、稼働を落とす隠れた作業を可視化する。',
-    effectSummary: '計画の組み直しにかかる時間と属人的な運用を解放',
+      '特注の割り込みや金型の段取り替えの順番を、誰が、何を使って、毎日どのくらいかけて決めているかを確認し、段取りの実態を可視化する。',
+    effectSummary: '段取り計画を誰が何を使ってどれだけ時間をかけて作るかを確認',
     actionPreview:
       '特注の割り込みや段取り替えの順番を、誰がどのツールでどのくらい時間をかけて決めているか確認します。',
     exampleUtterance:
