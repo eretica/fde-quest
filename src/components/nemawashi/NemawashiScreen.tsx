@@ -363,32 +363,33 @@ function typeMs(text: string, cap = 1600): number {
   return Math.min(Array.from(text).length * 20, cap);
 }
 
+/** カットインは他の演出（stepCut）と同じ明るい統一テーマ。種類の差は付箋色の帯だけで出す */
 const CUTIN_STYLE: Record<
   Exclude<Cutin['kind'], 'breakthrough'>,
   { overlay: string; band: string; title: string; face: Expression }
 > = {
   ally: {
-    overlay: 'bg-emerald-950/40',
-    band: 'from-emerald-500 via-emerald-400 to-sky-400',
-    title: 'text-white',
+    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
+    band: 'from-sticky-sky via-sticky-mint to-sticky-yellow',
+    title: 'text-ink',
     face: 'impressed',
   },
   assist: {
-    overlay: 'bg-amber-950/50',
-    band: 'from-amber-400 via-yellow-300 to-orange-400',
-    title: 'text-slate-900',
+    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
+    band: 'from-sticky-yellow via-sticky-mint to-sticky-sky',
+    title: 'text-ink',
     face: 'impressed',
   },
   interject: {
-    overlay: 'bg-orange-950/50',
-    band: 'from-orange-600 via-orange-500 to-amber-400',
-    title: 'text-white',
+    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
+    band: 'from-sticky-coral via-sticky-yellow to-sticky-coral',
+    title: 'text-ink',
     face: 'angry',
   },
   strike: {
-    overlay: 'bg-slate-950/70',
-    band: 'from-rose-700 via-red-600 to-orange-500',
-    title: 'text-white',
+    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
+    band: 'from-sticky-rose via-sticky-coral to-sticky-lavender',
+    title: 'text-ink',
     face: 'angry',
   },
 };
@@ -2101,7 +2102,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className={`absolute inset-x-0 h-[250px] -skew-y-3 bg-gradient-to-r shadow-[0_0_60px_rgba(0,0,0,0.6)] ${CUTIN_STYLE[cutin.kind].band}`}
+            className={`absolute -inset-x-8 h-[230px] -skew-y-2 bg-gradient-to-r border-y-4 border-ink shadow-[0_6px_0_#1F2430] ${CUTIN_STYLE[cutin.kind].band}`}
             initial={{ scaleY: 0 }}
             animate={{ scaleY: 1 }}
             transition={{ duration: 0.18 }}
@@ -2118,7 +2119,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 expression={CUTIN_STYLE[cutin.kind].face}
                 size="lg"
                 speaking
-                className="!w-40 !h-40 !rounded-[28px] !border-4 !border-white !shadow-[0_0_30px_rgba(0,0,0,0.5)]"
+                className="!w-40 !h-40 !rounded-[28px] !border-4 !border-white"
               />
             )}
             <div className="min-w-0 flex-1">
@@ -2126,7 +2127,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 initial={{ scale: 1.6, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.25 }}
-                className={`text-3xl sm:text-5xl font-black italic tracking-wide drop-shadow-[0_3px_0_rgba(0,0,0,0.35)] ${CUTIN_STYLE[cutin.kind].title}`}
+                className={`text-3xl sm:text-5xl font-black tracking-wide drop-shadow-[3px_3px_0_#ffffff] ${CUTIN_STYLE[cutin.kind].title}`}
               >
                 {cutin.title}
               </motion.div>
