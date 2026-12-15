@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ClipboardList, Hourglass, Lightbulb, Mail } from 'lucide-react';
 import { normalizeDialogueBody } from '@/engine';
-import { canChooseWorkOption } from '@/engine/workloadEngine';
-import type { WorkOfferResolution } from '@/engine/workloadEngine';
+import { canChooseWorkOption, describeWorkOptionBurden } from '@/engine/workloadEngine';
+import type { WorkOfferResolution, WorkOptionBurden } from '@/engine/workloadEngine';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, FdePlayerAvatar, GlossaryText } from '@/components/common';
 import type {
+  CaseScenario,
   CharacterProfile,
   HearingSessionState,
   WorkNotice,
@@ -20,7 +21,47 @@ const PRECISION_LABEL: Record<WorkPrecision, { text: string; cls: string }> = {
   exact: { text: '精度：全件', cls: 'bg-sticky-lavender/60' },
 };
 
+/** 「誰の時間を使うか」を2行で並べる（選択肢の差を、相手の予定／自分の時間の軸で見比べられるように） */
+function BurdenStrip({
+  burden,
+  charactersById,
+}: {
+  burden: WorkOptionBurden;
+  charactersById: Record<string, CharacterProfile>;
+}) {
+  const nameOf = (id: string) => `${charactersById[id]?.name.split(' ')[0] ?? id}さん`;
+  const othersHit = burden.delayedOwnerIds.length + burden.waitingOwnerIds.length > 0;
+  const othersText = othersHit
+    ? [
+        ...burden.delayedOwnerIds.map((id) => `${nameOf(id)}の予定がずれる`),
+        ...burden.waitingOwnerIds.map((id) => `${nameOf(id)}が待ちになる`),
+      ].join('・')
+    : '動かない';
+  const selfParts = [
+    burden.self.apCost > 0 ? `聞き込みAP -${burden.self.apCost}` : '',
+    burden.self.addedTaskLabel ? `${burden.self.addedTaskLabel}を引き受ける` : '',
+    burden.self.spareActionsDelta < 0 ? `仲間集めの予備 ${burden.self.spareActionsDelta}` : '',
+  ].filter(Boolean);
+  const selfHit = selfParts.length > 0;
+  return (
+    <span className="grid grid-cols-[auto_1fr] items-baseline gap-x-1.5 gap-y-0.5 rounded-lg border border-ink/30 bg-board-subtle/60 px-2 py-1 text-[11px] leading-snug">
+      <span className="font-black text-ink-muted whitespace-nowrap">相手の予定</span>
+      <span className={`jp-wrap font-black ${othersHit ? 'text-accent-danger' : 'text-ink'}`}>
+        {othersHit ? '▲ ' : '― '}
+        {othersText}
+      </span>
+      <span className="font-black text-ink-muted whitespace-nowrap">自分の時間</span>
+      <span className={`jp-wrap font-black ${selfHit ? 'text-accent-primary' : 'text-ink'}`}>
+        {selfHit ? '▲ ' : '― '}
+        {selfHit ? selfParts.join('・') : '使わない'}
+      </span>
+    </span>
+  );
+}
+
 interface WorkOfferModalProps {
+  /** 予定の持ち主・連鎖（待ち）を引くために使う。省略時は「誰の時間を使うか」の帯を出さない */
+  scenario?: CaseScenario;
   offer: WorkOffer | null;
   notice: WorkNotice | null;
   hearing: HearingSessionState;
@@ -34,6 +75,7 @@ interface WorkOfferModalProps {
  * notice があれば、時間差で届いた連絡を同じ枠で見せる。
  */
 export function WorkOfferModal({
+  scenario,
   offer,
   notice,
   hearing,
@@ -147,13 +189,14 @@ export function WorkOfferModal({
             <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-2.5">
               {shownOffer && !resolved && offer && (
                 <div className="space-y-1.5 pt-1">
-                  <div className="text-xs font-black text-ink-muted">
-                    どう調べる？ 代償は選ぶ前に確認できます（正解は1つではありません）
+                  <div className="jp-wrap text-xs font-black text-ink-muted">
+                    どう調べる？ 精度を上げるほど、相手の予定か自分の時間を使います（正解は1つではありません）
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {offer.options.map((opt) => {
                       const avail = canChooseWorkOption(hearing, opt);
                       const pl = PRECISION_LABEL[opt.precision];
+                      const burden = scenario ? describeWorkOptionBurden(opt, scenario) : null;
                       return (
                         <button
                           key={opt.id}
@@ -173,6 +216,7 @@ export function WorkOfferModal({
                               {pl.text}
                             </span>
                           </span>
+                          {burden && <BurdenStrip burden={burden} charactersById={charactersById} />}
                           <span className="flex flex-wrap gap-1">
                             {opt.gainTags.map((g) => (
                               <span key={g} className="px-1.5 py-0.5 rounded-md border border-accent-success bg-sticky-mint/50 text-[11px] font-bold text-ink">

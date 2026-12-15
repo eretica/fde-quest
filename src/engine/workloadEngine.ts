@@ -293,3 +293,43 @@ export function projectedSpareActions(state: HearingSessionState, scenario: Case
   }
   return Math.max(0, spare);
 }
+
+/** 申し出の選択肢ごとの「誰の時間を使うか」（表示専用。既存フィールドからの導出のみで、判定・採点には使わない） */
+export interface WorkOptionBurden {
+  /** 予定がずれる人（delays の持ち主。重複なし・登場順） */
+  delayedOwnerIds: string[];
+  /** ずれた予定を待っていて止まる人（waitsForTaskId で連鎖する予定の持ち主。delayedOwnerIds とは重複させない） */
+  waitingOwnerIds: string[];
+  /** 自分が負う分（AP・引き取る作業・予備1手） */
+  self: { apCost: number; addedTaskLabel?: string; spareActionsDelta: number };
+}
+
+export function describeWorkOptionBurden(option: WorkOfferOption, scenario: CaseScenario): WorkOptionBurden {
+  const tasks = scenario.workload?.tasks ?? [];
+  const delayedTaskIds = new Set((option.delays ?? []).map((d) => d.taskId));
+  const delayedOwnerIds: string[] = [];
+  for (const t of tasks) {
+    if (delayedTaskIds.has(t.id) && !delayedOwnerIds.includes(t.ownerId)) delayedOwnerIds.push(t.ownerId);
+  }
+  const waitingOwnerIds: string[] = [];
+  for (const t of tasks) {
+    if (
+      t.waitsForTaskId &&
+      delayedTaskIds.has(t.waitsForTaskId) &&
+      !delayedTaskIds.has(t.id) &&
+      !delayedOwnerIds.includes(t.ownerId) &&
+      !waitingOwnerIds.includes(t.ownerId)
+    ) {
+      waitingOwnerIds.push(t.ownerId);
+    }
+  }
+  return {
+    delayedOwnerIds,
+    waitingOwnerIds,
+    self: {
+      apCost: option.apCost ?? 0,
+      addedTaskLabel: option.addedTask?.ownerId === PLAYER_OWNER_ID ? option.addedTask.label : undefined,
+      spareActionsDelta: option.nemawashi?.spareActionsDelta ?? 0,
+    },
+  };
+}

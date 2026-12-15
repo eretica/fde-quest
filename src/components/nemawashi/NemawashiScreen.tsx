@@ -629,6 +629,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const seen = useRef<Set<string>>(new Set());
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stageInnerRef = useRef<HTMLDivElement | null>(null);
+  const choicesRef = useRef<HTMLDivElement | null>(null);
   useEffect(
     () => () => {
       timers.current.forEach((t) => window.clearTimeout(t));
@@ -642,6 +643,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const inner = stageInnerRef.current;
     if (!scroller || !inner) return;
     const toBottom = () => {
+      // 「② 進め方を提案する」が出ているときは、その見出しが上端に来る位置を上限にする。
+      // 選択肢が長くて欄に収まらなくても見出しが画面外へ押し出されない（sticky で選択肢に重ねない）。
+      const choices = choicesRef.current;
+      if (choices && inner.contains(choices)) {
+        const top =
+          choices.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+        scroller.scrollTop = Math.max(0, top - 4);
+        return;
+      }
       scroller.scrollTop = scroller.scrollHeight;
     };
     toBottom();
@@ -1293,75 +1303,73 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
       {/* 勝負どころ3択 */}
       {softened && !stageClosed && !busy && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className={`relative overflow-clip rounded-2xl border-[3px] p-3 ${
-            boss
-              ? '!rounded-xl !border-2 border-ink bg-[#FFFBE6] shadow-pop'
-              : '!rounded-xl !border-2 border-ink bg-[#F0FDF4] shadow-pop-sm'
-          }`}
-        >
-          {!boss &&
-            SPARKS.map((sp, i) => (
-              <motion.span
-                key={i}
-                aria-hidden
-                className="absolute left-1/2 top-4 text-base pointer-events-none"
-                initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
-                animate={{
-                  x: Math.cos(sp.angle) * sp.dist * 2.2,
-                  y: Math.sin(sp.angle) * sp.dist * 0.5,
-                  opacity: [0, 1, 0],
-                  scale: [0.4, 1.2, 0.6],
-                }}
-                transition={{ duration: 1.5, delay: i * 0.04, ease: 'easeOut' }}
-              >
-                {sp.glyph}
-              </motion.span>
-            ))}
-          {/* 選択肢が長くて会話欄がスクロールしても、見出しは上に残す */}
-          <div
-            className={`sticky top-0 z-10 -mx-3 -mt-3 mb-2 px-3 pt-3 pb-1.5 flex flex-wrap items-center gap-2 ${
-              boss ? 'bg-[#FFFBE6]' : 'bg-[#F0FDF4]'
+        <div ref={choicesRef}>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className={`relative overflow-clip rounded-2xl border-[3px] p-3 ${
+              boss
+                ? '!rounded-xl !border-2 border-ink bg-[#FFFBE6] shadow-pop'
+                : '!rounded-xl !border-2 border-ink bg-[#F0FDF4] shadow-pop-sm'
             }`}
           >
-            <h3
-              className={`inline-flex items-center gap-1 rounded-md border-2 border-ink px-2 py-0.5 text-sm sm:text-base font-black text-ink ${
-                boss ? 'bg-sticky-coral' : 'bg-sticky-mint'
-              }`}
-            >
-              {STEP_HEADING.plan}
-            </h3>
-            <span className="text-xs font-bold text-ink-muted">
-              {boss ? '最後は自分の判断で。' : '現場の事情に寄り添った進め方を選ぼう。'}
-            </span>
-          </div>
-          {canAddEvidence && (
-            <div className="jp-wrap mb-2 text-xs font-bold leading-snug text-ink-muted">
-              💡 まだ手札から事実カードを重ねられます（{playedIds.length}/
-              {MAX_EXECUTIVE_EVIDENCE}）。裏付けが足りないと感じたら、決め手を選ぶ前にもう1枚ぶつけよう。
-            </div>
-          )}
-          <div className="grid gap-2 grid-cols-1">
-            {choiceList.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
-                }
-                className={`sticky-note text-left bg-white text-ink hover:bg-sticky-yellow disabled:opacity-60 ${
-                  boss ? 'p-3' : 'px-3 py-2'
+            {!boss &&
+              SPARKS.map((sp, i) => (
+                <motion.span
+                  key={i}
+                  aria-hidden
+                  className="absolute left-1/2 top-4 text-base pointer-events-none"
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+                  animate={{
+                    x: Math.cos(sp.angle) * sp.dist * 2.2,
+                    y: Math.sin(sp.angle) * sp.dist * 0.5,
+                    opacity: [0, 1, 0],
+                    scale: [0.4, 1.2, 0.6],
+                  }}
+                  transition={{ duration: 1.5, delay: i * 0.04, ease: 'easeOut' }}
+                >
+                  {sp.glyph}
+                </motion.span>
+              ))}
+            {/* 見出しは sticky にしない（選択肢に重なるため）。自動スクロールが見出しを上端に合わせる */}
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <h3
+                className={`inline-flex items-center gap-1 rounded-md border-2 border-ink px-2 py-0.5 text-sm sm:text-base font-black text-ink ${
+                  boss ? 'bg-sticky-coral' : 'bg-sticky-mint'
                 }`}
               >
-                <div className="jp-wrap font-black text-sm sm:text-base">{c.label}</div>
-                {c.summary && <div className="jp-wrap text-xs mt-1">{c.summary}</div>}
-              </button>
-            ))}
-          </div>
-        </motion.div>
+                {STEP_HEADING.plan}
+              </h3>
+              <span className="text-xs font-bold text-ink-muted">
+                {boss ? '最後は自分の判断で。' : '現場の事情に寄り添った進め方を選ぼう。'}
+              </span>
+            </div>
+            {canAddEvidence && (
+              <div className="jp-wrap mb-2 text-xs font-bold leading-snug text-ink-muted">
+                💡 まだ手札から事実カードを重ねられます（{playedIds.length}/
+                {MAX_EXECUTIVE_EVIDENCE}）。裏付けが足りないと感じたら、決め手を選ぶ前にもう1枚ぶつけよう。
+              </div>
+            )}
+            <div className="grid gap-2 grid-cols-1">
+              {choiceList.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    isExecutive ? handleExecutiveChoice(c.id) : handleStakeholderChoice(c.id)
+                  }
+                  className={`sticky-note text-left bg-white text-ink hover:bg-sticky-yellow disabled:opacity-60 ${
+                    boss ? 'p-3' : 'px-3 py-2'
+                  }`}
+                >
+                  <div className="jp-wrap font-black text-sm sm:text-base">{c.label}</div>
+                  {c.summary && <div className="jp-wrap text-xs mt-1">{c.summary}</div>}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        </div>
       )}
 
       {isExecutive && !softened && !stageClosed && (

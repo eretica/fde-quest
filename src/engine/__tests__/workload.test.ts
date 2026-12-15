@@ -16,6 +16,7 @@ import {
   applyWorkloadAfterTurn,
   canChooseWorkOption,
   createInitialWorkloadState,
+  describeWorkOptionBurden,
   finalizeWorkloadForNemawashi,
   getPendingWorkOffer,
   getUnseenWorkNotices,
@@ -214,6 +215,69 @@ describe('後半への時間差の影響（ADR-0011）', () => {
   it('データ検証: 全選択肢に事前に見せる代償があり、代償ゼロの最高精度（絶対の正解）がない', () => {
     for (const offer of scenario.workload!.offers) {
       for (const opt of offer.options) expect(opt.costTags.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('describeWorkOptionBurden: 予定がずれる人・待ちになる人・自分の負担を既存フィールドだけから導く（表示専用）', () => {
+    const fixture = {
+      ...scenario,
+      workload: {
+        memberIds: ['a', 'b'],
+        tasks: [
+          { id: 't1', ownerId: 'a', label: 'A1', dueLabel: '今日' },
+          { id: 't2', ownerId: 'b', label: 'B1', dueLabel: '今日', waitsForTaskId: 't1' },
+          { id: 't3', ownerId: 'b', label: 'B2', dueLabel: '金曜' },
+        ],
+        offers: [],
+      },
+    } as typeof scenario;
+    const base = {
+      id: 'o',
+      label: 'x',
+      utterance: 'u',
+      reply: 'r',
+      replyExpression: 'neutral' as const,
+      precision: 'exact' as const,
+      costTags: ['c'],
+      gainTags: ['g'],
+      coaching: 'c',
+      retro: 'r',
+    };
+    // 相手に頼む: a がずれ、t1 を待つ b が待ちになる
+    expect(describeWorkOptionBurden({ ...base, delays: [{ taskId: 't1', newDueLabel: '明日' }] }, fixture)).toEqual({
+      delayedOwnerIds: ['a'],
+      waitingOwnerIds: ['b'],
+      self: { apCost: 0, addedTaskLabel: undefined, spareActionsDelta: 0 },
+    });
+    // 自分が引き取る: 相手は動かない
+    const self = describeWorkOptionBurden(
+      {
+        ...base,
+        apCost: 1,
+        addedTask: { id: 'p', ownerId: 'player', label: '集計', dueLabel: '今夜' },
+        nemawashi: { spareActionsDelta: -1 },
+      },
+      fixture
+    );
+    expect(self.delayedOwnerIds).toEqual([]);
+    expect(self.waitingOwnerIds).toEqual([]);
+    expect(self.self).toEqual({ apCost: 1, addedTaskLabel: '集計', spareActionsDelta: -1 });
+    // ずれた予定の持ち主は「待ち」に重複して数えない
+    expect(
+      describeWorkOptionBurden(
+        { ...base, delays: [{ taskId: 't1', newDueLabel: '明日' }, { taskId: 't3', newDueLabel: '来週' }] },
+        fixture
+      )
+    ).toMatchObject({ delayedOwnerIds: ['a', 'b'], waitingOwnerIds: [] });
+  });
+
+  it('describeWorkOptionBurden: 実データでも delays がある選択肢は必ず相手の予定がずれる表示になる', () => {
+    for (const offer of scenario.workload!.offers) {
+      for (const opt of offer.options) {
+        const b = describeWorkOptionBurden(opt, scenario);
+        expect(b.delayedOwnerIds.length > 0).toBe((opt.delays ?? []).length > 0);
+        expect(b.self.apCost).toBe(opt.apCost ?? 0);
+      }
     }
   });
 });

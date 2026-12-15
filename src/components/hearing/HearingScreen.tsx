@@ -216,6 +216,8 @@ export function HearingScreen() {
   const [trustImpact, setTrustImpact] = useState<TrustCellPulse>({ tick: 0, slot: -1, gain: true });
   const [justLandedPanelIds, setJustLandedPanelIds] = useState<string[]>([]);
   const modalBusy = resolutionModal.open || rewardPlan !== null;
+  // 突発割り込みの結果表示中は、作業の申し出・連絡を重ねない（閉じてから出す）
+  const [interruptResultOpen, setInterruptResultOpen] = useState(false);
 
   // 勝負どころの聞き方3択（選択待ち）
   const [pendingChoice, setPendingChoice] = useState<PendingQuestionChoice | null>(null);
@@ -332,11 +334,13 @@ export function HearingScreen() {
     };
   }, [scenario, hearing, panelStates]);
 
-  // 手札は4〜5枚：全文が読める大きな1行グリッド
+  // 手札は4〜6枚：全文が読める大きな1行グリッド（6枚を5列にすると2段になり、右のホワイトボードが潰れる）
   const cardGridColsClass =
     deckCards.length >= 7
       ? 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
-      : deckCards.length >= 5
+      : deckCards.length === 6
+        ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+        : deckCards.length >= 5
         ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5'
         : 'grid-cols-2 sm:grid-cols-4';
 
@@ -779,16 +783,18 @@ export function HearingScreen() {
         }
         speaker={charactersById[hearing.pendingInterrupt?.speakerId ?? '']}
         onChoose={handleInterruptChoose}
+        onResultOpenChange={setInterruptResultOpen}
       />
       {/* ADR-0011: 相手の作業の申し出／時間差の連絡（応答モーダル・割り込みが閉じた後にだけ出す） */}
       <WorkOfferModal
+        scenario={scenario}
         offer={
-          modalBusy || throwingCard || hearing.pendingInterrupt || pendingChoice
+          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
             ? null
             : getPendingWorkOffer(hearing, scenario)
         }
         notice={
-          modalBusy || throwingCard || hearing.pendingInterrupt || pendingChoice
+          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
             ? null
             : (getUnseenWorkNotices(hearing, scenario)[0] ?? null)
         }
@@ -1500,14 +1506,18 @@ export function HearingScreen() {
             hearing={hearing}
             spareActions={projectedSpareActions(hearing, scenario)}
           />
-          <div className={`flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-3 flex flex-col gap-2 ${scenario.workload ? 'mt-1.5' : ''}`}>
+          <div
+            className={`flex-1 lg:min-h-0 card-pop-sm bg-board-surface flex flex-col ${
+              scenario.workload ? 'mt-1.5 px-2.5 py-2 gap-1.5' : 'p-3 gap-2'
+            }`}
+          >
             <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
-              <div>
-                <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
-                  <ClipboardList className="w-4 h-4 text-accent-primary" />
+              <div className="min-w-0">
+                <h2 className="text-sm font-black text-ink flex items-center gap-1.5 whitespace-nowrap">
+                  <ClipboardList className="w-4 h-4 text-accent-primary shrink-0" />
                   <span>ホワイトボード：発掘要件</span>
                 </h2>
-                <p className="text-xs font-bold text-ink-muted">
+                <p className="text-xs font-bold text-ink-muted truncate">
                   確定 {panelStats.unlocked} / ヒント {panelStats.hinted} / 全{' '}
                   {panelStats.total} 枚（地雷 {panelStats.landminesUnlocked}/
                   {panelStats.landminesTotal}）

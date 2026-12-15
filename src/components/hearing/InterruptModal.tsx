@@ -16,6 +16,8 @@ interface InterruptModalProps {
   event: InterruptEvent | null;
   speaker?: CharacterProfile;
   onChoose: (choiceId: string) => InterruptResult | null;
+  /** 結果表示（確認待ち）の開閉を親へ知らせる。後続のモーダルを結果表示に重ねないために使う */
+  onResultOpenChange?: (open: boolean) => void;
 }
 
 interface ResolvedState {
@@ -59,8 +61,12 @@ function signed(n: number): string {
  * ⚡ 突発ムチャぶり割り込みモーダル。
  * 結果フェーズは確認ボタン（Enter）で閉じるまで自動消滅せず、固定高さでCLSを防ぐ。
  */
-export function InterruptModal({ event, speaker, onChoose }: InterruptModalProps) {
+export function InterruptModal({ event, speaker, onChoose, onResultOpenChange }: InterruptModalProps) {
   const [resolved, setResolved] = useState<ResolvedState | null>(null);
+  const resultOpen = resolved !== null;
+  useEffect(() => {
+    onResultOpenChange?.(resultOpen);
+  }, [resultOpen, onResultOpenChange]);
   const choices = useMemo(
     () => (event ? getInterruptChoicesForDisplay(event) : []),
     [event]
