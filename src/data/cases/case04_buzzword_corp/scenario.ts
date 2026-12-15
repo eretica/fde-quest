@@ -1140,13 +1140,13 @@ export const CASE_04_SCENARIO: CaseScenario = {
               {
                 id: 'c4_t7_sum_best',
                 utterance:
-                  '整理させてください。営業の方が毎晩30分かけている手動のコピペ転記を自動化することを最初のテーマにして、まず1チームで効果を測る、という前提で合意してよろしいでしょうか？',
+                  '整理させてください。営業の方が毎晩30分かけている手動のコピペ転記を自動化することを最初のテーマにして、まずは対象を小さく絞って効果を測る、という前提で合意してよろしいでしょうか？',
                 grade: 'best',
                 dialogueOverride:
-                  'はい、営業企画としては賛成です！ 毎晩30分の手動転記を最初のテーマ候補にして、まず1チームで効果を測る形で、本部長と社長にも諮らせてください。現場の困りごとから始められるのは心強いです。',
+                  'はい、営業企画としては賛成です！ 毎晩30分の手動転記を最初のテーマ候補にして、まずは小さく絞って効果を測る形で、本部長と社長にも諮らせてください。現場の困りごとから始められるのは心強いです。',
                 expressionOverride: 'impressed',
                 coachingFeedback:
-                  'プロの合意の握り方：最初の主題（毎晩30分の転記自動化）と検証の単位（1チーム）を言語化して、小さく始めて効果を測る道筋を現場と握れました。最終的な採用はスポンサーの承認が要るので、現場の賛同を足場に決裁者へ諮る流れが自然です。構想の話に流されず、現場の困りごとが起点になりました。',
+                  'プロの合意の握り方：最初の主題（毎晩30分の転記自動化）と「まず小さく絞って測る」という進め方を言語化して、小さく始めて効果を測る道筋を現場と握れました。最終的な採用はスポンサーの承認が要るので、現場の賛同を足場に決裁者へ諮る流れが自然です。構想の話に流されず、現場の困りごとが起点になりました。',
               },
               {
                 id: 'c4_t7_sum_ok',
@@ -1802,7 +1802,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough'],
       mustIncludePanelIds: ['c4_p_rag_mine'],
       requiredEvidenceCount: 2,
-      premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'] },
+      premiseChapters: { approach: ['best'], kpi: ['best', 'accepted'] },
       successCutIn: '土台と測り方で納得させた！',
       successDialogue:
         '…確かに、資料がバラバラのまま入れても最新の答えは出ませんね。それに「何時間減ったか」を示せる方が、経営会議でもずっと強いかもしれません。',
@@ -1957,6 +1957,21 @@ export const CASE_04_SCENARIO: CaseScenario = {
       lesson:
         '成果は導入ではなく効果で測る。着手前にROIの計算式と測定方法を決め、現場の定着まで追えるようにせよ。',
       recommendedCardId: 'c04_roi_formula',
+    },
+    {
+      id: 'c4_burn_ecosystem_promise',
+      triggerMissingPanelIds: ['c4_p_breakthrough'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c4_opt_mvp_risky'],
+      monthsLater: 3,
+      title: '「全社展開」の約束だけが先走り、最初の成果が残らない',
+      summary:
+        '最初に何を検証するかを平易な言葉で決めないまま「次世代DXエコシステム構想」として全社展開を約束した結果、各部署の要望が積み上がり、検証の枠で示せる成果が残らなかった。',
+      story:
+        '構想スライドの名前のまま「全社展開」を約束して着工した3ヶ月後。「うちの部署も対象ですよね」と他部署から次々に要望が届き、営業から始めるはずの検証は、あちこちの業務に少しずつ手を付けた状態になっていた。最初の検証で誰のどの作業を確かめるのかが決まっていなかったため、成果として示せるものは何もなく、経営会議では「で、どこまでできたのか」と問われて黙るしかなかった。全社展開の約束は、追加予算の承認が下りないまま宙に浮いてしまった…。',
+      lesson:
+        '大きな構想ほど、最初の約束は小さく具体的に。誰の・どの作業を・どれだけ減らすかを平易な言葉で合意し、検証してから展開を判断せよ。',
+      recommendedCardId: 'c04_plain_mvp',
     },
   ],
   aiPersonaPrompt:

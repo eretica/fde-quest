@@ -1664,7 +1664,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough'],
       mustIncludePanelIds: ['c3_p_data_mine', 'c3_p_manager_mine'],
       requiredEvidenceCount: 2,
-      premiseChapters: { approach: ['best', 'accepted'], data: ['best'], pilot: ['best'] },
+      premiseChapters: { approach: ['best'], data: ['best'], pilot: ['best'] },
       successCutIn: '店長の条件を引き出した！',
       successDialogue:
         '……売り切れた日のデータに穴があることも、責任が決まってないことも、分かってはいるんだな。だったら条件だ。売り切れ日の分はちゃんと補正すること。パイロット中にAIのせいで出た廃棄は本部が持って、俺の査定には響かせないこと。最終承認は俺で、直したときは理由を残す。責任を俺一人に押し付けないと約束するなら、試してやってもいい。',
@@ -1705,7 +1705,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       partialCoaching:
         '判定の物差し（何で判断するか）か、枠（いくら・いつまで・どこで）のどちらか片方だけでは、経営会議に出せません。P-02 と C-01 を組み合わせましょう。',
       failCoaching:
-        '専務の問いは「どこに・いくらで・どの数字で判断するか」でした。今回の根拠はこの論点に答えていません。核は P-02（廃棄率-20％・欠品率維持）と C-01（2ヶ月・500万円・3店舗）の2枚で、P-01（上位30品目への集中）は対象選定を補強する根拠です。',
+        '専務の問いは「どこに・いくらで・どの数字で判断するか」でした。今回の根拠はこの論点に答えていません。核は P-02（成否を判定する物差し）と C-01（予算・期間・店舗数の枠）の2枚で、P-01（廃棄が集中する品目）は対象選定を補強する根拠です。',
       trustPenalty: -25,
       trustReward: 18,
     },
@@ -1804,6 +1804,21 @@ export const CASE_03_SCENARIO: CaseScenario = {
       lesson:
         '技術が正しくても、責任の線引きがないと現場は動かない。AI発注で廃棄が出たときの責任と査定を、導入前に現場と合意せよ！',
       recommendedCardId: 'c03_manager_kpi',
+    },
+    {
+      id: 'c3_burn_full_auto',
+      triggerMissingPanelIds: ['c3_p_breakthrough'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c3_opt_app_risky'],
+      monthsLater: 1,
+      title: '全商品の発注をAIが確定—予報が外れた週末、全店で一斉に過剰発注',
+      summary:
+        '人の承認を挟まず全商品・全店舗の発注をAIに確定させた結果、予報の外れが全店に同時に広がり、店長は直す手段もなく廃棄の山を見送った。',
+      story:
+        '経営会議の方針どおり、全商品・全店舗の発注をAIが確定する形で稼働した（推奨と承認の進め方を知らなかった場合も、知りながら提案に入れなかった場合も同じ結末だ）。稼働1ヶ月目の週末、大型の行楽予報を受けてAIは全店の弁当・惣菜・日配品の発注を一斉に積み増した。ところが当日は雨。発注は確定済みで、店長には止める画面もない。月曜の朝、全店の廃棄報告が本部に届き、「AIに任せた結果がこれか」と経営会議で自動発注の凍結が決まった……。',
+      lesson:
+        'AIに任せる範囲を最初から全商品・全店舗にすると、1つの読み違いが全店へ同時に広がる。効果が集中する品目に絞り、人が承認してから流す形で始めよ！',
+      recommendedCardId: 'c03_hitl_mvp',
     },
   ],
   aiPersonaPrompt:

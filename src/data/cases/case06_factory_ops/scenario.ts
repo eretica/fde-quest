@@ -508,6 +508,31 @@ export const CASE_06_SCENARIO: CaseScenario = {
             },
           },
           chainReactions: {
+            // 輪郭（hinted）が出たあとの重ね聞き: 新しい話は出さず、設備側の追加証言へ案内する（初回の返答・信頼加点を繰り返さない）
+            c06_stop_breakdown: {
+              playerQuestion:
+                '全ラインの件、ライン別の止まり方の内訳を、もう少し詳しく伺えますか？',
+              dialogue:
+                'ライン別の内訳は、まだ手元で整理できていないので、私からはこれ以上お答えしにくいんです…。設備のつなぎ方の話なら、梶原の方が詳しいはずです。',
+              expression: 'guarded',
+              trustDelta: -2,
+              revealTo: 'hinted',
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '室長からは、これ以上ライン別の数字は出てきません。同じ聞き方を重ねても新しい事実は出ないので、設備担当の追加証言⑤に切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '全ラインに同時に入れたい背景について、もう少し詳しく伺えますか？',
+              dialogue:
+                '背景は来年度の投資枠の事情で、それ以上のことは私からは…。設備側で何ができるかは、梶原に聞いてもらった方が確かです。',
+              expression: 'guarded',
+              trustDelta: -2,
+              revealTo: 'hinted',
+              feedbackTag: 'miss',
+              coachingFeedback:
+                '全ライン同時の背景（来年度の投資枠）より先の話は、室長からは出てきません。同じ切り口を重ねても新しい事実は出ないので、設備担当の追加証言⑤に切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
+            },
             c06_ot_boundary: {
               playerQuestion:
                 '梶原さん、主力の工作機械の制御系は外部とどうつながっていて、データを読むのと書き込むのとで、どこまで許されていますか？',
@@ -1861,7 +1886,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       order: 3,
       speakerId: 'c6_kajiwara',
       argument:
-        '制御ネットワークに外から触れる話は、一切認められない。外付けだろうと、制御系が止まったら誰が責任を取るのか、保証はあるのか？',
+        '制御系の扱いは、書面になった段階でもう一度確かめさせてもらう。この提案書のとおりに進めて、制御系が止まったら誰が責任を取るのか。影響しないという保証はあるのか？',
       weaknessHint:
         '「制御系の実態（LM-01）」と「予算・期間・停止の制限（C-01）」を示す証拠を突きつけよう！',
       counterPanelIds: ['c6_p_ot_mine', 'c6_p_budget', 'c6_p_breakthrough'],
@@ -1870,7 +1895,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       premiseChapters: { ot_safety: ['best', 'accepted'] },
       successCutIn: '制御安全の前提を守り切った！',
       successDialogue:
-        '…制御系が外部と遮断されている前提と、工事の制限を踏まえて設計するという話なら、検討の土俵には載せられる。ようやく、まともな制御安全の話ができた。',
+        '…聞き取りで確かめた制御系の前提が、提案書の設計にもそのまま入っているわけだな。触れない線をここまで引いてあるなら、制御安全の審査にもこのまま出せる。',
       partialSuccessDialogue:
         'なるほど…その点は分かった。ただ、それだけでは制御系に影響しない保証までは見えない。もう一つ、材料を見せてくれ。',
       failDialogue:

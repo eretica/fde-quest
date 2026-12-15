@@ -1757,7 +1757,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
         '「基準上AI単独では代替できない事実」と「最終判定を誰が担うか」を示す証拠を出そう！',
       counterPanelIds: ['c5_p_hitl', 'c5_p_breakthrough'],
       requiredEvidenceCount: 1,
-      premiseChapters: { approach: ['best', 'accepted'], mvp: ['best', 'accepted'] },
+      premiseChapters: { approach: ['best'], mvp: ['best', 'accepted'] },
       successCutIn: '基準と責任を押さえた！',
       successDialogue:
         '…なるほど。基準上AIだけでは代替できず、最終判定は有資格の点検員が担うという前提を押さえているのなら、責任の所在も整理できます。この点は安心しました。',
@@ -1924,6 +1924,36 @@ export const CASE_05_SCENARIO: CaseScenario = {
       lesson:
         '法定点検の基準と責任分界は、着手前に確認せよ。AIがどこまでを担い、誰が最終判定するかを決めずに始めた確認は、すぐに形だけになる。',
       recommendedCardId: 'c05_legal_standard',
+    },
+    {
+      id: 'c5_burn_cost_claim',
+      triggerMissingPanelIds: ['c5_p_metric'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c5_opt_kpi_risky'],
+      monthsLater: 4,
+      title: '「コスト半減」を説明できず、見逃しの質問で報告が崩れる',
+      summary:
+        'コストの削減率と自動化率だけを成果に掲げた結果、どの作業がどれだけ減ったかの実測も、AI候補の見逃しを確かめた記録もなく、役員会で成果として認められなかった。',
+      story:
+        '「点検コスト半減」と自動化率を成果目標に掲げて着工した4ヶ月後の役員会。削減率は試算の置き方次第で数字が変わり、「どの作業が何日減ったのか」と問われても、橋梁ごとの作業時間を測っていなかったため答えられなかった。さらに「AIが見逃した損傷はなかったのか」と聞かれ、点検員の判定と突き合わせた記録もないことが分かり、安全品質の立場からも成果として認められなかった。構想の数字だけが独り歩きし、次年度の予算は保留になってしまった…。',
+      lesson:
+        '成果は、減らした作業の実測と、品質を落としていない証拠の両方で示せ。どこまで減れば成功かを着手前に決め、見逃しも点検員の確認結果と突き合わせて数えよ。',
+      recommendedCardId: 'card_why_now',
+    },
+    {
+      id: 'c5_burn_rollout_promise',
+      triggerMissingPanelIds: ['c5_p_breakthrough'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c5_opt_mvp_risky'],
+      monthsLater: 3,
+      title: '全路線の約束が先走り、今年度の検証が何も残らない',
+      summary:
+        '今年度の枠で何を検証するかを決めないまま、全路線の橋梁・トンネルへの全自動点検ロードマップを約束した結果、対象が膨らみ続け、年度末に示せる成果が残らなかった。',
+      story:
+        '全路線への展開を約束して着工した3ヶ月後。「トンネルも対象ですよね」「あの路線の橋も早めに」と各事務所から要望が集まり、試す対象は橋梁からトンネルまで広がっていた。今年度の予算と期間で何を確かめるのかが決まっていなかったため、どの現場でも撮影と準備だけが進み、AIの結果を点検員が確かめた実績はほとんど揃わなかった。年度末の役員会では「で、何が変わったのか」と問われて答えられず、ロードマップは白紙から見直しとなってしまった…。',
+      lesson:
+        '全体構想は否定せず、最初の約束は今年度の枠で検証できる範囲に絞れ。何を・どの範囲で・誰の確認のもとで確かめるかを合意してから、展開を判断せよ。',
+      recommendedCardId: 'c05_hitl_mvp',
     },
   ],
   aiPersonaPrompt:
