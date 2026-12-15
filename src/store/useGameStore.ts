@@ -22,6 +22,7 @@ import {
   openExecutiveWithoutEvidence,
   playCardOnExecutive,
   playCardOnStakeholder,
+  playMeetingCardAuto,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
   resolveInterruptChoice as resolveInterruptChoiceInEngine,
@@ -123,6 +124,12 @@ export interface GameStoreActions {
     targetKind: 'stakeholder' | 'executive',
     targetId: string,
     hookId: string,
+    cardId: string
+  ) => MeetingPlayResult | null;
+  /** 最終決裁会議: 語句を選ばずに手札を1枚出す（刺さる語句はエンジンが自動で決める。ADR-0014） */
+  playMeetingCardDirect: (
+    targetKind: 'stakeholder' | 'executive',
+    targetId: string,
     cardId: string
   ) => MeetingPlayResult | null;
   /** 軟化した部長への勝負どころ3択 */
@@ -434,6 +441,16 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       targetKind === 'stakeholder'
         ? playCardOnStakeholder(nemawashi, targetId, hookId, cardId, scenario)
         : playCardOnExecutive(nemawashi, targetId, hookId, cardId, scenario);
+    set({ nemawashi: play.state });
+    return play;
+  },
+
+  playMeetingCardDirect: (targetKind, targetId, cardId) => {
+    const { selectedScenarioId, nemawashi } = get();
+    if (!selectedScenarioId || !nemawashi) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario?.nemawashi) return null;
+    const play = playMeetingCardAuto(nemawashi, { kind: targetKind, id: targetId }, cardId, scenario);
     set({ nemawashi: play.state });
     return play;
   },

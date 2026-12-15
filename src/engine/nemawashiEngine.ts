@@ -815,7 +815,7 @@ const MAX_LOCKED_CANDIDATES = 2;
  * 1) 相手の反論語句に刺さる手持ちカード  2) 刺さるはずだったが未解放の事実を🔒未獲得カードで（最大2枚）
  * 3) 不足分を、刺さらない手持ちカードのダミーで補う。並びは決定的シャッフルで正解位置が固定されない。
  * シナリオの candidateCardIds があれば、刺さる候補の母集団としてそちらを優先する。
- * hookId を渡すと、その光るワード1つに刺さるカード中心にピックアップする（ワード押下でカードが展開される用）。
+ * hookId を渡すと、その反論語句1つに刺さるカード中心にピックアップする（getMeetingHand が全語句ぶんを束ねて手札にする）。
  * 社長向けの候補にお墨付きは含めない（味方は追及で自分から助け舟を出す）。
  */
 export function getRecommendedMeetingCards(
@@ -891,6 +891,84 @@ export function getRecommendedMeetingCards(
       recoveryStakeholderId: recoverer?.id,
     };
   });
+}
+
+function meetingOf(config: NemawashiConfig, target: MeetingTarget) {
+  const meeting =
+    target.kind === 'stakeholder'
+      ? findStakeholder(config, target.id).meeting
+      : config.executiveQuestions.find((q) => q.id === target.id)?.meeting;
+  if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
+  return meeting;
+}
+
+/**
+ * 語句選択なしの手札（ADR-0014）: いまの相手／懸念の全反論語句について getRecommendedMeetingCards を引いた和集合。
+ * 各語句の候補（刺さる手持ち＋ダミー＋🔒未獲得）をそのまま束ねるので、刺さるカードだけが並ぶことはない。
+ * 🔒未獲得は最大 MAX_LOCKED_CANDIDATES 枚。並びは決定的シャッフルで、正解位置が固定されない。
+ */
+export function getMeetingHand(
+  scenario: CaseScenario,
+  state: NemawashiSessionState,
+  target: MeetingTarget
+): MeetingCandidateCard[] {
+  const config = requireConfig(scenario);
+  const meeting = meetingOf(config, target);
+  const byId = new Map<string, MeetingCandidateCard>();
+  for (const hook of meeting.hooks) {
+    for (const cand of getRecommendedMeetingCards(scenario, state, target, hook.id)) {
+      if (!byId.has(cand.cardId)) byId.set(cand.cardId, cand);
+    }
+  }
+  const all = [...byId.values()];
+  const lockedKeep = new Set(
+    all.filter((c) => c.locked).slice(0, MAX_LOCKED_CANDIDATES).map((c) => c.cardId)
+  );
+  const kept = all.filter((c) => !c.locked || lockedKeep.has(c.cardId));
+  const order = shuffleOptionsDeterministic(
+    kept.map((c) => c.cardId),
+    scenario.id,
+    `${target.id}:hand`
+  );
+  return order.map((id) => byId.get(id)!);
+}
+
+/**
+ * 出したカードがどの反論語句に向いたかを自動で決める（ADR-0014）。
+ * 刺さる語句があれば「まだ刺さっていない最初の語句」（全部刺さり済みなら最初の刺さる語句）。
+ * どれにも刺さらなければ、そのカードをダミー候補として出していた語句（未解決を優先）の返しとコーチングを使う。
+ */
+export function resolveMeetingHookForCard(
+  scenario: CaseScenario,
+  state: NemawashiSessionState,
+  target: MeetingTarget,
+  cardId: string
+): { hookId: string; fit: boolean } {
+  const config = requireConfig(scenario);
+  const { hooks } = meetingOf(config, target);
+  if (hooks.length === 0) throw new Error(`反論語句が未定義です: ${target.id}`);
+  const hit = new Set(state.hitHookIds[target.id] ?? []);
+  const unresolvedFirst = (list: MeetingHook[]) => list.find((h) => !hit.has(h.id)) ?? list[0];
+  const fitting = hooks.filter((h) => h.fitCardIds.includes(cardId));
+  if (fitting.length > 0) return { hookId: unresolvedFirst(fitting)!.id, fit: true };
+  const offeredBy = hooks.filter((h) =>
+    getRecommendedMeetingCards(scenario, state, target, h.id).some((c) => c.cardId === cardId)
+  );
+  const fallback = unresolvedFirst(offeredBy.length > 0 ? offeredBy : hooks)!;
+  return { hookId: fallback.id, fit: false };
+}
+
+/** 語句を選ばずに手札を1枚出す入口。判定・状態遷移は playCardOnStakeholder / playCardOnExecutive と同一 */
+export function playMeetingCardAuto(
+  state: NemawashiSessionState,
+  target: MeetingTarget,
+  cardId: string,
+  scenario: CaseScenario
+): MeetingPlayResult {
+  const { hookId } = resolveMeetingHookForCard(scenario, state, target, cardId);
+  return target.kind === 'stakeholder'
+    ? playCardOnStakeholder(state, target.id, hookId, cardId, scenario)
+    : playCardOnExecutive(state, target.id, hookId, cardId, scenario);
 }
 
 function withHitHook(

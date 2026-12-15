@@ -14,7 +14,7 @@ import {
 import { SCENARIOS_BY_ID } from '@/data';
 import {
   getMeetingStance,
-  getRecommendedMeetingCards,
+  getMeetingHand,
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
@@ -141,29 +141,26 @@ function quoteLine(text: string): string {
 
 type HookSeal = 'full' | 'conditional';
 
-/** 1文字ずつ送る相手のセリフ。送り終わると光るワードがふわっと現れてクリックできる（クリックで即全文） */
+/**
+ * 1文字ずつ送る相手のセリフ（クリックで即全文）。反論語句は読みやすさのために全て同じ控えめなマーカーで示すだけで、
+ * クリックはできない（ADR-0014: 語句選択は廃止。どの語句に刺さるかのヒントにもしない）。合意後だけ合意バッジを添える。
+ */
 function Statement({
   text,
   hooks,
-  selectedHookId,
   sealByHookId,
-  disabled,
   instant,
   pitch,
   variant,
   onTyped,
-  onPick,
 }: {
   text: string;
   hooks: MeetingHook[];
-  selectedHookId: string | null;
   sealByHookId: Record<string, HookSeal>;
-  disabled: boolean;
   instant: boolean;
   pitch: number;
   variant: Variant;
   onTyped: () => void;
-  onPick: (hookId: string) => void;
 }) {
   const { shown, done, skip } = useTypewriter(text, { instant, pitch, onDone: onTyped });
   const nodes: ReactNode[] = [];
@@ -178,42 +175,13 @@ function Statement({
     for (const { hook, start } of spots) {
       if (start < cursor) continue;
       if (start > cursor) nodes.push(text.slice(cursor, start));
-      const on = selectedHookId === hook.id;
       const seal = sealByHookId[hook.id];
       nodes.push(
-        <motion.button
+        <span
           key={hook.id}
-          type="button"
-          disabled={disabled}
-          aria-pressed={on}
-          onClick={() => onPick(hook.id)}
-          initial={instant ? false : { opacity: 0, scale: 0.85 }}
-          animate={
-            seal
-              ? { opacity: 1, scale: 1 }
-              : {
-                  opacity: 1,
-                  scale: on ? 1.05 : 1,
-                  boxShadow: on
-                    ? '0 0 0 0 rgba(251,191,36,0)'
-                    : [
-                        '0 0 0 0 rgba(251,191,36,0)',
-                        '0 0 14px 4px rgba(251,191,36,0.75)',
-                        '0 0 0 0 rgba(251,191,36,0)',
-                      ],
-                }
-          }
-          transition={{
-            duration: 0.5,
-            boxShadow: { duration: 1.6, repeat: on || seal ? 0 : Infinity },
-          }}
-          className={`mx-0.5 px-1.5 py-px rounded-md border-2 font-black text-ink align-baseline transition-colors ${
-            seal
-              ? 'bg-sticky-mint/50 border-accent-success'
-              : on
-                ? 'bg-sticky-sky/60 border-accent-primary ring-2 ring-accent-primary/40'
-                : 'bg-sticky-yellow border-ink hover:bg-amber-300'
-          } disabled:cursor-default`}
+          className={`px-0.5 rounded-sm box-decoration-clone ${
+            seal ? 'bg-sticky-mint/60' : 'bg-[linear-gradient(transparent_55%,rgba(253,224,71,0.7)_55%)]'
+          }`}
         >
           {hook.text}
           {seal && (
@@ -221,7 +189,7 @@ function Statement({
               {seal === 'full' ? '✅ 合意済み' : '△ 条件付き合意'}
             </span>
           )}
-        </motion.button>
+        </span>
       );
       cursor = start + hook.text.length;
     }
@@ -587,10 +555,21 @@ function ConcernPickCard({
   );
 }
 
+/**
+ * 手札の配布アニメの起点。dealKey が変わったら（DOM 反映後に）onDeal を呼ぶ。
+ * 手札は相手ごとに最初から並ぶので、キーは本体の早期 return より後で決まる。そのため子コンポーネントで受ける。
+ */
+function DealTrigger({ dealKey, onDeal }: { dealKey: string; onDeal: () => void | (() => void) }) {
+  const ref = useRef(onDeal);
+  ref.current = onDeal;
+  useLayoutEffect(() => ref.current(), [dealKey]);
+  return null;
+}
+
 export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
   const nemawashi = useGameStore((s) => s.nemawashi);
-  const playMeetingCard = useGameStore((s) => s.playMeetingCard);
+  const playMeetingCardDirect = useGameStore((s) => s.playMeetingCardDirect);
   const chooseStakeholderPolicy = useGameStore((s) => s.chooseStakeholderPolicy);
   const chooseExecutivePolicy = useGameStore((s) => s.chooseExecutivePolicy);
   const openExecutiveFloor = useGameStore((s) => s.openExecutiveFloor);
@@ -608,7 +587,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     boss ? EXECUTIVE_KEY : (config?.stakeholders[0]?.id ?? EXECUTIVE_KEY)
   );
   const [concernId, setConcernId] = useState<string>(config?.executiveQuestions[0]?.id ?? '');
-  const [hookId, setHookId] = useState<string | null>(null);
+  /** 全員と話し終えたあと、予備の1手で再挑戦するために手札を開いた相手（それ以外は「次へ」の案内を優先して出す） */
+  const [armedKey, setArmedKey] = useState<string | null>(null);
   const [cardId, setCardId] = useState<string | null>(null);
   const [feed, setFeed] = useState<Record<string, Exchange[]>>({});
   const [exprOverride, setExprOverride] = useState<Record<string, Expression>>({});
@@ -621,9 +601,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 着地した瞬間に「ポンッ」と弾ませる手札（id → 着地回数。key にして弾みを再生する） */
   const [landTick, setLandTick] = useState<Record<string, number>>({});
   const [fdeExpr, setFdeExpr] = useState<FdePlayerExpression>('confident');
-  /** 光るワードを押してから手札の描画・計測が終わるまで、新しく来る手札を伏せておく（1フレームのチラつき防止） */
+  /** 手札が配られてから描画・計測が終わるまで、新しく来る手札を伏せておく（1フレームのチラつき防止） */
   const flightKeyRef = useRef<string>('');
-  /** 直前の候補セットで手札に出ていたカード（ワード切替で「残る」カードは飛び直さない） */
+  /** 直前の手札に出ていたカード（相手の切替や回収で「残る」カードは飛び直さない） */
   const shownIdsRef = useRef<Set<string>>(new Set());
   const flyingRef = useRef<string[]>([]);
   flyingRef.current = flyingIds;
@@ -706,95 +686,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     return out;
   }, [scenario, config]);
 
-  // 光るワードを押した瞬間、右ホワイトボードの付箋から下段の手札へ事実カードが「配られる」。
-  // ワードを切り替えたときは、残るカードはその場から滑らかに移動し（layout）、消えるカードは退場、新顔だけが飛んでくる。
-  const candidateKey = hookId ? `${boss ? concernId : activeId}:${hookId}` : '';
-  useLayoutEffect(() => {
-    flightKeyRef.current = candidateKey;
-    const nodes = hookId
-      ? Array.from(document.querySelectorAll<HTMLElement>('[data-cand-card]'))
-      : [];
-    const ids = nodes.map((n) => n.dataset.candCard ?? '');
-    const prevShown = shownIdsRef.current;
-    const prevFlying = new Set(flyingRef.current);
-    shownIdsRef.current = new Set(ids);
-    const fresh = nodes.filter((n) => !prevShown.has(n.dataset.candCard ?? ''));
-    // 飛んでいる途中でワードを切り替えられ、次の候補にも残ったカードはその場で着地させる
-    const interrupted = ids.filter((id) => prevFlying.has(id) && prevShown.has(id));
-    const bump = (list: string[]) => {
-      if (list.length === 0) return;
-      setLandTick((prev) => {
-        const next = { ...prev };
-        for (const id of list) next[id] = (next[id] ?? 0) + 1;
-        return next;
-      });
-    };
-    bump(interrupted);
-    if (boss || fresh.length === 0) {
-      // 決裁バトルにはホワイトボードがないので、新しいカードは右から配る（初期アニメーション側で担当）
-      setFlights([]);
-      setFlyingIds([]);
-      if (fresh.length > 0) sfx.playCardPlay();
-      return;
-    }
-    const scroller = document.querySelector<HTMLElement>('[data-wb-scroll]');
-    const view = scroller?.getBoundingClientRect();
-    const rectOf = (el: HTMLElement): FlightRect | null => {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) return null;
-      return { left: r.left, top: r.top, width: r.width, height: r.height };
-    };
-    /** ホワイトボードのスクロール外にある付箋は、見えている縁から飛び出させる */
-    const clampToBoard = (r: FlightRect, el: HTMLElement): FlightRect => {
-      if (!view || !scroller?.contains(el)) return r;
-      const h = Math.min(r.height, 64);
-      if (r.top + r.height < view.top + 8) return { ...r, top: view.top + 4, height: h };
-      if (r.top > view.bottom - 8) return { ...r, top: view.bottom - h - 4, height: h };
-      return r;
-    };
-    const plans: CardFlightPlan[] = [];
-    const noFlight: string[] = [];
-    fresh.forEach((dst) => {
-      const id = dst.dataset.candCard ?? '';
-      let face: CardFlightPlan['face'] | null = null;
-      try {
-        face = JSON.parse(dst.dataset.cardFace ?? '') as CardFlightPlan['face'];
-      } catch {
-        face = null;
-      }
-      const src =
-        document.querySelector<HTMLElement>(`[data-wb-card="${CSS.escape(id)}"]`) ??
-        document.querySelector<HTMLElement>(`[data-endorse-src~="${CSS.escape(id)}"]`);
-      const to = rectOf(dst);
-      const fromRaw = src ? rectOf(src) : null;
-      if (!face || face.kind === 'locked' || !src || !to || !fromRaw) {
-        noFlight.push(id);
-        return;
-      }
-      const index = plans.length;
-      plans.push({ id, from: clampToBoard(fromRaw, src), to, delay: index * FLIGHT_STAGGER_S, index, face });
-    });
-    setFlights(plans);
-    setFlyingIds(plans.map((p) => p.id));
-    bump(noFlight);
-    if (plans.length === 0) return;
-    sfx.playPanelHint();
-    const handles: number[] = [];
-    plans.forEach((plan, i) => {
-      handles.push(
-        window.setTimeout(() => {
-          setFlyingIds((prev) => prev.filter((x) => x !== plan.id));
-          setLandTick((prev) => ({ ...prev, [plan.id]: (prev[plan.id] ?? 0) + 1 }));
-          if (i === plans.length - 1) sfx.playInspire();
-          else sfx.playCardPlay();
-        }, flightLandMs(plan))
-      );
-    });
-    handles.push(window.setTimeout(() => setFlights([]), flightsDoneMs(plans)));
-    return () => handles.forEach((t) => window.clearTimeout(t));
-    // 候補カードは hookId が決まった直後に描画される
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidateKey, boss]);
 
   // 返答が送り終わり、カットイン（味方に寝返った！等）も明けたら、少し間を置いて中央に「次の一手」を出す。
   // 3択で決着した直後だけ（gate）に出し、手動の切り替えや見返しでは出さない
@@ -847,7 +738,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     ? Boolean(resolvedResult)
     : stakeholderAllied || (outOfRetries && !softened);
   const playedIds = isExecutive ? nemawashi.executivePlays[concernId] ?? [] : [];
-  // 決裁者には、最初に刺さった根拠のあとも、別の光るワードへ事実カードを重ねられる（最大枚数まで）
+  // 決裁者には、最初に刺さった根拠のあとも、手札から事実カードを重ねられる（最大枚数まで）
   const canAddEvidence =
     isExecutive && softened && !stageClosed && playedIds.length < MAX_EXECUTIVE_EVIDENCE;
   const cardsLocked = stageClosed || (softened && !canAddEvidence);
@@ -905,7 +796,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
 
   const switchTo = (id: string) => {
-    setHookId(null);
+    setArmedKey(null);
     setCardId(null);
     if (boss) setConcernId(id);
     else setActiveId(id);
@@ -943,7 +834,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       title: boss ? `次の話題：${labelOfKey(nextKey)}` : `次は ${labelOfKey(nextKey)} に相談`,
       sub: boss
         ? `${executive?.name ?? '決裁者'}が、次の懸念を切り出す…！`
-        : '光るワードを押して、現場の懸念に切り返そう。',
+        : '相手の言葉を聞いて、手札から事実カードを1枚選ぼう。',
       character: boss ? executive : nextStakeholder ? characterOf(nextStakeholder.characterId) : undefined,
     });
     later(() => switchTo(nextKey), 520);
@@ -957,22 +848,22 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
   const showNextPrompt = () => {
     sfx.playClick();
-    setHookId(null);
+    setArmedKey(null);
     setCardId(null);
     setNextPrompt((cur) => (cur ? { ...cur, hidden: false } : cur));
   };
-  /** 予備の1手で同じ相手に再挑戦する（案内を閉じて、光るワードから切り返す） */
+  /** 予備の1手で同じ相手に再挑戦する（案内を閉じて、手札から切り返す） */
   const retryHere = () => {
     sfx.playClick();
     setNextPrompt(null);
+    setArmedKey(targetKey);
   };
 
   const handlePlay = () => {
-    if (!hookId || !cardId || busy || cardsLocked) return;
+    if (!cardId || busy || cardsLocked) return;
     const key = targetKey;
     sfx.playCardPlay();
-    const play = playMeetingCard(isExecutive ? 'executive' : 'stakeholder', key, hookId, cardId);
-    setHookId(null);
+    const play = playMeetingCardDirect(isExecutive ? 'executive' : 'stakeholder', key, cardId);
     setCardId(null);
     setNextPrompt(null);
     if (!play) return;
@@ -1181,7 +1072,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     startExecutiveBattle();
   };
 
-  const selectedHook = meeting.hooks.find((h) => h.id === hookId);
   const selectedFace = cardId ? faceOf(cardId) : undefined;
   const log = feed[targetKey] ?? [];
   const recoverables = config.stakeholders.filter(
@@ -1201,15 +1091,104 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     return q ? THEME_SHORT[q.theme] : '';
   };
 
-  const candidates = hookId
-    ? getRecommendedMeetingCards(
-        scenario,
-        nemawashi,
-        { kind: isExecutive ? 'executive' : 'stakeholder', id: targetKey },
-        hookId
-      )
+  // 手札（ADR-0014）: 語句を選ばず、この相手／懸念に関係する候補（全語句の候補の和集合）を最初から並べる
+  const showHand = !cardsLocked && !pickerOpen && !stepCut && !intro;
+  const candidates = showHand
+    ? getMeetingHand(scenario, nemawashi, { kind: isExecutive ? 'executive' : 'stakeholder', id: targetKey })
     : [];
+  const candidateKey = showHand
+    ? `${targetKey}:${candidates.map((c) => `${c.cardId}${c.locked ? '#' : ''}`).join(',')}`
+    : '';
+  /** 全員と話し終えたあとでも、この相手に再挑戦するために手札を開いている */
+  const handArmed = armedKey === targetKey && !cardsLocked;
   const visibleLockedIds = new Set(candidates.filter((c) => c.locked).map((c) => c.cardId));
+  // 手札が開いた瞬間、右ホワイトボードの付箋から下段の手札へ事実カードが「配られる」。
+  // 手札が入れ替わったときは、残るカードはその場から滑らかに移動し（layout）、消えるカードは退場、新顔だけが飛んでくる。
+  const runDeal = () => {
+    flightKeyRef.current = dealKey;
+    const nodes = dealKey
+      ? Array.from(document.querySelectorAll<HTMLElement>('[data-cand-card]'))
+      : [];
+    const ids = nodes.map((n) => n.dataset.candCard ?? '');
+    const prevShown = shownIdsRef.current;
+    const prevFlying = new Set(flyingRef.current);
+    shownIdsRef.current = new Set(ids);
+    const fresh = nodes.filter((n) => !prevShown.has(n.dataset.candCard ?? ''));
+    // 飛んでいる途中で手札が切り替わり、次の候補にも残ったカードはその場で着地させる
+    const interrupted = ids.filter((id) => prevFlying.has(id) && prevShown.has(id));
+    const bump = (list: string[]) => {
+      if (list.length === 0) return;
+      setLandTick((prev) => {
+        const next = { ...prev };
+        for (const id of list) next[id] = (next[id] ?? 0) + 1;
+        return next;
+      });
+    };
+    bump(interrupted);
+    if (boss || fresh.length === 0) {
+      // 決裁バトルにはホワイトボードがないので、新しいカードは右から配る（初期アニメーション側で担当）
+      setFlights([]);
+      setFlyingIds([]);
+      if (fresh.length > 0) sfx.playCardPlay();
+      return;
+    }
+    const scroller = document.querySelector<HTMLElement>('[data-wb-scroll]');
+    const view = scroller?.getBoundingClientRect();
+    const rectOf = (el: HTMLElement): FlightRect | null => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      return { left: r.left, top: r.top, width: r.width, height: r.height };
+    };
+    /** ホワイトボードのスクロール外にある付箋は、見えている縁から飛び出させる */
+    const clampToBoard = (r: FlightRect, el: HTMLElement): FlightRect => {
+      if (!view || !scroller?.contains(el)) return r;
+      const h = Math.min(r.height, 64);
+      if (r.top + r.height < view.top + 8) return { ...r, top: view.top + 4, height: h };
+      if (r.top > view.bottom - 8) return { ...r, top: view.bottom - h - 4, height: h };
+      return r;
+    };
+    const plans: CardFlightPlan[] = [];
+    const noFlight: string[] = [];
+    fresh.forEach((dst) => {
+      const id = dst.dataset.candCard ?? '';
+      let face: CardFlightPlan['face'] | null = null;
+      try {
+        face = JSON.parse(dst.dataset.cardFace ?? '') as CardFlightPlan['face'];
+      } catch {
+        face = null;
+      }
+      const src =
+        document.querySelector<HTMLElement>(`[data-wb-card="${CSS.escape(id)}"]`) ??
+        document.querySelector<HTMLElement>(`[data-endorse-src~="${CSS.escape(id)}"]`);
+      const to = rectOf(dst);
+      const fromRaw = src ? rectOf(src) : null;
+      if (!face || face.kind === 'locked' || !src || !to || !fromRaw) {
+        noFlight.push(id);
+        return;
+      }
+      const index = plans.length;
+      plans.push({ id, from: clampToBoard(fromRaw, src), to, delay: index * FLIGHT_STAGGER_S, index, face });
+    });
+    setFlights(plans);
+    setFlyingIds(plans.map((p) => p.id));
+    bump(noFlight);
+    if (plans.length === 0) return;
+    sfx.playPanelHint();
+    const handles: number[] = [];
+    plans.forEach((plan, i) => {
+      handles.push(
+        window.setTimeout(() => {
+          setFlyingIds((prev) => prev.filter((x) => x !== plan.id));
+          setLandTick((prev) => ({ ...prev, [plan.id]: (prev[plan.id] ?? 0) + 1 }));
+          if (i === plans.length - 1) sfx.playInspire();
+          else sfx.playCardPlay();
+        }, flightLandMs(plan))
+      );
+    });
+    handles.push(window.setTimeout(() => setFlights([]), flightsDoneMs(plans)));
+    return () => handles.forEach((t) => window.clearTimeout(t));
+  };
+
   const otherRecoverables = recoverables.filter((s) => !visibleLockedIds.has(s.recovery.panelId));
   const agreementOfTarget = nemawashi.agreements.find((a) => a.sourceId === targetKey);
   const sealByHookId: Record<string, HookSeal> = {};
@@ -1242,7 +1221,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       </button>
     ) : null;
   const ctaVisible =
-    finalReady && !gate && !nextPrompt && !stepCut && !busy && !(Boolean(hookId) && !cardsLocked) && !pickerOpen;
+    finalReady && !gate && !nextPrompt && !stepCut && !busy && !handArmed && !pickerOpen;
 
   // ===== 共通パーツ（見た目は mode で切り替える） =====
 
@@ -1251,18 +1230,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         key={`${targetKey}:${meeting.statement}`}
         text={meeting.statement}
         hooks={meeting.hooks}
-        selectedHookId={hookId}
         sealByHookId={sealByHookId}
-        disabled={cardsLocked || busy}
         instant={seen.current.has(`s:${targetKey}`)}
         pitch={isExecutive ? 0.8 : 1.1}
         variant={variant}
         onTyped={() => seen.current.add(`s:${targetKey}`)}
-        onPick={(id) => {
-          sfx.playClick();
-          setCardId(null);
-          setHookId((cur) => (cur === id ? null : id));
-        }}
       />
   );
 
@@ -1291,7 +1263,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-black text-ink-muted">
               <span>{activeCharacter.title}の懸念</span>
               <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-sticky-yellow px-2 py-0.5 text-ink">
-                <Sparkles className="w-3 h-3" aria-hidden /> 光るワードをクリック
+                <Sparkles className="w-3 h-3" aria-hidden /> 手札から事実カードで切り返そう
               </span>
             </div>
             {statementEl}
@@ -1367,7 +1339,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </div>
           {canAddEvidence && (
             <div className="jp-wrap mb-2 text-xs font-bold leading-snug text-ink-muted">
-              💡 まだ別の光るワードにも事実カードを重ねられます（{playedIds.length}/
+              💡 まだ手札から事実カードを重ねられます（{playedIds.length}/
               {MAX_EXECUTIVE_EVIDENCE}）。裏付けが足りないと感じたら、決め手を選ぶ前にもう1枚ぶつけよう。
             </div>
           )}
@@ -1424,8 +1396,20 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {retryable && !busy && (
         <div className="rounded-xl border-2 border-ink bg-sticky-yellow/40 px-3 py-2 text-sm font-bold text-ink">
           <span className="jp-wrap">
-            🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{activeCharacter.name}に再挑戦できます。光るワードからもう一度切り返そう。
+            🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{activeCharacter.name}に再挑戦できます。相手の言葉を聞いて、手札から事実カードを1枚選ぼう。
           </span>
+          {finalReady && !handArmed && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                setArmedKey(targetKey);
+              }}
+              className="btn-pop mt-1.5 mr-2 inline-flex w-fit items-center gap-1 rounded-lg bg-sticky-mint px-2.5 py-0.5 text-xs font-black text-ink"
+            >
+              🔁 手札を開いて再挑戦する
+            </button>
+          )}
           {manualNextButton}
         </div>
       )}
@@ -1452,7 +1436,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const face = faceOf(id);
     if (!face) return null;
     if (panel) {
-      return { kind: 'fact', category: panel.category, code: panel.code, headline: face.headline, sub: panel.summary };
+      return {
+        kind: 'fact',
+        category: panel.category,
+        code: panel.code,
+        headline: face.headline,
+        detail: panel.summary,
+        pitch: face.pitch,
+      };
     }
     const info = endorsementInfo(id);
     return {
@@ -1460,6 +1451,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       label: `${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`,
       headline: face.headline,
       sub: info ? `${info.owner.meeting.allyBenefit}と言ってくれた` : undefined,
+      pitch: face.pitch,
     };
   };
 
@@ -1554,7 +1546,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           layout: { type: 'spring', stiffness: 380, damping: 32 },
           default: { type: 'spring', stiffness: 420, damping: 22, delay: isNew ? order * 0.07 : 0 },
         }}
-        className={`relative h-[104px] w-[calc(25%-6px)] min-w-[150px] max-w-[250px] shrink-0 rounded-xl ${
+        className={`relative h-[136px] [@media(min-height:860px)]:h-[164px] flex-1 basis-0 min-w-[190px] max-w-[340px] rounded-xl ${
           hidden ? 'bg-ink/10' : ''
         }`}
       >
@@ -1571,7 +1563,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     );
   };
 
-  const showHand = Boolean(selectedHook) && !cardsLocked;
   const handTray = (
     <section
       aria-label="手札"
@@ -1592,23 +1583,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <span className="text-ink-muted">
                 {stageClosed ? '手札の出番は終わりました。' : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
               </span>
-            ) : selectedHook && selectedFace ? (
+            ) : selectedFace ? (
               <>
-                <span className="mr-1.5 px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black text-xs">
-                  {selectedHook.text}
-                </span>
                 <span className="font-black text-accent-primary">💬 このカードで切り返す：</span>
                 <span className="font-extrabold">『{selectedFace.pitch}』</span>
               </>
-            ) : selectedHook ? (
-              <>
-                <span className="mr-1.5 px-2 py-0.5 rounded bg-sticky-yellow border border-ink font-black text-xs">
-                  {selectedHook.text}
-                </span>
-                にぶつける手札を1枚選ぶと、ここに切り返しの台詞が出ます
-              </>
             ) : (
-              <span className="text-ink-muted">相手の言葉の光るワードを押す → 事実カードを1枚選ぶ → ぶつける！</span>
+              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう。</span>
             )}
           </div>
         </div>
@@ -1639,7 +1620,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             ))}
           <button
             type="button"
-            disabled={!selectedHook || !selectedFace || busy || cardsLocked}
+            disabled={!selectedFace || busy || cardsLocked}
             onClick={handlePlay}
             className="btn-pop px-4 py-1 rounded-lg bg-sticky-yellow text-ink font-black text-sm disabled:opacity-50 inline-flex items-center gap-1"
           >
@@ -1649,7 +1630,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       </div>
 
       {/* 手札: 実際の候補枚数だけ並べる。空のときは何も置かない */}
-      <div className="relative h-[108px] flex items-center gap-2 px-0.5 overflow-visible">
+      <div
+        className={`relative flex items-center gap-2 px-0.5 overflow-visible ${
+          cardsLocked ? 'hidden' : 'h-[140px] [@media(min-height:860px)]:h-[168px]'
+        }`}
+      >
         <AnimatePresence mode="popLayout">
           {showHand && candidates.map((cand, i) => renderHandCard(cand, i))}
         </AnimatePresence>
@@ -1687,7 +1672,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
         {!boss && config.stakeholders.some((s) => !isStakeholderFinished(nemawashi, s.id)) && (
           <div className="jp-wrap mt-0.5 text-xs font-bold text-ink-muted">
-            予備の1手で再挑戦したい相手がいれば、左の一覧から選んで光るワードを押せます。
+            予備の1手で再挑戦したい相手がいれば、左の一覧から選んで「手札を開いて再挑戦する」を押せます。
           </div>
         )}
       </div>
@@ -1899,9 +1884,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       <div className="jp-wrap min-w-0 flex-1 text-sm font-black text-ink">
         {promptResultLine}
         <span className="ml-2 text-xs font-bold text-ink-muted">
-          {promptRetry ? '光るワードを押せば、このまま再挑戦もできます。' : '会話を見返したら、次へ進もう。'}
+          {promptRetry ? '手札から事実カードを選べば、このまま再挑戦もできます。' : '会話を見返したら、次へ進もう。'}
         </span>
       </div>
+      {promptRetry && (
+        <button
+          type="button"
+          onClick={retryHere}
+          className="btn-pop shrink-0 px-4 py-2 rounded-xl bg-sticky-mint text-ink text-sm font-black"
+        >
+          🔁 再挑戦する
+        </button>
+      )}
       <motion.button
         type="button"
         onClick={showNextPrompt}
@@ -1916,11 +1910,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   );
 
   const trayArea =
-    nextPrompt?.hidden && !(Boolean(hookId) && !cardsLocked)
+    nextPrompt?.hidden && !handArmed
       ? reopenBar
       : ctaVisible
         ? finalCta
         : handTray;
+  /** 手札トレイが実際に出ているときだけ配布アニメを走らせる（案内やCTAで隠れている間は空キー） */
+  const dealKey = trayArea === handTray ? candidateKey : '';
 
   const stepCutOverlay = (
     <AnimatePresence>
@@ -2253,6 +2249,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             </motion.div>
           )}
         </AnimatePresence>
+        <DealTrigger dealKey={dealKey} onDeal={runDeal} />
         {stepCutOverlay}
         {cutinOverlay}
         {nextPromptOverlay}
@@ -2273,7 +2270,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     if (!pickerOpen) return;
     sfx.playCardPlay();
     setActiveId(id);
-    setHookId(null);
+    setArmedKey(null);
     setCardId(null);
     setPickerOpen(false);
     setDocking(true);
@@ -2516,6 +2513,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
       )}
 
+      <DealTrigger dealKey={dealKey} onDeal={runDeal} />
       <CardFlightOverlay flights={flights} />
       {stepCutOverlay}
       {cutinOverlay}

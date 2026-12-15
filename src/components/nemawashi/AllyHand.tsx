@@ -14,6 +14,10 @@ export interface HandCardFaceProps {
   label?: string;
   headline: string;
   sub?: string;
+  /** 🔎 わかったこと（事実パネルの要約）。指定すると情報量の多い大きめの手札になる */
+  detail?: string;
+  /** 💬 このカードで言えること（切り返しの台詞）。どの語句に刺さるかは示さない */
+  pitch?: string;
   footer?: ReactNode;
   /** 上帯の右端に出す状態バッジ（選択中・ぶつけ済み）。指定時はコード表示の代わりに出す */
   status?: ReactNode;
@@ -32,6 +36,8 @@ export function HandCardFace({
   label,
   headline,
   sub,
+  detail,
+  pitch,
   footer,
   status,
   selected = false,
@@ -54,8 +60,10 @@ export function HandCardFace({
     ) : (
       (visual?.icon ?? <Layers className="w-3 h-3" />)
     );
+  const rich = Boolean(detail || pitch);
   return (
     <div
+      title={rich ? [headline, detail, pitch ? `言えること：${pitch}` : ''].filter(Boolean).join('\n') : undefined}
       className={`relative flex flex-col h-full w-full text-left rounded-xl border-2 overflow-hidden select-none ${
         selected
           ? 'border-accent-primary shadow-[4px_5px_0px_#2563EB] ring-4 ring-accent-primary/30'
@@ -81,9 +89,9 @@ export function HandCardFace({
       </div>
       <div className={`flex-1 flex flex-col gap-0.5 px-2 py-1 min-h-0 ${body}`}>
         <p
-          className={`jp-wrap font-display font-black text-[13px] leading-snug line-clamp-2 ${
-            kind === 'locked' ? 'text-ink-muted' : 'text-ink'
-          }`}
+          className={`jp-wrap font-display font-black leading-snug ${
+            rich ? 'text-sm line-clamp-1' : 'text-[13px] line-clamp-2'
+          } ${kind === 'locked' ? 'text-ink-muted' : 'text-ink'}`}
         >
           {headline}
         </p>
@@ -94,6 +102,18 @@ export function HandCardFace({
             }`}
           >
             {sub}
+          </p>
+        )}
+        {detail && (
+          <p className="text-[11px] font-bold text-ink-muted leading-snug line-clamp-2 [@media(min-height:860px)]:line-clamp-3">
+            <span className="mr-1 font-black text-ink">🔎 わかったこと</span>
+            {detail}
+          </p>
+        )}
+        {pitch && (
+          <p className="mt-auto rounded-md border border-ink/20 bg-white/70 px-1.5 py-0.5 text-[11px] font-bold text-ink leading-snug line-clamp-2">
+            <span className="mr-1 font-black text-accent-primary">💬 言えること</span>
+            {pitch}
           </p>
         )}
         {footer && <div className="mt-auto pt-0.5">{footer}</div>}

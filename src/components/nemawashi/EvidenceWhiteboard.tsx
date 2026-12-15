@@ -6,14 +6,14 @@ import type { CaseScenario, PanelRevealState } from '@/types';
 export interface EvidenceWhiteboardProps {
   scenario: CaseScenario;
   panelStates: Record<string, PanelRevealState>;
-  /** いま光らせるパネルID（光るワードをクリックして飛来する候補カード） */
+  /** いま光らせるパネルID（手札に配られている候補カード） */
   glowIds: string[];
   className?: string;
 }
 
 /**
  * 右ペイン『ホワイトボード：発掘要件』。相談画面のホワイトボードと同じ付箋（RequirementPanelCard）をそのまま貼り、
- * 光るワードを押すと関係する付箋が光って手札へ飛び出す（飛来元は data-wb-card）。
+ * 手札が配られると関係する付箋が光って手札へ飛び出す（飛来元は data-wb-card）。
  */
 export function EvidenceWhiteboard({ scenario, panelStates, glowIds, className = '' }: EvidenceWhiteboardProps) {
   const unlockedCount = scenario.panels.filter((p) => panelStates[p.id] === 'unlocked').length;

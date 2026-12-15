@@ -214,6 +214,34 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(game().phase).toBe('executive_result');
   });
 
+  it('決裁会議: 語句を選ばず手札から直接出しても、従来と同じ hit/miss と遷移になる（ADR-0014）', () => {
+    useProgressStore.getState().resetProgress();
+    const id = 'case00_tutorial';
+    const sc = SCENARIOS_BY_ID[id]!;
+    useGameStore.getState().returnToTitle();
+    useGameStore.getState().selectScenario(id);
+    useGameStore.getState().startHearing(useProgressStore.getState().getStageDeck(id));
+    useGameStore.getState().proceedToProposal();
+    const initial = useGameStore.getState().nemawashi!;
+    useGameStore.setState({
+      nemawashi: {
+        ...initial,
+        panelStates: Object.fromEntries(sc.panels.map((p) => [p.id, 'unlocked' as const])),
+      },
+    });
+    const game = () => useGameStore.getState();
+    const hit = game().playMeetingCardDirect('stakeholder', 'c0_nm_it', 'c0_p_root')!;
+    expect(hit.outcome).toBe('hit');
+    expect(game().nemawashi!.softenedIds).toContain('c0_nm_it');
+    expect(game().nemawashi!.hitHookIds['c0_nm_it']).toEqual(['c0_mh_it_load']);
+    expect(game().chooseStakeholderPolicy('c0_nm_it', 'c0_mc_it_best')!.status).toBe('allied');
+
+    const play = game().playMeetingCardDirect('executive', 'c0_eq1', 'c0_p_budget')!;
+    expect(play.outcome).toBe('hit');
+    expect(play.secondStrike).toBeTruthy();
+    expect(game().chooseExecutivePolicy('c0_eq1', 'c0_eq1_best')!.grade).toBe('perfect');
+  });
+
   it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {
     useProgressStore.getState().resetProgress();
     const id = 'case02';
