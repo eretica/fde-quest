@@ -5,6 +5,9 @@
  * LLM なし・乱数なしで駆動し、代表6経路を自動生成・再生して「不変条件」と「バランステレメトリ」を集計する。
  * 経路は全知のプランナー（ビーム探索）で作る。プレイヤーに見えない情報は transcripts に含めない
  * （パネルの未解放内容・reaction の grade 等は出力しない）。
+ * 根回し案件は、計画・ランク判定を従来の visitStakeholder / answerExecutiveQuestion で行い、
+ * 記録時に実画面と同じ操作API（playMeetingCardAuto → resolveStakeholderChoice / resolveExecutiveChoice、
+ * 横槍・助け舟・予備1手）でも再生して照合する（ランクがずれたら WARN、危険案経路でクリアなら FAIL）。
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,6 +23,7 @@ import {
 import {
   answerExecutiveQuestion,
   applyHearingOutcome,
+  concludeMeeting,
   buildBalancedDeckFromCards,
   buildNemawashiFinalSummary,
   cardHearingEngine,
@@ -32,10 +36,13 @@ import {
   getMeetingHand,
   getQuestionChoices,
   MAX_EXECUTIVE_EVIDENCE,
+  openExecutiveWithoutEvidence,
   playMeetingCardAuto,
   resolveMeetingHookForCard,
   recoverPanelInNemawashi,
+  resolveExecutiveChoice,
   resolveInterruptChoice,
+  resolveStakeholderChoice,
   visitStakeholder,
 } from '@/engine';
 import { nemawashiLandmineAvoidance } from '@/engine/landmineAxis';
@@ -143,6 +150,8 @@ interface PathReport {
   cardUsage: Record<string, number>;
   mistakeInjected?: boolean;
   recoveredAfterMistake?: boolean;
+  /** 根回し案件のみ: 実画面と同じ操作APIで再生したときのランク・決裁（従来の評価との照合用） */
+  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
   actions: string[];
   violations: Violation[];
   warnings: string[];
@@ -388,6 +397,8 @@ interface EndingResult {
   burnoutTitles: string[];
   events: TranscriptEvent[];
   violations: Violation[];
+  /** 根回し案件のみ: 実画面と同じ操作APIで再生した結果（record 時のみ） */
+  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
 }
 
 function combinations<T>(items: T[], maxSize: number): T[][] {
@@ -806,9 +817,22 @@ function runNemawashiEnding(
     });
   }
   const dangerousCount = state.executiveResults.filter((r) => r.isDangerous).length;
+  // 実画面と同じ操作APIでの再生（評価・計画は従来どおり。record 時のみ実行して照合する）
+  let meetingReplay: EndingResult['meetingReplay'];
+  if (record) {
+    const replay = runMeetingReplay(scenario, hearing, level, dangerous, order);
+    events.push(...replay.events);
+    meetingReplay = {
+      rank: replay.rank,
+      score: replay.score,
+      decision: replay.decision,
+      alliedCount: replay.alliedCount,
+    };
+  }
   return {
     hearing,
     result: {
+      meetingReplay,
       rank: summary.rank,
       score: summary.score,
       cleared: CLEARED_RANKS.includes(summary.rank),
@@ -912,6 +936,221 @@ function runExecutive(
   }
   const summary = buildNemawashiFinalSummary(state, scenario, null, { playerLevel: level });
   return { state, events, summary };
+}
+
+// ---------- 実画面と同じ操作での再生（Codex #9） ----------
+
+/**
+ * 仲間集め・決裁を、実画面と同じ操作API（playMeetingCardAuto → resolveStakeholderChoice ／
+ * playMeetingCardAuto → resolveExecutiveChoice。横槍・助け舟・軟化の打ち切りはエンジン内で処理）で再生した結果。
+ * 経路の計画（ビーム探索）とランク判定は従来の visitStakeholder / answerExecutiveQuestion 版のまま。
+ * こちらは「実画面で同じ方針を取ったときに同じ結果になるか」の照合に使う。
+ */
+interface MeetingReplay {
+  rank: ResultRank;
+  score: number;
+  decision: string;
+  alliedCount: number;
+  events: TranscriptEvent[];
+}
+
+/** 手札（関係カードのみ）から刺さるカードを順に出して軟化させる。語句2つの相手は両方に当てる */
+function replaySoften(
+  scenario: CaseScenario,
+  stateIn: NemawashiSessionState,
+  stakeholderId: string,
+  plays: string[]
+): { state: NemawashiSessionState; softened: boolean } {
+  const target = { kind: 'stakeholder' as const, id: stakeholderId };
+  let state = stateIn;
+  for (let i = 0; i < 6; i++) {
+    if (state.softenedIds.includes(stakeholderId)) return { state, softened: true };
+    const fit = getMeetingHand(scenario, state, target).find(
+      (c) => !c.locked && resolveMeetingHookForCard(scenario, state, target, c.cardId).fit
+    );
+    if (!fit) return { state, softened: false };
+    const r = playMeetingCardAuto(state, target, fit.cardId, scenario);
+    if (r.outcome !== 'hit') return { state, softened: false };
+    plays.push(fit.cardId);
+    state = r.state;
+  }
+  return { state, softened: state.softenedIds.includes(stakeholderId) };
+}
+
+/** 軟化させて勝負どころ3択の最善（best）を選ぶ。軟化できなければ状態は変えない（実画面では未訪問のまま） */
+function replayAlly(
+  scenario: CaseScenario,
+  stateIn: NemawashiSessionState,
+  stakeholderId: string,
+  record?: TranscriptEvent[]
+): NemawashiSessionState {
+  const plays: string[] = [];
+  const soft = replaySoften(scenario, stateIn, stakeholderId, plays);
+  const stakeholder = scenario.nemawashi!.stakeholders.find((s) => s.id === stakeholderId)!;
+  if (!soft.softened) {
+    record?.push({
+      phase: 'nemawashi',
+      kind: 'meeting_replay_visit',
+      stakeholder: stakeholder.departmentLabel,
+      cardsPlayed: plays,
+      softened: false,
+    });
+    return stateIn;
+  }
+  const best = stakeholder.meeting.choices.find((c) => c.quality === 'best');
+  if (!best) return stateIn;
+  const r = resolveStakeholderChoice(soft.state, stakeholderId, best.id, scenario);
+  if (!r.ok) return stateIn;
+  record?.push({
+    phase: 'nemawashi',
+    kind: 'meeting_replay_visit',
+    stakeholder: stakeholder.departmentLabel,
+    cardsPlayed: plays,
+    softened: true,
+    choice: best.label,
+    status: r.status,
+    reply: r.dialogue,
+    coaching: r.coaching,
+  });
+  return r.state;
+}
+
+/** 決裁の各懸念に、刺さる事実カードを最大2枚出し（横槍・助け舟はエンジンが判定）、3択から方針を選ぶ */
+function replayExecutive(
+  scenario: CaseScenario,
+  stateIn: NemawashiSessionState,
+  dangerous: boolean,
+  level: number,
+  record?: TranscriptEvent[]
+) {
+  const config = scenario.nemawashi!;
+  let state = stateIn;
+  for (const q of [...config.executiveQuestions].sort((a, b) => a.order - b.order)) {
+    const target = { kind: 'executive' as const, id: q.id };
+    const wanted = new Set(
+      q.policies
+        .filter((p) => !p.isDangerous)
+        .flatMap((p) => [...p.requiredPanelIds, ...(p.requiredAnyPanelIds ?? [])])
+    );
+    let s = state;
+    let interrupted = false;
+    let assisted = false;
+    for (let i = 0; i < MAX_EXECUTIVE_EVIDENCE; i++) {
+      const played = s.executivePlays[q.id] ?? [];
+      const fits = getMeetingHand(scenario, s, target).filter(
+        (c) =>
+          !c.locked &&
+          !played.includes(c.cardId) &&
+          resolveMeetingHookForCard(scenario, s, target, c.cardId).fit
+      );
+      if (fits.length === 0) break;
+      fits.sort((a, b) => Number(wanted.has(b.cardId)) - Number(wanted.has(a.cardId)));
+      const r = playMeetingCardAuto(s, target, fits[0]!.cardId, scenario);
+      if (r.outcome !== 'hit') break;
+      s = r.state;
+      interrupted ||= r.interrupted;
+      assisted ||= Boolean(r.assist);
+    }
+    if (!s.softenedIds.includes(q.id)) s = openExecutiveWithoutEvidence(s, q.id, scenario);
+    let best: ReturnType<typeof resolveExecutiveChoice> | null = null;
+    let bestKey = Number.NEGATIVE_INFINITY;
+    for (const policy of q.policies) {
+      const out = resolveExecutiveChoice(s, q.id, policy.id, scenario);
+      const key = dangerous
+        ? (policy.isDangerous ? 1000 : 0) + out.result.score
+        : (policy.isDangerous ? -1000 : 0) + out.result.score;
+      if (key > bestKey) {
+        bestKey = key;
+        best = out;
+      }
+    }
+    if (!best) continue;
+    state = best.state;
+    record?.push({
+      phase: 'executive',
+      kind: 'meeting_replay_answer',
+      order: q.order,
+      cardsPlayed: s.executivePlays[q.id] ?? [],
+      interrupted,
+      assisted,
+      policyChosen: q.policies.find((p) => p.id === best!.result.policyId)?.label,
+      grade: best.result.grade,
+      comboTriggered: best.result.comboTriggered,
+    });
+  }
+  const finalState = concludeMeeting(state, scenario);
+  return { state: finalState, summary: buildNemawashiFinalSummary(finalState, scenario, null, { playerLevel: level }) };
+}
+
+function runMeetingReplay(
+  scenario: CaseScenario,
+  hearing: HearingSessionState,
+  level: number,
+  dangerous: boolean,
+  order: string[]
+): MeetingReplay {
+  const config = scenario.nemawashi!;
+  const allyUnvisited = (s0: NemawashiSessionState, rec?: TranscriptEvent[]): NemawashiSessionState => {
+    let s = s0;
+    for (const id of order) {
+      if (!s.visitedStakeholderIds.includes(id)) s = replayAlly(scenario, s, id, rec);
+    }
+    return s;
+  };
+  const events: TranscriptEvent[] = [];
+  let state = allyUnvisited(createInitialNemawashiState(scenario, hearing.panelStates), events);
+
+  // 予備1手: 追加確認（その後、軟化できなかった相手に改めて当てる）／再挑戦／使わない、のうち最終スコアが最大のもの
+  type Spare = { label: string; apply: (s: NemawashiSessionState, rec?: TranscriptEvent[]) => NemawashiSessionState | null };
+  const spares: Spare[] = [];
+  for (const sh of config.stakeholders) {
+    spares.push({
+      label: `追加確認: ${sh.departmentLabel}`,
+      apply: (s, rec) => {
+        const r = recoverPanelInNemawashi(s, sh.id, scenario);
+        return r.ok ? allyUnvisited(r.state, rec) : null;
+      },
+    });
+    spares.push({
+      label: `再挑戦: ${sh.departmentLabel}`,
+      apply: (s, rec) => {
+        if (!s.visitedStakeholderIds.includes(sh.id) || s.stakeholderStates[sh.id] === 'allied') return null;
+        const next = replayAlly(scenario, s, sh.id, rec);
+        return next === s ? null : next;
+      },
+    });
+  }
+  let bestSpare: Spare | null = null;
+  let bestScore = replayExecutive(scenario, state, dangerous, level).summary.score;
+  for (const sp of spares) {
+    const trial = sp.apply(state);
+    if (!trial) continue;
+    const sc = replayExecutive(scenario, trial, dangerous, level).summary.score;
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestSpare = sp;
+    }
+  }
+  if (bestSpare) {
+    events.push({ phase: 'nemawashi', kind: 'meeting_replay_spare', action: bestSpare.label });
+    state = bestSpare.apply(state, events) ?? state;
+  }
+  const exec = replayExecutive(scenario, state, dangerous, level, events);
+  events.push({
+    phase: 'result',
+    kind: 'meeting_replay_result',
+    decision: exec.summary.decision,
+    rank: exec.summary.rank,
+    score: exec.summary.score,
+    alliedCount: exec.summary.alliedCount,
+  });
+  return {
+    rank: exec.summary.rank,
+    score: exec.summary.score,
+    decision: exec.summary.decision,
+    alliedCount: exec.summary.alliedCount,
+    events,
+  };
 }
 
 // ---------- 経路の再生 ----------
@@ -1098,6 +1337,7 @@ async function playPath(
     totalPanels: scenario.panels.length,
     burnoutCount: ending.result.burnoutCount,
     riskyCount: ending.result.riskyCount,
+    ...(ending.result.meetingReplay ? { meetingReplay: ending.result.meetingReplay } : {}),
     cardUsage,
     actions,
     violations,
@@ -1286,6 +1526,15 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
     add('exp_floor', `獲得EXP ${r.expGained} が最低保証 ${r.minGuaranteedExp} を下回る`);
   }
   if (r.trustCapRate > 0.75) warn(`信頼が上限に張り付き（${Math.round(r.trustCapRate * 100)}%のターン）。信頼が機能していない恐れ`);
+  // 実画面と同じ操作API（手札→3択・横槍・助け舟）で再生したランクが、従来の評価とずれていないか
+  if (r.meetingReplay && r.meetingReplay.rank !== r.rank) {
+    warn(
+      `実画面と同じ操作で再生するとランク${r.meetingReplay.rank}（${r.meetingReplay.decision}）で、従来評価のランク${r.rank}とずれる。仲間集め/決裁の判定が実画面と食い違っている恐れ`
+    );
+  }
+  if (pathId === 'landmine_hit' && r.meetingReplay && CLEARED_RANKS.includes(r.meetingReplay.rank)) {
+    add('risky_cleared_in_meeting', `実画面と同じ操作で危険案を選んでもクリアランク${r.meetingReplay.rank}`);
+  }
 
   switch (pathId) {
     case 'optimal_s':
@@ -1450,6 +1699,14 @@ function printCase(s: CaseSummary): void {
     `  テレメトリ: 完走率${Math.round(t.completionRate * 100)}% / ランク ${dist} / 平均残AP ${t.avgRemainingAp} / 信頼張付 ${Math.round(t.trustCapRate * 100)}% / 1ミス復帰 ${t.oneMistakeRecovery}`
   );
   if (t.unusedDeckCards.length > 0) console.log(`  未使用デッキカード: ${t.unusedDeckCards.join(', ')}`);
+  const replays = s.paths.filter((p) => p.meetingReplay);
+  if (replays.length > 0) {
+    console.log(
+      `  実画面操作の再生: ${replays
+        .map((p) => `${p.pathId} ${p.meetingReplay!.rank}/${p.meetingReplay!.decision}/${p.meetingReplay!.score}${p.meetingReplay!.rank !== p.rank ? '≠' : ''}`)
+        .join(' · ')}`
+    );
+  }
 }
 
 const USAGE = `使い方: npm run qa:paths -- [--case <id> | --all] [--out <dir>] [--level <N>]

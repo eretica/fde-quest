@@ -189,6 +189,82 @@ describe('検査E: 未聴取数値の漏れ', () => {
     }
     expect(checkUnheardNumbers([s]).findings.length).toBe(before);
   });
+
+  describe('仲間集め・決裁の台詞（nemawashi）', () => {
+    const meetingLeaks = (s: CaseScenario, location: string, raw: string) =>
+      checkUnheardNumbers([s]).findings.filter(
+        (f) => f.code === 'meeting_line_reveals_unheard_number' && f.location === location && f.message.includes(raw)
+      );
+    /** 語句に刺さるパネル／刺さらないパネルを1枚ずつ選ぶ */
+    const pickPanels = (s: CaseScenario, fitIds: string[]) => ({
+      fit: s.panels.find((p) => fitIds.includes(p.id))!,
+      other: s.panels.find((p) => !fitIds.includes(p.id))!,
+    });
+
+    it('相手の第一声（statement）が、まだ出していないパネルの数値を言うと WARN', () => {
+      const s = clone(CASE_04_SCENARIO);
+      const sh = s.nemawashi!.stakeholders[0]!;
+      s.panels[0]!.summary += ' 対象は777件。';
+      sh.meeting.statement += ' 777件もあるんだぞ。';
+      const f = meetingLeaks(s, `nemawashi.stakeholders[${sh.id}].meeting.statement`, '777件');
+      expect(f).toHaveLength(1);
+      expect(f[0]!.level).toBe('WARN');
+    });
+
+    it('刺さったあとの返し（hitReaction）は、刺さるカードのパネルの数値なら許容し、別パネルの数値は WARN', () => {
+      const s = clone(CASE_04_SCENARIO);
+      const sh = s.nemawashi!.stakeholders[0]!;
+      const { fit, other } = pickPanels(s, sh.meeting.hooks.flatMap((h) => h.fitCardIds));
+      fit.summary += ' 年間888時間。';
+      other.summary += ' 対象は999件。';
+      sh.meeting.hitReaction += ' 年間888時間か。999件の件も聞いている。';
+      const loc = `nemawashi.stakeholders[${sh.id}].meeting.hitReaction`;
+      expect(meetingLeaks(s, loc, '888時間')).toHaveLength(0);
+      expect(meetingLeaks(s, loc, '999件')).toHaveLength(1);
+    });
+
+    it('3択の返答・お墨付き・決裁の質問／追及／助け舟も検査対象になる', () => {
+      const s = clone(CASE_04_SCENARIO);
+      const cfg = s.nemawashi!;
+      const q = cfg.executiveQuestions[0]!;
+      const fitIds = q.meeting.hooks.flatMap((h) => h.fitCardIds);
+      const blocker = cfg.stakeholders.find((x) => x.id === q.meeting.blockerStakeholderId)!;
+      const blockerReq = blocker.approaches[0]!.requiredPanelIds;
+      const other = s.panels.find((p) => !fitIds.includes(p.id) && !blockerReq.includes(p.id))!;
+      // 先に聞いた台詞に出た数値は以降の場面で既知になるため、場面ごとに別の数値を入れる
+      other.summary += ' 対象は4321件、うち4322件、4323件。';
+      q.questionText += ' 4321件をどうする？';
+      q.meeting.secondStrike.challenge += ' 4322件は？';
+      q.meeting.secondStrike.assistLine += ' 4323件は把握しています。';
+      const sh = cfg.stakeholders[0]!;
+      sh.meeting.choices[0]!.reply += ' 4321件ですね。';
+      const endorsed = sh.approaches.find((a) => a.endorsement)!;
+      endorsed.endorsement!.scope += '（4321件まで）';
+      const found = checkUnheardNumbers([s]).findings
+        .filter((f) => f.code === 'meeting_line_reveals_unheard_number' && /432[123]件/.test(f.message))
+        .map((f) => f.location);
+      expect(found).toEqual(
+        expect.arrayContaining([
+          `nemawashi.executiveQuestions[${q.id}].questionText`,
+          `nemawashi.executiveQuestions[${q.id}].meeting.secondStrike.challenge`,
+          `nemawashi.executiveQuestions[${q.id}].meeting.secondStrike.assistLine`,
+          `nemawashi.stakeholders[${sh.id}].meeting.choices[${sh.meeting.choices[0]!.id}].reply`,
+          `nemawashi.stakeholders[${sh.id}].approaches[${endorsed.id}].endorsement`,
+        ])
+      );
+    });
+
+    it('助け舟は、味方の部長の協力に要った根拠パネルの数値なら許容する', () => {
+      const s = clone(CASE_04_SCENARIO);
+      const cfg = s.nemawashi!;
+      const q = cfg.executiveQuestions[0]!;
+      const blocker = cfg.stakeholders.find((x) => x.id === q.meeting.blockerStakeholderId)!;
+      const req = s.panels.find((p) => blocker.approaches[0]!.requiredPanelIds.includes(p.id))!;
+      req.summary += ' 年間5555時間。';
+      q.meeting.secondStrike.assistLine += ' 年間5555時間の話です。';
+      expect(meetingLeaks(s, `nemawashi.executiveQuestions[${q.id}].meeting.secondStrike.assistLine`, '5555時間')).toHaveLength(0);
+    });
+  });
 });
 
 describe('allowlist', () => {

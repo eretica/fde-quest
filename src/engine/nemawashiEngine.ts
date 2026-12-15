@@ -511,6 +511,7 @@ export function previewApprovalPercent(
  * 最終決裁は「回答の出来」ではなく「承認された実施範囲」で決める。
  * 追加調査・限定試行を選んだ懸念があれば、評価が良くても全面承認にはならない。
  * 統制（governance）の懸念が通らなかったときは、他の質問の成功で限定試行へ救済しない。
+ * 危険な方針（isDangerous）を1問でも選んだら、追加調査止まり（失敗が2問以上・統制なら保留）。
  */
 function decide(
   results: ExecutiveAnswerResult[],
@@ -523,6 +524,8 @@ function decide(
     (r) => config.executiveQuestions.find((q) => q.id === r.questionId)?.theme === 'governance'
   );
   if (governanceFailed) return 'hold';
+  // 危険な方針を1問でも選んだら、他の問いが最善でも承認・限定試行にはしない（危険案の撤回と代替案の合意が済んでいない）
+  if (results.some((r) => r.isDangerous)) return 'investigation';
   const passed = results.filter((r) => r.grade !== 'fail');
   if (passed.some((r) => r.scopeKind === 'investigation')) return 'investigation';
   if (
@@ -620,7 +623,8 @@ function buildReflection(
   scenario: CaseScenario,
   config: NemawashiConfig,
   hearing: HearingSessionState | null,
-  basis: UnlockBasis
+  basis: UnlockBasis,
+  decision: NemawashiDecision
 ): CausalReflection {
   const candidates: ReflectionCandidate[] = [];
   const exec = executiveTitle(scenario, config);
@@ -638,7 +642,20 @@ function buildReflection(
     const q = config.executiveQuestions.find((x) => x.id === r.questionId);
     const label = q ? `第${q.order}問` : r.questionId;
     const missing = r.missingPanelIds.map((id) => missingPanelLabel(scenario, state, id));
-    if (r.grade === 'fail') {
+    if (r.isDangerous) {
+      // 危険な方針は「通らなかった」だけでなく、決裁全体の上限を下げた理由として最優先で振り返る
+      const policyLabel = q?.policies.find((p) => p.id === r.policyId)?.label;
+      const outcome = decision === 'hold' ? '保留' : '追加調査止まり';
+      candidates.push({
+        weight: 200 - (q?.order ?? 0),
+        reflection: {
+          headline: `${label}で危険な方針${policyLabel ? `「${policyLabel}」` : ''}を選んだため、決裁は${outcome}になった`,
+          whatHappened: r.dialogue,
+          betterMove: `${r.coaching}（危険な方針を一度でも出すと、ほかの問いで最善を選んでも${exec}は承認しない。その方針を取り下げ、味方と合意した進め方で答え直す必要がある）`,
+          whatWorked: workedBase,
+        },
+      });
+    } else if (r.grade === 'fail') {
       candidates.push({
         weight: 100 - (q?.order ?? 0),
         reflection: {
@@ -783,6 +800,10 @@ export function buildNemawashiFinalSummary(
   } else {
     rank = coverage >= 0.4 ? 'B' : 'C';
   }
+  // 危険な方針を1問でも選んだら、決裁の種別にかかわらずランクは C 以下（教材修了にしない）
+  if (results.some((r) => r.isDangerous) && (rank === 'S' || rank === 'A' || rank === 'B')) {
+    rank = 'C';
+  }
 
   return {
     decision,
@@ -794,7 +815,7 @@ export function buildNemawashiFinalSummary(
     reflection: buildReflection(state, scenario, config, hearing, {
       playerLevel: options.playerLevel,
       deckCardIds: hearing?.deckCardIds,
-    }),
+    }, decision),
     transferQuiz: config.transferQuiz,
     ...(state.workloadEffects ? { workloadNotes: state.workloadEffects.retroNotes } : {}),
   };

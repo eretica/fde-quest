@@ -27,3 +27,8 @@ eval:llm / qa:audit の P0 には、文面を機械的に照らせば分かる�
 ## 影響範囲
 - 実行時の挙動・UI・スコアの変更なし。新規案件・台詞の変更時に `npm run check:semantic` で WARN を確認し、FAIL は直すか allowlist に理由を書く。
 - 導入時点の結果: FAIL 0 / WARN 29（A 根拠のつながり10・B 炎上IFなし危険案4・E 未聴取数値15）。所要時間は全8案件で数十ms。
+
+## 追記（2026-12-16）: 検査E を仲間集め・決裁の台詞へ拡張（Codex #9）
+- 対象を追加: 部長の statement / hooks の missReaction・missCoaching・followUp・followUpCoaching / hitReaction / choices の reply・coaching / お墨付きの文面、決裁の questionText / statement / missReaction・missCoaching / hitReaction / secondStrike（challenge・noAssistCoaching・assistLine）/ interjection・interjectionCoaching。
+- 許容: その場面に来た時点で手札として出せている（取得が保証される）パネルの数値のみ。hitReaction 以降は語句に刺さるカードのパネル（お墨付きなら協力に要った根拠パネル）、best の返答はさらにその部長の requiredPanelIds、助け舟は味方部長の requiredPanelIds とお墨付きの文面。同じやりとりの先行台詞に出た数値は既知。
+- 指摘種別 `meeting_line_reveals_unheard_number`、WARN のみ。決裁方針（policies の各台詞）とパネル用 cardFaces は未対象。
