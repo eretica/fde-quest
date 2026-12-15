@@ -627,7 +627,7 @@ export function ProposalBuilderScreen() {
                           {liveReaction.character.name}（{liveReaction.character.title}）の心の声
                         </div>
                         <p className="text-xs font-extrabold text-ink leading-snug">
-                          {liveReaction.comment}
+                          <GlossaryText text={liveReaction.comment} />
                         </p>
                       </div>
                     </motion.div>

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import type { MeetingAgreement } from '@/types';
+import { GlossaryText } from '@/components/common/GlossaryText';
 
 export interface AgreementSheetProps {
   agreements: MeetingAgreement[];
@@ -52,7 +53,9 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
                   <div className="text-[11px] font-black text-ink/60">
                     第{i + 1}条 ／ {a.articleTitle ? `${a.articleTitle}（${a.partyLabel}）` : a.partyLabel}
                   </div>
-                  <div className="text-sm font-bold leading-snug">{a.clause}</div>
+                  <div className="text-sm font-bold leading-snug">
+                    <GlossaryText text={a.clause} />
+                  </div>
                   <motion.div
                     initial={{ scale: 3, rotate: -30, opacity: 0 }}
                     animate={{ scale: 1, rotate: -12, opacity: 1 }}

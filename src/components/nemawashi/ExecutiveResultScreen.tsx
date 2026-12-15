@@ -6,7 +6,7 @@ import { getScenarioCardsById, LEVEL_RULES, SCENARIOS_BY_ID, SKILL_CARDS_BY_ID }
 import { buildDebriefReport, getLevelInfo } from '@/engine';
 import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
-import { LevelUpModal, RankSlotReveal, SkillCardView } from '@/components/common';
+import { GlossaryText, LevelUpModal, RankSlotReveal, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import type { FourAxisScore, NemawashiDecision } from '@/types';
 import { AgreementSheet } from './AgreementSheet';
@@ -445,19 +445,27 @@ export function ExecutiveResultScreen() {
           >
             <div className="card-pop-sm p-4 bg-sticky-yellow/40">
               <div className="text-xs font-black mb-1">🔎 今回もっとも重要だった因果</div>
-              <div className="jp-wrap text-lg font-black mb-2">{summary.reflection.headline}</div>
+              <div className="jp-wrap text-lg font-black mb-2">
+                <GlossaryText text={summary.reflection.headline} />
+              </div>
               <dl className="grid gap-2 sm:grid-cols-3 text-sm">
                 <div className="rounded-lg border-2 border-ink bg-white p-2">
                   <dt className="text-xs font-black">📍 何が起きた</dt>
-                  <dd className="jp-wrap whitespace-pre-line">{summary.reflection.whatHappened}</dd>
+                  <dd className="jp-wrap whitespace-pre-line">
+                    <GlossaryText text={summary.reflection.whatHappened} />
+                  </dd>
                 </div>
                 <div className="rounded-lg border-2 border-ink bg-white p-2">
                   <dt className="text-xs font-black">💡 より良い一手</dt>
-                  <dd className="jp-wrap">{summary.reflection.betterMove}</dd>
+                  <dd className="jp-wrap">
+                    <GlossaryText text={summary.reflection.betterMove} />
+                  </dd>
                 </div>
                 <div className="rounded-lg border-2 border-ink bg-white p-2">
                   <dt className="text-xs font-black">✅ 効いたこと</dt>
-                  <dd className="jp-wrap">{summary.reflection.whatWorked}</dd>
+                  <dd className="jp-wrap">
+                    <GlossaryText text={summary.reflection.whatWorked} />
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -468,7 +476,7 @@ export function ExecutiveResultScreen() {
                 <ul className="flex flex-col gap-1.5 text-sm">
                   {summary.workloadNotes.map((note) => (
                     <li key={note} className="jp-wrap rounded-lg border-2 border-ink bg-white px-2.5 py-1.5 font-bold">
-                      {note}
+                      <GlossaryText text={note} />
                     </li>
                   ))}
                 </ul>
@@ -570,7 +578,9 @@ export function ExecutiveResultScreen() {
           >
             <div className="card-pop-sm p-4">
               <div className="text-xs font-black mb-1">🧠 10秒応用ミニ問題</div>
-              <div className="jp-wrap font-bold mb-2">{quiz.prompt}</div>
+              <div className="jp-wrap font-bold mb-2">
+                <GlossaryText text={quiz.prompt} />
+              </div>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {quiz.choices.map((c) => {
                   const on = quizPick === c.id;
@@ -593,7 +603,7 @@ export function ExecutiveResultScreen() {
                       }}
                       className={`jp-wrap text-left text-sm font-bold p-2 rounded-lg border-2 border-ink ${tone}`}
                     >
-                      {c.label}
+                      <GlossaryText text={c.label} interactive={false} />
                     </button>
                   );
                 })}
@@ -605,7 +615,7 @@ export function ExecutiveResultScreen() {
                   className="jp-wrap mt-2 rounded-lg border-2 border-ink bg-sticky-yellow/50 p-2 text-sm font-bold"
                 >
                   {picked.isCorrect ? '⭕ 正解！ ' : '❌ おしい！ '}
-                  {picked.explanation}
+                  <GlossaryText text={picked.explanation} />
                 </motion.div>
               )}
             </div>

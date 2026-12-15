@@ -10,6 +10,8 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Lightbulb } from 'lucide-react';
 import { GLOSSARY_ENTRIES } from '@/data';
+import { getCompiledGlossary, tokenizeText } from '@/data/glossaryMatcher';
+import { useGameStore } from '@/store/useGameStore';
 import type { GlossaryCategory, GlossaryEntry } from '@/types';
 
 export interface GlossaryTextProps {
@@ -17,7 +19,19 @@ export interface GlossaryTextProps {
   oncePerBlock?: boolean;
   interactive?: boolean;
   className?: string;
+  /**
+   * 案件固有の業界用語（GlossaryEntry.caseIds）を有効にする案件ID。
+   * 省略時はプレイ中の案件（selectedScenarioId）。null で共通用語のみ。
+   */
+  caseId?: string | null;
 }
+
+/**
+ * ボタンやカード等のクリック可能な要素の内側では、用語はホバー表示だけにして
+ * クリック（選択・押下）を親へ素通しする。
+ */
+const INTERACTIVE_ANCESTOR_SELECTOR =
+  'button, a[href], label, summary, [role="button"], [role="tab"], [role="link"], [role="option"], [role="menuitem"]';
 
 const CATEGORY_META: Record<
   GlossaryCategory,
@@ -45,113 +59,6 @@ const CATEGORY_META: Record<
   },
 };
 
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-interface CompiledGlossary {
-  regex: RegExp | null;
-  lookup: Map<string, GlossaryEntry>;
-}
-
-let cachedGlossary: CompiledGlossary | null = null;
-let cachedSourceEntries: readonly GlossaryEntry[] | null = null;
-
-function getCompiledGlossary(entries: readonly GlossaryEntry[]): CompiledGlossary {
-  if (cachedGlossary && cachedSourceEntries === entries) {
-    return cachedGlossary;
-  }
-
-  const lookup = new Map<string, GlossaryEntry>();
-  const allTerms: string[] = [];
-
-  for (const entry of entries) {
-    const candidates = [entry.term, ...(entry.aliases ?? [])];
-    for (const raw of candidates) {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      const key = trimmed.toLowerCase();
-      if (!lookup.has(key)) {
-        lookup.set(key, entry);
-        allTerms.push(trimmed);
-      }
-    }
-  }
-
-  if (allTerms.length === 0) {
-    cachedSourceEntries = entries;
-    cachedGlossary = { regex: null, lookup };
-    return cachedGlossary;
-  }
-
-  // 文字数降順でソートして最長一致を保証（例: "REST API" > "API", "生成AI" > "AI"）
-  allTerms.sort((a, b) => b.length - a.length);
-
-  const patterns = allTerms.map((term) => {
-    const escaped = escapeRegExp(term);
-    const startsAscii = /^[A-Za-z0-9]/.test(term);
-    const endsAscii = /[A-Za-z0-9]$/.test(term);
-    const prefix = startsAscii ? '(?<![A-Za-z0-9])' : '';
-    const suffix = endsAscii ? '(?![A-Za-z0-9])' : '';
-    return `${prefix}${escaped}${suffix}`;
-  });
-
-  const regex = new RegExp(`(${patterns.join('|')})`, 'gi');
-  cachedSourceEntries = entries;
-  cachedGlossary = { regex, lookup };
-  return cachedGlossary;
-}
-
-type TextSegment =
-  | { type: 'text'; value: string }
-  | { type: 'term'; value: string; entry: GlossaryEntry };
-
-function tokenizeText(
-  text: string,
-  compiled: CompiledGlossary,
-  oncePerBlock: boolean
-): TextSegment[] {
-  if (!text || !compiled.regex) {
-    return [{ type: 'text', value: text }];
-  }
-
-  const segments: TextSegment[] = [];
-  const seenIds = new Set<string>();
-  const regex = new RegExp(compiled.regex.source, compiled.regex.flags);
-
-  let lastIndex = 0;
-  let match: RegExpExecArray | null = regex.exec(text);
-
-  while (match !== null) {
-    const matchedText = match[0];
-    const start = match.index;
-
-    if (matchedText.length === 0) {
-      regex.lastIndex += 1;
-      match = regex.exec(text);
-      continue;
-    }
-
-    const entry = compiled.lookup.get(matchedText.toLowerCase());
-    if (entry && (!oncePerBlock || !seenIds.has(entry.id))) {
-      if (start > lastIndex) {
-        segments.push({ type: 'text', value: text.slice(lastIndex, start) });
-      }
-      segments.push({ type: 'term', value: matchedText, entry });
-      seenIds.add(entry.id);
-      lastIndex = start + matchedText.length;
-    }
-
-    match = regex.exec(text);
-  }
-
-  if (lastIndex < text.length) {
-    segments.push({ type: 'text', value: text.slice(lastIndex) });
-  }
-
-  return segments.length > 0 ? segments : [{ type: 'text', value: text }];
-}
-
 interface TermSpanProps {
   label: string;
   entry: GlossaryEntry;
@@ -161,9 +68,16 @@ interface TermSpanProps {
 const GlossaryTermSpan: React.FC<TermSpanProps> = ({
   label,
   entry,
-  interactive,
+  interactive: interactiveProp,
 }) => {
   const triggerRef = useRef<HTMLSpanElement | null>(null);
+  // クリック可能な親（ボタン・カード等）の内側ならホバー専用にしてクリックを親へ通す
+  const [insideControl, setInsideControl] = useState(false);
+  useLayoutEffect(() => {
+    const parent = triggerRef.current?.parentElement;
+    setInsideControl(Boolean(parent?.closest(INTERACTIVE_ANCESTOR_SELECTOR)));
+  }, []);
+  const interactive = interactiveProp && !insideControl;
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -370,16 +284,18 @@ const GlossaryTermSpan: React.FC<TermSpanProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.97 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                onMouseEnter={clearTimers}
-                onMouseLeave={handleMouseLeave}
-                onClick={(e) => e.stopPropagation()}
+                onMouseEnter={interactive ? clearTimers : undefined}
+                onMouseLeave={interactive ? handleMouseLeave : undefined}
+                onClick={interactive ? (e) => e.stopPropagation() : undefined}
                 style={{
                   position: 'fixed',
                   top: coords.top,
                   left: coords.left,
                   width: 'min(320px, calc(100vw - 24px))',
                 }}
-                className="z-[90] rounded-xl border-2 border-ink bg-board-surface shadow-pop p-3 text-left text-ink pointer-events-auto"
+                className={`z-[90] rounded-xl border-2 border-ink bg-board-surface shadow-pop p-3 text-left text-ink ${
+                  interactive ? 'pointer-events-auto' : 'pointer-events-none'
+                }`}
               >
                 {/* 付箋テープ装飾 */}
                 <div
@@ -438,11 +354,14 @@ export const GlossaryText: React.FC<GlossaryTextProps> = ({
   oncePerBlock = true,
   interactive = true,
   className,
+  caseId,
 }) => {
+  const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
+  const activeCaseId = caseId === undefined ? selectedScenarioId : caseId;
   const segments = useMemo(() => {
-    const compiled = getCompiledGlossary(GLOSSARY_ENTRIES);
+    const compiled = getCompiledGlossary(GLOSSARY_ENTRIES, activeCaseId ?? null);
     return tokenizeText(text, compiled, oncePerBlock);
-  }, [text, oncePerBlock]);
+  }, [text, oncePerBlock, activeCaseId]);
 
   const content = segments.map((seg, idx) =>
     seg.type === 'text' ? (

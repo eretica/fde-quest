@@ -461,11 +461,12 @@ export function TitleBoardScreen() {
                           </span>
                         </div>
                         <h3 className="text-lg sm:text-xl font-black text-ink leading-snug">
-                          <GlossaryText text={scenario.title} />
+                          <GlossaryText text={scenario.title} caseId={scenario.id} />
                         </h3>
                         <p className="text-xs sm:text-sm font-bold text-ink-muted">
                           <GlossaryText
                             text={`${scenario.subtitle} — ${scenario.brief.clientName}`}
+                            caseId={scenario.id}
                           />
                         </p>
                       </div>
@@ -496,7 +497,7 @@ export function TitleBoardScreen() {
                       <div className="flex items-start gap-2">
                         <Target className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
                         <span className="font-bold text-ink leading-relaxed">
-                          <GlossaryText text={scenario.brief.meetingGoal} />
+                          <GlossaryText text={scenario.brief.meetingGoal} caseId={scenario.id} />
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted pl-6 font-bold">

@@ -90,6 +90,7 @@ const glossaryEntrySchema = z.object({
   category: z.enum(['fde', 'ai', 'business', 'system', 'governance']),
   shortDef: z.string().min(1),
   fdeTip: z.string().min(1),
+  caseIds: z.array(z.string().min(1)).min(1).optional(),
 });
 
 const targetCardReactionSchema = z.object({
@@ -434,6 +435,16 @@ export function validateGameData(params: {
         errors.push(`[glossary:${entry.id}] 用語表記 '${form}' が重複しています`);
       }
       glossaryTermSet.add(form);
+    }
+  }
+
+  // 3b. 案件スコープ用語の caseIds は実在する案件IDであること
+  const knownScenarioIds = new Set(scenarios.map((s) => s.id));
+  for (const entry of glossaryEntries) {
+    for (const caseId of entry.caseIds ?? []) {
+      if (!knownScenarioIds.has(caseId)) {
+        errors.push(`[glossary:${entry.id}] caseIds に存在しない案件ID '${caseId}' があります`);
+      }
     }
   }
 

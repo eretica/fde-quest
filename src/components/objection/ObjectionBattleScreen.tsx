@@ -599,7 +599,7 @@ export function ObjectionBattleScreen() {
                       </div>
                       <p>
                         <span className="text-ink-muted">反論：</span>
-                        {obj.argument}
+                        <GlossaryText text={obj.argument} />
                       </p>
                       <p>
                         <span className="text-ink-muted">提示した根拠：</span>
@@ -614,7 +614,7 @@ export function ObjectionBattleScreen() {
                       </p>
                       <p>
                         <span className="text-ink-muted">相手の返答：</span>
-                        「{result.responseDialogue}」
+                        「<GlossaryText text={result.responseDialogue} />」
                       </p>
                     </li>
                   );

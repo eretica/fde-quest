@@ -297,10 +297,12 @@ export function ResultScreen() {
                       >
                         <div className="text-sm font-black text-accent-danger flex items-center gap-1.5">
                           <AlertTriangle className="w-4 h-4 shrink-0" />
-                          <span>{b.title}</span>
+                          <span>
+                            <GlossaryText text={b.title} />
+                          </span>
                         </div>
                         <p className="text-xs font-bold text-ink leading-relaxed">
-                          {b.story}
+                          <GlossaryText text={b.story} />
                         </p>
                       </div>
                     ))}
@@ -578,7 +580,11 @@ export function ResultScreen() {
                   </div>
 
                   <div className="text-sm font-black text-ink leading-snug">
-                    {slotRes.optionTitle ?? '未選択（方針なし）'}
+                    {slotRes.optionTitle ? (
+                      <GlossaryText text={slotRes.optionTitle} />
+                    ) : (
+                      '未選択（方針なし）'
+                    )}
                   </div>
 
                   {slotRes.persuasionStars > 0 && (
@@ -819,7 +825,7 @@ export function ResultScreen() {
                 商談戦略まとめ ＆ 再挑戦で試せる別アプローチ
               </h2>
               <p className="text-xs sm:text-sm font-bold text-ink-muted">
-                {debrief.summaryHeadline}
+                <GlossaryText text={debrief.summaryHeadline} />
               </p>
             </div>
 
@@ -884,7 +890,7 @@ export function ResultScreen() {
                   <span>序盤の組み立て戦略ヒント</span>
                 </div>
                 <p className="text-xs sm:text-sm font-bold text-ink leading-relaxed">
-                  {debrief.openingStrategyHint}
+                  <GlossaryText text={debrief.openingStrategyHint} />
                 </p>
               </div>
 
@@ -906,13 +912,13 @@ export function ResultScreen() {
                           className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1"
                         >
                           <div className="text-xs sm:text-sm font-black text-ink">
-                            {pt.headline}
+                            <GlossaryText text={pt.headline} />
                           </div>
                           <p className="text-xs font-bold text-ink-muted leading-relaxed">
-                            {pt.whatHappened}
+                            <GlossaryText text={pt.whatHappened} />
                           </p>
                           <div className="text-xs font-extrabold text-accent-primary pt-0.5">
-                            👉 次の一手：{pt.betterMove}
+                            👉 次の一手：<GlossaryText text={pt.betterMove} />
                           </div>
                         </div>
                       ))}
@@ -969,7 +975,7 @@ export function ResultScreen() {
                           </div>
                           {alt.inspireTip && (
                             <div className="text-[11px] font-extrabold text-amber-800 bg-sticky-yellow/40 rounded-lg px-2 py-1">
-                              {alt.inspireTip}
+                              <GlossaryText text={alt.inspireTip} />
                             </div>
                           )}
                         </div>
@@ -1016,7 +1022,7 @@ export function ResultScreen() {
                         )}
                       </div>
                       <p className="text-xs font-bold text-ink-muted leading-snug">
-                        {step.coachingFeedback}
+                        <GlossaryText text={step.coachingFeedback} />
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

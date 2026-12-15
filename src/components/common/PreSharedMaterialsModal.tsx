@@ -39,7 +39,7 @@ export function PreSharedMaterialsList({
                 {meta.label}
               </span>
               <h3 className="text-xs sm:text-sm font-black text-ink leading-snug">
-                {m.title}
+                <GlossaryText text={m.title} />
               </h3>
             </div>
             <div className="p-3 space-y-1.5">

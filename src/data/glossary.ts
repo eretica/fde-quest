@@ -1,11 +1,12 @@
 import type { GlossaryEntry } from '@/types';
+import { DOMAIN_GLOSSARY_ENTRIES } from './glossaryDomain';
 
 /**
- * FDEクエスト 専門用語ホバー解説辞書（全42語）
+ * FDEクエスト 専門用語ホバー解説辞書（基本語。案件の業界用語は glossaryDomain.ts）
  * - PC: ホバー／フォーカス、モバイル: タップで表示
  * - 平易なひとこと定義（shortDef）＋ FDE現場のワンポイント（fdeTip）
  */
-export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
+const BASE_GLOSSARY_ENTRIES: GlossaryEntry[] = [
   // ============================================
   // FDE・推進系（fde）
   // ============================================
@@ -516,4 +517,10 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     fdeTip:
       '「AIを使いたい」だけでは作れない。ユースケースを「営業が夜に日報を書く場面」まで具体化できると、MVPが切り出せる。',
   },
+];
+
+/** 全用語（FDE・AI・ビジネス等の基本語＋案件の業界・ドメイン用語 glossaryDomain.ts） */
+export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
+  ...BASE_GLOSSARY_ENTRIES,
+  ...DOMAIN_GLOSSARY_ENTRIES,
 ];

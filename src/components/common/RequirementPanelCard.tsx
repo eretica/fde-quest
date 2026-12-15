@@ -322,7 +322,7 @@ export const RequirementPanelCard: React.FC<RequirementPanelCardProps> = ({
               compact ? 'text-sm md:text-[15px]' : 'text-[15px] md:text-base'
             }`}
           >
-            {panel.title}
+            <GlossaryText text={panel.title} interactive={!isInteractive} />
           </h4>
 
           {/* 要約 / 詳細 */}
