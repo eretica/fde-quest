@@ -1802,7 +1802,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough'],
       mustIncludePanelIds: ['c4_p_rag_mine'],
       requiredEvidenceCount: 2,
-      premiseChapters: { approach: ['best'], kpi: ['best', 'accepted'] },
+      premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'] },
       successCutIn: '土台と測り方で納得させた！',
       successDialogue:
         '…確かに、資料がバラバラのまま入れても最新の答えは出ませんね。それに「何時間減ったか」を示せる方が、経営会議でもずっと強いかもしれません。',

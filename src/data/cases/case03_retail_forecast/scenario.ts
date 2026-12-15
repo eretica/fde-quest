@@ -1691,7 +1691,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough'],
       mustIncludePanelIds: ['c3_p_data_mine', 'c3_p_manager_mine'],
       requiredEvidenceCount: 2,
-      premiseChapters: { approach: ['best'], data: ['best'], pilot: ['best'] },
+      premiseChapters: { approach: ['best', 'accepted'], data: ['best'], pilot: ['best'] },
       successCutIn: '店長の条件を引き出した！',
       successDialogue:
         '……売り切れた日のデータに穴があることも、責任が決まってないことも、分かってはいるんだな。だったら条件だ。売り切れ日の分はちゃんと補正すること。パイロット中にAIのせいで出た廃棄は本部が持って、俺の査定には響かせないこと。最終承認は俺で、直したときは理由を残す。責任を俺一人に押し付けないと約束するなら、試してやってもいい。',
@@ -1837,6 +1837,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       triggerMissingPanelIds: ['c3_p_breakthrough'],
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c3_opt_app_risky'],
+      ownBackingOnly: true,
       monthsLater: 1,
       title: '全商品の発注をAIが確定—予報が外れた週末、全店で一斉に過剰発注',
       summary:

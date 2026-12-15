@@ -323,6 +323,12 @@ export interface BurnoutIf {
    * 採用していない設計を実行した炎上ストーリーにならないよう、物語の前提となる案を限定する。
    */
   onlyIfOptionIds?: string[];
+  /**
+   * true のとき、他章の選択肢が同じ根拠パネルを裏づけていても解除されない。
+   * 根拠は onlyIfOptionIds で採用した案自身の requiredPanelIds だけで数える（onlyIfOptionIds 必須）。
+   * 「危険な約束そのもの」が結末の原因で、別章の根拠では打ち消せない炎上IFに使う。
+   */
+  ownBackingOnly?: boolean;
   /** 着工から何ヶ月後の惨事か */
   monthsLater: number;
   title: string;

@@ -1911,6 +1911,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       triggerMissingPanelIds: ['c5_p_hitl'],
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c5_opt_app_risky'],
+      ownBackingOnly: true,
       monthsLater: 4,
       title: 'AIの見逃しが発覚し、法定点検が不適合に',
       summary:

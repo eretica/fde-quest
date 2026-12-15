@@ -324,6 +324,7 @@ const scenarioSchema = z.object({
       triggerMissingPanelIds: z.array(z.string().min(1)).min(1),
       checkMode: z.enum(['unlocked', 'in_proposal']).optional(),
       onlyIfOptionIds: z.array(z.string().min(1)).min(1).optional(),
+      ownBackingOnly: z.boolean().optional(),
       monthsLater: z.number().int().positive(),
       title: z.string().min(1),
       summary: z.string().min(1),
@@ -1153,6 +1154,9 @@ export function validateGameData(params: {
         if (!allOptionIds.has(oid)) {
           errors.push(`${bCtx} onlyIfOptionIds '${oid}' が提案オプションに存在しません`);
         }
+      }
+      if (burn.ownBackingOnly && (!burn.onlyIfOptionIds || burn.checkMode !== 'in_proposal')) {
+        errors.push(`${bCtx} ownBackingOnly は checkMode='in_proposal' かつ onlyIfOptionIds の指定が必要です`);
       }
       if (!allowedCardIds.has(burn.recommendedCardId)) {
         errors.push(

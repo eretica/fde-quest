@@ -199,10 +199,19 @@ export function evaluateFinalResult(params: {
       ) {
         return false;
       }
-      const checkSet =
+      let checkSet =
         burnout.checkMode === 'in_proposal'
           ? proposalBackedPanelSet
           : unlockedSet;
+      if (burnout.checkMode === 'in_proposal' && burnout.ownBackingOnly && burnout.onlyIfOptionIds) {
+        // 他章の根拠では解除されない: 採用した対象案自身の根拠だけで数える
+        const own = new Set<string>();
+        for (const id of burnout.onlyIfOptionIds) {
+          if (!selectedOptionIds.has(id)) continue;
+          for (const panelId of optionsById.get(id)?.requiredPanelIds ?? []) own.add(panelId);
+        }
+        checkSet = own;
+      }
       return burnout.triggerMissingPanelIds.some((id) => !checkSet.has(id));
     }
   );

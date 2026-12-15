@@ -1826,6 +1826,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
       triggerMissingPanelIds: ['c7_p_customs_mine'],
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c7_opt_app_risky', 'c7_opt_gate_risky'],
+      ownBackingOnly: true,
       monthsLater: 3,
       title: '書式違いの誤申告で、貨物が差し止められる',
       summary:
@@ -1841,6 +1842,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
       triggerMissingPanelIds: ['c7_p_vessel_mine'],
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c7_opt_mvp_risky'],
+      ownBackingOnly: true,
       monthsLater: 4,
       title: '「遅延ゼロ」の約束が守れず、荷主に違約を問われる',
       summary:

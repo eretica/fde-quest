@@ -1998,6 +1998,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       triggerMissingPanelIds: ['c6_p_root'],
       checkMode: 'in_proposal',
       onlyIfOptionIds: ['c6_opt_app_risky', 'c6_opt_mvp_risky'],
+      ownBackingOnly: true,
       monthsLater: 4,
       title: '全ラインに投資したのに、稼働率が上がらない',
       summary:
