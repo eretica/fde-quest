@@ -99,8 +99,8 @@ export const CASE_04_CARDS: SkillCard[] = [
       'アジャイルで進めるにしても、どうなれば完了で、仕様とゴールは誰がいつ決めるのか、先に合意させてもらえますか？',
     icon: 'GitBranch',
     inspireWhen: {
-      anyPanelIds: ['c4_p_agile_mine', 'c4_p_budget'],
-      hintLabel: '「アジャイル」「来月末」の話から、完了条件が気になった！',
+      anyPanelIds: ['c4_p_agile_mine'],
+      hintLabel: '「アジャイル」の話から、完了条件が気になった！',
     },
     comboGroup: 'constraint',
   },

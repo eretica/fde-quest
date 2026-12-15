@@ -4,13 +4,13 @@ import { CASE_05_CARDS } from './cards';
 
 /**
  * CASE-06（標準〜中級）
- * 「ドローン×AIで橋梁・トンネル点検を全自動化したい！」— 現場の圏外と法定点検の壁を見抜け
+ * 「ドローン×AIで橋梁・トンネル点検を全自動化したい！」— 『全自動化』の中身を現場の言葉で確かめる
  */
 export const CASE_05_SCENARIO: CaseScenario = {
   id: 'case05_land_infra',
   stageNumber: 6,
   title: '「ドローン×AIで橋梁・トンネル点検を全自動化したい！」',
-  subtitle: '老朽化インフラの保全DX — 圏外のトンネルと法定点検の壁を見抜け！',
+  subtitle: '老朽化インフラの保全DX — 『全自動化』の中身を現場の言葉で確かめろ！',
   difficulty: 2,
   recommendedLevel: 2,
   brief: {
@@ -22,10 +22,10 @@ export const CASE_05_SCENARIO: CaseScenario = {
     emailSubject: '【ご相談】ドローン×AI画像診断で橋梁・トンネル点検の全自動化を進めたい',
     emailBody:
       'お世話になっております。関東ハイウェイ保全 DX推進部の星野です。弊社が管理する橋梁やトンネルは老朽化が進む一方で、点検員の確保が年々難しくなっております。そこで、ドローンとAI画像診断を活用して法定点検を全自動化し、点検コストを半減させたいと考えております。構想メモと現場センターのメモを共有いたしますので、一度お打ち合わせをお願いできませんでしょうか。',
-    budgetHint: '未定（今年度枠で調整中）',
+    budgetHint: '今年度の枠あり（金額・対象範囲は要確認）',
     deadlineHint: '今年度中に成果を示したい（詳細は未定）',
     meetingGoal:
-      '「全自動化」の奥にある、点検現場の本当の負担と法定点検・現場条件の壁を見抜き、今年度の枠で勝てる現実的MVPを提案せよ！',
+      '「全自動化」の奥にある、点検現場の本当の負担と、構想が成り立つための条件を確かめ、今年度の枠で実行できる現実的MVPを提案せよ！',
     preSharedMaterials: [
       {
         id: 'c5_pre_slide_dx',
@@ -75,7 +75,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       avatarSeed: 'kurihara-field',
       accentColor: '#0d9488',
       personality:
-        '現場一筋30年のベテラン。本部長クラスの前では口数が少ないが、具体的に聞かれれば圏外の現場や打音検査の大切さを率直に話してくれる。見逃し＝崩落事故の重さを誰よりも知っている。',
+        '現場一筋30年のベテラン。本部長クラスの前では口数が少ないが、具体的に聞かれれば現場の実情を率直に話してくれる。点検の見逃しが事故につながる重さを誰よりも知っている。',
     },
     {
       id: 'c5_aizawa',
@@ -85,13 +85,15 @@ export const CASE_05_SCENARIO: CaseScenario = {
       avatarSeed: 'aizawa-legal',
       accentColor: '#0284c7',
       personality:
-        '国交省の点検基準と、事故時の責任分界に厳格な監査役。紙の台帳やCAD図面の保管状況も握っている。根拠の無い自動化には冷ややかだが、筋の通った説明には誠実に応じる。',
+        '国交省の点検基準と、事故時の責任分界に厳格な監査役。過去の点検記録の保管状況も把握している。根拠の無い自動化には冷ややかだが、筋の通った説明には誠実に応じる。',
     },
   ],
   commonCardIds: [...COMMON_CARD_IDS],
   caseCards: CASE_05_CARDS,
+  // 共通4枚＋特化6枚＝10枚。コーチングが勧めるカード（予算と期限・法定基準・HITL支援MVP）がデッキ編成で落ちないよう全枚数を持ち込める枠にする
+  minDeckCapacity: 10,
   maxAp: 9,
-  initialTrust: 55,
+  initialTrust: 45,
   maxTrust: 100,
   baseExpReward: 170,
   panels: [
@@ -288,12 +290,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
                   '全自動化というのは、具体的にどういうことを指しているのか、もう少し教えていただけますか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '具体的に、ですか…。ドローンで撮って、AIが見て、報告書まで自動で出る、というイメージですね。工程の細かい中身までは、私もまだ整理できていなくて。',
+                  '具体的に、と言われると…どこからお話しすればいいか迷いますね。現場の作業の順番のことか、システムの構想のことか、どちらの話でしょうか。',
                 expressionOverride: 'sweating',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：丁寧ですが「何を具体的にするのか」の枠が曖昧で、構想の言い直しで返されました。「現場に出てから調書を出すまでの流れ」と範囲を示して聞くとベストです。',
+                  '惜しい点：丁寧ですが「何を具体的にするのか」の枠が曖昧で、どの話か聞き返されました。「現場に出てから調書を出すまでの流れ」と範囲を示して聞くとベストです。',
               },
               {
                 id: 'c5_t1_c05_inspection_flow_bad',
@@ -301,11 +303,11 @@ export const CASE_05_SCENARIO: CaseScenario = {
                   '全自動化って、結局は点検員を減らしたいだけですよね？ 何をどう自動化するのか、はっきり言ってください。',
                 grade: 'bad',
                 dialogueOverride:
-                  '点検員を減らしたいだけ、ですか…。人手不足への対策として真剣に考えているのに、そう決めつけられるとお話しする気が失せますね。',
+                  '点検員を減らしたいだけ、と決めつけられると…。人手が足りない中で真剣に考えている話なんです。そういう言い方をされると、お話しする気が失せますね。',
                 expressionOverride: 'angry',
                 trustDeltaOverride: -13,
                 coachingFeedback:
-                  'NGの理由：「減らしたいだけ」と動機を決めつけ、詰問の形で迫ったため、星野部長は自分の危機感を軽く扱われたと感じました。翻訳を頼むときは、一度受け止め、「どんな順番の作業になりますか？」と教えを乞う形にしましょう。',
+                  'NGの理由：「減らしたいだけ」と動機を決めつけ、詰問の形で迫ったため、相手は人手不足への危機感を軽く扱われたと感じました。翻訳を頼むときは、一度受け止め、「どんな順番の作業になりますか？」と教えを乞う形にしましょう。',
               },
             ],
           },
@@ -380,7 +382,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 '現場の撮影と打音は、1橋梁で1.5日ほどです。重いのは戻ってからで、写真1,500枚ほどの整理、CAD図面への損傷の書き込み、国交省向けの調書作成で、内業だけで約4日かかります。星野さんの言う全自動化がそこを指すかは確認できていませんが、現場でいちばん重いのはここです。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '真因を日本語に翻訳！',
@@ -414,7 +416,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           phrase: 'ドローンとAI画像診断',
           panelId: 'c5_p_offline',
           effectiveCardIds: ['c05_site_conditions'],
-          partialCardIds: ['c05_inspection_flow', 'card_concrete'],
+          partialCardIds: ['c05_inspection_flow', 'card_concrete', 'card_why_now'],
           questionChoices: {
             c05_site_conditions: [
               {
@@ -431,12 +433,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
                   '現場でドローンやAIを使う場合に、何か気をつけるべき条件はありますか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '条件ですか。天候や安全面など、気をつけることはいろいろありますね。ただ、具体的にどう影響するかは、この場では整理しきれていなくて。',
+                  '気をつける条件、ですか。天気に安全に…挙げればきりがありません。路線ごとに事情がまるで違うので、どこの現場の、何の話か絞ってもらえると答えやすいです。',
                 expressionOverride: 'sweating',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：範囲が広すぎて、「いろいろあります」という一般論で返されました。「山間部の橋やトンネルの中」「通信と飛行」と場所と条件を絞って聞くとベストです。',
+                  '惜しい点：範囲が広すぎて、現場を知る栗原センター長でも「挙げればきりがない」と一般論で返すしかありませんでした。「山間部の橋やトンネルの中」「通信と飛行」と場所と条件を絞って聞くとベストです。',
               },
               {
                 id: 'c5_t2_c05_site_conditions_bad',
@@ -444,11 +446,11 @@ export const CASE_05_SCENARIO: CaseScenario = {
                   'ドローンなんて山の中じゃ飛ばせないし、電波も無いからどうせ無理ですよね？',
                 grade: 'bad',
                 dialogueOverride:
-                  '無理と決めつけられても…。条件があるのは承知していますが、そこをどう乗り越えるかを相談したくて、お呼びしているんです。',
+                  'どうせ無理、と頭から言われると…。現場としては、使える場面があるなら使いたいんです。条件は一つずつ聞いてもらえませんか。',
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -12,
                 coachingFeedback:
-                  'NGの理由：事実を確認する前に「どうせ無理」と結論を投げ、構想への期待を否定したため、部長は防御に回りました。まず「通信は入りますか？ 飛ばせる条件は？」と質問の形で現場条件を聞き、乗り越え方は根拠を握ってから提案しましょう。',
+                  'NGの理由：事実を確認する前に「どうせ無理」と結論を投げ、少しでも楽になりたい現場の期待まで否定したため、栗原センター長は口を閉ざしかけました。まず「通信は入りますか？ 飛ばせる条件は？」と質問の形で現場条件を聞き、乗り越え方は根拠を握ってから提案しましょう。',
               },
             ],
           },
@@ -458,7 +460,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 '山間部の橋やトンネルの中では、携帯の電波は入りますか？ ドローンを飛ばせる時間帯や天候の条件も教えてください。',
               speakerId: 'c5_kurihara',
               dialogue:
-                '山の中の路線やトンネルの中は、電波が入らない所が多いです。それに橋の上は交通規制の時間が限られていて、風の強い日は飛ばせません。詳しい事情は、私からこのあと話します。',
+                '山の中の路線やトンネルでは、機材が思うように使えない場面があります。橋の上の作業にも、いくつか制約がありまして…。現場の事情は、もう少し補足させてください。',
               expression: 'sweating',
               trustDelta: 5,
               revealTo: 'hinted',
@@ -466,7 +468,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '現場条件の気配！',
               coachingFeedback:
-                '良い一歩！現場でクラウドに繋がらないという違和感が見え、栗原センター長の追加証言⑤が出現しました。次は追加証言に同じカードを当てて、現場条件を確定しよう。',
+                '良い一歩！「現場では機材が思うように使えない場面がある」という気配が見え、栗原センター長の追加証言⑤が出現しました。次は追加証言に同じカードを当てて、使えない原因（通信・飛行の条件）を確かめよう。',
             },
             c05_inspection_flow: {
               playerQuestion:
@@ -494,6 +496,19 @@ export const CASE_05_SCENARIO: CaseScenario = {
               coachingFeedback:
                 '「全体」という曖昧さを引き出せましたが、現場で動くかはまだ不明です。追加証言⑤で「現場の通信・飛行条件を確認」を当てて、実態を確かめよう。',
             },
+            card_why_now: {
+              playerQuestion:
+                'ドローンとAI画像診断を入れることで、一番実現したいことは何でしょうか？',
+              dialogue:
+                '点検員が減っていく中でも、法定点検を期限内に回し切れる体制にしたいんです。ただ、現場で実際に何が使えるのかは、栗原に聞いた方が確かだと思います。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c5_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '手段の言葉に目的を聞くのは自然な一手です。目的（点検を回し切ること）は見えましたが、ドローンとAIが現場で動くかはまだ分かりません。追加証言⑤で「現場の通信・飛行条件を確認」を当てて、使える条件を確かめよう。',
+            },
             default_miss: {
               playerQuestion: 'ドローンとAI画像診断について、別の観点で確認してもよろしいですか？',
               dialogue:
@@ -508,12 +523,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
           chainReactions: {
             c05_site_conditions: {
               playerQuestion:
-                '栗原さん、現場の通信と飛行の条件を踏まえて、ドローンとAIをどう使う形なら現実に動きますか？',
+                '栗原さん、現場で機材が思うように使えないというのは、通信と飛行の条件でいうとどんな状態ですか？ ドローンとAIをどう使う形なら、現場で動きますか？',
               speakerId: 'c5_kurihara',
               dialogue:
                 '山間部とトンネルの中は圏外で、クラウドには繋がりません。橋の上は交通規制と強風で、飛ばせる時間も限られます。その場でのリアルタイム診断は現場では動かないので、オフラインで撮って保存し、戻ってからまとめて処理する形でないと使えません。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '圏外地雷を確定！',
@@ -528,17 +543,17 @@ export const CASE_05_SCENARIO: CaseScenario = {
             },
             card_summarize: {
               playerQuestion:
-                '整理させてください。ドローンとAIを現場で使うには、通信が入らないことと、交通規制や強風で飛ばせる時間が限られることを、先に前提にする必要がある、という理解で合っていますか？',
+                '整理させてください。ドローンとAIを現場で使えるかどうかは、山の中やトンネルといった現場ごとの条件を確かめてからでないと決められない、という理解で合っていますか？',
               speakerId: 'c5_kurihara',
               dialogue:
-                'その通りです。山間部とトンネルは圏外ですし、交通規制と風で飛行も制限されます。言葉にしてもらえて助かりました。使い方の進め方は、また別に相談させてください。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '地雷を言語化！',
+                'はい、そう思います。現場によって事情がまるで違うので、何が使えて何が使えないのかは、条件を一つずつ確かめてもらうのが確実です。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '論点を言語化！',
               coachingFeedback:
-                '聞けた範囲（圏外と飛行制限）に絞って言語化し、現場条件の地雷（LM-01）を確定できました。運用の形（オフライン撮影など）は、現場の実態（P-01）を押さえてから別に合意しましょう。',
+                '「現場ごとの条件を確かめる必要がある」という聞けた範囲に絞って整理できました。ただ、条件の中身（通信・飛行・規制）はまだ具体的に確認できていないので、地雷は確定しません。「現場の通信・飛行条件を確認」で中身を聞こう。',
             },
           },
         },
@@ -548,7 +563,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       id: 'c5_s2',
       speakerId: 'c5_hoshino',
       topicLabel: '② AI判定と今年度の枠',
-      text: 'AIが損傷を判定して、点検員の確認なしで調書まで出せるようにしたいですね。今年度中に成果を示したいので、予算は何とか確保します。',
+      text: 'AIが損傷を判定して、点検員の確認なしで調書まで出せるようにしたいですね。今年度中に成果を示したいので、予算は今年度の枠の中で何とかします。',
       initiallyVisible: true,
       defaultExpression: 'neutral',
       targets: [
@@ -557,7 +572,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           phrase: '点検員の確認なしで調書まで出せる',
           panelId: 'c5_p_hitl',
           effectiveCardIds: ['c05_legal_standard', 'c05_ai_alone'],
-          partialCardIds: ['card_concrete', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_why_now', 'c05_inspection_flow'],
           badCardIds: ['card_budget_deadline'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c5_p_root'],
@@ -592,12 +607,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
                   '法定点検には何か決まりごとがあるかと思いますが、AIを使う場合はどうなりますか？',
                 grade: 'ok',
                 dialogueOverride:
-                  '決まりはありますが、AIを使う場合の扱いとなると…まだ詳しく確認できていません。個別の点は持ち帰って確認します。',
+                  '決まりは、もちろんあります。ただ、点検結果としての扱いの話なのか、事故が起きたときの責任の話なのかで、お答えが変わります。論点を絞っていただけますか。',
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
                 coachingFeedback:
-                  '惜しい点：「決まりごと」と漠然と聞いたため、持ち帰りで返されました。「基準上どこまで点検結果として扱えるか」「責任の所在は」と、論点を名指しで聞くとベストです。',
+                  '惜しい点：「決まりごと」と漠然と聞いたため、基準に詳しい相沢担当から論点を絞るよう求められました。「基準上どこまで点検結果として扱えるか」「責任の所在は」と、論点を名指しで聞くとベストです。',
               },
               {
                 id: 'c5_t3_c05_legal_standard_bad',
@@ -621,7 +636,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 'はっきり申し上げます。法定点検は国交省の基準で、近接目視が前提です。AIの判定だけで代えることは認められていません。AIが見逃して事故が起きたとき、責任を負うのは私たちですが、その責任分界も今の構想では決まっていません。',
               expression: 'neutral',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '法定基準の壁を暴いた！',
@@ -635,19 +650,32 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 '正直に言うと、写真に写らない浮きや剥離は、ハンマーで叩いた音でしか見つかりません。AIが見逃した橋が崩れたら、責任は私たちにきます。法務の相沢の方が基準に詳しいので、聞いてやってください。',
               expression: 'sweating',
-              trustDelta: 8,
+              trustDelta: 5,
               revealTo: 'hinted',
               unlockStatementIds: ['c5_s6'],
               feedbackTag: 'partial',
               cutInText: '打音の重みが見えた！',
               coachingFeedback:
-                '現場実態（P-01）を根拠にAI単独判定の危うさへ切り込み、現場から打音と責任という本音の輪郭を引き出しました。否定ではなく確認として語れたのが良い点です。次は追加証言⑥で「法定点検の基準と責任分界を確認」か「整理・合意形成」を当てて確定しよう。',
+                '現場実態（P-01）を根拠にAI単独判定の危うさへ切り込み、現場から打音と責任という本音の輪郭を引き出しました。否定ではなく確認として語れたのが良い点です。次は追加証言⑥で「法定点検の基準と責任分界を確認」を当てて、基準の中身を確かめよう。',
+            },
+            c05_inspection_flow: {
+              playerQuestion:
+                '調書まで出すとのことですが、いまは点検員の方が、どの工程で何を確認してから調書を出しているのでしょうか？',
+              dialogue:
+                '現場で点検員が損傷を確かめて、戻ってから調書にまとめる、という流れだと聞いています。そのうちどこまでをAIに任せてよいのかは、安全品質の相沢に確認しないと、私からは何とも言えません。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c5_s6'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自然な工程の確認で、「確認を省いてよいかは基準次第」という輪郭が見えました。追加証言⑥で「法定点検の基準と責任分界を確認」を当てて、AIに任せられる範囲を確かめよう。',
             },
             card_concrete: {
               playerQuestion:
                 '点検員の確認なしで調書まで出すとのことですが、いまは何名の点検員が、1橋梁をどのくらい確認していますか？',
               dialogue:
-                '今は、有資格の点検員が1橋梁につき2〜3名で確認しています。それを減らしたいのが出発点ですが、基準上どこまで許されるのかは、安全品質の相沢に確認が必要です。',
+                '現場からは、有資格の点検員が1橋梁につき2〜3名で確認していると聞いています。それを減らしたいのが出発点ですが、基準上どこまで許されるのかは、安全品質の相沢に確認が必要です。',
               expression: 'sweating',
               trustDelta: 3,
               revealTo: 'hinted',
@@ -699,7 +727,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 '法定点検の基準では、AIの判定だけでは代替できず、有資格の点検員による最終判定が必要です。見逃したときの責任分界も未整理です。AIは一次スクリーニングと調書のドラフト支援まで、最終判定は点検員が行う形でないと、私は承認できません。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '責任分界チェイン！',
@@ -717,10 +745,11 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 '整理させてください。AIの判定だけで調書まで完結させる前提は、基準面の確認がまだ取れていない、という理解で合っていますか？',
               speakerId: 'c5_aizawa',
               dialogue:
-                'はい、その通りです。基準と責任の確認が先です。詳しい中身は、私からこのあとお話しします。',
+                'はい、その通りです。AIをどう扱うかは、基準と責任の確認が先です。',
               expression: 'neutral',
               trustDelta: 4,
               revealTo: 'hinted',
+              unlockStatementIds: ['c5_s6'],
               feedbackTag: 'partial',
               cutInText: '現状を言語化！',
               coachingFeedback:
@@ -739,7 +768,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               playerQuestion:
                 '今年度中の正確な期間と、使えるご予算の上限を教えてください。',
               dialogue:
-                '今年度のパイロットとして、予算は800万円、期間は4ヶ月と決まっています。結果が出なければ、来年度は難しいと言われています。',
+                '今年度の枠として、予算は800万円、期間は4ヶ月と決まっています。結果が出なければ、来年度は難しいと言われています。',
               expression: 'neutral',
               trustDelta: 6,
               revealTo: 'hinted',
@@ -789,7 +818,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
             default_miss: {
               playerQuestion: '今年度中という期限について確認させてください。',
               dialogue:
-                '期限は今年度中という目標ですが…。予算や範囲の話でしたら、そのままお聞きいただければお答えしますよ。',
+                '期限は今年度中という目標ですが…。すみません、何をお聞きになりたいのか、少しつかめませんでした。',
               expression: 'guarded',
               trustDelta: -5,
               feedbackTag: 'miss',
@@ -800,16 +829,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
           chainReactions: {
             card_budget_deadline: {
               playerQuestion:
-                '期間と予算の枠を前提に、最初に試す橋梁の数と、過去の点検履歴の状態まで確定させてください。',
+                '今年度の予算と期間、最初に試す橋梁の数、それから過去の点検履歴がどんな状態で残っているかも、あわせて教えていただけますか？',
               dialogue:
                 'パイロットは3橋梁に絞ります。予算は800万円、期間は4ヶ月です。過去の点検履歴は紙ファイルと古いPDF図面が混ざっていて、全部をデータ化する余裕はありません。',
               expression: 'neutral',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '背景から枠を確定！',
               coachingFeedback:
-                '「期日の背景→具体的な枠」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+                '輪郭が出たところで、予算・期間・対象範囲・履歴の状態をまとめて聞き、制約（C-01）を確定！AP返却ボーナスも獲得しました。',
               comboTrigger: {
                 group: 'constraint',
                 apRefund: 1,
@@ -819,16 +848,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
             },
             c05_legacy_records: {
               playerQuestion:
-                '履歴が紙とPDFに分かれている前提で、今年度の予算・期間と、最初に試す橋梁の範囲を確定させてください。',
+                '過去の点検履歴は、今どんな形で残っていますか？ あわせて、今年度の予算と期間、最初に試す橋梁の数も教えていただけますか？',
               dialogue:
-                '今年度は3橋梁のパイロットで、予算は800万円、期間は4ヶ月です。履歴が紙とPDFのままなので、全部をデータ化する余裕はありません。',
+                '履歴の保管は相沢の方が詳しいのですが、過去20年分は紙ファイルと古いPDF図面が混ざったままだと聞いています。今年度は3橋梁のパイロットで、予算は800万円、期間は4ヶ月なので、全部をデータ化する余裕はありません。',
               expression: 'neutral',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '履歴から枠を確定！',
               coachingFeedback:
-                '「データの実態→具体的な枠」の流れで制約（C-01）を確定！AP返却ボーナスも獲得しました。',
+                '履歴の実態と今年度の枠をまとめて聞き、制約（C-01）を確定！AP返却ボーナスも獲得しました。',
               comboTrigger: {
                 group: 'constraint',
                 apRefund: 1,
@@ -883,19 +912,19 @@ export const CASE_05_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '負担の大きさが数字に！',
               coachingFeedback:
-                '写真の枚数と日数（数日）を数字で掴めました。ただ「どこまで減れば成功か」という目標はまだ聞けていません。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）なので、間に「目的とゴールは？」など別の切り口を挟んでから、もう一度成功の目安を確認し、成功指標（P-02）を確定させよう。',
+                '写真の枚数と日数（数日）を数字で掴めました。ただ「どこまで減れば成功か」という目標はまだ聞けていません。次は「目的とゴールは？」で「どこまで減れば成功と言えるか」を聞き、成功指標（P-02）を確定させよう（「数字・頻度を聞く」をすぐ重ねると尋問疲れで信頼-8）。',
             },
             card_why_now: {
               playerQuestion:
-                '戻ってからの作業が特にきつくなっているのは、どんな背景があるのでしょうか？',
+                '戻ってからの作業が特にきつくなっているのは、どんな背景があるのでしょうか？ どうなれば楽になったと言えますか？',
               dialogue:
-                '調書は法定の様式で、提出の期限もあります。現場から戻るたびに、その締切に追われるんです。その負担をなんとかしたいというのが出発点です。',
+                '調書は法定の様式で、提出の期限もあります。現場から戻るたびに、その締切に追われるんです。どうなれば楽と言えるかは…正直、目標として考えたことがありませんでした。',
               expression: 'sweating',
               trustDelta: 4,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '調書の期限に追われるという背景の輪郭が掴めました。ただ日数や目標はまだ曖昧です。成功指標（P-02）を確定できるのは、この発言に「数字・頻度を聞く」を当てる手です（整理・合意形成では確定せず、目標の線引きは聞き出せません）。次の手番で「数字・頻度を聞く」を使おう。',
+                '調書の期限に追われるという背景の輪郭が掴めました。ただ、今どれだけかかっていて、どこまで減れば成功かは数字になっていません。「数字・頻度を聞く」で日数を聞き、成功の目安まで置いてもらおう（整理・合意形成では目標の線引きは聞き出せません）。',
             },
             c05_inspection_flow: {
               playerQuestion:
@@ -938,14 +967,27 @@ export const CASE_05_SCENARIO: CaseScenario = {
               playerQuestion:
                 '内業は1橋梁あたり何日で、どこまで短くなれば成功と言えるかも、具体的に教えてください。',
               dialogue:
-                '1橋梁あたり、内業は約4日、時間にして32時間です。これを1.5日の12時間にできれば成功です。1橋梁で20時間の短縮になります。',
+                '目標は正式には決めていませんでしたが、数字で考えるとこうです。1橋梁あたり、内業は約4日、時間にして32時間。点検員を現場に戻す時間を作るなら、1.5日の12時間まで縮めば成功と言えます。1橋梁で20時間の短縮です。この線を目安にしませんか。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '定量チェイン！',
               coachingFeedback:
-                '「背景→数字」のチェインで成功指標（P-02）を確定！曖昧な負担感を、検証できる目標に落とし込めました。',
+                '輪郭が出たところで数字を聞き直し、栗原センター長自身に成功の目安を置いてもらえました（P-02確定）。曖昧な負担感を、検証できる目標に落とし込めています。',
+            },
+            card_why_now: {
+              playerQuestion:
+                '内業が重いことは分かりました。では、1橋梁あたりの内業がどこまで短くなれば「成功」と言えるか、目安を置かせていただけますか？',
+              dialogue:
+                '目安ですか…。今は1橋梁あたり内業が約4日、時間にして32時間です。点検員を現場に戻す時間を作るなら、1.5日の12時間まで縮めば成功と言えます。1橋梁で20時間の短縮ですね。この線を目安にしましょう。',
+              expression: 'impressed',
+              trustDelta: 6,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: 'ゴールを数字に！',
+              coachingFeedback:
+                '現状の重さを掴んだうえで「どこまで減れば成功か」を聞き、栗原センター長自身に成功の目安を置いてもらえました（P-02確定）。目的・ゴールの質問は、数字の裏付けと組み合わせると検証できる指標になります。',
             },
             card_summarize: {
               playerQuestion:
@@ -958,7 +1000,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '原因を言語化！',
               coachingFeedback:
-                '聞けた「戻ってからの作業が主因」という範囲を整理できました。すでに「数字・頻度を聞く」で写真の枚数と日数を聞いている場合、それは確認済みです。まだ聞けていないのは「どこまで短縮すれば成功か」という目標。別の切り口を挟んでから「数字・頻度を聞く」で目標まで確認し、成功指標（P-02）を確定させよう。',
+                '聞けた「戻ってからの作業が主因」という範囲を整理できました。すでに「数字・頻度を聞く」で写真の枚数と日数を聞いている場合、それは確認済みです。まだ聞けていないのは「どこまで短縮すれば成功か」という目標。「目的とゴールは？」か「数字・頻度を聞く」で目標まで確認し、成功指標（P-02）を確定させよう。',
             },
           },
         },
@@ -978,6 +1020,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           phrase: '写真整理とCAD図面への損傷の書き込み',
           panelId: 'c5_p_root',
           effectiveCardIds: ['c05_inspection_flow', 'card_concrete', 'card_summarize'],
+          partialCardIds: ['card_why_now'],
           questionChoices: {
             card_summarize: [
               {
@@ -985,6 +1028,8 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 utterance:
                   '整理させてください。点検で一番重いのは、戻ってからの写真整理・CAD図面への損傷の書き込み・調書作成の内業で、まずここを軽くすることを最初のテーマにして、少数の橋梁で効果を測る、という前提で合意してよろしいでしょうか？',
                 grade: 'best',
+                dialogueOverride:
+                  '現場としては、ぜひそれで進めたいです。少数の橋で、戻ってからの内業がどれだけ減るかを測りましょう。最初のテーマとして正式に決めるのは、星野さんにも諮らせてください。',
                 coachingFeedback:
                   'プロの合意の握り方：最初の主題（戻ってからの内業）と検証の単位（少数の橋梁）を言語化して、小さく始めて効果を測る道筋を握れています。構想の話に流されず、現場の困りごとが起点になりました。',
               },
@@ -1011,7 +1056,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -10,
                 coachingFeedback:
-                  'NGの理由：現場の一番重い負担を後回しにして、派手な部分から始める前提は、効果が見えるまで長くかかる甘い合意です。現場の共感を失い、信頼を損ねました。',
+                  'NGの理由：現場の一番重い負担を後回しにして、派手な部分から始める前提は、効果が見えるまで長くかかる甘い合意です。現場の共感を失い、信頼を損ねました。代わりに「まず戻ってからの内業を最初のテーマにし、少数の橋梁で効果を測る」という順番で合意を求めましょう。',
               },
             ],
           },
@@ -1022,7 +1067,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 'そうなんです！ 現場は1.5日ほどで済むのに、戻ってからの内業が約4日かかります。全自動化との対応や、最初のテーマにするかは、星野さんも含めて別途合意させてください。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '真因ロック！',
@@ -1035,7 +1080,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 '1橋梁あたり、写真が約1,500枚、内業が約4日です。写真を整理して、CAD図面に損傷を書き込んで、調書にまとめる、という手作業の積み重ねです。',
               expression: 'impressed',
-              trustDelta: 8,
+              trustDelta: 5,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '真因確定！',
@@ -1048,12 +1093,24 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 'はい、その通りです！ 現場の負担は戻ってからの内業で、構想との関係や最初のテーマは改めて合意しましょう。整理していただいて、スッキリしました。',
               expression: 'impressed',
-              trustDelta: 8,
+              trustDelta: 5,
               revealTo: 'unlocked',
               feedbackTag: 'rapport',
               cutInText: '認識一致！',
               coachingFeedback:
                 '見事なパラフレーズ（言い換え要約）！輪郭が出た真因を言語化して確定し、信頼度も高められました。',
+            },
+            card_why_now: {
+              playerQuestion:
+                'その内業が軽くなると、点検の仕事全体ではどんな良いことがありますか？',
+              dialogue:
+                '戻ってからの作業が減れば、そのぶん点検員を現場に出せます。点検の期限にも追われずに済むはずです。ただ、どの作業がどれだけ重いのかは、数字で見てもらった方が早いと思います。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '内業を減らす目的（点検員を現場に戻すこと）が見えました。真因を確定させるには、「点検から調書までの流れを聞く」「数字・頻度を聞く」「整理・合意形成」で、作業の中身と重さを言葉や数字で押さえよう。',
             },
             default_miss: {
               playerQuestion: 'その作業について確認させてください。',
@@ -1073,7 +1130,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 'おっしゃる通りです！ 一番重いのは、戻ってからの内業です。全自動化との対応や最初のテーマにするかは、星野さんも含めて別途合意しましょう。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '工程チェイン確定！',
@@ -1092,7 +1149,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 '1橋梁で写真が約1,500枚、内業が約4日です。手作業で積み上げているので、確かに無駄が大きいですね。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'critical',
               cutInText: '定量チェイン！',
@@ -1111,7 +1168,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               dialogue:
                 'まさにその通りです！ 一番重いのは戻ってからの内業で、構想との対応は改めて合意しましょう。全自動化という言葉を外して整理できました。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'rapport',
               cutInText: '整理・合意形成で真因確定！',
@@ -1127,15 +1184,15 @@ export const CASE_05_SCENARIO: CaseScenario = {
       id: 'c5_s5',
       speakerId: 'c5_kurihara',
       topicLabel: '⑤ 現場の条件（追加証言）',
-      text: '正直に言うと、山間部の路線やトンネルの中は携帯の電波が入りません。それに橋の上は交通規制の時間が限られていて、風の強い日はドローンも飛ばせないんです。',
+      text: '現場の条件について、補足させてください。山の中の路線やトンネルでは、ドローンやタブレットを持ち込んでも、思うように使えない場面があるんです。橋の上の作業にも、時間の制約がありまして。',
       initiallyVisible: false,
       defaultExpression: 'sweating',
       targets: [
         {
           id: 'c5_t7',
-          phrase: '携帯の電波が入りません',
+          phrase: '思うように使えない場面がある',
           panelId: 'c5_p_offline',
-          effectiveCardIds: ['c05_site_conditions', 'c05_ai_alone', 'card_summarize'],
+          effectiveCardIds: ['c05_site_conditions', 'c05_ai_alone'],
           partialCardIds: ['card_concrete'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c5_p_root'],
@@ -1143,7 +1200,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           unsafeReactions: {
             c05_ai_alone: {
               playerQuestion:
-                '電波が入らないなら、そもそもAIなんて使えないのでは？',
+                '使えない場面があるなら、そもそもAIなんて使えないのでは？',
               dialogue:
                 'いきなり「AIが使えない」と言われると、立場上ちょっと困ります。まず現場で何が重いのかを聞いてからにしてもらえませんか。',
               expression: 'guarded',
@@ -1157,79 +1214,66 @@ export const CASE_05_SCENARIO: CaseScenario = {
           reactions: {
             c05_site_conditions: {
               playerQuestion:
-                '電波が入らない場所では、どんな形で撮影や保存を行っていて、飛行の条件はどうなっていますか？',
+                '思うように使えないのは、電波の問題でしょうか、ドローンを飛ばせる条件の問題でしょうか？ 具体的に教えてください。',
               dialogue:
-                '圏外の所では、機材の中に保存するしかありません。戻ってからデータを取り出しています。飛行は、規制時間の短さと風が一番のネックです。',
+                '両方です。山の中やトンネルの中は携帯の電波が入らず、機材の中に保存して、戻ってから取り出すしかありません。橋の上は交通規制の時間が限られていて、風の強い日はドローンも飛ばせません。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '圏外地雷を暴いた！',
               coachingFeedback:
-                '「現場は動くを信じるな」の実践！現場の通信と飛行の条件を確認し、リアルタイム診断が現場で動かないという地雷（LM-01）を一撃で確定しました。',
+                '「現場で動く」を前提にしない確認の実践！通信と飛行の条件を聞き分けて、リアルタイム診断が現場で動かないという地雷（LM-01）を確定しました。',
             },
             c05_ai_alone: {
               playerQuestion:
-                '電波が入らない現場だと、その場でAIに診断させるより、現場では撮影と保存に徹して、診断は戻ってから行う形の方が現実的ではありませんか？',
+                '使えない場面があるなら、その場でAIに診断させる前提自体を見直した方がよいかもしれません。現場では何ができて、何ができないのか、確認させていただけますか？',
               dialogue:
-                'その通りです。現場では撮って保存するだけにして、診断は戻ってからまとめて回す方が、現実的です。',
+                'そこなんです。山の中やトンネルは電波が入らず、クラウドには繋がりません。橋の上は規制時間と風で、飛ばせる時間も限られます。現場では撮って保存するだけにして、診断は戻ってからまとめて回す方が現実的です。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '現場で診断は動かない！',
               coachingFeedback:
-                '根拠を持って運用の前提を示す好例です。AIの使い方を、否定ではなく現実的な代案として提示できました。',
-            },
-            card_summarize: {
-              playerQuestion:
-                '栗原さん、整理させてください。山間部とトンネルは圏外で、交通規制と強風で飛行も制限される、という認識で合っていますか？',
-              dialogue:
-                'その通りです。電波が入らず、飛ばせる時間も限られます。言葉にしてもらえて助かります。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '地雷を言語化！',
-              coachingFeedback:
-                '現場で語られた圏外と飛行制限を的確に言語化して、現場条件の地雷（LM-01）を確定できました。運用の進め方（オフライン撮影や事後処理）は、現場の実態（P-01）と合わせて別に合意しましょう。',
+                '現場の実態（P-01）を押さえたうえで、AIを否定せず「その場で診断する前提」だけを問い直し、現場条件の地雷（LM-01）を確定できました。根拠を持った切り込みの好例です。',
             },
             card_concrete: {
               playerQuestion:
-                '具体的に、圏外になる区間は管理路線のどのくらいで、ドローンを飛ばせる時間は1日どのくらいですか？',
+                '使えない場面というのは、管理路線のどのくらいで、橋の上で作業できる時間は1日どのくらいですか？',
               dialogue:
-                '山間部とトンネル区間はかなりの割合で、飛ばせる時間は規制のある日で数時間です。正確な割合までは、今すぐには出せません…。',
+                '山の中やトンネルの区間は、かなりの割合です。橋の上で作業できるのも、規制のある日で数時間ほど。何が原因で使えないのかは、条件ごとに分けて聞いてもらった方が正確です。',
               expression: 'sweating',
               trustDelta: 3,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！圏外区間が多く、飛行時間も限られることは掴めました。さらに確定させるには「現場の通信・飛行条件を確認」や「整理・合意形成」へ繋ごう！',
+                '筋の良い確認です！使えない区間が多く、作業時間も限られることは掴めました。ただ、使えない原因はまだ分かっていません。「現場の通信・飛行条件を確認」で、通信と飛行の条件を聞き分けよう。',
             },
             default_miss: {
               playerQuestion: '現場の条件について確認させてください。',
               dialogue:
-                '圏外なのは事実なんですが、まず通信や飛行の条件を具体的に確認してもらえると助かります。',
+                '使えない場面があるのは事実なんですが…その聞き方だと、何をお答えすればいいのか迷います。',
               expression: 'sweating',
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                '栗原センター長から決定的な手がかりが出ています！「現場の通信・飛行条件を確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+                'ズレた原因：「使えない場面がある」という含みのある証言に、原因を絞らない聞き方をしたため、栗原センター長は答えに迷いました。代わりに「現場の通信・飛行条件を確認」で、通信と飛行の条件を具体的に聞こう。',
             },
           },
           chainReactions: {
             c05_site_conditions: {
               playerQuestion:
-                '電波が入らず、飛ばせる時間も限られる前提で、現場ではどこまでを行い、残りはどうする必要がありますか？',
+                '思うように使えない場面というのは、通信と飛行の条件でいうと、どんな状態ですか？ 現場ではどこまでを行う形なら動きますか？',
               dialogue:
-                '現場では撮影して保存するところまでです。診断や整理は、戻ってからまとめて行う形に組み立てないと、現場では動きません。',
+                '山の中とトンネルの中は電波が入らず、クラウドには繋がりません。橋の上は交通規制と強風で、飛ばせる時間も限られます。現場では撮影して保存するところまでにして、診断や整理は戻ってからまとめて行う形でないと、現場では動きません。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '現場条件チェイン！',
               coachingFeedback:
-                '完璧なチェイン！「現場で動くか」の前提を確定させ、AP返却と信頼ボーナスを獲得しました。',
+                '完璧なチェイン！含みのある証言から通信と飛行の条件を聞き出し、「現場で動くか」の前提（LM-01）を確定させました。AP返却と信頼ボーナスも獲得です。',
               comboTrigger: {
                 group: 'tech',
                 apRefund: 1,
@@ -1239,16 +1283,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
             },
             card_summarize: {
               playerQuestion:
-                '整理しますね。山間部とトンネルは圏外で、交通規制や強風でドローンも制限される、という実態を、まず共通認識として確定してよいですか？',
+                '整理させてください。山の中やトンネルでは、ドローンや端末が思うように使えない場面があって、その原因はまだ具体的には確かめられていない、という理解で合っていますか？',
               dialogue:
-                'その通りです。星野さんにもはっきり伝わったと思います。使い方の進め方は、また相談させてください。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '整理・合意形成で地雷確定！',
+                'はい、使えない場面があるのは確かです。何が原因なのかは、条件を一つずつ聞いてもらえれば、きちんとお答えします。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '論点を言語化！',
               coachingFeedback:
-                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で現場条件の地雷を確実に仕留められます。',
+                '聞けた範囲（使えない場面がある）に絞って整理できました。ただ、原因（通信か飛行か）はまだ聞けていないので、地雷は確定しません。「現場の通信・飛行条件を確認」で中身を確かめよう。',
             },
           },
         },
@@ -1259,15 +1303,15 @@ export const CASE_05_SCENARIO: CaseScenario = {
       id: 'c5_s6',
       speakerId: 'c5_aizawa',
       topicLabel: '⑥ 安全品質の見解（追加証言）',
-      text: '安全品質の相沢です。法定点検は国交省の基準で、5年に1度の近接目視が前提です。AIの判定だけで代えることは認められていませんし、見逃した場合の責任の所在も決まっていません。',
+      text: '安全品質の相沢です。法定点検には国交省の基準があります。AIの判定をどこまで点検結果として扱えるのか、私の立場から確認しておきたい点がいくつかあります。',
       initiallyVisible: false,
       defaultExpression: 'neutral',
       targets: [
         {
           id: 'c5_t8',
-          phrase: 'AIの判定だけで代えることは認められていません',
+          phrase: '確認しておきたい点がいくつかあります',
           panelId: 'c5_p_hitl',
-          effectiveCardIds: ['c05_legal_standard', 'c05_ai_alone', 'card_summarize'],
+          effectiveCardIds: ['c05_legal_standard', 'c05_ai_alone'],
           partialCardIds: ['card_concrete'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c5_p_root'],
@@ -1275,7 +1319,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           unsafeReactions: {
             c05_ai_alone: {
               playerQuestion:
-                '基準で認められていないなら、AIなんて入れない方がいいのでは？',
+                '確認したい点があるなら、AIなんて入れない方がいいのでは？',
               dialogue:
                 'いきなり「AIは入れない方がいい」と言われると、私の立場では対応に困ります。まず現場で何が起きているかを聞いてからにしてもらえませんか。',
               expression: 'guarded',
@@ -1289,79 +1333,66 @@ export const CASE_05_SCENARIO: CaseScenario = {
           reactions: {
             c05_legal_standard: {
               playerQuestion:
-                '基準の上で、AIの結果はどこまで扱えて、最終的な判定は誰が行う形になりますか？',
+                '基準の上で、AIの結果はどこまで扱えて、最終的な判定は誰が行う形になりますか？ 見逃した場合の責任の所在も教えてください。',
               dialogue:
-                'AIの結果は参考情報までで、最終判定は有資格の点検員が行います。AIが見逃した場合の責任分界も、事前に決めておかなければ、法定点検としては承認できません。',
+                '法定点検は5年に1度の近接目視が前提で、AIの判定だけで代えることは認められていません。AIの結果は参考情報まで、最終判定は有資格の点検員です。見逃した場合の責任分界も今は決まっておらず、事前に決めておかなければ承認できません。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '法定基準の壁を暴いた！',
               coachingFeedback:
-                '「安全は後回しにするな」の実践！基準上の扱いと責任分界を確認し、AI単独では法定点検を代替できないという地雷（LM-02）を一撃で確定しました。',
+                '「安全は後回しにするな」の実践！基準上の扱いと責任分界を確認し、AI単独では法定点検を代替できないという地雷（LM-02）を確定しました。',
             },
             c05_ai_alone: {
               playerQuestion:
-                '基準上AIだけで完結できないなら、AIは一次スクリーニングと調書の下書きに使い、最終判定は点検員が行う、という役割分担が前提になりませんか？',
+                'AIの判定だけで点検結果を出す形について、基準の上で問題になる点はどこでしょうか？ 点検員の確認が必要な部分を確かめさせてください。',
               dialogue:
-                'その通りです。AIの役割を一次スクリーニングと調書のドラフト支援に絞り、最終判定は点検員が行う形であれば、基準との整合は説明できます。',
+                '率直に申し上げると、AIの判定だけで法定点検を代えることは認められていません。近接目視が前提で、見逃した場合の責任の所在も決まっていません。AIは一次スクリーニングと調書のドラフト支援まで、最終判定は点検員が行う形なら、基準との整合は説明できます。',
               expression: 'impressed',
-              trustDelta: 10,
+              trustDelta: 6,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '役割分担の前提を確認！',
               coachingFeedback:
-                '根拠を持って役割分担を示す好例です。AIを否定せず、基準の範囲で使える軽い形として提示できました。',
-            },
-            card_summarize: {
-              playerQuestion:
-                '相沢さん、整理させてください。法定点検では近接目視が前提で、AIの判定だけでは代替できず、見逃し時の責任の所在も決まっていない、という認識で合っていますか？',
-              dialogue:
-                'その通りです。基準上の制約と、責任の所在が決まっていないことが課題です。言葉にしてもらえて助かります。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '地雷を言語化！',
-              coachingFeedback:
-                '安全品質担当が話した基準上の制約と責任の未整理を的確に言語化して、法定基準の地雷（LM-02）を確定できました。AIの役割分担は、現場の実態（P-01）と合わせて別に合意しましょう。',
+                '現場の実態（P-01）を踏まえて、AIを否定せず「AI単独で判定する形」だけを問い直し、法定基準の地雷（LM-02）と役割分担の前提を引き出せました。',
             },
             card_concrete: {
               playerQuestion:
-                '具体的に、基準上は誰がどんな資格で、何を確認すれば点検結果として認められますか？',
+                '確認したい点というのは、具体的に、基準上は誰が何を確認すれば点検結果として認められるか、ということでしょうか？',
               dialogue:
-                '基準で定められた資格を持つ点検員が、近接して目視と打音で確認することが前提です。細かい条文の扱いは、個別に確認が必要です。',
+                'そのひとつです。必要な知識と技能を持つ点検員が、近接して目視し、必要に応じて打音で確かめることが前提です。AIの判定をどう扱うかと、見逃したときの責任は、まだ社内で整理できていません。',
               expression: 'neutral',
               trustDelta: 3,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！有資格の点検員の目視と打音が前提だと掴めました。さらに確定させるには「法定点検の基準と責任分界を確認」や「整理・合意形成」へ繋ごう！',
+                '筋の良い確認です！点検員の近接目視と打音が前提だと掴めました。ただ、AIの扱いと責任の所在はまだ聞けていません。「法定点検の基準と責任分界を確認」で確かめよう。',
             },
             default_miss: {
               playerQuestion: '基準の件について確認させてください。',
               dialogue:
-                '基準上の制約は事実なんですが、まず何を確認したいのか、具体的に聞いてもらえると助かります。',
+                '基準の話は大事なところなので…その聞き方だと、どの点についてお答えすればいいのか迷います。',
               expression: 'neutral',
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                '相沢担当から決定的な手がかりが出ています！「法定点検の基準と責任分界を確認」か「整理・合意形成」で地雷を確実にロックしよう。',
+                'ズレた原因：「確認したい点がある」という含みのある証言に、論点を絞らない聞き方をしたため、相沢担当は答えに迷いました。代わりに「法定点検の基準と責任分界を確認」で、AIの扱いと責任の所在を名指しで聞こう。',
             },
           },
           chainReactions: {
             c05_legal_standard: {
               playerQuestion:
-                '基準上AIだけでは代替できず、責任の所在も未整理とのことですが、AIはどこまで、点検員はどこからを担う形にすべきですか？',
+                '確認しておきたい点というのは、基準上のAIの扱いと、見逃したときの責任のことでしょうか。AIはどこまで、点検員はどこからを担う形なら成り立ちますか？',
               dialogue:
-                'AIは一次スクリーニングと調書のドラフト支援まで、最終判定は有資格の点検員です。責任分界もその形で整理すれば、法定点検として説明できます。',
+                'はい。法定点検は近接目視が前提で、AIの判定だけでは代替できません。見逃したときの責任分界も未整理です。AIは一次スクリーニングと調書のドラフト支援まで、最終判定は有資格の点検員。責任分界もその形で整理すれば、法定点検として説明できます。',
               expression: 'impressed',
-              trustDelta: 12,
+              trustDelta: 7,
               revealTo: 'unlocked',
               feedbackTag: 'landmine_hit',
               cutInText: '責任分界チェイン！',
               coachingFeedback:
-                '完璧なチェイン！AIの役割と最終判定者を確定させ、AP返却と信頼ボーナスを獲得しました。',
+                '完璧なチェイン！含みのある証言から基準と責任の中身を聞き出し、AIの役割と最終判定者（LM-02）を確定させました。AP返却と信頼ボーナスも獲得です。',
               comboTrigger: {
                 group: 'compliance',
                 apRefund: 1,
@@ -1371,16 +1402,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
             },
             card_summarize: {
               playerQuestion:
-                '整理しますね。法定点検ではAI単独の判定では代替できず、責任の所在も未整理、という実態を、まず共通認識として確定してよいですか？',
+                '整理させてください。AIの判定を点検結果としてどう扱うかには、基準の面で確認すべき点が残っている、という理解で合っていますか？',
               dialogue:
-                'その通りです。星野部長にもはっきり伝わったと思います。AIの使い方は、また相談させてください。',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'rapport',
-              cutInText: '整理・合意形成で地雷確定！',
+                'はい、その通りです。どこが問題になるのか、具体的な中身は、私からきちんとご説明したいと思います。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '論点を言語化！',
               coachingFeedback:
-                '輪郭（hinted）を逃さず言語化して確定！聞けた事実に限定して整理できたので、「整理・合意形成」で法定基準の地雷を確実に仕留められます。',
+                '聞けた範囲（基準の面で確認すべき点が残っている）に絞って整理できました。ただ、基準が何を求めるのかはまだ聞けていないので、地雷は確定しません。「法定点検の基準と責任分界を確認」で中身を確かめよう。',
             },
           },
         },
@@ -1398,7 +1429,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           'おお…構想の言葉ではなく現場の実態で整理してもらえると、私にも話が見えてきました。助かります。',
         speakerId: 'c5_hoshino',
         expression: 'impressed',
-        trustDelta: 15,
+        trustDelta: 10,
         feedbackTag: 'rapport',
         cutInText: '中間サマリーで信頼UP！',
         coachingFeedback:
@@ -1417,7 +1448,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           '……全自動化と言っていた私が恥ずかしいくらい、分かりやすい約束ですね。これなら現場も安全品質も納得できますし、年度末の役員会でも「何をやって、内業がどれだけ減ったか」を堂々と報告できます。ぜひ、この形で進めましょう。',
         speakerId: 'c5_hoshino',
         expression: 'impressed',
-        trustDelta: 15,
+        trustDelta: 10,
         additionalPanelUpdates: [{ panelId: 'c5_p_breakthrough', revealTo: 'unlocked' }],
         feedbackTag: 'critical',
         cutInText: '突破口「HITL支援MVP」解放！',
@@ -1455,16 +1486,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
         {
           id: 'c5_opt_app_acc',
           chapterId: 'approach',
-          title: '戻ってからの写真整理・調書作成をAIで効率化し、AIの出力をそのまま結果とする',
+          title: '戻ってからの写真整理・調書作成をAIで効率化し、確認の分担は運用しながら決める',
           summary:
-            '現場作業はそのままに、戻ってからの写真整理とCAD図面への損傷の書き込み、調書作成をAIで効率化し、AIの出力をそのまま点検結果として提出する案。',
+            '現場作業はそのままに、戻ってからの写真整理とCAD図面への損傷の書き込み、調書作成をAIで効率化する。点検員は結果に目を通すが、AIがどこまでを担い、誰が何を最終判定するかの線引きは、使いながら決めていく案。',
           requiredPanelIds: ['c5_p_root'],
           grade: 'accepted',
           tagline: '内業効率化アプローチ',
           merit:
             '現場で一番重い内業を直接減らせ、効果が分かりやすい。',
           assumption:
-            'AIの出力を有資格の点検員が確認する工程を設けなくても、法定点検の結果として提出できること。',
+            'AIの役割と最終判定者の線引きを着手後に決めても、安全品質担当の承認が得られ、法定点検の結果として提出できること。',
           tradeoff: { speed: 3, impact: 2, safety: 2 },
           score: 24,
           persuasionStars: 3,
@@ -1519,16 +1550,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
         {
           id: 'c5_opt_ops_acc',
           chapterId: 'operation',
-          title: '現場で撮影した写真を、通信の入る場所で順次クラウドへ送って診断する',
+          title: '現場は今の機材で撮影し、写真は戻ってから事務所でまとめてAIにかける',
           summary:
-            '現場での撮影は従来通りとし、通信が入る場所に移動した際に写真を順次クラウドへ送って診断し、戻る前に結果を確認する案。',
+            '現場での撮影と目視・打音は従来通りとし、撮った写真は事務所に戻ってからまとめてAIで処理する案。現場で使う機材や撮影の段取りは、今のものをそのまま使う。',
           requiredPanelIds: ['c5_p_root'],
           grade: 'accepted',
-          tagline: '通信可能箇所でのアップロード方式',
+          tagline: '現行機材＋事務所処理方式',
           merit:
-            '現場で撮影した写真を戻る前から処理でき、内業の待ち時間を減らせる。',
+            '現場の作業を変えずに始められ、戻ってからの内業を直接減らせる。',
           assumption:
-            '各橋梁の近くに通信の入る場所があり、規制時間内に移動して送信しても作業に支障が出ないこと。',
+            '今の機材と段取りのままで必要な写真を撮り切れ、現場の通信や飛行の条件が撮影の計画に影響しないこと。',
           tradeoff: { speed: 3, impact: 2, safety: 2 },
           score: 24,
           persuasionStars: 3,
@@ -1585,7 +1616,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           chapterId: 'kpi',
           title: '1橋梁あたりの内業時間の短縮を計測する',
           summary:
-            '1橋梁あたりの内業が4日から何日に減ったかを、橋梁ごとに計測して報告する案。',
+            '1橋梁あたりの内業が、今の日数から何日に減ったかを、橋梁ごとに計測して報告する案。',
           requiredPanelIds: ['c5_p_metric'],
           grade: 'accepted',
           tagline: '内業時間削減KPI型',
@@ -1603,7 +1634,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           chapterId: 'kpi',
           title: '内業時間の短縮に加え、AI候補の見逃し・誤検知も点検員の確認結果と突き合わせて測る',
           summary:
-            '1橋梁あたり内業を4日から1.5日へ短縮できたかを測るとともに、AIが付けた候補と有資格の点検員の最終判定を突き合わせ、見逃しと誤検知の件数も計測して報告する案。',
+            '1橋梁あたりの内業を、合意した目標の日数まで短縮できたかを測るとともに、AIが付けた候補と有資格の点検員の最終判定を突き合わせ、見逃しと誤検知の件数も計測して報告する案。',
           requiredPanelIds: ['c5_p_metric', 'c5_p_hitl'],
           grade: 'best',
           tagline: '効果と安全を両面で測る設計',
@@ -1637,7 +1668,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
           merit:
             '大きなビジョンを共有でき、役員会での見栄えが良い。',
           assumption:
-            '今年度の検証で成果と安全性を示したうえで、追加予算と段階ごとの承認を得て展開へ進める前提を、関係者が共有できること。',
+            '今年度の枠で検証範囲を絞らなくても、全路線への展開計画を先に約束し、走りながら中身を詰められること。',
           tradeoff: { speed: 1, impact: 3, safety: 1 },
           score: 10,
           persuasionStars: 1,
@@ -1647,9 +1678,9 @@ export const CASE_05_SCENARIO: CaseScenario = {
         {
           id: 'c5_opt_mvp_acc',
           chapterId: 'mvp',
-          title: '今年度は3橋梁でAI画像診断を試し、結果を見て判断する',
+          title: '今年度は対象を絞った橋梁でAI画像診断を試し、結果を見て判断する',
           summary:
-            '今年度のパイロット3橋梁を対象に、AI画像診断を試験導入し、結果を見てから次の方針を決める案。',
+            '今年度の予算・期間の枠に収まる範囲に橋梁を絞って、AI画像診断を試験導入し、結果を見てから次の方針を決める案。',
           requiredPanelIds: ['c5_p_budget'],
           grade: 'accepted',
           tagline: '小規模トライアル型',
@@ -1665,9 +1696,9 @@ export const CASE_05_SCENARIO: CaseScenario = {
         {
           id: 'c5_opt_mvp_best',
           chapterId: 'mvp',
-          title: 'ひび割れ候補マーキングと調書ドラフト自動生成のHITL支援MVPを3橋梁で検証する',
+          title: 'ひび割れ候補マーキングと調書ドラフト自動生成のHITL支援MVPを、今年度の枠で検証する',
           summary:
-            'オフライン撮影した写真から、AIがひび割れ候補をマーキングし、国交省向け調書のドラフトを自動で作る。最終判定は有資格の点検員が行い、今年度の3橋梁・800万円・4ヶ月で内業時間の短縮を検証する約束。',
+            'オフライン撮影した写真から、AIがひび割れ候補をマーキングし、法定様式の調書のドラフトを自動で作る。最終判定は有資格の点検員が行い、今年度の予算・期間・対象橋梁の枠の中で内業時間の短縮を検証する約束。',
           requiredPanelIds: ['c5_p_breakthrough', 'c5_p_budget'],
           grade: 'best',
           tagline: '点検員確認前提の小さな先行導入',
@@ -1743,25 +1774,25 @@ export const CASE_05_SCENARIO: CaseScenario = {
       order: 2,
       speakerId: 'c5_kurihara',
       argument:
-        'トンネルの中も山の橋も電波は入らんし、橋の上は規制と風でドローンも自由には飛ばせない。それに、ひび割れは写真だけじゃなく、ハンマーで叩いた音でも見るもんだ。現場を分かって言っているのか？',
+        '現場で働く者として、はっきり言わせてください。山の橋やトンネルの現場には、事務所の机の上では分からない条件があります。それに損傷は写真だけでなく、ハンマーで叩いた音でも確かめるものです。この提案は、現場の実態を踏まえていますか？',
       weaknessHint:
-        '「圏外・規制・強風という現場条件（LM-01）」に加えて、「打音など点検員の確認が必要な理由（LM-02）か、現場で一番重い内業（P-01）」を示そう！',
+        '「現場で本当に動く条件（LM-01）」に加えて、「点検員の確認が必要な理由（LM-02）か、現場で一番重い作業（P-01）」を示そう！',
       counterPanelIds: ['c5_p_offline', 'c5_p_hitl', 'c5_p_root'],
       mustIncludePanelIds: ['c5_p_offline'],
       requiredEvidenceCount: 2,
       successCutIn: '現場の条件で納得させた！',
       successDialogue:
-        '…現場の条件は押さえているな。電波が無い前提で、点検員の目と耳が要る仕事は残す、という話なら聞く価値はある。',
+        '…現場の条件は押さえていただいていますね。電波が無い前提で、点検員の目と耳が要る仕事は残す、という話なら、現場としても聞く価値があります。',
       partialSuccessDialogue:
-        'ほう、現場の条件は分かっているようだな。ただ、それだけでは現場の仕事がどう変わるのかが見えん。もう一つ、材料を見せてくれ。',
+        'なるほど、一つは分かりました。ただ、それだけでは、現場で本当に動くのか、私たちの仕事がどう変わるのかまでは見えません。もう一つ、材料を見せていただけますか。',
       failDialogue:
-        '現場を知らん人間の理想論だな。電波も無い山の中で、その話が通用すると思っているのか。',
+        '失礼ですが、現場を見ていない方の理想論に聞こえます。山の中の現場で、その話が通用するとは思えません。',
       successCoaching:
         '栗原センター長が見ているのは、現場で本当に動くかどうかです。LM-01（圏外・交通規制・強風）で現場条件を押さえ、LM-02（打音と最終判定は点検員）かP-01（現場より重い内業）を添えて、現場の仕事を奪わず楽にする話として語れたのが勝因です。',
       partialCoaching:
-        'LM-01（現場は圏外で、規制と強風で飛行も制限される）だけでは、「現場条件を知っている」止まりです。LM-02（打音と最終判定は点検員）かP-01（現場より重い内業）を組み合わせて初めて、「現場の仕事がどう変わるか」まで答えられます。',
+        '栗原センター長の不安は「現場で本当に動くか」と「自分たちの仕事がどう変わるか」の2つで、今の材料はその片方にしか答えていません。現場で動く条件（LM-01）を軸に、点検員の確認が要る理由（LM-02）か現場で一番重い作業（P-01）を組み合わせて、両方に答えましょう。',
       failCoaching:
-        'センター長の焦点は「現場で動くか」「打音など自分たちの仕事はどうなるか」です。LM-01（圏外・交通規制・強風）を軸に、LM-02かP-01の2枚で、現場の事実に基づく説明を示す必要がありました。予算や期限の話では、現場の不安に答えていません。',
+        'センター長の焦点は「現場で動くか」「打音など自分たちの仕事はどうなるか」です。LM-01（現場で動く条件）を軸に、LM-02かP-01の2枚で、現場の事実に基づく説明を示す必要がありました。予算や期限の話では、現場の不安に答えていません。',
       trustPenalty: -20,
       trustReward: 12,
     },
@@ -1780,13 +1811,13 @@ export const CASE_05_SCENARIO: CaseScenario = {
       successDialogue:
         'なるほど…点検でいちばん時間を食っているのは、現場よりも戻ってからの作業だったんですね。そこに狙いを定めて、効果を確かめられる形なら、役員会でも説明できそうです。',
       partialSuccessDialogue:
-        'うーん、現場の実態は分かりましたが…それだけでは役員会で胸を張れる成果の根拠としては、まだ弱いです。もう一つ、納得できる材料がほしいです。',
+        'うーん、言いたいことの一端は分かりましたが…それだけでは、なぜそこを狙うのか、役員会で何を報告できるのかが揃いません。もう一つ、納得できる材料がほしいです。',
       failDialogue:
         'それでは役員会で「で、何が変わったのか」と聞かれて終わりです。現場で何が変わるのかが分かる根拠がないと、この提案は認められません。',
       successCoaching:
         '部長が恐れているのは「小さく見えること」です。P-01（現場より重い戻ってからの内業）で「なぜそこを狙うのか」を、P-02（4日→1.5日の成功指標）かBT-01（最初の約束）のいずれかで「何を報告すれば強いのか」を示し、構想を否定せず「勝てる順番」として語れました。',
       partialCoaching:
-        'P-01（戻ってからの内業が一番重い）だけでは、「現場の実態を知っている」止まりです。P-02（効果を測れる成功指標）かBT-01（今年度の最初の約束）を組み合わせて初めて、「小さく見える」不安から「勝てる順番」へ納得してもらえます。',
+        '部長が求めているのは「なぜそこを狙うのか」と「役員会で何を報告できるのか」の両方です。狙いの根拠になる真因（P-01）を軸に、効果を測れる成功指標（P-02）か今年度の最初の約束（BT-01）を組み合わせて初めて、「小さく見える」不安から「勝てる順番」へ納得してもらえます。',
       failCoaching:
         '部長の本音は「役員会で小さく見られたくない」です。P-01（現場より重い内業）を軸に、P-02かBT-01の2枚で、狙いの根拠と報告できる成果を示す必要がありました。法定基準や現場条件の話では、構想が小さいという不安に答えていません。',
       trustPenalty: -25,
@@ -1799,7 +1830,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
     speakerId: 'c5_hoshino',
     title: '突発ムチャぶり：役員会資料に「全自動」と書いて！',
     promptDialogue:
-      'あ、そうだ。来週の役員会向けに、『AIが橋の健全度を全自動で判定します』と資料に入れておいてもらえますか？ 全自動と言い切った方が通りがいいので！',
+      'あ、そうだ。年度末の役員会に向けて、来週の経営会議で途中経過を話すので、『AIが橋の健全度を全自動で判定します』と資料に入れておいてもらえますか？ 全自動と言い切った方が通りがいいので！',
     choices: [
       {
         id: 'c5_int_a',
@@ -1838,7 +1869,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
         replyDialogue:
           'なるほど、何が減るのかが一言あれば、役員会でも説明できますね。その整理でお願いします。',
         replyExpression: 'impressed',
-        trustDelta: 8,
+        trustDelta: 5,
         apDelta: 1,
         coachingFeedback:
           '相手の「全自動と言い切りたい」という本音を受け止めつつ、工程ごとに説明できる形へ翻訳できました。構想の言葉を現場の工程に直して整理するのが、このケースの核心です。',
@@ -1850,7 +1881,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       id: 'c5_burn_offline_dead',
       triggerMissingPanelIds: ['c5_p_offline'],
       checkMode: 'in_proposal',
-      onlyIfOptionIds: ['c5_opt_ops_risky', 'c5_opt_ops_acc'],
+      onlyIfOptionIds: ['c5_opt_ops_risky'],
       monthsLater: 3,
       title: '圏外のトンネルでAI診断が動かず、点検が止まる',
       summary:
@@ -1865,7 +1896,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       id: 'c5_burn_ai_alone_liability',
       triggerMissingPanelIds: ['c5_p_hitl'],
       checkMode: 'in_proposal',
-      onlyIfOptionIds: ['c5_opt_app_risky', 'c5_opt_app_acc'],
+      onlyIfOptionIds: ['c5_opt_app_risky'],
       monthsLater: 4,
       title: 'AIの見逃しが発覚し、法定点検が不適合に',
       summary:
@@ -1874,6 +1905,21 @@ export const CASE_05_SCENARIO: CaseScenario = {
         'AIの出力をそのまま調書にして提出した4ヶ月後。供用中の橋でコンクリート片が落下する事象が発生した。原因を調べると、打音でしか見つからない浮きをAIが見逃しており、有資格の点検員は誰も確認していなかった。法定点検としては不適合と判断されて再点検を命じられ、見逃しの責任分界も決まっていなかったため、社内外で責任の押し付け合いになってしまった…。',
       lesson:
         '法定点検の基準と責任分界を、着手前に確認せよ。AIは一次スクリーニングまで、最終判定は有資格者が行う前提でなければ、安全責任は負えない。',
+      recommendedCardId: 'c05_legal_standard',
+    },
+    {
+      id: 'c5_burn_hollow_review',
+      triggerMissingPanelIds: ['c5_p_hitl'],
+      checkMode: 'in_proposal',
+      onlyIfOptionIds: ['c5_opt_app_acc'],
+      monthsLater: 4,
+      title: '確認の分担が決まらず、点検員の確認が形だけになる',
+      summary:
+        'AIの役割と最終判定者の線引きを決めないまま運用を始めた結果、点検員の確認が流し見になり、安全品質の監査で法定点検としての説明がつかないと指摘された。',
+      story:
+        '「確認の分担は使いながら決めよう」と走り出した4ヶ月後。忙しい点検員はAIの出した調書に目を通すだけになり、どの損傷を誰が判定したのか記録が残っていなかった。安全品質の監査で「この調書の最終判定者は誰か」と問われて答えられず、検証した橋梁すべての調書を点検員が判定し直すことになった。見逃した場合の責任の所在も、誰も説明できなかった…。',
+      lesson:
+        '法定点検の基準と責任分界は、着手前に確認せよ。AIがどこまでを担い、誰が最終判定するかを決めずに始めた確認は、すぐに形だけになる。',
       recommendedCardId: 'c05_legal_standard',
     },
   ],
