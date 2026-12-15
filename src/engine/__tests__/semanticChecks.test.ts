@@ -16,6 +16,12 @@ import { extractNumberTokens, tokenAppearsIn, tokensOf } from '@/data/semantic/n
 import type { CaseScenario, ClientStatement, ProposalPlacement } from '@/types';
 
 const clone = (s: CaseScenario): CaseScenario => structuredClone(s);
+/** 旧フロー（提案書ビルダー＋反論）の検査を確かめるため、根回し設定を外した複製を作る（全案件が根回しへ移行済みのため） */
+const legacy = (s: CaseScenario): CaseScenario => {
+  const c = structuredClone(s);
+  delete c.nemawashi;
+  return c;
+};
 const codes = (fs: SemanticFinding[]): string[] => fs.map((f) => f.code);
 const firstReaction = (st: ClientStatement) => Object.values(st.targets[0]!.reactions)[0]!;
 
@@ -35,7 +41,7 @@ describe('数値トークン', () => {
 
 describe('検査A: 反論×許容提案', () => {
   it('成功台詞が、許容された別の案にしかない数値を言うと FAIL', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     const scope = s.proposalChapters.find((c) => c.slotId === 'scope')!;
     const best = scope.options.find((o) => o.grade === 'best')!;
     best.summary += '（7人体制で回す）';
@@ -48,13 +54,13 @@ describe('検査A: 反論×許容提案', () => {
     expect(f?.message).toContain('7人');
   });
   it('出典のない数値は WARN（number_unsourced）', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     s.objections[0]!.successDialogue += ' 99時間は減るだろう。';
     const r = checkObjectionPremise([s]);
     expect(r.findings.find((x) => x.code === 'number_unsourced')?.level).toBe('WARN');
   });
   it('許容案の根拠パネルが counterPanelIds と無関係なら WARN', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     const obj = s.objections.find((o) => o.id === 'c4_obj3')!;
     obj.counterPanelIds = ['c4_p_roi_mine'];
     obj.mustIncludePanelIds = undefined;
@@ -62,7 +68,7 @@ describe('検査A: 反論×許容提案', () => {
     expect(r.findings.some((x) => x.code === 'premise_panels_not_in_counter' && x.key.includes('c4_obj3'))).toBe(true);
   });
   it('premiseChapters 未宣言の反論は合格扱いにせず、検査対象率から外す', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     s.objections[0]!.premiseChapters = undefined;
     const cov = checkObjectionPremise([s]).coverage[0]!;
     expect(cov.examined).toBe(s.objections.length - 1);
@@ -72,7 +78,7 @@ describe('検査A: 反論×許容提案', () => {
 
 describe('検査B: 採点不変条件', () => {
   it('実エンジンでは、全 best 構成が危険案入り構成より上の rank になる', () => {
-    const s = CASE_04_SCENARIO;
+    const s = legacy(CASE_04_SCENARIO);
     const place = (grade: 'best' | 'risky') =>
       Object.fromEntries(s.proposalChapters.map((c) => [c.slotId, c.options.find((o) => o.grade === grade)!.id]));
     expect(scoreProposalPlacement(s, place('best')).rank).toBe('S');
@@ -83,7 +89,7 @@ describe('検査B: 採点不変条件', () => {
       const r = scoreProposalPlacement(scenario, placement);
       return { ...r, rank: 'S' as const, totalScore: 100, axes: { ...r.axes, landmineAvoidance: 100 }, triggeredBurnouts: [] };
     };
-    const r = checkScoringInvariants([CASE_04_SCENARIO], { scorer: broken });
+    const r = checkScoringInvariants([legacy(CASE_04_SCENARIO)], { scorer: broken });
     expect(codes(r.findings)).toEqual(
       expect.arrayContaining(['risky_landmine_axis_uncapped', 'risky_rank_not_below_best', 'risky_without_penalty'])
     );
@@ -92,13 +98,13 @@ describe('検査B: 採点不変条件', () => {
     expect(r.findings.filter((f) => f.code !== 'risky_burnout_not_fired').every((f) => f.level === 'FAIL')).toBe(true);
   });
   it('best 案のない章があると FAIL', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     s.proposalChapters[0]!.options = s.proposalChapters[0]!.options.filter((o) => o.grade !== 'best');
     expect(codes(checkScoringInvariants([s]).findings)).toContain('no_all_best_combo');
   });
 
   // Codexレビュー P1: 別章の根拠パネルで in_proposal 判定が満たされ、危険な約束をしたのに炎上IFゼロになる抜け
-  const CASE02 = SCENARIOS.find((s) => s.id === 'case02')!;
+  const CASE02 = legacy(SCENARIOS.find((s) => s.id === 'case02')!);
   const bestPlacementWith = (s: CaseScenario, overrides: Record<string, string>): ProposalPlacement =>
     Object.fromEntries(
       s.proposalChapters.map((c) => [c.slotId, overrides[c.slotId] ?? c.options.find((o) => o.grade === 'best')!.id])
@@ -123,7 +129,7 @@ describe('検査B: 採点不変条件', () => {
 
 describe('検査C: 登場者・「先ほど」', () => {
   it('同席していない人物への呼びかけ・自分への敬称・同席者の不在扱い・第一声の「先ほど」を WARN', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     s.characters.push({ ...s.characters[0]!, id: 'zz_absent', name: '欠席 太郎' });
     const st0 = s.statements.find((x) => x.initiallyVisible)!;
     const speaker = s.characters.find((c) => c.id === st0.speakerId)!;
@@ -153,7 +159,7 @@ describe('検査D: メタ語', () => {
     expect(findMetaWords('ICカードとタッチパネルで受付し、権限を解放します')).toEqual([]);
   });
   it('NPC台詞にメタ語を入れると FAIL', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     s.statements[0]!.text += ' この設計意図はパネルを開けば分かります。';
     const r = checkMetaWords([s]);
     expect(r.findings.filter((f) => f.level === 'FAIL').map((f) => f.message).join()).toMatch(/設計意図|パネル/);
@@ -162,7 +168,7 @@ describe('検査D: メタ語', () => {
 
 describe('検査E: 未聴取数値の漏れ', () => {
   it('根拠パネルにしかない数値を反論の失敗コーチングで言うと WARN', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     const obj = s.objections[0]!;
     const panel = s.panels.find((p) => p.id === obj.counterPanelIds[0])!;
     panel.summary += ' 対象は777件。';
@@ -172,7 +178,7 @@ describe('検査E: 未聴取数値の漏れ', () => {
     expect(f?.level).toBe('WARN');
   });
   it('その場で確定したパネルの数値は漏れにしない', () => {
-    const s = clone(CASE_04_SCENARIO);
+    const s = legacy(CASE_04_SCENARIO);
     const before = checkUnheardNumbers([s]).findings.length;
     const st = s.statements[0]!;
     const t = st.targets[0]!;

@@ -242,17 +242,23 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(game().chooseExecutivePolicy('c0_eq1', 'c0_eq1_best')!.grade).toBe('perfect');
   });
 
-  it('nemawashi 未定義の案件は従来どおり proposal へ進む', () => {
+  it('nemawashi 未定義の案件は従来どおり proposal へ進む（全案件が移行済みのため一時的に外して確かめる）', () => {
     useProgressStore.getState().resetProgress();
     const id = 'case02';
-    const game = useGameStore.getState();
-    game.returnToTitle();
-    game.selectScenario(id);
-    useGameStore.getState().startHearing(useProgressStore.getState().getStageDeck(id));
-    useGameStore.getState().proceedToProposal();
-    const state = useGameStore.getState();
-    expect(SCENARIOS_BY_ID[id]!.nemawashi).toBeUndefined();
-    expect(state.phase).toBe('proposal');
-    expect(state.nemawashi).toBeNull();
+    const scenario = SCENARIOS_BY_ID[id]!;
+    const saved = scenario.nemawashi;
+    delete scenario.nemawashi;
+    try {
+      const game = useGameStore.getState();
+      game.returnToTitle();
+      game.selectScenario(id);
+      useGameStore.getState().startHearing(useProgressStore.getState().getStageDeck(id));
+      useGameStore.getState().proceedToProposal();
+      const state = useGameStore.getState();
+      expect(state.phase).toBe('proposal');
+      expect(state.nemawashi).toBeNull();
+    } finally {
+      scenario.nemawashi = saved;
+    }
   });
 });

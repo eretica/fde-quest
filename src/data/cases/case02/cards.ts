@@ -65,12 +65,12 @@ export const CASE_02_CARDS: SkillCard[] = [
     riskLevel: 'mid',
     unlockLevel: 2,
     description:
-      '昨年デモ好評だったのに本番導入で止まった経緯を丁寧に掘り下げ、運用オーナー不在や審査詰まりなど『PoCの墓場』の真因を特定する。',
-    effectSummary: '前回PoCが本番導入で止まった組織的トラップを解剖・解放',
+      '昨年デモ好評だったのに本番導入で止まった経緯を丁寧に掘り下げ、本番化の手前で誰が何を決められなかったのかを確かめる。',
+    effectSummary: '前回PoCが本番導入の手前で止まった経緯を解剖・解放',
     actionPreview:
       '昨年のPoCが好評なのに、本番化のどこで止まったのかを掘り下げます。',
     exampleUtterance:
-      '前回のPoCはデモの評判が高かったとのことですが、本番導入の手前で具体的にどこの承認や運用オーナー決めで止まったのですか？',
+      '前回のPoCはデモの評判が高かったとのことですが、本番導入の手前で、具体的にどの段階で何が決まらずに止まったのですか？',
     icon: 'History',
     inspireWhen: {
       anyPanelIds: ['c2_p_past_fail'],

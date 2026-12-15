@@ -350,6 +350,26 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '具体的にどの規程のどの条件が関係するかは、法務・監査の担当者に確認するのが確実。',
     caseIds: [C02],
   },
+  {
+    id: 'dom_c02_chukei',
+    term: '中計',
+    reading: 'ちゅうけい',
+    category: 'business',
+    shortDef: '「中期経営計画」の略。会社が3〜5年ほど先までの目標や重点施策をまとめた計画。',
+    fdeTip:
+      '中計の数字は経営の旗印であることが多い。現場で何をどう測ればその数字に届くのかまで決まっているかを確かめよう。',
+    caseIds: [C02],
+  },
+  {
+    id: 'dom_c02_kikan',
+    term: '基幹CRM',
+    reading: 'きかんシーアールエム',
+    category: 'system',
+    shortDef: '顧客情報や契約履歴を管理する、会社の業務の中核（基幹）となる顧客管理システム。',
+    fdeTip:
+      '基幹システムは止まると業務全体に響くため、守っている部署は改修に慎重。今どんな形でデータを外に出しているかから聞こう。',
+    caseIds: [C02],
+  },
 
   // ============================================
   // CASE-04（case03_retail_forecast）食品スーパー
@@ -733,6 +753,16 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       'IoTやAIで設備や生産のデータをつなぎ、工場の運営を高度化・自動化しようとする構想。',
     fdeTip:
       '構想が大きいほど、最初にどのラインの何の困りごとから始めるかを絞り込むことが大切。',
+    caseIds: [C06],
+  },
+  {
+    id: 'dom_c06_threshold',
+    term: 'しきい値',
+    reading: 'しきいち',
+    category: 'system',
+    shortDef: '「この値を超えたら知らせる・動かす」と決めておく境目の数値。',
+    fdeTip:
+      'しきい値が低すぎると誤報が増え、高すぎると見逃す。誰が決め、外れたときに誰が判断するかまで決めておこう。',
     caseIds: [C06],
   },
 
