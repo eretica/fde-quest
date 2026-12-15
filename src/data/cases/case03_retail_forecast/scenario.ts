@@ -340,7 +340,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 '全商品を自動発注にする前提で、使える予算と期限の枠を先に教えていただけますか？',
               dialogue:
-                '全商品となると、見積もりは対象が決まらないと出せないんです。そもそも廃棄がどの商品にどれだけ出ているかも、まだ細かく精査できていなくて……どこから手をつけるかが先かもしれません。',
+                '全商品となると、見積もりは対象が決まらないと出せないんです。廃棄の実績表はあるものの、どの商品にどれだけ出ているかは集計し直さないと正確には言えなくて……どこから手をつけるかが先かもしれません。',
               expression: 'neutral',
               trustDelta: 2,
               revealTo: 'hinted',
@@ -452,15 +452,15 @@ export const CASE_03_SCENARIO: CaseScenario = {
             },
             card_concrete: {
               playerQuestion:
-                'POSの5年分には、具体的にどんな項目が入っていますか？ 売上数量以外の情報はありますか？',
+                'POSの5年分は、具体的にどんな単位（店舗・品目・日・時間帯）で、どれくらいの量が残っているのですか？',
               dialogue:
-                '売上数量と金額、時間帯別の売れ行きは取れています。それ以外……売り切れの記録などが残っているかは、ちょっと確認しないと分かりません。',
+                '全店・全品目について、日別と時間帯別の売上数量と金額が残っています。量としては十分だと思うんですが……売上以外の情報が残っているかと言われると、ちょっと確認しないと分かりません。',
               expression: 'guarded',
               trustDelta: 4,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '項目の中身が怪しい匂いをキャッチ！売り切れの記録の有無はまだ未確認です。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）になるので、次は「POS項目の確認」で記録の有無を確定させましょう。',
+                'データの粒度と量は確認できましたが、売上以外に何が記録されているかは本部も把握していないことが見えました。売り切れの記録などの有無はまだ未確認です。「数字・頻度を聞く」の連続は尋問疲れ（信頼-8）になるので、次は「POS項目の確認」で記録の有無を確定させましょう。',
             },
             card_budget_deadline: {
               playerQuestion:
@@ -642,7 +642,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 'なぜ今、早く結果を出す必要があるのですか？ 何か期限になるイベントがありますか？',
               dialogue:
-                '次の経営会議までに「効果が見えそう」と言える材料がほしいんです。投資の枠自体は、小さく始める前提で、専務と規模の話を少ししています。',
+                '経営会議のスライドにもある通り、まず効果を検証して、その結果で全店展開を判断する流れなんです。だから今期中に「効果が見えそう」と言える材料がほしくて。小さく試す規模の目安も、まったくないわけではないんですが……。',
               expression: 'neutral',
               trustDelta: 4,
               revealTo: 'hinted',
@@ -654,13 +654,13 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 '『とにかく早く結果を出したい』とのことですが、具体的にいつまでに、どんな結果が出れば満足ですか？',
               dialogue:
-                'できれば数ヶ月以内に、廃棄が目に見えて減っている数字を専務に報告したいんです。どのくらいの規模で試すかは、専務と少し話をしたくらいで、まだ社内に正式には出していないんですが。',
+                'できれば今期のうちに、廃棄が目に見えて減っている数字を経営陣に報告したいんです。どのくらいの規模で試すかは、目安がないわけではないんですが、まだ社内に正式には出していなくて。',
               expression: 'neutral',
               trustDelta: 3,
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！スピード感と、専務と話した「規模の目安」がありそうなことが見えてきました。次は、その目安の期間・予算・店舗数を数字で聞いて枠を確定させましょう（「予算と期限は？」が手札にあれば最短。「数字・頻度を聞く」を同じ発言に重ねるなら、信頼-8を覚悟するか、別の発言を挟んでから）。',
+                '筋の良い確認です！スピード感と、まだ正式には出していない「規模の目安」がありそうなことが見えてきました。次は、その目安の期間・予算・店舗数を数字で聞いて枠を確定させましょう（「予算と期限は？」が手札にあれば最短。「数字・頻度を聞く」を同じ発言に重ねるなら、信頼-8を覚悟するか、別の発言を挟んでから）。',
             },
             default_miss: {
               playerQuestion: '進め方とスケジュールについて確認させてください。',
@@ -975,7 +975,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '店長の証言が出現！',
               coachingFeedback:
-                '本部が現場の判断の中身を知らない、という手がかりを掴み、店長本人の証言（④）を引き出せました。出現した発言へ「店長査定確認」などを当てて本音を確定しよう！',
+                '本部が現場の判断の中身を知らない、という手がかりを掴み、店長本人の証言（④）を引き出せました。責任の扱いは、佐伯さんに聞いても店長に聞いても同じ一つの論点です。どちらで確かめる場合も「店長査定確認」は信頼55以上が必要なので、まず信頼を築いてから踏み込みましょう。',
             },
             card_concrete: {
               playerQuestion:
@@ -1061,8 +1061,8 @@ export const CASE_03_SCENARIO: CaseScenario = {
           id: 'c3_t7',
           phrase: '夕方に弁当が売り切れても「完売」としか残らない',
           panelId: 'c3_p_data_mine',
-          effectiveCardIds: ['c03_pos_audit', 'card_concrete'],
-          partialCardIds: ['c03_morning_ops'],
+          effectiveCardIds: ['c03_pos_audit'],
+          partialCardIds: ['card_concrete', 'c03_morning_ops'],
           reactions: {
             c03_pos_audit: {
               playerQuestion:
@@ -1079,16 +1079,15 @@ export const CASE_03_SCENARIO: CaseScenario = {
             },
             card_concrete: {
               playerQuestion:
-                '売り切れた日は、具体的にどんな情報がシステムに残って、どんな情報が残らないのですか？',
+                '弁当が売り切れる日は、具体的に週に何回くらい、何時ごろに売り切れることが多いですか？',
               dialogue:
-                '売れた数だけだよ。何時に売り切れたか、あと何個売れたはずか、そんなのは誰も記録してない。だから翌日の発注は、俺の勘で上乗せしてる。',
+                '週末や晴れた日なら、夕方の早いうちに売り切れることもざらだ。翌日の発注は、その感触を思い出して俺の勘で上乗せしてる。ただ、何時に売り切れたかを帳面に付けてるわけじゃないからな。',
               expression: 'neutral',
-              trustDelta: 7,
-              revealTo: 'unlocked',
-              feedbackTag: 'landmine_hit',
-              cutInText: '欠品の実態を確定！',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '具体的に聞くことで、売り切れの情報が残らない実態と、店長が勘で補っている現場の暗黙知まで引き出せました。',
+                '売り切れの頻度と、店長が勘で補っている実態が見えました。ただ、POSやシステムに何が残り何が残らないかは、まだ項目として確かめていません。「POS項目の確認」で記録の有無を確定させましょう。',
             },
             c03_morning_ops: {
               playerQuestion:
@@ -1100,7 +1099,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '店長が頭の中で欠品を補正している手がかりを掴みました。「POS項目の確認」や「数字・頻度を聞く」で、データに残らない部分を確定させましょう。',
+                '店長が頭の中で欠品を補正している手がかりを掴みました。「POS項目の確認」で、システムに残る情報と残らない情報を確定させましょう。',
             },
             default_miss: {
               playerQuestion: '売り切れ時のデータの扱いについて確認させてください。',
@@ -1110,7 +1109,35 @@ export const CASE_03_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：店長に抽象的な質問をしてしまいました。「POS項目の確認」か「数字・頻度を聞く」で、残る情報と残らない情報を具体的に聞きましょう。',
+                'ズレた原因：店長に抽象的な質問をしてしまいました。「POS項目の確認」で、システムに残る情報と残らない情報を具体的に聞きましょう。',
+            },
+          },
+          chainReactions: {
+            c03_pos_audit: {
+              playerQuestion:
+                'その売り切れた時刻や、買えなかったお客様の数は、POSやほかのシステムのどこかに記録として残っていますか？',
+              dialogue:
+                'どこにも残ってない。POSは売れた分しか映らんし、チラシも天気も運動会の日取りも、俺の頭の中にしかないんだ。',
+              expression: 'neutral',
+              trustDelta: 6,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: '現場が裏付けた！',
+              coachingFeedback:
+                '店長の肌感覚を、記録の有無という事実で確定できました（LM-01）。売り切れた日の売上は本当の需要の下限にすぎず、補正せずに学習すると人気商品ほど需要を低く見積もります。',
+            },
+            card_summarize: {
+              playerQuestion:
+                '整理しますと、売り切れは珍しくなく、翌日の発注は店長の勘で補っている、という理解で合っていますか？',
+              dialogue:
+                'ああ、そういうことだ。ただ、システムに何が残ってて何が残ってないかまでは、ちゃんと確かめてから言ってくれ。',
+              expression: 'neutral',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              cutInText: '認識一致！',
+              coachingFeedback:
+                '店長の補正の実態は共有できましたが、記録の有無はまだ事実として聞けていません。要約だけでは確定できないので、「POS項目の確認」で残る情報と残らない情報を確かめましょう。',
             },
           },
         },

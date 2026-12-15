@@ -87,12 +87,37 @@ describe('検査B: 採点不変条件', () => {
     expect(codes(r.findings)).toEqual(
       expect.arrayContaining(['risky_landmine_axis_uncapped', 'risky_rank_not_below_best', 'risky_without_penalty'])
     );
-    expect(r.findings.every((f) => f.level === 'FAIL')).toBe(true);
+    // 炎上IFを全部消す欠陥は (3) の WARN でも拾う。それ以外は FAIL
+    expect(codes(r.findings)).toContain('risky_burnout_not_fired');
+    expect(r.findings.filter((f) => f.code !== 'risky_burnout_not_fired').every((f) => f.level === 'FAIL')).toBe(true);
   });
   it('best 案のない章があると FAIL', () => {
     const s = clone(CASE_04_SCENARIO);
     s.proposalChapters[0]!.options = s.proposalChapters[0]!.options.filter((o) => o.grade !== 'best');
     expect(codes(checkScoringInvariants([s]).findings)).toContain('no_all_best_combo');
+  });
+
+  // Codexレビュー P1: 別章の根拠パネルで in_proposal 判定が満たされ、危険な約束をしたのに炎上IFゼロになる抜け
+  const CASE02 = SCENARIOS.find((s) => s.id === 'case02')!;
+  const bestPlacementWith = (s: CaseScenario, overrides: Record<string, string>): ProposalPlacement =>
+    Object.fromEntries(
+      s.proposalChapters.map((c) => [c.slotId, overrides[c.slotId] ?? c.options.find((o) => o.grade === 'best')!.id])
+    );
+  it('CASE-03: 第1章だけ「自動契約変更」にして他章を best にしても、法務ストップの炎上IFが発火する', () => {
+    const r = scoreProposalPlacement(CASE02, bestPlacementWith(CASE02, { approach: 'c2_opt_app_risky' }));
+    expect(r.triggeredBurnouts.map((b) => b.id)).toContain('c2_burn_legal_stop');
+    expect(r.rank).not.toBe('S');
+  });
+  it('CASE-03: 危険案を含む全構成で炎上IFが1つ以上発火する（81構成）', () => {
+    const r = checkScoringInvariants([CASE02]);
+    expect(r.findings.filter((f) => f.code === 'risky_burnout_not_fired')).toEqual([]);
+  });
+  it('危険案の炎上IFが別章の根拠で解除される抜け（修正前の CASE-03）を WARN で検出する', () => {
+    const s = clone(CASE02);
+    s.burnoutIfs.find((b) => b.id === 'c2_burn_legal_stop')!.triggerMissingPanelIds = ['c2_p_legal_mine'];
+    const f = checkScoringInvariants([s]).findings.filter((x) => x.code === 'risky_burnout_not_fired');
+    expect(f.map((x) => x.key)).toEqual([expect.stringContaining('c2_opt_app_risky')]);
+    expect(f[0]!.level).toBe('WARN');
   });
 });
 

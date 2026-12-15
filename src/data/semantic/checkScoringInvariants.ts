@@ -186,6 +186,29 @@ function checkProposalCase(
       }
     }
   }
+
+  // (3) 危険案を採用した全構成で、炎上IFが実際に1つ以上発火するか。
+  // IF が「定義されているだけ」では不十分: 別章の根拠パネルが in_proposal 判定を満たし、危険な約束をしたまま炎上IFゼロになる抜けを拾う。
+  for (const ch of chapters) {
+    for (const risky of ch.options.filter((o) => o.grade === 'risky')) {
+      const relevantIds = scenario.burnoutIfs
+        .filter((b) => !b.onlyIfOptionIds || b.onlyIfOptionIds.includes(risky.id))
+        .map((b) => b.id);
+      const withRisky = scored.filter((s) => s.combo.some((o) => o.id === risky.id));
+      const silent = withRisky.filter((s) => s.result.triggeredBurnouts.length === 0);
+      if (silent.length === 0) continue;
+      const ex = silent[0]!;
+      findings.push({
+        check: 'B',
+        code: 'risky_burnout_not_fired',
+        level: 'WARN',
+        caseId: scenario.id,
+        key: makeKey('B', 'risky_burnout_not_fired', scenario.id, risky.id),
+        location: `proposalChapters[${ch.slotId}].options[${risky.id}]`,
+        message: `危険案「${risky.title}」を採用した ${withRisky.length} 構成のうち ${silent.length} 構成で、炎上IFが1つも発火しません（この案の炎上IF: ${relevantIds.join(', ') || 'なし'}／例: ${ex.combo.map((o) => o.id).join('+')} → ${ex.result.rank}/${ex.result.totalScore}点）。別章の根拠で発火条件が解除されていないか確認してください。`,
+      });
+    }
+  }
   return { examined: true, combos: combos.length };
 }
 
