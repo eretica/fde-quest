@@ -592,8 +592,6 @@ interface NextPrompt {
 
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
-/** 選べる先が無いときは中央の案内を出さず、手札トレイの位置にインラインの「次へ」を出す（会話は隠さないので待ちは短く） */
-const NEXT_INLINE_DELAY_MS = 300;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
 const SCENE_SETTLE_MS = 350;
 /** 凍結の上限（決裁者の追及→助け舟の最長連鎖より長く。演出タイマーが失われても最新へ追従する） */
@@ -937,8 +935,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   useEffect(() => {
     // 盤面の凍結（結果のネタバレ防止）が解けて最新の状態になってから数える
     if (!gate?.typed || cutin || intro || stepCut || meetingSnapshot || !config) return;
-    const live = useGameStore.getState().nemawashi;
-    const inline = live ? nextPromptKeys(config, live, gate.key, boss).length === 0 : false;
     const t = window.setTimeout(() => {
       const state = useGameStore.getState().nemawashi;
       setGate(null);
@@ -947,7 +943,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       seq.current += 1;
       setNextPrompt({ id: seq.current, fromKey: gate.key, reply: gate.reply, coaching: gate.coaching, hidden: false });
       sfx.playNewStatement();
-    }, inline ? NEXT_INLINE_DELAY_MS : NEXT_PROMPT_DELAY_MS);
+    }, NEXT_PROMPT_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [gate, cutin, intro, stepCut, meetingSnapshot, boss, config]);
 
@@ -2202,8 +2198,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   // ===== 決着後の「次の一手」（画面中央の大きな案内。自動では進まない） =====
   const promptFrom = nextPrompt?.fromKey ?? '';
   const promptNextKeys: string[] = !nextPrompt ? [] : nextPromptKeys(config, nemawashi, promptFrom, boss);
-  /** 選べる先が無い（全員決着）: 中央の案内は出さず、手札トレイの位置にインラインの「次へ」を出す（直前の会話を読みながら押せる） */
-  const promptInline = Boolean(nextPrompt) && promptNextKeys.length === 0;
   const promptStakeholder = boss ? undefined : config.stakeholders.find((s) => s.id === promptFrom);
   const promptCharacter = boss ? executive : promptStakeholder ? characterOf(promptStakeholder.characterId) : undefined;
   /** 予備の1手で、同じ相手に再挑戦できる（再挑戦と次へを両方選べる） */
@@ -2234,7 +2228,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       ? '次はどの懸念に答えますか？'
       : '次はどなたに相談しますか？';
   const promptVisible =
-    Boolean(nextPrompt && !nextPrompt.hidden) && !promptInline && !cutin && !stepCut && !intro;
+    Boolean(nextPrompt && !nextPrompt.hidden) && !cutin && !stepCut && !intro;
 
   const nextPromptOverlay = (
     <AnimatePresence>
@@ -2403,67 +2397,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     </motion.section>
   );
 
-  /** 選べる先が1つ以下のときのインラインの「次へ」（全画面の案内の代わり。会話とコーチングは上に残る） */
-  const inlineNextKey = promptNextKeys[0];
-  const inlineNextBar = (
-    <motion.section
-      key={`inline-next-${nextPrompt?.id ?? 0}`}
-      aria-label="次の一手"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="relative shrink-0 card-pop bg-gradient-to-r from-sticky-sky/40 via-board-surface to-sticky-yellow/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
-    >
-      <div className="jp-wrap min-w-0 flex-1 text-sm font-black text-ink">
-        {promptResultLine}
-        <span className="ml-2 text-xs font-bold text-ink-muted">
-          {promptRetry
-            ? '返答とコーチングを読んだら次へ。予備の1手で再挑戦することもできます。'
-            : '返答とコーチングを読んだら、次へ進もう。'}
-        </span>
-      </div>
-      {promptRetry && (
-        <button
-          type="button"
-          onClick={retryHere}
-          className="btn-pop shrink-0 px-4 py-2 rounded-xl bg-sticky-mint text-ink text-sm font-black"
-        >
-          🔁 再挑戦する
-        </button>
-      )}
-      <motion.button
-        type="button"
-        disabled={busy || Boolean(stepCut)}
-        onClick={() => {
-          if (inlineNextKey) {
-            sfx.playClick();
-            runAdvance(inlineNextKey);
-          } else if (boss) handleFinish();
-          else handleProceed();
-        }}
-        animate={{ scale: [1, 1.04, 1] }}
-        transition={{ duration: 1.4, repeat: Infinity }}
-        className="btn-pop shrink-0 px-5 py-2 rounded-xl bg-sticky-yellow text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5"
-      >
-        {inlineNextKey ? (
-          <>
-            {boss ? '次の話題へ：' : '次へ：'}
-            {labelOfKey(inlineNextKey)}
-            {boss ? '' : ' に相談'}
-          </>
-        ) : (
-          <>
-            <Gavel className="w-5 h-5" aria-hidden /> {boss ? '最終決裁を仰ぐ' : '決裁バトルへ進む'}
-          </>
-        )}
-        <ArrowRight className="w-5 h-5" aria-hidden />
-      </motion.button>
-    </motion.section>
-  );
-
   const trayArea =
-    promptInline && !handArmed
-      ? inlineNextBar
-      : nextPrompt?.hidden && !handArmed
+    nextPrompt?.hidden && !handArmed
       ? reopenBar
       : ctaVisible
         ? finalCta
