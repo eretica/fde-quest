@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   Check,
   Compass,
-  Cpu,
+  Hourglass,
   Eye,
   Flame,
   History,
@@ -48,11 +48,11 @@ export const PANEL_CATEGORY_VISUALS: Record<PanelCategory, CategoryVisual> = {
     icon: <Target className="w-3.5 h-3.5" strokeWidth={2.5} />,
   },
   constraint: {
-    label: '技術制約',
+    label: '制約・期限',
     headerBg: 'bg-sticky-sky',
     bodyBg: 'bg-[#F0F9FF]',
     accentText: 'text-sticky-sky-deep',
-    icon: <Cpu className="w-3.5 h-3.5" strokeWidth={2.5} />,
+    icon: <Hourglass className="w-3.5 h-3.5" strokeWidth={2.5} />,
   },
   landmine: {
     label: '地雷・リスク',

@@ -30,6 +30,7 @@ import {
 import { InterruptModal } from './InterruptModal';
 import { WorkOfferModal } from './WorkOfferModal';
 import { WorkloadBoard } from './WorkloadBoard';
+import { groupPanelsByGenre } from './panelGenres';
 import {
   getPendingWorkOffer,
   getUnseenWorkNotices,
@@ -1518,9 +1519,7 @@ export function HearingScreen() {
                   <span>ホワイトボード：発掘要件</span>
                 </h2>
                 <p className="text-xs font-bold text-ink-muted truncate">
-                  確定 {panelStats.unlocked} / ヒント {panelStats.hinted} / 全{' '}
-                  {panelStats.total} 枚（地雷 {panelStats.landminesUnlocked}/
-                  {panelStats.landminesTotal}）
+                  確定 {panelStats.unlocked} / ヒント {panelStats.hinted}
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -1547,8 +1546,22 @@ export function HearingScreen() {
               data-whiteboard-target="true"
               className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 pb-1">
-                {scenario.panels.map((panel) => {
+              <div className="space-y-2 pb-1">
+                {/* ジャンル枠ごとに表示（見た目の整理のみ・枠ごとの総数は出さない）。未発掘パネルは従来どおり霧カード（fogTitle）で手がかりを残し、空枠は破線＋「まだ聞けていません」 */}
+                {groupPanelsByGenre(scenario.panels).map((genre) => {
+                  const empty = genre.panels.every((p) => (panelStates[p.id] ?? 'locked') === 'locked');
+                  return (
+                    <div key={genre.id} data-panel-genre={genre.id}>
+                      <div className="flex items-center gap-2 mb-1 text-[11px] font-black text-ink-muted">
+                        <span className="shrink-0">{genre.label}</span>
+                        <span className="h-px flex-1 bg-ink/15" />
+                      </div>
+                      <div className={empty ? 'rounded-xl border-2 border-dashed border-ink/20 p-1.5' : ''}>
+                      {empty && (
+                        <p className="px-1.5 pb-1 text-xs font-bold text-ink-muted/80">まだ聞けていません</p>
+                      )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                {genre.panels.map((panel) => {
                   const state = panelStates[panel.id] ?? 'locked';
                   const isRecent = recentPanelIds.includes(panel.id);
                   const justLanded = justLandedPanelIds.includes(panel.id);
@@ -1578,6 +1591,11 @@ export function HearingScreen() {
                         badgeText={isRecent ? 'NEW!' : undefined}
                       />
                     </motion.div>
+                  );
+                })}
+                </div>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
