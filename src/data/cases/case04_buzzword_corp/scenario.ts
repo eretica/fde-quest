@@ -1989,6 +1989,14 @@ export const CASE_04_SCENARIO: CaseScenario = {
         departmentLabel: '営業企画',
         responsibility: '営業現場の日々の報告と負担を一番よく知る、営業企画のマネージャー',
         openingConcern: '大きな構想のPoCに巻き込まれて、営業の残業はかえって増えるのではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c4_mh_field_night'],
+          nextConcern: {
+            statement:
+              '夜の転記に毎晩時間を取られていることも、どこまで減らしたいかも、先日お話ししたとおりです。営業に何をお願いして、効果を何で確かめるかを決めたいです。',
+          },
+        },
         approaches: [
           {
             id: 'c4_nm_field_night',
@@ -2086,6 +2094,16 @@ export const CASE_04_SCENARIO: CaseScenario = {
         departmentLabel: 'CTO',
         responsibility: '開発を率いる技術責任者。過去に「アジャイル」を理由にした丸投げで痛い目に遭っている',
         openingConcern: 'また中身が決まらないまま走らされて、終わらない開発を背負わされるのではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c4_mh_cto_source'],
+          nextConcern: {
+            statement:
+              '資料が散らばって最新版も分からない、という点は先日確かめました。残るのは範囲です。来月末のデモに向けて要望が増えていったら、どこで終わりにするんですか。',
+            hooks: [{ id: 'c4_mh_cto_end', text: 'どこで終わりにするんですか' }],
+            hitReaction: '終わりの線が決まるなら話が早い。では、何をどの順番で決めて作りますか？',
+          },
+        },
         approaches: [
           {
             id: 'c4_nm_cto_scope',
@@ -2198,6 +2216,14 @@ export const CASE_04_SCENARIO: CaseScenario = {
         departmentLabel: '経営企画',
         responsibility: '「AI×RAG」の構想を経営会議に掲げたスポンサー。その看板で成果を報告する立場',
         openingConcern: '小さな業務改善では、経営会議で掲げた構想が小さく見えてしまうのではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c4_mh_sponsor_small'],
+          nextConcern: {
+            statement:
+              '効果の根拠がないまま「導入しました」と言っても弱い、という話は、先日のお話で分かりました。では、経営会議でどう報告する形にするかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c4_nm_sponsor_measure',

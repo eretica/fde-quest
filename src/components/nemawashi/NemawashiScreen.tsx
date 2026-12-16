@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import { SCENARIOS_BY_ID } from '@/data';
 import {
+  getActiveStakeholderMeeting,
   getMeetingStance,
   getMeetingHand,
+  getStakeholderEntry,
+  startsAtChoice,
   getPendingHookHits,
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
@@ -54,6 +57,7 @@ import type {
   ExecutiveQuestion as ExecutiveQuestionConfig,
   ExecutiveTheme,
   Expression,
+  InitialMeetingAttitude,
   MeetingCandidateCard,
   MeetingHook,
   MeetingStance,
@@ -87,12 +91,43 @@ const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
   ally: { label: '🤝 味方', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
 };
 
+/**
+ * 仲間集めの冒頭（未訪問のあいだ）の態度バッジ（ADR-0018）。聞き込みからの引き継ぎで決まる表示だけで、
+ * 正式な協力（味方数・助け舟・横槍）には数えない。訪問後は STANCE_BADGE（正式な協力）に切り替わる。
+ */
+const ENTRY_BADGE: Record<InitialMeetingAttitude, { label: string; cls: string }> = {
+  conditional: { label: '🙂 条件付き賛成', cls: 'bg-sky-100 text-sky-900 border-sky-500' },
+  undecided: { label: '🤔 未判断', cls: 'bg-slate-100 text-slate-800 border-slate-400' },
+  oppose: STANCE_BADGE.oppose,
+};
+
+const ENTRY_EXPRESSION: Record<InitialMeetingAttitude, Expression> = {
+  conditional: 'neutral',
+  undecided: 'guarded',
+  oppose: 'guarded',
+};
+
+/** 相手の立場バッジ（未訪問で引き継ぎがあれば冒頭の態度、それ以外は正式な協力） */
+function stanceBadgeOf(state: NemawashiSessionState, id: string): { label: string; cls: string } {
+  const entry = getStakeholderEntry(state, id);
+  if (entry && !state.visitedStakeholderIds.includes(id)) return ENTRY_BADGE[entry.initialAttitude];
+  return STANCE_BADGE[getMeetingStance(state, id)];
+}
+
 const STATUS_EXPRESSION: Record<StakeholderStatus, Expression> = {
   unvisited: 'guarded',
   hold: 'angry',
   conditional: 'neutral',
   allied: 'impressed',
 };
+
+/** 相手の表情（未訪問で引き継ぎがあれば冒頭の態度に合わせる） */
+function stakeholderExpressionOf(state: NemawashiSessionState, id: string): Expression {
+  const status = state.stakeholderStates[id] ?? 'unvisited';
+  const entry = getStakeholderEntry(state, id);
+  if (entry && status === 'unvisited') return ENTRY_EXPRESSION[entry.initialAttitude];
+  return STATUS_EXPRESSION[status];
+}
 
 const GRADE_EXPRESSION: Record<ExecutiveGrade, Expression> = {
   perfect: 'impressed',
@@ -493,8 +528,11 @@ function nextOpenConcern(
 
 /** 仲間集めで「次のステップ（決裁バトル）」が唯一の次の行動になったか */
 function alliesFinalReady(config: NemawashiConfig, state: NemawashiSessionState): boolean {
+  // 協力条件の3択から始めた相手（ADR-0018）は、相談後も3択のまま再挑戦を待つので、相談済みなら次へ進める
   return config.stakeholders.every(
-    (s) => state.visitedStakeholderIds.includes(s.id) && !state.softenedIds.includes(s.id)
+    (s) =>
+      state.visitedStakeholderIds.includes(s.id) &&
+      (!state.softenedIds.includes(s.id) || startsAtChoice(state, s.id))
   );
 }
 
@@ -558,6 +596,7 @@ interface StepCut {
 /** 相談相手を選ぶ大きなカード（冒頭の相手選び・決着後の「次はどなたに？」で共通） */
 function StakeholderPickCard({
   stakeholder,
+  statement,
   character,
   expression,
   badge,
@@ -567,6 +606,8 @@ function StakeholderPickCard({
   onPick,
 }: {
   stakeholder: NemawashiStakeholder;
+  /** いま話す懸念（聞き込みからの引き継ぎ後の懸念を含む。ADR-0018） */
+  statement: string;
   character: CharacterProfile;
   expression: Expression;
   badge: { label: string; cls: string };
@@ -575,7 +616,7 @@ function StakeholderPickCard({
   layoutId?: string;
   onPick: () => void;
 }) {
-  const preview = stakeholder.meeting.statement.replace(/^「|」$/g, '');
+  const preview = statement.replace(/^「|」$/g, '');
   return (
     <motion.button
       layoutId={layoutId}
@@ -880,8 +921,22 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const stakeholder = config.stakeholders.find((s) => s.id === activeId);
   const question = config.executiveQuestions.find((q) => q.id === concernId);
   const targetKey = isExecutive ? concernId : activeId;
-  const meeting = isExecutive ? question?.meeting : stakeholder?.meeting;
+  // 仲間集めは、聞き込みで納得済みの相手なら引き継ぎ後の懸念（ADR-0018）。判定・手札・返答も同じ懸念を見る
+  const meeting = isExecutive
+    ? question?.meeting
+    : stakeholder
+      ? getActiveStakeholderMeeting(stakeholder, nemawashi)
+      : undefined;
   if (!meeting) return null;
+  const entry = !isExecutive && stakeholder ? getStakeholderEntry(nemawashi, stakeholder.id) : undefined;
+  const startAtChoice = !isExecutive && stakeholder ? startsAtChoice(nemawashi, stakeholder.id) : false;
+  /** 聞き込みで解決済みとして手放した懸念（元の語句）。「前の話を覚えている」表示に使う */
+  const settledHookTexts =
+    entry && stakeholder
+      ? entry.settledHookIds
+          .map((id) => stakeholder.meeting.hooks.find((h) => h.id === id)?.text)
+          .filter((t): t is string => Boolean(t))
+      : [];
 
   const executive = scenario.characters.find((c) => c.id === config.executiveCharacterId);
   const characterOf = (id: string) => scenario.characters.find((c) => c.id === id);
@@ -980,7 +1035,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       : softened
         ? 'guarded'
         : 'neutral'
-    : STATUS_EXPRESSION[stakeholderStatus];
+    : stakeholder
+      ? stakeholderExpressionOf(nemawashi, stakeholder.id)
+      : STATUS_EXPRESSION[stakeholderStatus];
   const activeExpression = exprOverride[targetKey] ?? baseExpression;
 
   const push = (key: string, tone: Tone, text: string) => {
@@ -1045,7 +1102,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       title: boss ? `次の話題：${labelOfKey(nextKey)}` : `次は ${labelOfKey(nextKey)} に相談`,
       sub: boss
         ? `${executive?.name ?? '決裁者'}が、次の懸念を切り出す…！`
-        : '相手の言葉を聞いて、手札から事実カードを1枚選ぼう。',
+        : startsAtChoice(nemawashi, nextKey)
+          ? '前に聞いた話を覚えている相手。協力の条件を3つから選ぼう。'
+          : '相手の言葉を聞いて、手札から事実カードを1枚選ぼう。',
       character: boss ? executive : nextStakeholder ? characterOf(nextStakeholder.characterId) : undefined,
     });
     later(() => switchTo(nextKey), 520);
@@ -1556,12 +1615,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-black text-ink-muted">
-              <span>{activeCharacter.title}の懸念</span>
+              <span>{activeCharacter.title}{entry?.concernVariant === 'next' ? 'の次の論点' : 'の懸念'}</span>
               <span className="inline-flex items-center gap-1 rounded-full border border-ink bg-sticky-yellow px-2 py-0.5 text-ink">
-                <Sparkles className="w-3 h-3" aria-hidden /> 手札から事実カードで切り返そう
+                <Sparkles className="w-3 h-3" aria-hidden />{' '}
+                {startAtChoice ? '協力の条件を3つから選ぼう' : '手札から事実カードで切り返そう'}
               </span>
             </div>
             {statementEl}
+            {entry?.concernVariant === 'next' && (
+              <div
+                data-testid="carryover-note"
+                className="jp-wrap mt-1.5 rounded-lg border border-ink/40 bg-sticky-sky/30 px-2 py-1 text-[11px] font-bold leading-snug text-ink"
+              >
+                📝 聞き込みの話を覚えています
+                {settledHookTexts.length > 0 && (
+                  <>
+                    ：解決済みの懸念{' '}
+                    {settledHookTexts.map((t) => (
+                      <span key={t} className="mr-1 line-through decoration-ink/50">
+                        「{t}」
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2134,9 +2212,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     <StakeholderPickCard
                       key={key}
                       stakeholder={s}
+                      statement={getActiveStakeholderMeeting(s, nemawashi).statement}
                       character={ch}
-                      expression={STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited']}
-                      badge={STANCE_BADGE[getMeetingStance(nemawashi, s.id)]}
+                      expression={stakeholderExpressionOf(nemawashi, s.id)}
+                      badge={stanceBadgeOf(nemawashi, s.id)}
                       index={i}
                       wide
                       onPick={() => runAdvance(key)}
@@ -2727,10 +2806,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               const ch = characterOf(s.characterId);
               if (!ch) return null;
               const stance = getMeetingStance(nemawashi, s.id);
-              const badge = STANCE_BADGE[stance];
+              const badge = stanceBadgeOf(nemawashi, s.id);
               const on = activeId === s.id;
-              const expression =
-                exprOverride[s.id] ?? STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited'];
+              const expression = exprOverride[s.id] ?? stakeholderExpressionOf(nemawashi, s.id);
               const endorseIds = s.approaches
                 .map((a) => a.endorsement?.id)
                 .filter((x): x is string => Boolean(x))
@@ -2794,10 +2872,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             {!pickerOpen && (
               <span
                 className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border ${
-                  STANCE_BADGE[getMeetingStance(nemawashi, activeId)].cls
+                  stanceBadgeOf(nemawashi, activeId).cls
                 }`}
               >
-                {STANCE_BADGE[getMeetingStance(nemawashi, activeId)].label}
+                {stanceBadgeOf(nemawashi, activeId).label}
               </span>
             )}
           </div>
@@ -2862,9 +2940,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   key={s.id}
                   layoutId={`member-${s.id}`}
                   stakeholder={s}
+                  statement={getActiveStakeholderMeeting(s, nemawashi).statement}
                   character={ch}
-                  expression={STATUS_EXPRESSION[nemawashi.stakeholderStates[s.id] ?? 'unvisited']}
-                  badge={STANCE_BADGE[getMeetingStance(nemawashi, s.id)]}
+                  expression={stakeholderExpressionOf(nemawashi, s.id)}
+                  badge={stanceBadgeOf(nemawashi, s.id)}
                   index={i}
                   wide={stakeholderCount < 4}
                   onPick={() => pickStakeholder(s.id)}

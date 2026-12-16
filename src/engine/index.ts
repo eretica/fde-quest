@@ -154,3 +154,14 @@ export {
   type MeetingFeedback,
   type MeetingFeedbackInput,
 } from './meetingFeedback';
+export {
+  buildHearingCarryover,
+  deriveStakeholderEntries,
+  deriveStakeholderEntry,
+  findStrainedCharacterIds,
+  getActiveStakeholderMeeting,
+  getStakeholderEntry,
+  startsAtChoice,
+  CARRYOVER_TRUST_RATIO,
+  STRAIN_THRESHOLD,
+} from './nemawashiContinuity';

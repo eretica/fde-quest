@@ -32,6 +32,7 @@ import {
   responseAccuracyRankCap,
   createInitialHearingState,
   createInitialNemawashiState,
+  buildHearingCarryover,
   evaluateFinalResult,
   evaluateObjection,
   evaluateProposal,
@@ -660,6 +661,10 @@ function runEnding(
 
 // ---------- 根回し＆社長ボス戦 ----------
 
+function stakeholderName0(config: NonNullable<CaseScenario['nemawashi']>, id: string): string {
+  return config.stakeholders.find((s) => s.id === id)?.departmentLabel ?? id;
+}
+
 const STATUS_VALUE: Record<StakeholderStatus, number> = { unvisited: 0, hold: 1, conditional: 2, allied: 3 };
 
 function runNemawashiEnding(
@@ -684,7 +689,26 @@ function runNemawashiEnding(
     }
   }
 
-  let state: NemawashiSessionState = createInitialNemawashiState(scenario, hearing.panelStates);
+  // ADR-0018: 実画面（proceedToProposal）と同じく、聞き込み終了時の状態を引き継いで初期化する
+  let state: NemawashiSessionState = createInitialNemawashiState(
+    scenario,
+    hearing.panelStates,
+    undefined,
+    buildHearingCarryover(hearing)
+  );
+  if (record) {
+    events.push({
+      phase: 'nemawashi',
+      kind: 'carryover',
+      trust: hearing.trust,
+      entries: Object.fromEntries(
+        Object.entries(state.stakeholderEntries ?? {}).map(([id, e]) => [
+          stakeholderName0(config, id),
+          `${e.initialAttitude}${e.concernVariant === 'next' ? (e.directToChoice ? '→3択' : '→次の懸念') : ''}`,
+        ])
+      ),
+    });
+  }
   const stakeholderName = (id: string): string => config.stakeholders.find((s) => s.id === id)?.departmentLabel ?? id;
 
   // 訪問順: 前提の味方が先に来るトポロジカル順（reverse 指定時は逆順）
@@ -919,6 +943,8 @@ function simulateMeetingSoften(
   const target = { kind: 'stakeholder' as const, id: stakeholderId };
   let s = state;
   let plays = 0;
+  // 協力条件の3択から始める相手（ADR-0018）はカードを出さずに軟化済み
+  if (s.softenedIds.includes(stakeholderId)) return { plays, softened: true };
   for (let i = 0; i < 6; i++) {
     const hand = getMeetingHand(scenario, s, target).filter((c) => !c.locked);
     const fit = hand.find((c) => resolveMeetingHookForCard(scenario, s, target, c.cardId).fit);
@@ -1277,7 +1303,7 @@ function runMeetingReplay(
   const events: TranscriptEvent[] = [];
   const injected = injectStakeholderMisses(
     scenario,
-    createInitialNemawashiState(scenario, hearing.panelStates),
+    createInitialNemawashiState(scenario, hearing.panelStates, undefined, buildHearingCarryover(hearing)),
     order,
     missInject
   );

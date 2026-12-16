@@ -133,6 +133,59 @@ export interface NemawashiStakeholder {
   approaches: StakeholderApproach[];
   recovery: StakeholderRecovery;
   meeting: StakeholderMeeting;
+  /**
+   * 聞き込み結果の引き継ぎ（ADR-0018。任意）。未設定の相手は、聞き込みで納得していても「条件付き賛成」からは始めず、
+   * 元の懸念（meeting）のまま。
+   */
+  continuity?: StakeholderContinuity;
+}
+
+/** 仲間集めの冒頭の態度（表示・懸念の差し替え用。正式な協力 stakeholderStates とは別。ADR-0018） */
+export type InitialMeetingAttitude = 'oppose' | 'undecided' | 'conditional';
+
+/** 引き継ぎ後の懸念の語句。元の語句IDなら text 以外（fitCardIds・missReaction 等）を元の語句から引き継ぐ */
+export type ContinuityHook = Partial<MeetingHook> & { id: string; text: string };
+
+/** 聞き込みで納得済みの相手が、解決済みの懸念を手放したあとに出す懸念（担当・範囲・責任を詰める） */
+export interface StakeholderNextConcern {
+  /** 前の事実を覚えている台詞（hooks[].text を含む） */
+  statement: string;
+  /** 残る語句。未設定・空なら協力条件の3択から始める（新しい懸念を無理に足さない） */
+  hooks?: ContinuityHook[];
+  /** 未設定なら meeting.hitReaction */
+  hitReaction?: string;
+}
+
+/** 案件側の引き継ぎ設定（ADR-0018） */
+export interface StakeholderContinuity {
+  /** 聞き込みで本人と確かめ合えていれば解決済みとして手放す語句ID（meeting.hooks のID） */
+  settledHookIds: string[];
+  /** 本人との認識合わせとみなす聞き込みターゲットID。未設定なら「本人の発言のターゲットを1つ以上攻略」 */
+  acknowledgedTargetIds?: string[];
+  nextConcern?: StakeholderNextConcern;
+  /** 仲間集めで初めて会う相手（聞き込みに登場しない）。冒頭は未判断が基本 */
+  newMember?: boolean;
+}
+
+/** 聞き込み終了時の状態のうち、仲間集めへ引き継ぐもの（ADR-0018） */
+export interface HearingCarryover {
+  trust: number;
+  maxTrust: number;
+  /** 攻略（✅）できた聞き込みターゲットID */
+  resolvedTargetIds: string[];
+  /** 聞き込みで信頼を落としたまま回復していない人物ID（別人への好手や全体信頼の上昇では消えない） */
+  strainedCharacterIds: string[];
+}
+
+/** 相手ごとの冒頭の状態（会議開始時に確定。ADR-0018） */
+export interface StakeholderEntryState {
+  initialAttitude: InitialMeetingAttitude;
+  /** 引き継いだ解決済みの語句ID（再挑戦でも消えない専用領域） */
+  settledHookIds: string[];
+  /** original=元の懸念 / next=引き継ぎ後の懸念 */
+  concernVariant: 'original' | 'next';
+  /** 全懸念が解決済みで、協力条件の3択から始める */
+  directToChoice?: boolean;
 }
 
 export type ExecutiveScopeKind = 'full_launch' | 'limited_pilot' | 'investigation';
@@ -312,6 +365,11 @@ export interface NemawashiSessionState {
    * 未設定（旧セーブ）は0回扱い。
    */
   stakeholderMisses?: StakeholderMissRecord[];
+  /**
+   * 聞き込みからの引き継ぎで決まった相手ごとの冒頭の状態（ADR-0018）。表示と懸念の差し替えだけに使い、
+   * 訪問済み・お墨付き・正式な合意・味方数・横槍／助け舟の判定には使わない。未設定（旧状態）は従来どおり。
+   */
+  stakeholderEntries?: Record<string, StakeholderEntryState>;
 }
 
 /** 仲間集めで懸念に合わないカードを出した1回分（ADR-0017） */

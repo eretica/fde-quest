@@ -2013,6 +2013,25 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         departmentLabel: '情シス',
         responsibility: 'Slackと社内マニュアルの運用を日々回している情報システムの責任者',
         openingConcern: 'チャットボットを入れても、結局は運用の手間が増えるのではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c0_mh_it_load'],
+          nextConcern: {
+            statement:
+              '問い合わせの7割が定型3ジャンルだという点は、先日お話ししたとおりです。運用は情シスで引き受けるつもりです。あとは、うちの手間が本当に減ったかを何の数字で確かめるか、そこを決めておきたいです。',
+            hooks: [
+              {
+                id: 'c0_mh_it_measure',
+                text: '何の数字で確かめるか',
+                fitCardIds: ['c0_p_metric'],
+                missReaction: 'いえ、聞きたいのは、手間が減ったと言える数字のことです。その話では物差しになりません。',
+                missCoaching:
+                  '運用を引き受ける側が気にしているのは、引き受けたあとに「手間が減った」と言える物差し。定型対応にかかっている時間の事実で答える。',
+              },
+            ],
+            hitReaction: 'その時間が基準なら、減ったかどうかを一緒に確かめられます。では、初回の範囲と測り方は、どうしますか？',
+          },
+        },
         approaches: [
           {
             id: 'c0_nm_it_scope',

@@ -2,6 +2,7 @@ import { shuffleOptionsDeterministic } from './proposalOrder';
 import { buildMeetingFeedback, meetingCardLabel } from './meetingFeedback';
 import { defaultBetterMove } from './resultNarrative';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import { deriveStakeholderEntries, getActiveStakeholderMeeting, startsAtChoice } from './nemawashiContinuity';
 import type {
   AcquiredEndorsement,
   BurnoutIf,
@@ -12,6 +13,7 @@ import type {
   ExecutiveGrade,
   ExecutivePolicyOption,
   ExecutiveQuestion,
+  HearingCarryover,
   HearingSessionState,
   MeetingCandidateCard,
   MeetingAgreement,
@@ -108,9 +110,15 @@ export function createInitialNemawashiState(
   scenario: CaseScenario,
   panelStates: Record<string, PanelRevealState>,
   /** 聞き込みで発生させた作業の時間差の影響（ADR-0011）。未指定なら従来どおり */
-  workload?: { effects?: NemawashiWorkloadEffects; spareActionsDelta?: number }
+  workload?: { effects?: NemawashiWorkloadEffects; spareActionsDelta?: number },
+  /**
+   * 聞き込み終了時の状態の引き継ぎ（ADR-0018）。未指定なら従来どおり全員が元の懸念から始まる。
+   * 冒頭の態度と懸念の差し替えだけを決め、stakeholderStates・訪問済み・お墨付き・合意は初期値のまま。
+   */
+  carryover?: HearingCarryover
 ): NemawashiSessionState {
   const config = requireConfig(scenario);
+  const entries = carryover ? deriveStakeholderEntries(scenario, panelStates, carryover) : undefined;
   const base: NemawashiSessionState = {
     scenarioId: scenario.id,
     stakeholderStates: Object.fromEntries(
@@ -122,12 +130,16 @@ export function createInitialNemawashiState(
     recoveredPanelIds: [],
     panelStates: { ...panelStates },
     executiveResults: [],
-    softenedIds: [],
+    // 全懸念が解決済みの相手は、協力条件の3択から始める（ADR-0018）
+    softenedIds: entries
+      ? config.stakeholders.filter((s) => entries[s.id]?.directToChoice).map((s) => s.id)
+      : [],
     executivePlays: {},
     hitHookIds: {},
     assistedBy: {},
     agreements: [],
     logs: [],
+    ...(entries ? { stakeholderEntries: entries } : {}),
   };
   if (!workload?.effects) return base;
   return {
@@ -948,11 +960,7 @@ export function getRecommendedMeetingCards(
   hookId?: string
 ): MeetingCandidateCard[] {
   const config = requireConfig(scenario);
-  const meeting =
-    target.kind === 'stakeholder'
-      ? findStakeholder(config, target.id).meeting
-      : config.executiveQuestions.find((q) => q.id === target.id)?.meeting;
-  if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
+  const meeting = meetingOf(config, target, state);
 
   const endorsementIds = endorsementIdSet(config);
   const isOwnable = (id: string) => target.kind !== 'executive' || !endorsementIds.has(id);
@@ -1016,10 +1024,11 @@ export function getRecommendedMeetingCards(
   });
 }
 
-function meetingOf(config: NemawashiConfig, target: MeetingTarget) {
+/** いま話す懸念（仲間集めは聞き込みからの引き継ぎ後の懸念を含む。ADR-0018） */
+function meetingOf(config: NemawashiConfig, target: MeetingTarget, state: NemawashiSessionState) {
   const meeting =
     target.kind === 'stakeholder'
-      ? findStakeholder(config, target.id).meeting
+      ? getActiveStakeholderMeeting(findStakeholder(config, target.id), state)
       : config.executiveQuestions.find((q) => q.id === target.id)?.meeting;
   if (!meeting) throw new Error(`未定義の会議相手です: ${target.id}`);
   return meeting;
@@ -1059,7 +1068,7 @@ export function getMeetingHand(
   target: MeetingTarget
 ): MeetingCandidateCard[] {
   const config = requireConfig(scenario);
-  const meeting = meetingOf(config, target);
+  const meeting = meetingOf(config, target, state);
   const byId = new Map<string, MeetingCandidateCard>();
   // 語句2つ以上の相手に1つ目が刺さったら、残りの語句の候補だけに入れ替える（刺さり済み語句の候補は外す）
   for (const hook of openHooksOf(meeting, state, target)) {
@@ -1117,7 +1126,7 @@ export function resolveMeetingHookForCard(
   cardId: string
 ): { hookId: string; fit: boolean } {
   const config = requireConfig(scenario);
-  const meeting = meetingOf(config, target);
+  const meeting = meetingOf(config, target, state);
   if (meeting.hooks.length === 0) throw new Error(`反論語句が未定義です: ${target.id}`);
   // 語句2つ以上の仲間集めでは、今回すでに刺さった語句は対象外（残りの語句に刺さらなければ miss）
   const hooks = openHooksOf(meeting, state, target);
@@ -1226,7 +1235,7 @@ export function playCardOnStakeholder(
 ): MeetingPlayResult {
   const config = requireConfig(scenario);
   const stakeholder = findStakeholder(config, stakeholderId);
-  const { meeting } = stakeholder;
+  const meeting = getActiveStakeholderMeeting(stakeholder, state);
   const hook = findHook(meeting.hooks, hookId);
   const playerLine = cardPitch(config, cardId);
 
@@ -1455,11 +1464,16 @@ export function resolveStakeholderChoice(
           seal: committed.status === 'allied' ? 'full' : 'conditional',
         })
       : committed.state.agreements;
+  // 協力条件の3択から始めた相手（ADR-0018）は語句が無いので、全面協力に届かなければ再挑戦も3択から（予備の1手が要る）
+  const keepAtChoice =
+    committed.status !== 'allied' && startsAtChoice(state, stakeholderId) && committed.state.spareActionsLeft >= 1;
   return {
     state: {
       ...committed.state,
       agreements,
-      softenedIds: committed.state.softenedIds.filter((id) => id !== stakeholderId),
+      softenedIds: keepAtChoice
+        ? committed.state.softenedIds
+        : committed.state.softenedIds.filter((id) => id !== stakeholderId),
     },
     ok: true,
     status: committed.status,

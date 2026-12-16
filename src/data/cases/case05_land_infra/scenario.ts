@@ -1995,6 +1995,14 @@ export const CASE_05_SCENARIO: CaseScenario = {
         departmentLabel: '安全品質',
         responsibility: '国交省の点検基準への適合と、事故のときの責任の所在を審査する安全品質・法務の担当',
         openingConcern: 'AIの判定をそのまま点検結果として出せば、基準にも責任にも説明がつかない。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c5_mh_safety_judge'],
+          nextConcern: {
+            statement:
+              '法定点検をAIの判定だけで代えられないことは、先日確かめたとおりです。AIと点検員の役割をどう分けて、誰の判定として調書に残すかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c5_nm_safety_line',
@@ -2090,6 +2098,14 @@ export const CASE_05_SCENARIO: CaseScenario = {
         departmentLabel: '現場センター',
         responsibility: '点検員を率いて、山間部やトンネルを含む路線の点検を回す土木保全センターの責任者',
         openingConcern: '現場で動かない仕組みを持ち込まれて、点検員の仕事が増えるだけではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c5_mh_field_site', 'c5_mh_field_load'],
+          nextConcern: {
+            statement:
+              '山の中は電波が届かず、ドローンも飛ばせない日があることも、重いのは戻ってからの内業だということも、私がお話ししたとおりです。現場で何を変えて何を変えないか、効果をどう測るかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c5_nm_field_offline',
@@ -2202,6 +2218,16 @@ export const CASE_05_SCENARIO: CaseScenario = {
         departmentLabel: 'DX推進',
         responsibility: '全自動化の構想を掲げ、年度末の役員会で成果を報告する依頼主',
         openingConcern: '全自動化と言ってしまった手前、支援止まりでは役員会で小さく見えるのではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: [],
+          nextConcern: {
+            statement:
+              '点検の実情を伺って、全自動化の看板は直すしかないと分かりました。あとは役員会への出し方です。支援に絞っても小さく見えない、成果の数字が要るんです。',
+            hooks: [{ id: 'c5_mh_dx_small', text: '小さく見えない、成果の数字' }],
+            hitReaction: 'その数字なら、役員会でも中身のある話ができそうです。では、全自動化と話してしまった件は、どう報告すればいいでしょう。',
+          },
+        },
         approaches: [
           {
             id: 'c5_nm_dx_first_step',

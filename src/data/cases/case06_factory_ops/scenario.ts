@@ -2049,6 +2049,16 @@ export const CASE_06_SCENARIO: CaseScenario = {
         departmentLabel: '製造（工場長）',
         responsibility: '第3ラインを含む製造現場を預かり、誤報でラインが止まった損失を最初に被る立場',
         openingConcern: 'AIに勝手にラインを止められたら、その損と後始末を背負うのは現場ではないか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c6_mh_otsuka_relief'],
+          nextConcern: {
+            statement:
+              '毎朝の段取りの組み直しと、第3ラインのチョコ停が一番重い、という話は私がしたとおりです。残るのは止める判断です。AIに勝手にラインを止められたら、その損をかぶるのは現場です。',
+            hooks: [{ id: 'c6_mh_otsuka_stop', text: 'AIに勝手にラインを止められたら' }],
+            hitReaction: '……止める判断が分かっているなら、聞きましょう。第3ラインで、どう進めるつもりですか？',
+          },
+        },
         approaches: [
           {
             id: 'c6_nm_otsuka_alert',
@@ -2159,6 +2169,14 @@ export const CASE_06_SCENARIO: CaseScenario = {
         departmentLabel: '設備・制御',
         responsibility: '主力機の制御系と工場ネットワークの安全を守り、設備への工事を最終的に了承する立場',
         openingConcern: '制御系に手を入れる話なら、どんな理由でも認められない。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c6_mh_kajiwara_ot'],
+          nextConcern: {
+            statement:
+              '主力機の制御系が外とつながっておらず、手を入れられないことは、先日申し上げたとおりです。制御系に触れない前提で、どうデータを取るかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c6_nm_kajiwara_readonly',
@@ -2252,6 +2270,24 @@ export const CASE_06_SCENARIO: CaseScenario = {
         departmentLabel: 'スマート工場推進室',
         responsibility: '構想の発案者として、役員会への説明と来年度の設備投資枠の確保を背負う',
         openingConcern: '役員会に全ラインのスマート化を掲げた手前、規模を絞るなら、現場が結果を出せる確信がほしい。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: [],
+          nextConcern: {
+            statement:
+              'どこで稼働を失っているかは、先日のお話で見えてきました。役員会に出すには、あと一つ。何の数字で効果を示すのか、そこを決めたいんです。',
+            hooks: [
+              {
+                id: 'c6_mh_hayami_kpi',
+                text: '何の数字で効果を示すのか',
+                fitCardIds: ['c6_p_metric'],
+                missReaction: 'それも大事ですが、私が役員に言わなければならないのは、何の数字が良くなるのか、なんです。',
+                missCoaching: '役員会への説明を背負う室長には、何を追えば効果を示せるかという成果の物差しが効く。',
+              },
+            ],
+            hitReaction: 'なるほど、それなら役員にも数字で話せそうです。では、役員会にはどう出しましょうか？',
+          },
+        },
         approaches: [
           {
             id: 'c6_nm_hayami_reframe',

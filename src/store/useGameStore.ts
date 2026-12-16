@@ -16,6 +16,7 @@ import {
   concludeMeeting,
   createInitialHearingState,
   createInitialNemawashiState,
+  buildHearingCarryover,
   evaluateFinalResult,
   evaluateObjection,
   evaluateProposal,
@@ -425,7 +426,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         nemawashi: createInitialNemawashiState(
           scenario,
           work.hearing.panelStates,
-          work.effects ? { effects: work.effects, spareActionsDelta: work.spareActionsDelta } : undefined
+          work.effects ? { effects: work.effects, spareActionsDelta: work.spareActionsDelta } : undefined,
+          // ADR-0018: 聞き込み終了時の信頼・人物別の関係・攻略済みの論点を仲間集めの冒頭へ引き継ぐ
+          buildHearingCarryover(work.hearing)
         ),
         nemawashiSummary: null,
         lastOutcome: null,

@@ -187,6 +187,8 @@ export interface HearingSessionState {
   pendingInterrupt: InterruptEvent | null;
   interruptResolved: boolean;
   lastInterruptResult?: InterruptResult | null;
+  /** 割り込みへの回答で相手（話者）との信頼が動いた記録（ADR-0018 の人物別の関係悪化判定に使う。旧状態は未設定） */
+  interruptTrustLog?: Array<{ turn: number; speakerId: string; trustDelta: number }>;
   /** 質問で発生した相手の作業と、時間差の連絡（ADR-0011。scenario.workload がある案件のみ） */
   workload?: WorkloadSessionState;
 }

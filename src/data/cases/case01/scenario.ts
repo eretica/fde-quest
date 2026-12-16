@@ -1815,6 +1815,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
         departmentLabel: '情シス',
         responsibility: '共有フォルダとPC環境を一人で守る総務兼情シス',
         openingConcern: '10年分のデータを、一人でどう整えろというのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c1_mh_it_data'],
+          nextConcern: {
+            statement:
+              '古い年代のデータがスキャンPDFや手書きのメモで、そのままでは使えない点は、先日確かめたとおりです。私一人で抱えられる形で環境を作るとして、どの範囲のデータから始めるかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c1_nm_it_scope',
@@ -1902,6 +1910,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
         departmentLabel: '営業部長',
         responsibility: '相談の依頼主で、役員会のデモ期限を背負う',
         openingConcern: '社長にAIの成果を見せなければならないが、何から手を付けるべきか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c1_mh_sales_start', 'c1_mh_sales_kpi'],
+          nextConcern: {
+            statement:
+              '時間を取られているのが過去案件の検索だということも、示す数字が失注の回復だということも、先日のお話で整理できました。役員会に向けて、今回どこまでをやるかを一緒に決めたいんです。',
+          },
+        },
         approaches: [
           {
             id: 'c1_nm_sales_focus',

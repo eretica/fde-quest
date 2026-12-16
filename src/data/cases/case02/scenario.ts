@@ -98,6 +98,16 @@ export const CASE_02_SCENARIO: CaseScenario = {
         '300名のオペレーターを束ねる実力者。現場の負担と人の定着に誰よりも気を配っており、上からの改革案には慎重。',
     },
     {
+      id: 'c2_legal_mgr',
+      name: '三輪 静香',
+      title: '法務・コンプライアンス部長',
+      role: 'legal',
+      avatarSeed: 'miwa-legal-mgr',
+      accentColor: '#7c3aed',
+      personality:
+        '金融ガイドラインと監査対応を所管する。技術の良し悪しより、誰が何を書き換え、その記録が残るかを最初に確かめる。仲間集めで初めて同席する。',
+    },
+    {
       id: 'c2_cfo',
       name: '西園寺 玲司',
       title: '取締役CFO',
@@ -1813,6 +1823,16 @@ export const CASE_02_SCENARIO: CaseScenario = {
         departmentLabel: 'コールセンター長',
         responsibility: '300名のオペレーターを束ね、本番の運用を引き受けるかどうかを決める現場の責任者',
         openingConcern: '「コスト半減」は、結局は部下を減らす話ではないのか。AIの誤案内の責任は誰が取るのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c2_mh_cc_headcount'],
+          nextConcern: {
+            statement:
+              '人を減らすための話じゃない、という点は、この前のお話で分かったわ。残るのは間違えたときのことよ。AIがお客様に誤案内したら、誰がどこで止めるのか。そこを決めておきたいの。',
+            hooks: [{ id: 'c2_mh_cc_misinfo', text: 'AIがお客様に誤案内したら' }],
+            hitReaction: '最後は人が確かめる形なのね。それなら聞くわ。現場に何を頼みたいの？',
+          },
+        },
         approaches: [
           {
             id: 'c2_nm_cc_support',
@@ -1922,6 +1942,16 @@ export const CASE_02_SCENARIO: CaseScenario = {
         departmentLabel: '情シス',
         responsibility: '基幹CRMと金融セキュリティを守り、本番接続の審査を握る番人',
         openingConcern: '前回のPoCの後始末を押し付けられた。今度も責任者が決まらないまま、基幹に繋げと言うのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c2_mh_it_core'],
+          nextConcern: {
+            statement:
+              '基幹が夜間のCSVでしかつながらん事情は、もう分かってもらえているな。問題は持ち手だ。また誰も責任を持たんまま試行が終わらないか、そこを確かめたい。',
+            hooks: [{ id: 'c2_mh_it_owner', text: '誰も責任を持たんまま' }],
+            hitReaction: '……今度は運用の持ち手まで見えているようだな。いいだろう。情シスに何をさせたい。',
+          },
+        },
         approaches: [
           {
             id: 'c2_nm_it_readonly',
@@ -2032,6 +2062,14 @@ export const CASE_02_SCENARIO: CaseScenario = {
         departmentLabel: 'DX推進室長',
         responsibility: '相談の依頼主で、CFOへの本予算の説明を背負う推進役',
         openingConcern: '経営会議で承認済みの「コスト50%削減」を、CFOの前で下ろすわけにはいかない。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c2_mh_dx_slogan'],
+          nextConcern: {
+            statement:
+              '『コスト50%削減』が掛け声のままでは、CFOが合否を判断できない。その点は先日確かめました。では、何を合格の物差しとしてCFOに出すかを決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c2_nm_dx_metric',
@@ -2120,6 +2158,95 @@ export const CASE_02_SCENARIO: CaseScenario = {
             '……正直に話します。前回はFAQのデモだけ綺麗に作って終わりでした。いざ本番にしようとしたら、AIの権限設計も、誤回答のときに責任を持つ運用の担当も決まっていないと、情シスと法務に止められたんです。',
           coaching:
             '過去の失敗は、当事者に経緯を聞き直せば確かめられる。予備の1手で、前回が技術ではなく「本番の責任者不在」で止まったことを確定させた。',
+        },
+      },
+      {
+        // ADR-0018: 技術の説明（情シス）と、利用してよいかの合意（法務）は別の権限。仲間集めで初めて会う相手
+        id: 'c2_nm_legal',
+        characterId: 'c2_legal_mgr',
+        departmentLabel: '法務',
+        responsibility: '金融ガイドラインに沿った契約手続きと監査の記録を所管し、AIの利用可否を判断する法務の責任者',
+        openingConcern: 'AIに契約の書き込みまでさせて、監査の記録が残らないのは困る。',
+        continuity: { settledHookIds: [], newMember: true },
+        approaches: [
+          {
+            id: 'c2_nm_legal_terms',
+            label: '書き込み権限を持たせず、監査ログを残す利用条件を相談する',
+            requiredPanelIds: ['c2_p_legal_mine'],
+            alliedDialogue:
+              '書き込みを持たせず、記録を残し、確認する項目を先にそろえるなら、法務として利用の確認を引き受けます。審査の場でも、私から説明しましょう。',
+            conditionalDialogue:
+              '方向は分かります。ただ、記録の残し方と確認の段取りが、まだそろっていません。そこが固まるまで、正式な確認は待たせてください。',
+            holdDialogue: 'AIに何を書き込ませるのか、まだ整理されていないようですね。それでは利用してよいかを判断できません。',
+            endorsement: {
+              id: 'c2_en_legal',
+              stakeholderId: 'c2_nm_legal',
+              title: '書き込みなし・監査ログ付きなら法務が利用を確認する協力',
+              scope: '参照と回答案の下書きに限り、法務が利用の条件を確認する',
+            },
+            coachingOnAllied:
+              '法務が一番気にする「AIが何を書き換えるか」と「記録が残るか」に先回りして答えたため、一度で味方になった。',
+            coachingOnConditional: '方向は通じたが、監査の記録の残し方まで示せず、条件付きの確認に留まった。',
+            coachingOnHold: '聞き込みで、AIに書き込ませてよい範囲（法務の制約）を押さえてから相談する。',
+          },
+        ],
+        meeting: {
+          statement:
+            '契約変更や解約は、金融のガイドラインで記録の残し方まで決まっている手続きです。AIに契約変更まで書き込ませるつもりなら、法務として利用は認められません。',
+          hooks: [
+            {
+              id: 'c2_mh_legal_write',
+              text: 'AIに契約変更まで書き込ませる',
+              fitCardIds: ['c2_p_legal_mine'],
+              missReaction: 'いえ、私が確かめたいのは、AIが契約の中身を書き換えるのかどうかです。',
+              missCoaching:
+                '法務が気にしているのは、AIが契約を書き換えるかどうかと、その記録が残るか。AIに許される権限の範囲について確かめた事実で答える。',
+            },
+          ],
+          hitReaction: '書き込まず、記録も残す前提は押さえているのですね。では、試行の前に、何をどこまで確かめてから使い始めますか？',
+          allyBenefit: '利用条件の確認を担う',
+          choices: [
+            {
+              id: 'c2_mc_legal_best',
+              label:
+                'AIは参照と回答案の下書きまでにし、契約変更の書き込み権限は持たせない。全操作を監査ログに残し、試行前に法務と確認項目をそろえる',
+              agreementClause:
+                'AIは参照と回答案の下書きまで（契約変更の書き込み権限なし）。全操作を監査ログに残し、試行前に法務と確認項目をそろえる。',
+              articleTitle: '利用の条件',
+              quality: 'best',
+              reply:
+                '書き込みを持たせず、記録を残し、確認する項目を先にそろえるなら、法務として利用の確認を引き受けます。審査の場でも、私から説明しましょう。',
+              coaching: '',
+            },
+            {
+              id: 'c2_mc_legal_ok',
+              label: '書き込み権限は持たせず、監査ログの残し方は試行の結果を見てから法務と詰める',
+              agreementClause: 'AIに書き込み権限は持たせない（監査ログの残し方は試行後に決める）。',
+              articleTitle: '利用の条件',
+              quality: 'ok',
+              reply:
+                '書き込まない点は安心しました。ただ、記録の残し方が決まらないまま始めると、あとで監査に答えられません。そこが決まるまで、正式な確認は待たせてください。',
+              coaching:
+                '書き込みを外したのは良いが、監査の記録を後回しにしている。金融の手続きでは、何がいつ参照されたかを最初から残せることが、利用を認める前提になる。',
+            },
+            {
+              id: 'c2_mc_legal_bad',
+              label: 'まず契約変更の書き込みまで含めて試行し、問題が出た操作だけ後から止める',
+              quality: 'bad',
+              reply:
+                '試しに書き込ませる、ですか。一度でも記録の残らない契約変更が起きれば、取り返しがつきません。この話はお断りします。',
+              coaching:
+                '書き込みを試行に含めると、止めるまでの間に誤った契約変更が起きうる。権限を参照に絞り、記録を残す案を選ぶ。',
+            },
+          ],
+        },
+        recovery: {
+          panelId: 'c2_p_review',
+          promptLabel: '本番に必要な審査の手続きと期間を、法務の立場から確認する',
+          recoveryDialogue:
+            '本番で外部のAIをつなぐなら、情シスのセキュリティ審査が必須です。最低でも6週間はかかりますから、作ってから申請するのでは間に合いません。法務の確認も、その審査と並べて進めましょう。',
+          coaching:
+            '審査の手続きは、利用してよいかを判断する側に追加確認すれば確かめられる。本番までに要る審査6週間を、計画に組み込める。',
         },
       },
     ],
@@ -2489,6 +2616,11 @@ export const CASE_02_SCENARIO: CaseScenario = {
       c2_en_dx: {
         headline: '物差しがそろえばDXが説明',
         pitch: '黒田室長は、測れる物差しと止める基準がそろうなら、CFOへの説明を組み直して引き受けると言っています。',
+      },
+      c2_en_legal: {
+        headline: '書き込みなしなら法務が確認',
+        pitch:
+          '三輪部長は、AIに書き込み権限を持たせず、全操作を監査ログに残すなら、利用の条件を法務として確認すると言っています。',
       },
     },
     transferQuiz: {

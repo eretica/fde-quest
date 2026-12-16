@@ -1873,6 +1873,14 @@ export const CASE_03_SCENARIO: CaseScenario = {
         departmentLabel: '商品部DX推進',
         responsibility: '経営会議の方針を背負う依頼主。専務や店長会との調整役',
         openingConcern: '全自動より小さな計画を、経営会議にどう説明すればいいのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c3_mh_saeki_retreat'],
+          nextConcern: {
+            statement:
+              '廃棄が一部の品目に集中していることも、合格ラインを先に決めることも、先日整理できました。経営会議に後退と言われないよう、試行の進め方と、試行中の廃棄の持ち方を決めましょう。',
+          },
+        },
         approaches: [
           {
             id: 'c3_nm_saeki_focus',
@@ -1971,6 +1979,16 @@ export const CASE_03_SCENARIO: CaseScenario = {
         departmentLabel: '店長',
         responsibility: '毎朝8時の発注締めと、廃棄の責任を背負う現場代表',
         openingConcern: '根拠の見えないAIの数字で廃棄が出たら、責任を負わされるのは店長ではないか。本部が本当にそれを持つのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: ['c3_mh_okada_data'],
+          nextConcern: {
+            statement:
+              'POSに欠品の時刻も天気も残っていない話は、この前したとおりだ。それを分かったうえで推奨を出すのはいい。だが、外れて廃棄が出たら誰が持つのか。そこが決まらんと乗れん。',
+            hooks: [{ id: 'c3_mh_okada_blame', text: '廃棄が出たら誰が持つのか' }],
+            hitReaction: '……廃棄の持ち手まで決まるなら、話は聞こう。で、どうするつもりだ。',
+          },
+        },
         approaches: [
           {
             id: 'c3_nm_okada_approve',
@@ -2080,6 +2098,16 @@ export const CASE_03_SCENARIO: CaseScenario = {
         departmentLabel: '情シス',
         responsibility: '基幹発注の夜間バッチを守る情報システム課長',
         openingConcern: 'AIの数字を基幹に流して、異常な値が出たら止められるのか。人が確かめてから流すとして、現場は毎朝それをやってくれるのか。',
+        // ADR-0018: 聞き込みで本人と確かめ合えていれば、解決済みの懸念は手放して次の論点から話す
+        continuity: {
+          settledHookIds: [],
+          nextConcern: {
+            statement:
+              '基幹の発注が夜間のバッチだけで、上下限の歯止めもない点は、先日確認したとおりです。そのうえで、おかしな数字を誰がどこで止めるのか。その持ち場を決めておきたいです。',
+            hooks: [{ id: 'c3_mh_chiba_stop', text: '誰がどこで止めるのか' }],
+            hitReaction: '止める持ち場まで考えているなら話が早い。では、どんな形でつなぐつもりですか？',
+          },
+        },
         approaches: [
           {
             id: 'c3_nm_chiba_guard',

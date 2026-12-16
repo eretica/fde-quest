@@ -1,12 +1,13 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-16 11:00**（Claude リード体制。全8案件が新フロー、危険案の再確認＋炎上描写、レベル=称号のみ ADR-0016、結果ダイアログ後の盤面反映、初回チュートリアルを反映）
+**最終更新日時: 2026-12-16 19:00**（Claude リード体制。全8案件が新フロー、危険案の再確認＋炎上描写、レベル=称号のみ ADR-0016、結果ダイアログ後の盤面反映、初回チュートリアル、聞き込み結果の仲間集めへの引き継ぎ ADR-0018 を反映）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。** 更新日時が古ければ、まず `npm run verify` と `src/data/cases/` の実態を確認すること。
 
 ## 1. 現在の到達点
 - **8案件**（CASE-01=`case00_tutorial`、02=`case01`、03=`case02`、04=`case03_retail_forecast`、05=`case04_buzzword_corp`、06=`case05_land_infra`、07=`case06_factory_ops`、08=`case07_maritime_logistics`）。各案件 `src/data/cases/<id>/{cards.ts,scenario.ts,index.ts}` で自己完結
 - **流れ（全8案件共通）**: 聞き込み → 仲間集め（`NemawashiScreen`）→ 決裁バトル（`mode="boss"`）→ リザルト（`ExecutiveResultScreen`）。旧 `proposalChapters/objections/burnoutIfs` はデータとして残るが画面には出ない（validate/qa-paths/semantic が参照）
 - **仲間集め/決裁（ADR-0008/0014/0015）**: 手札（`getMeetingHand`）の**カードをクリックした瞬間に出す**（「ぶつける」ボタン廃止）。下線2つの相手は両方に当てて軟化。`capIfMissingPanelIds`（予算・期間未取得は全面承認不可）
+- **聞き込み→仲間集めの引き継ぎ（ADR-0018）**: `buildHearingCarryover` を `createInitialNemawashiState` 第4引数へ。納得済み（信頼60%以上・本人の発言を攻略・関連パネル確定・関係悪化なし）は「🙂条件付き賛成」で始まり、`continuity.settledHookIds` を手放して `nextConcern`（語句なしなら3択から）。本人と話していない／新メンバーは「🤔未判断」。初期賛同は表示のみで味方数・助け舟に数えない（`getActiveStakeholderMeeting` が初期発言・手札・判定の共通入口）。CASE-03 に法務、CASE-08 に現地代理店を追加（両案件は4人）
 - **危険案の再確認と炎上（ADR-0009追補）**: 危険案を選ぶと決裁者が念押しの3択（立ち止まる/条件付き/そのまま）。根拠パネルを1枚でも取得済みなら回避(55点)/軽減(30点)、無ければ炎上(0点・計画凍結)。いずれもランクC以下。リザルトに「⏳ その後のプロジェクト」（`riskCheck` 任意データ、無くても汎用文で動く）
 - **レベル（ADR-0016）**: 称号・EXP・成長記録のみ。カード解放/デッキ枠/図鑑は廃止、案件の全カードを持ち込み。初期手札と💡ひらめき（`inspireWhen`）は維持。旧セーブは EXP・記録のみ引き継ぎ
 - **ネタバレ防止**: 結果ダイアログ/カットインが終わるまで背景の盤面は操作前のまま（`components/common/displaySnapshot.ts`、聞き込み・仲間集め・決裁で共用）。閉じた後に飛来アニメで反映
@@ -15,8 +16,8 @@
 - **決定論検査（ADR-0013）**: `check:semantic`（A〜E、meeting 台詞の未聴取数値は WARN）。`qa:paths` は実際の会議APIでリプレイ（`meetingReplay`、危険案の再確認5経路）
 - **UI**: 明るい統一テーマ（ダーク化しない）
 
-## 2. 最新の検証状態（2026-12-16）
-- `npm run verify` 5/5 PASS、`qa:paths --all` PASS 48 / WARN 0 / FAIL 0、`check:semantic` FAIL 0 / WARN 14
+## 2. 最新の検証状態（2026-12-16 19:00）
+- `npm run verify` 5/5 PASS（テスト640）、`qa:paths --all` PASS 48 / WARN 0 / FAIL 0（全案件の最適経路S）、`check:semantic` FAIL 0 / WARN 14
 - `eval:llm`（claude）は Judge のぶれが大きい。移行前後で同じ傾向（CASE-03/05 は回により P0=0〜4。聞き込み側の既存論点）。`qa:audit` は全案件 P0=0
 - **未実施**: ブラウザでの全8案件通しプレイ、Judge フル校正（`--engine both --runs 3`）、全案件 `eval:llm` 通し再採点
 

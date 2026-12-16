@@ -138,6 +138,15 @@ export function collectNpcLines(scenario: CaseScenario): NpcLine[] {
         }
       }
       for (const c of s.meeting.choices) push(`meeting.choices[${c.id}].reply`, c.reply);
+      // ADR-0018: 聞き込みで納得済みの相手が出す、引き継ぎ後の懸念
+      const next = s.continuity?.nextConcern;
+      if (next) {
+        push('continuity.nextConcern.statement', next.statement);
+        if (next.hitReaction) push('continuity.nextConcern.hitReaction', next.hitReaction);
+        for (const h of next.hooks ?? []) {
+          if (h.missReaction) push(`continuity.nextConcern.hooks[${h.id}].missReaction`, h.missReaction);
+        }
+      }
     }
     for (const q of nm.executiveQuestions) {
       const base = `nemawashi.executiveQuestions[${q.id}]`;

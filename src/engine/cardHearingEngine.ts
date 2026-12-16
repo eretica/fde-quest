@@ -1782,6 +1782,10 @@ export function resolveInterruptChoice(
     interruptResolved: true,
     lastInterruptResult: result,
     lastPlayedCardId: null,
+    interruptTrustLog: [
+      ...(state.interruptTrustLog ?? []),
+      { turn: state.turn, speakerId: event.speakerId, trustDelta: choice.trustDelta },
+    ],
   };
 }
 
