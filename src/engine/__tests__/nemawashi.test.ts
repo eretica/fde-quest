@@ -3,6 +3,8 @@ import { CASE_00_TUTORIAL_SCENARIO as CASE_00_SCENARIO } from '@/data/cases/case
 import { CASE_01_SCENARIO as scenario } from '@/data/cases/case01';
 import {
   answerExecutiveQuestion,
+  applyResponseAccuracy,
+  countStakeholderMisses,
   buildNemawashiFinalSummary,
   concludeMeeting,
   createInitialNemawashiState,
@@ -427,7 +429,12 @@ describe('最終決裁会議 (case01)', () => {
     expect(miss.outcome).toBe('miss');
     expect(miss.reaction).toContain('入力が増えるのか');
     expect(miss.coaching.length).toBeGreaterThan(10);
-    expect(miss.state).toBe(state);
+    // ADR-0017: 状態はミス履歴が1件増えるだけ（軟化・予備手・ログは変わらない）
+    expect(miss.state).toEqual({
+      ...state,
+      stakeholderMisses: [{ stakeholderId: VETERAN, hookId: HOOK.vetInput, cardId: 'c1_p_metric' }],
+    });
+    expect(miss.accuracyPenaltyDelta).toBe(3);
     expect(miss.state.softenedIds).toEqual([]);
     // 続けて正しいカードで切り返せる
     const hit = playCardOnStakeholder(miss.state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', scenario);
@@ -548,6 +555,114 @@ describe('最終決裁会議 (case01)', () => {
     expect(third.outcome).toBe('rejected');
     const out = resolveExecutiveChoice(state, 'c1_eq1', 'c1_eq1_best', scenario);
     expect(out.result.grade).toBe('perfect');
+  });
+});
+
+describe('懸念への応答精度（ADR-0017: 仲間集めの miss の記録・減点・ランク上限）', () => {
+  /** ベテランに外れカードを n 回出してから、全員を味方にして3懸念とも完全突破する（無ミスならS・100点の経路） */
+  function sRouteWithMisses(n: number) {
+    let state = createInitialNemawashiState(scenario, panelStates());
+    for (let i = 0; i < n; i++) {
+      const miss = playCardOnStakeholder(state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario);
+      expect(miss.outcome).toBe('miss');
+      expect(miss.accuracyPenaltyDelta).toBe(i < 4 ? 3 : 0);
+      state = miss.state;
+    }
+    state = allyEveryone(state);
+    const plan: Array<[string, string, string, string]> = [
+      ['c1_eq1', HOOK.eq1Why, 'c1_p_root', 'c1_eq1_best'],
+      ['c1_eq2', HOOK.eq2Data, 'c1_p_data_mine', 'c1_eq2_best'],
+      ['c1_eq3', HOOK.eq3Stop, 'c1_p_budget', 'c1_eq3_best'],
+    ];
+    for (const [q, hook, card, policy] of plan) {
+      const play = playCardOnExecutive(state, q, hook, card, scenario);
+      state = resolveExecutiveChoice(play.state, q, policy, scenario).state;
+    }
+    return { state, summary: buildNemawashiFinalSummary(concludeMeeting(state, scenario), scenario, null) };
+  }
+
+  it('0/1/2/3/4/5回: 減点 0/3/6/9/12/12、ランク上限 なし/A/A/B/B/B。承認メーターは決裁評価のまま', () => {
+    const expected: Array<[number, number, string, number, string | undefined]> = [
+      [0, 100, 'S', 0, undefined],
+      [1, 97, 'A', 3, 'A'],
+      [2, 94, 'A', 6, 'A'],
+      [3, 91, 'B', 9, 'B'],
+      [4, 88, 'B', 12, 'B'],
+      [5, 88, 'B', 12, 'B'],
+    ];
+    for (const [n, score, rank, penalty, cap] of expected) {
+      const { state, summary } = sRouteWithMisses(n);
+      expect(countStakeholderMisses(state)).toBe(n);
+      expect(previewApprovalPercent(state, scenario)).toBe(100);
+      expect(summary.decision).toBe('approved');
+      expect(summary.score).toBe(score);
+      expect(summary.rank).toBe(rank);
+      expect(summary.responseAccuracy).toEqual({
+        missCount: n,
+        baseScore: 100,
+        penalty,
+        baseRank: 'S',
+        ...(cap ? { rankCap: cap } : {}),
+      });
+    }
+  });
+
+  it('上限はもとのランクを引き上げない（C/Fはそのまま）。旧状態（履歴未定義）は0回扱い', () => {
+    expect(applyResponseAccuracy(25, 'F', 3)).toMatchObject({ score: 16, rank: 'F' });
+    expect(applyResponseAccuracy(50, 'C', 1)).toMatchObject({ score: 47, rank: 'C' });
+    expect(applyResponseAccuracy(80, 'B', 2)).toMatchObject({ score: 74, rank: 'B' });
+    expect(applyResponseAccuracy(5, 'F', 4)).toMatchObject({ score: 0, rank: 'F' });
+    const legacy = createInitialNemawashiState(scenario, panelStates());
+    delete (legacy as { stakeholderMisses?: unknown }).stakeholderMisses;
+    expect(countStakeholderMisses(legacy)).toBe(0);
+  });
+
+  it('数えない: 部分命中（2懸念中1つ）・rejected・決裁者への miss', () => {
+    let state = createInitialNemawashiState(scenario, panelStates());
+    const partial = playCardOnStakeholder(state, SALES, HOOK.salesStart, 'c1_p_root', scenario);
+    expect(partial.outcome).toBe('hit');
+    expect(partial.partial).toBe(true);
+    expect(countStakeholderMisses(partial.state)).toBe(0);
+    expect(partial.accuracyPenaltyDelta).toBeUndefined();
+
+    state = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best').state;
+    const rejected = playCardOnStakeholder(state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario);
+    expect(rejected.outcome).toBe('rejected');
+    expect(countStakeholderMisses(rejected.state)).toBe(0);
+
+    const execMiss = playCardOnExecutive(state, 'c1_eq2', HOOK.eq2Data, 'c1_p_metric', scenario);
+    expect(execMiss.outcome).toBe('miss');
+    expect(countStakeholderMisses(execMiss.state)).toBe(0);
+  });
+
+  it('数える: 刺さり済みの語句に重ねた miss は「残りの懸念」への外れとして記録される', () => {
+    const state = createInitialNemawashiState(scenario, panelStates());
+    const partial = playCardOnStakeholder(state, SALES, HOOK.salesStart, 'c1_p_root', scenario);
+    const again = playCardOnStakeholder(partial.state, SALES, HOOK.salesStart, 'c1_p_root', scenario);
+    expect(again.outcome).toBe('miss');
+    expect(again.state.stakeholderMisses).toEqual([
+      { stakeholderId: SALES, hookId: HOOK.salesKpi, cardId: 'c1_p_root' },
+    ]);
+    // 残りの懸念に合うカードで軟化でき、履歴は残る
+    const hit = playCardOnStakeholder(again.state, SALES, HOOK.salesKpi, 'c1_p_metric', scenario);
+    expect(hit.outcome).toBe('hit');
+    expect(hit.state.softenedIds).toContain(SALES);
+    expect(countStakeholderMisses(hit.state)).toBe(1);
+  });
+
+  it('再訪（予備1手の再挑戦）自体は数えず、それまでの履歴は保持される。再訪中の外れは数える', () => {
+    let state = createInitialNemawashiState(scenario, panelStates());
+    state = playCardOnStakeholder(state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario).state;
+    const ok = persuade(state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_ok');
+    expect(ok.status).toBe('conditional');
+    expect(countStakeholderMisses(ok.state)).toBe(1);
+    const revisitMiss = playCardOnStakeholder(ok.state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario);
+    expect(revisitMiss.outcome).toBe('miss');
+    expect(countStakeholderMisses(revisitMiss.state)).toBe(2);
+    const retry = persuade(revisitMiss.state, VETERAN, HOOK.vetInput, 'c1_p_field_mine', 'c1_mc_vet_best');
+    expect(retry.status).toBe('allied');
+    expect(retry.state.spareActionsLeft).toBe(0);
+    expect(retry.state.stakeholderMisses).toHaveLength(2);
   });
 });
 

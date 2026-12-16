@@ -120,6 +120,10 @@ export {
   resolveRiskRecheck,
   listRiskAftermaths,
   collectRiskBurnouts,
+  countStakeholderMisses,
+  responseAccuracyPenalty,
+  responseAccuracyRankCap,
+  applyResponseAccuracy,
   type RiskRecheckOutput,
 } from './nemawashiEngine';
 

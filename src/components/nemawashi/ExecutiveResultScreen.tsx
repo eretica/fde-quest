@@ -646,6 +646,20 @@ export function ExecutiveResultScreen() {
               🤝 味方 {summary.alliedCount}人 ／ 🛟 助け舟で完全突破 {summary.comboCount}回
               {evalResult ? ` ／ +${evalResult.expGained} EXP` : ''}
             </div>
+            {(summary.responseAccuracy?.missCount ?? 0) > 0 && (
+              <div
+                className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-1.5 rounded-lg border-2 border-sticky-coral-deep bg-sticky-coral/15 px-2.5 py-1 text-xs font-black text-ink"
+                aria-label="懸念への応答精度の内訳"
+              >
+                <span>懸念への応答精度:</span>
+                <span>合意達成 {summary.responseAccuracy.baseScore}点</span>
+                <span>／ 切り返しの修正 {summary.responseAccuracy.missCount}回</span>
+                <span className="text-sticky-coral-deep">／ −{summary.responseAccuracy.penalty}点</span>
+                {summary.responseAccuracy.rankCap && summary.responseAccuracy.baseRank !== summary.rank && (
+                  <span>（ランク上限 {summary.responseAccuracy.rankCap}）</span>
+                )}
+              </div>
+            )}
           </div>
           {rankMeta && stageAtLeast(3) && (
             <div className="max-w-sm text-center sm:text-left">

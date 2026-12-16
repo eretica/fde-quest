@@ -302,6 +302,31 @@ export interface NemawashiSessionState {
   workloadEffects?: NemawashiWorkloadEffects;
   /** 危険な方針を選び、再確認3択の回答待ちの社長質問ID（ADR-0009 追補。未設定なら待ちなし） */
   pendingRiskRecheckId?: string;
+  /**
+   * 仲間集めの切り返しで外した（miss）履歴（ADR-0017）。rejected・partial・3択の失敗は含まない。
+   * 未設定（旧セーブ）は0回扱い。
+   */
+  stakeholderMisses?: StakeholderMissRecord[];
+}
+
+/** 仲間集めで懸念に合わないカードを出した1回分（ADR-0017） */
+export interface StakeholderMissRecord {
+  stakeholderId: string;
+  /** 外した（相手が反応した）反論語句ID */
+  hookId: string;
+  cardId: string;
+}
+
+/** 「懸念への応答精度」による総合点の減点とランク上限の内訳（ADR-0017） */
+export interface ResponseAccuracyBreakdown {
+  missCount: number;
+  /** 減点前の総合点（＝決裁承認メーターの最終値） */
+  baseScore: number;
+  /** 総合点から引いた点（0〜12） */
+  penalty: number;
+  baseRank: NemawashiRank;
+  /** ミス回数によるランク上限（0回なら未設定） */
+  rankCap?: NemawashiRank;
 }
 
 /** 合意書の1条項。full は赤ハンコ（印）、conditional は条件付き（△）の押印 */
@@ -365,6 +390,8 @@ export interface MeetingPlayResult {
   partial?: boolean;
   /** 部長への切り返しで、まだ刺さっていない語句ID（軟化したら空配列） */
   remainingHookIds?: string[];
+  /** 仲間集めの miss で増えた「懸念への応答精度」の減点（上限到達後は0）。miss 以外は未設定 */
+  accuracyPenaltyDelta?: number;
 }
 
 /** visit / recover の結果（state は新しいオブジェクト） */
@@ -432,4 +459,6 @@ export interface NemawashiFinalSummary {
   workloadNotes?: string[];
   /** 危険な方針の再確認の帰結（「数ヶ月後…」／回避の理由）。再確認した方針がなければ空 */
   riskAftermaths: RiskAftermathView[];
+  /** 懸念への応答精度の内訳（ADR-0017）。score / rank は適用後の値 */
+  responseAccuracy: ResponseAccuracyBreakdown;
 }

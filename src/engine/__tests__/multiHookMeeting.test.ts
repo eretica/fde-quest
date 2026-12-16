@@ -107,7 +107,11 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     const miss = playMeetingCardAuto(first.state, target, 'c0_p_root', sc0);
     expect(miss.outcome).toBe('miss');
     expect(miss.reaction).toBe(hookOf(SPLIT).missReaction);
-    expect(miss.state).toBe(first.state);
+    // ADR-0017: 途中経過はそのまま、ミス履歴だけが1件増える
+    expect(miss.state).toEqual({
+      ...first.state,
+      stakeholderMisses: [{ stakeholderId: HR, hookId: SPLIT, cardId: 'c0_p_root' }],
+    });
     expect(getPendingHookHits(miss.state, HR)).toEqual([PDF]);
     const again = playCardOnStakeholder(first.state, HR, PDF, 'c0_p_data_mine', sc0);
     expect(again.outcome).toBe('miss');

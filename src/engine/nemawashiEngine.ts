@@ -34,7 +34,9 @@ import type {
   RiskRecheckOutcome,
   RiskRecheckResult,
   StakeholderApproach,
+  ResponseAccuracyBreakdown,
   StakeholderMeeting,
+  StakeholderMissRecord,
   StakeholderStatus,
 } from '@/types';
 
@@ -507,6 +509,55 @@ function computeMeetingScore(
   return Math.min(100, Math.max(0, Math.round(answerPoints + allyPoints)));
 }
 
+// --- 懸念への応答精度（ADR-0017）: 仲間集めの miss を記録し、総合点の減点とランク上限に反映 ---
+const MISS_PENALTY_PER = 3;
+const MISS_PENALTY_MAX = 12;
+const RANK_ORDER: Record<NemawashiRank, number> = { S: 4, A: 3, B: 2, C: 1, F: 0 };
+
+/** 仲間集めの miss 回数（未設定の旧状態は0回） */
+export function countStakeholderMisses(state: NemawashiSessionState): number {
+  return state.stakeholderMisses?.length ?? 0;
+}
+
+/** miss 回数 → 総合点の減点（0/3/6/9、4回以上は12で打ち止め） */
+export function responseAccuracyPenalty(missCount: number): number {
+  return Math.min(MISS_PENALTY_MAX, Math.max(0, missCount) * MISS_PENALTY_PER);
+}
+
+/** miss 回数 → ランク上限（0回は上限なし、1〜2回はA、3回以上はB） */
+export function responseAccuracyRankCap(missCount: number): NemawashiRank | undefined {
+  if (missCount <= 0) return undefined;
+  return missCount >= 3 ? 'B' : 'A';
+}
+
+/** 基礎点・基礎ランクに減点と上限を適用する。もとが上限より低いランクは引き上げない */
+export function applyResponseAccuracy(
+  baseScore: number,
+  baseRank: NemawashiRank,
+  missCount: number
+): { score: number; rank: NemawashiRank; breakdown: ResponseAccuracyBreakdown } {
+  const penalty = responseAccuracyPenalty(missCount);
+  const rankCap = responseAccuracyRankCap(missCount);
+  const rank = rankCap && RANK_ORDER[baseRank] > RANK_ORDER[rankCap] ? rankCap : baseRank;
+  return {
+    score: Math.max(0, baseScore - penalty),
+    rank,
+    breakdown: { missCount, baseScore, penalty, baseRank, ...(rankCap ? { rankCap } : {}) },
+  };
+}
+
+function recordStakeholderMiss(
+  state: NemawashiSessionState,
+  miss: StakeholderMissRecord
+): { state: NemawashiSessionState; delta: number } {
+  const before = countStakeholderMisses(state);
+  const delta = responseAccuracyPenalty(before + 1) - responseAccuracyPenalty(before);
+  return {
+    state: { ...state, stakeholderMisses: [...(state.stakeholderMisses ?? []), miss] },
+    delta,
+  };
+}
+
 /** 会議中の決裁承認メーター（0〜100）。最終スコアと同じ式で現在地を返す */
 export function previewApprovalPercent(
   state: NemawashiSessionState,
@@ -820,11 +871,13 @@ export function buildNemawashiFinalSummary(
   if (results.some((r) => r.isDangerous) && (rank === 'S' || rank === 'A' || rank === 'B')) {
     rank = 'C';
   }
+  // 懸念への応答精度（ADR-0017）: 仲間集めの miss だけ減点・ランク上限。無ミスなら不変
+  const accuracy = applyResponseAccuracy(score, rank, countStakeholderMisses(state));
 
   return {
     decision,
-    score,
-    rank,
+    score: accuracy.score,
+    rank: accuracy.rank,
     alliedCount,
     comboCount,
     agreements: state.agreements,
@@ -835,6 +888,7 @@ export function buildNemawashiFinalSummary(
     transferQuiz: config.transferQuiz,
     ...(state.workloadEffects ? { workloadNotes: state.workloadEffects.retroNotes } : {}),
     riskAftermaths: listRiskAftermaths(state, scenario),
+    responseAccuracy: accuracy.breakdown,
   };
 }
 
@@ -1175,25 +1229,29 @@ export function playCardOnStakeholder(
   if (pending.includes(hookId)) {
     // 今回すでに刺さった語句へ重ねても前に進まない。残りの懸念に向けた返しで miss 扱い
     const open = meeting.hooks.find((h) => !pending.includes(h.id)) ?? hook;
+    const recorded = recordStakeholderMiss(state, { stakeholderId, hookId: open.id, cardId });
     return {
-      state,
+      state: recorded.state,
       outcome: 'miss',
       playerLine,
       reaction: open.missReaction,
       coaching: open.missCoaching,
       interrupted: false,
       remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id),
+      accuracyPenaltyDelta: recorded.delta,
     };
   }
 
   if (!hook.fitCardIds.includes(cardId)) {
+    const recorded = recordStakeholderMiss(state, { stakeholderId, hookId, cardId });
     return {
-      state,
+      state: recorded.state,
       outcome: 'miss',
       playerLine,
       reaction: hook.missReaction,
       coaching: hook.missCoaching,
       interrupted: false,
+      accuracyPenaltyDelta: recorded.delta,
       ...(multi
         ? { remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id) }
         : {}),

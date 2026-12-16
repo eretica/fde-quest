@@ -9,6 +9,7 @@ import {
   MessagesSquare,
   Search,
   Sparkles,
+  TrendingDown,
   Users,
 } from 'lucide-react';
 import { SCENARIOS_BY_ID } from '@/data';
@@ -143,7 +144,14 @@ const STEP_HEADING = {
   plan: '② 進め方を提案する',
 } as const;
 
-type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach';
+type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach' | 'penalty';
+
+/** 仲間集めの miss 直後の通知（ADR-0017）。上限到達後は点数を出さない */
+function accuracyNotice(delta: number | undefined): string {
+  return delta && delta > 0
+    ? `懸念への応答精度 −${delta}。返答を踏まえて選び直そう`
+    : '懸念への応答精度（減点は上限に達しています）。返答を踏まえて選び直そう';
+}
 type Variant = 'light' | 'boss';
 
 interface Exchange {
@@ -315,6 +323,19 @@ function FeedBubble({
         <span className="jp-wrap whitespace-pre-line min-w-0">
           <GlossaryText text={entry.text.replace(/^🧭\s*/, '')} />
         </span>
+      </motion.div>
+    );
+  }
+  if (entry.tone === 'penalty') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        role="status"
+        className="self-start rounded-lg border-2 border-sticky-coral-deep bg-sticky-coral/20 px-2.5 py-1 flex items-center gap-1.5 text-xs font-black leading-snug text-ink"
+      >
+        <TrendingDown className="w-4 h-4 text-sticky-coral-deep shrink-0" aria-hidden />
+        <span className="jp-wrap min-w-0">{entry.text}</span>
       </motion.div>
     );
   }
@@ -1081,6 +1102,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         react(key, 'guarded');
         push(key, 'target', quoteLine(play.reaction));
         push(key, 'coach', `🧭 ${play.coaching}`);
+        if (!isExecutive) push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta));
         setBusy(false);
         return;
       }

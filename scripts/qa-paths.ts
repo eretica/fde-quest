@@ -28,6 +28,8 @@ import {
   buildBalancedDeckFromCards,
   buildNemawashiFinalSummary,
   cardHearingEngine,
+  responseAccuracyPenalty,
+  responseAccuracyRankCap,
   createInitialHearingState,
   createInitialNemawashiState,
   evaluateFinalResult,
@@ -158,6 +160,8 @@ interface PathReport {
   meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
   /** 危険案経路のみ: 再確認（ADR-0009 追補）の答え方・掘り下げ別に実画面操作で再生した結果 */
   riskVariants?: RiskVariant[];
+  /** 根回し案件・危険案以外: 同じ聞き込み結果で仲間集めの miss を0/1/3回だけ挿入した比較（ADR-0017） */
+  missProbe?: MissProbe[];
   actions: string[];
   violations: Violation[];
   warnings: string[];
@@ -406,6 +410,7 @@ interface EndingResult {
   /** 根回し案件のみ: 実画面と同じ操作APIで再生した結果（record 時のみ） */
   meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
   riskVariants?: RiskVariant[];
+  missProbe?: MissProbe[];
 }
 
 function combinations<T>(items: T[], maxSize: number): T[][] {
@@ -828,6 +833,7 @@ function runNemawashiEnding(
   // 実画面と同じ操作APIでの再生（評価・計画は従来どおり。record 時のみ実行して照合する）
   let meetingReplay: EndingResult['meetingReplay'];
   let riskVariants: RiskVariant[] | undefined;
+  let missProbe: MissProbe[] | undefined;
   if (record) {
     const replay = runMeetingReplay(scenario, hearing, level, dangerous, order, DEFAULT_RISK_CHOICE);
     events.push(...replay.events);
@@ -862,6 +868,21 @@ function runNemawashiEnding(
         };
       });
       events.push({ phase: 'result', kind: 'risk_recheck_variants', variants: riskVariants });
+    } else {
+      // ADR-0017: 同じ聞き込み結果・最終選択に、仲間集めの miss を0/1/3回だけ挿入して比較する
+      missProbe = MISS_PROBE_COUNTS.map((n) => {
+        const rp = n === 0 ? replay : runMeetingReplay(scenario, hearing, level, false, order, DEFAULT_RISK_CHOICE, n);
+        return {
+          requested: n,
+          injected: rp.missCount,
+          missCount: rp.missCount,
+          rank: rp.rank,
+          score: rp.score,
+          baseRank: rp.baseRank,
+          baseScore: rp.baseScore,
+        };
+      });
+      events.push({ phase: 'result', kind: 'stakeholder_miss_probe', probes: missProbe });
     }
   }
   return {
@@ -869,6 +890,7 @@ function runNemawashiEnding(
     result: {
       meetingReplay,
       riskVariants,
+      missProbe,
       rank: summary.rank,
       score: summary.score,
       cleared: CLEARED_RANKS.includes(summary.rank),
@@ -1008,6 +1030,49 @@ interface MeetingReplay {
   /** 危険な方針ごとの再確認の結果（outcome と、会議の時点で取得済みだった根拠パネル数） */
   riskOutcomes: RiskOutcome[];
   events: TranscriptEvent[];
+  /** 懸念への応答精度（ADR-0017）: 記録された miss 回数と、減点前の点・ランク */
+  missCount: number;
+  baseScore: number;
+  baseRank: ResultRank;
+}
+
+/** 仲間集めの miss を requested 回挿入して再生した結果（ADR-0017） */
+interface MissProbe {
+  requested: number;
+  injected: number;
+  missCount: number;
+  rank: ResultRank;
+  score: number;
+  baseRank: ResultRank;
+  baseScore: number;
+}
+
+const MISS_PROBE_COUNTS = [0, 1, 3] as const;
+
+/** 未訪問の部長に、刺さらない（fit でない）手札を n 回出して miss を挿入する。出せる外れ札がなければ打ち切る */
+function injectStakeholderMisses(
+  scenario: CaseScenario,
+  stateIn: NemawashiSessionState,
+  order: string[],
+  n: number
+): { state: NemawashiSessionState; injected: number } {
+  let state = stateIn;
+  let injected = 0;
+  for (const id of order) {
+    const target = { kind: 'stakeholder' as const, id };
+    while (injected < n) {
+      const off = getMeetingHand(scenario, state, target).find(
+        (c) => !c.locked && !resolveMeetingHookForCard(scenario, state, target, c.cardId).fit
+      );
+      if (!off) break;
+      const r = playMeetingCardAuto(state, target, off.cardId, scenario);
+      if (r.outcome !== 'miss') break;
+      state = r.state;
+      injected += 1;
+    }
+    if (injected >= n) break;
+  }
+  return { state, injected };
 }
 
 interface RiskOutcome {
@@ -1198,7 +1263,8 @@ function runMeetingReplay(
   level: number,
   dangerous: boolean,
   order: string[],
-  riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE
+  riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE,
+  missInject = 0
 ): MeetingReplay {
   const config = scenario.nemawashi!;
   const allyUnvisited = (s0: NemawashiSessionState, rec?: TranscriptEvent[]): NemawashiSessionState => {
@@ -1209,7 +1275,16 @@ function runMeetingReplay(
     return s;
   };
   const events: TranscriptEvent[] = [];
-  let state = allyUnvisited(createInitialNemawashiState(scenario, hearing.panelStates), events);
+  const injected = injectStakeholderMisses(
+    scenario,
+    createInitialNemawashiState(scenario, hearing.panelStates),
+    order,
+    missInject
+  );
+  if (injected.injected > 0) {
+    events.push({ phase: 'nemawashi', kind: 'meeting_replay_miss_injected', count: injected.injected });
+  }
+  let state = allyUnvisited(injected.state, events);
 
   // 予備1手: 追加確認（その後、軟化できなかった相手に改めて当てる）／再挑戦／使わない、のうち最終スコアが最大のもの
   type Spare = { label: string; apply: (s: NemawashiSessionState, rec?: TranscriptEvent[]) => NemawashiSessionState | null };
@@ -1262,6 +1337,9 @@ function runMeetingReplay(
     alliedCount: exec.summary.alliedCount,
     riskOutcomes: riskOutcomesOf(scenario, exec.state),
     events,
+    missCount: exec.summary.responseAccuracy.missCount,
+    baseScore: exec.summary.responseAccuracy.baseScore,
+    baseRank: exec.summary.responseAccuracy.baseRank,
   };
 }
 
@@ -1451,6 +1529,7 @@ async function playPath(
     riskyCount: ending.result.riskyCount,
     ...(ending.result.meetingReplay ? { meetingReplay: ending.result.meetingReplay } : {}),
     ...(ending.result.riskVariants ? { riskVariants: ending.result.riskVariants } : {}),
+    ...(ending.result.missProbe ? { missProbe: ending.result.missProbe } : {}),
     cardUsage,
     actions,
     violations,
@@ -1680,6 +1759,41 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
     }
   }
 
+  // ADR-0017: 仲間集めの miss 挿入比較。無ミスは不変、miss は規則どおりの減点・上限で、元ランクを引き上げない
+  if (r.missProbe && r.meetingReplay) {
+    const base = r.missProbe.find((p) => p.requested === 0);
+    if (!base) add('miss_probe_inconsistent', '無ミスの比較経路がない');
+    else {
+      if (base.missCount !== 0 || base.rank !== base.baseRank || base.score !== base.baseScore) {
+        add('miss_probe_inconsistent', `無ミスなのに減点・上限が掛かった（${base.baseRank}/${base.baseScore}→${base.rank}/${base.score}）`);
+      }
+      if (base.rank !== r.meetingReplay.rank || base.score !== r.meetingReplay.score) {
+        add('miss_probe_inconsistent', `無ミスの比較経路が実画面再生とずれる（${base.rank}/${base.score} ≠ ${r.meetingReplay.rank}/${r.meetingReplay.score}）`);
+      }
+      for (const p of r.missProbe.filter((x) => x.requested > 0)) {
+        if (p.missCount === 0) {
+          // 仲間ゼロ（手札が出せない）経路では挿入できないのが正常。仲間を得た経路で挿入できないときだけ警告
+          if (r.meetingReplay.alliedCount > 0) {
+            warn(`仲間集めに出せる外れ札がなく、miss ${p.requested}回の比較を検証できていない`);
+          }
+          continue;
+        }
+        if (p.missCount !== p.requested) {
+          warn(`miss ${p.requested}回の比較で ${p.missCount}回しか挿入できなかった`);
+        }
+        if (p.baseRank !== base.rank || p.baseScore !== base.score) {
+          add('miss_probe_inconsistent', `miss ${p.missCount}回で減点前の評価が無ミスとずれる（${p.baseRank}/${p.baseScore} ≠ ${base.rank}/${base.score}）`);
+        }
+        const cap = responseAccuracyRankCap(p.missCount);
+        const wantRank = cap && RANK_ORDER[base.rank] > RANK_ORDER[cap] ? cap : base.rank;
+        const wantScore = Math.max(0, base.score - responseAccuracyPenalty(p.missCount));
+        if (p.rank !== wantRank || p.score !== wantScore) {
+          add('miss_probe_inconsistent', `miss ${p.missCount}回の評価 ${p.rank}/${p.score}（期待 ${wantRank}/${wantScore}）`);
+        }
+      }
+    }
+  }
+
   switch (pathId) {
     case 'optimal_s':
       if (!CLEARED_RANKS.includes(r.rank)) add('optimal_failed', `順当高評価ルートがクリア未満（ランク${r.rank}）`);
@@ -1848,6 +1962,14 @@ function printCase(s: CaseSummary): void {
     console.log(
       `  実画面操作の再生: ${replays
         .map((p) => `${p.pathId} ${p.meetingReplay!.rank}/${p.meetingReplay!.decision}/${p.meetingReplay!.score}${p.meetingReplay!.rank !== p.rank ? '≠' : ''}`)
+        .join(' · ')}`
+    );
+  }
+  const probes = s.paths.filter((p) => p.missProbe);
+  if (probes.length > 0) {
+    console.log(
+      `  仲間集めmiss挿入: ${probes
+        .map((p) => `${p.pathId} ${p.missProbe!.map((x) => `${x.missCount}:${x.rank}/${x.score}`).join('→')}`)
         .join(' · ')}`
     );
   }
