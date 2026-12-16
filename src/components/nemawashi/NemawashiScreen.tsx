@@ -392,7 +392,7 @@ const CUTIN_STYLE: Record<
 > = {
   breakthrough: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-mint via-sticky-yellow to-sticky-sky',
+    band: 'from-sticky-yellow via-sticky-yellow to-sticky-yellow',
     title: 'text-ink',
     face: 'impressed',
   },
@@ -422,10 +422,11 @@ const CUTIN_STYLE: Record<
   },
 };
 
-const SPARKS = Array.from({ length: 14 }, (_, i) => ({
-  angle: (i / 14) * Math.PI * 2,
-  dist: 90 + (i % 3) * 40,
-  glyph: ['✨', '⭐', '💫'][i % 3] as string,
+/** 勝負どころが開いた合図の紙吹雪。発光や星粒ではなく、ink 縁の小さな付箋片を少数だけ散らす */
+const SPARKS = Array.from({ length: 6 }, (_, i) => ({
+  angle: (i / 6) * Math.PI * 2 + Math.PI / 6,
+  dist: 70 + (i % 2) * 30,
+  cls: ['bg-sticky-yellow', 'bg-sticky-sky', 'bg-sticky-coral'][i % 3] as string,
 }));
 
 // ===== 自動で次の相手／懸念へ進むための判定 =====
@@ -1565,26 +1566,26 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             className={`relative overflow-clip rounded-2xl border-[3px] p-3 ${
               boss
                 ? '!rounded-xl !border-2 border-ink bg-[#FFFBE6] shadow-pop'
-                : '!rounded-xl !border-2 border-ink bg-[#F0FDF4] shadow-pop-sm'
+                : '!rounded-xl !border-2 border-ink bg-board-surface shadow-pop-sm'
             }`}
           >
             {!boss &&
+              !reduceMotion &&
               SPARKS.map((sp, i) => (
                 <motion.span
                   key={i}
                   aria-hidden
-                  className="absolute left-1/2 top-4 text-base pointer-events-none"
-                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+                  className={`absolute left-1/2 top-4 h-2 w-2 rounded-[2px] border border-ink pointer-events-none ${sp.cls}`}
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0.4, rotate: 0 }}
                   animate={{
                     x: Math.cos(sp.angle) * sp.dist * 2.2,
                     y: Math.sin(sp.angle) * sp.dist * 0.5,
                     opacity: [0, 1, 0],
-                    scale: [0.4, 1.2, 0.6],
+                    scale: [0.4, 1, 0.8],
+                    rotate: i % 2 === 0 ? 90 : -90,
                   }}
-                  transition={{ duration: 1.5, delay: i * 0.04, ease: 'easeOut' }}
-                >
-                  {sp.glyph}
-                </motion.span>
+                  transition={{ duration: 1.1, delay: i * 0.04, ease: 'easeOut' }}
+                />
               ))}
             {/* 見出しは sticky にしない（選択肢に重なるため）。自動スクロールが見出しを上端に合わせる */}
             <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -1679,7 +1680,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       )}
 
       {stageClosed && !isExecutive && stakeholderAllied && (
-        <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-black">
+        <div className="rounded-xl border-2 border-ink bg-sticky-mint/30 px-3 py-2 text-sm font-black shadow-pop-sm">
           🤝 {activeCharacter.name}は味方になりました。決裁バトルでは『{benefitFor(activeId)}』の追及に助け舟を出してくれます。
           {manualNextButton}
         </div>
@@ -1817,7 +1818,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         >
           <HandCardFace
             {...face}
-            className={fresh ? 'ring-4 ring-amber-300' : ''}
+            className={fresh ? 'ring-4 ring-sticky-yellow' : ''}
             status={
               used ? (
                 <span className="shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none bg-board-subtle text-ink-muted">
@@ -2429,7 +2430,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 </div>
                 <div className="h-3 rounded-full border-2 border-ink bg-board-subtle overflow-hidden">
                   <motion.div
-                    className="h-full bg-gradient-to-r from-amber-300 via-sticky-yellow to-sticky-mint"
+                    className="h-full bg-sticky-yellow"
                     initial={false}
                     animate={{ width: `${approval}%` }}
                     transition={{ type: 'spring', stiffness: 120, damping: 18 }}
@@ -2558,7 +2559,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             >
               <motion.div
                 aria-hidden
-                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-300 border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
+                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-gradient-to-r from-sticky-coral via-sticky-yellow to-sticky-coral border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ duration: 0.22 }}

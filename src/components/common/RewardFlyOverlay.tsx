@@ -253,10 +253,9 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
         const t = targets.orbs[k] ?? { x: sx, y: sy };
         const apex = Math.min(sy, t.y) - 70 - (k % 3) * 14;
         const midX = (sx + t.x) / 2 + (k % 2 === 0 ? -50 : 50);
-        const color = orb.gain ? 'bg-yellow-300' : 'bg-red-500';
-        const glow = orb.gain
-          ? '0 0 10px 4px rgba(250,204,21,0.9)'
-          : '0 0 10px 3px rgba(239,68,68,0.9)';
+        const color = orb.gain ? 'bg-sticky-yellow' : 'bg-sticky-rose';
+        // 発光ではなく ink のハードシャドウで「紙の粒」に見せる（他の演出と同じ質感）
+        const glow = '1.5px 1.5px 0 #1F2430';
         return (
           <motion.span
             key={`orb-${k}`}
@@ -396,8 +395,8 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
             className="absolute left-0 top-0 h-0 w-0"
           >
             <span
-              className="absolute left-0 top-0 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 border-ink bg-gradient-to-r from-amber-200 to-yellow-300 px-3 py-1 text-xs font-black text-ink"
-              style={{ boxShadow: '0 0 14px 4px rgba(251,191,36,0.9)' }}
+              className="absolute left-0 top-0 inline-flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 border-ink bg-sticky-yellow px-3 py-1 text-xs font-black text-ink"
+              style={{ boxShadow: '2px 2px 0 #1F2430' }}
             >
               <Lightbulb className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
               {c.cardName}

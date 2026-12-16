@@ -13,12 +13,12 @@ const AURA_COLOR: Record<BossAura, { glow: string; ring: string; label: string }
   },
   softened: {
     glow: 'rgba(56,189,248,0.45)',
-    ring: 'rgba(251,191,36,0.55)',
+    ring: 'rgba(2,132,199,0.45)',
     label: '揺らぎ',
   },
   resolved: {
     glow: 'rgba(250,204,21,0.5)',
-    ring: 'rgba(250,204,21,0.7)',
+    ring: 'rgba(31,36,48,0.35)',
     label: '決着',
   },
 };
@@ -61,11 +61,11 @@ export function BossPortrait({ character, expression, aura, shakeKey, title }: B
           expression={expression}
           size="lg"
           speaking
-          className="!w-[clamp(180px,36vh,340px)] !h-[clamp(180px,36vh,340px)] !rounded-[32px] !border-4 !border-ink !shadow-[0_0_0_6px_#fcd34d,8px_8px_0_6px_#1F2430]"
+          className="!w-[clamp(180px,36vh,340px)] !h-[clamp(180px,36vh,340px)] !rounded-[32px] !border-4 !border-ink !shadow-[0_0_0_6px_#ffe566,8px_8px_0_6px_#1F2430]"
         />
       </motion.div>
       <div className="relative mt-5 w-full max-w-[300px] card-pop bg-board-surface overflow-hidden text-center">
-        <div className="h-1.5 bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-300 border-b-2 border-ink" />
+        <div className="h-1.5 bg-sticky-yellow border-b-2 border-ink" />
         <div className="px-3 py-1.5">
           <div className="text-xl font-black text-ink tracking-wide">{character.name}</div>
           <div className="jp-wrap text-xs font-bold text-ink-muted">{title}</div>

@@ -64,10 +64,11 @@ export function toUnits(v: number, max: number): number {
   return Math.round(ratio * DOT_COUNT);
 }
 
+/** 付箋パステル＋ink 縁の質感に揃える（発光グローは使わない） */
 function dotStyle(pct: number): { color: string; glow: string } {
-  if (pct >= 70) return { color: '#10b981', glow: '0 0 6px 1px rgba(250,204,21,0.85)' };
-  if (pct >= 40) return { color: '#6ee7b7', glow: 'none' };
-  return { color: '#ef4444', glow: '0 0 4px rgba(239,68,68,0.6)' };
+  if (pct >= 70) return { color: '#86efac', glow: 'none' };
+  if (pct >= 40) return { color: '#ffe566', glow: 'none' };
+  return { color: '#ef4444', glow: 'none' };
 }
 
 interface Fx {
@@ -253,7 +254,7 @@ export const TrustDotMeter: React.FC<TrustDotMeterProps> = ({
               style={{
                 backgroundColor: isHot ? '#ef4444' : isLit ? color : 'rgba(0,0,0,0.08)',
                 boxShadow: isHot
-                  ? '0 0 8px 2px rgba(239,68,68,0.9)'
+                  ? 'none'
                   : isLit
                     ? glow
                     : 'none',
@@ -273,8 +274,7 @@ export const TrustDotMeter: React.FC<TrustDotMeterProps> = ({
                     duration: ORB_FLIGHT_MS / 1000,
                     ease: 'easeIn',
                   }}
-                  className="pointer-events-none absolute top-0 h-2 w-2 rounded-[2px] bg-yellow-300"
-                  style={{ boxShadow: '0 0 8px 3px rgba(250,204,21,0.9)' }}
+                  className="pointer-events-none absolute top-0 h-2 w-2 rounded-[2px] border border-ink bg-sticky-yellow"
                 />
                 <motion.span
                   key={`ring-${fx.key}-${i}`}
@@ -285,7 +285,7 @@ export const TrustDotMeter: React.FC<TrustDotMeterProps> = ({
                     delay: delayIdx * (staggerMs / 1000) + flight / 1000,
                     duration: 0.3,
                   }}
-                  className="pointer-events-none absolute top-0 h-3 w-3 rounded-[2px] border-2 border-yellow-300"
+                  className="pointer-events-none absolute top-0 h-3 w-3 rounded-[2px] border-2 border-ink"
                 />
               </>
             )}
@@ -298,7 +298,7 @@ export const TrustDotMeter: React.FC<TrustDotMeterProps> = ({
                 initial={{ scale: 0.3, opacity: 0.9 }}
                 animate={{ scale: 2.2, opacity: 0 }}
                 transition={{ duration: 0.3 }}
-                className="pointer-events-none absolute top-0 h-3 w-3 rounded-[2px] border-2 border-yellow-300"
+                className="pointer-events-none absolute top-0 h-3 w-3 rounded-[2px] border-2 border-ink"
               />
             )}
 

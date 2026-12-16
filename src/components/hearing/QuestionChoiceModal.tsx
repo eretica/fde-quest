@@ -229,7 +229,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 18 }}
                 className={`absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] backdrop-blur-[1px] ${
-                  recoverResult === 'success' ? 'bg-emerald-100/85' : 'bg-rose-100/85'
+                  recoverResult === 'success' ? 'bg-sticky-yellow/80' : 'bg-rose-100/85'
                 }`}
               >
                 <motion.div
@@ -288,7 +288,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                     initial={{ opacity: 0, scaleX: 0.3, y: -14 }}
                     animate={{ opacity: 1, scaleX: 1, y: 0 }}
                     transition={{ type: 'spring', stiffness: 520, damping: 16 }}
-                    className="rounded-xl border-[3px] border-ink bg-gradient-to-r from-amber-400 via-orange-400 to-amber-400 px-3 py-2 text-center shadow-pop-sm"
+                    className="rounded-xl border-[3px] border-ink bg-sticky-coral px-3 py-2 text-center shadow-pop-sm"
                   >
                     <div className="text-xs font-black tracking-wider text-ink">⚠️ 危機回避モード突入！</div>
                     <div className="text-sm sm:text-base font-black text-ink">
@@ -302,7 +302,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                   initial={{ opacity: 0, scale: 0.5, y: 18 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 17 }}
-                  className="rounded-xl border-2 border-accent-primary bg-sticky-sky/40 px-3 py-2 shadow-[0_0_14px_3px_rgba(37,99,235,0.35)]"
+                  className="rounded-xl border-2 border-ink bg-sticky-sky/40 px-3 py-2 shadow-pop-sm"
                 >
                   <div className="text-xs font-black text-accent-primary mb-0.5">💬 あなたの発言</div>
                   <p className="text-sm font-bold leading-relaxed text-ink break-words">

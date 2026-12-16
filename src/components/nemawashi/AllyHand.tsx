@@ -46,7 +46,7 @@ export function HandCardFace({
   const visual = category ? PANEL_CATEGORY_VISUALS[category] : undefined;
   const band =
     kind === 'endorse'
-      ? 'bg-gradient-to-r from-amber-300 via-sticky-yellow to-amber-200'
+      ? 'bg-sticky-yellow'
       : kind === 'locked'
         ? 'bg-board-subtle'
         : (visual?.headerBg ?? 'bg-sticky-yellow');

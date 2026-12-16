@@ -33,7 +33,7 @@ import { TypewriterText } from './TypewriterText';
 import { resolveTurnDialogInput, type TurnDialogInput } from './turnResolutionInput';
 
 const CHOICE_GRADE_BADGE = {
-  best: { label: '✨ 刺さる切り出し！', color: 'bg-emerald-200' },
+  best: { label: '✨ 刺さる切り出し！', color: 'bg-sticky-mint' },
   ok: { label: '💬 まずまずの切り出し', color: 'bg-amber-200' },
   bad: { label: '⚡ 切り出しが噛み合わなかった', color: 'bg-rose-200' },
 } as const;
@@ -621,7 +621,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                         <motion.div
                           initial={{ scale: 0.85, opacity: 0 }}
                           animate={{ scale: [0.85, 1.05, 1], opacity: 1 }}
-                          className="flex shrink-0 items-center gap-2 rounded-xl border-2 border-ink bg-gradient-to-r from-orange-300 to-sticky-yellow px-3 py-1.5 shadow-pop-sm"
+                          className="flex shrink-0 items-center gap-2 rounded-xl border-2 border-ink bg-sticky-coral px-3 py-1.5 shadow-pop-sm"
                         >
                           <Flame
                             className="w-4 h-4 text-orange-600 fill-orange-400 shrink-0"

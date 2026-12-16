@@ -145,7 +145,7 @@ export function CardFlightOverlay({ flights }: { flights: CardFlightPlan[] }) {
               </motion.div>
             </motion.div>
 
-            {/* 着地パフ: 輪が広がり、キラッと弾ける */}
+            {/* 着地パフ: 輪が広がり、小さな付箋片が弾ける（星粒・発光は使わない） */}
             <motion.div
               className="absolute rounded-xl border-4 border-sticky-yellow"
               style={{ left: f.to.left, top: f.to.top, width: w, height: h }}
@@ -158,19 +158,20 @@ export function CardFlightOverlay({ flights }: { flights: CardFlightPlan[] }) {
               return (
                 <motion.span
                   key={k}
-                  className="absolute text-sm"
-                  style={{ left: b.x - 7, top: f.to.top - 4 }}
+                  className={`absolute h-2 w-2 rounded-[2px] border border-ink ${
+                    k % 2 === 0 ? 'bg-sticky-yellow' : 'bg-sticky-sky'
+                  }`}
+                  style={{ left: b.x - 4, top: f.to.top - 1 }}
                   initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
                   animate={{
                     opacity: [0, 1, 0],
                     x: Math.cos(ang) * (w * 0.42),
                     y: Math.sin(ang) * 26,
-                    scale: [0.4, 1.1, 0.7],
+                    scale: [0.4, 1, 0.7],
+                    rotate: k % 2 === 0 ? 90 : -90,
                   }}
                   transition={{ duration: 0.45, delay: landAt + 0.02, ease: 'easeOut' }}
-                >
-                  {k % 2 === 0 ? '✨' : '⭐'}
-                </motion.span>
+                />
               );
             })}
           </div>

@@ -1405,7 +1405,7 @@ export function HearingScreen() {
                                 }
                                 className={`relative inline-flex items-center gap-0.5 mx-0.5 px-1.5 py-px rounded-md border-2 font-black transition-all align-baseline ${chipStyle} ${
                                   flashTargetKey === targetKey
-                                    ? 'ring-4 ring-yellow-300 shadow-[0_0_12px_3px_rgba(250,204,21,0.8)]'
+                                    ? 'ring-4 ring-sticky-yellow shadow-pop-sm'
                                     : ''
                                 } ${
                                   isAimed
@@ -1748,7 +1748,7 @@ export function HearingScreen() {
                       animate={justLanded ? { scale: [1, 1.06, 0.98, 1] } : { scale: 1 }}
                       transition={{ duration: 0.4 }}
                       className={`relative rounded-xl ${
-                        justLanded ? 'ring-4 ring-yellow-300 shadow-[0_0_16px_4px_rgba(250,204,21,0.8)]' : ''
+                        justLanded ? 'ring-4 ring-sticky-yellow shadow-pop' : ''
                       }`}
                     >
                       {justLanded && (
@@ -1757,7 +1757,7 @@ export function HearingScreen() {
                           initial={{ opacity: 0.9, scale: 0.9 }}
                           animate={{ opacity: 0, scale: 1.12 }}
                           transition={{ duration: 0.6 }}
-                          className="pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-yellow-300"
+                          className="pointer-events-none absolute inset-0 z-10 rounded-xl border-4 border-ink/60"
                         />
                       )}
                       <RequirementPanelCard
@@ -1984,12 +1984,12 @@ export function HearingScreen() {
                 <div
                   className={`relative flex flex-col flex-1 h-full w-full rounded-xl ${
                     recentlyInspiredCardIds.includes(card.id)
-                      ? 'animate-bounce ring-4 ring-amber-300 shadow-[0_0_16px_4px_rgba(251,191,36,0.85)]'
+                      ? 'animate-bounce ring-4 ring-sticky-yellow shadow-pop'
                       : ''
                   }`}
                 >
                   {recentlyInspiredCardIds.includes(card.id) && (
-                    <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-amber-300 px-1.5 text-[10px] font-black text-ink">
+                    <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
                       💡 NEW
                     </span>
                   )}

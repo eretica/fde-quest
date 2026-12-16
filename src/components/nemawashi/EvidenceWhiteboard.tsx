@@ -45,7 +45,7 @@ export function EvidenceWhiteboard({ scenario, panelStates, glowIds, className =
                 animate={glow ? { scale: [1, 1.04, 1] } : { scale: 1 }}
                 transition={{ duration: 0.35 }}
                 className={`relative rounded-xl ${
-                  glow ? 'ring-4 ring-yellow-300 shadow-[0_0_16px_4px_rgba(250,204,21,0.8)]' : ''
+                  glow ? 'ring-4 ring-sticky-yellow shadow-pop' : ''
                 }`}
               >
                 <RequirementPanelCard panel={p} state={state} compact />

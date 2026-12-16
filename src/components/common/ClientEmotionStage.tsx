@@ -215,15 +215,7 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
     <div
       className={`card-pop-sm relative overflow-hidden bg-gradient-to-r px-3 ${compact ? 'py-1' : 'py-2'} ${exprVisual.auraBg}`}
     >
-      {/* 表情に応じた淡いオーラ装飾 */}
-      {activeExpression === 'impressed' && (
-        <motion.div
-          animate={{ opacity: [0.3, 0.7, 0.3], scale: [0.95, 1.05, 0.95] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-6 -left-6 w-28 h-28 rounded-full bg-sticky-yellow/40 blur-xl"
-          aria-hidden="true"
-        />
-      )}
+      {/* 表情に応じた淡いオーラ装飾（好反応は背景の付箋パステルだけで表し、発光ブロブは置かない） */}
       {activeExpression === 'angry' && (
         <motion.div
           animate={{ opacity: [0.25, 0.55, 0.25] }}

@@ -117,10 +117,10 @@ export function CardThrowOverlay({ card, onImpact }: CardThrowOverlayProps) {
                 animate={{ opacity: 0 }}
                 transition={{ duration: 0.12, ease: 'easeOut' }}
               />
-              {/* 衝撃波リング（黄色＋オレンジの二重） */}
+              {/* 衝撃波リング（黄色＋コーラルの付箋色の二重） */}
               {[
                 { delay: 0, color: 'border-sticky-yellow', end: 3.6 },
-                { delay: 0.03, color: 'border-orange-500', end: 2.6 },
+                { delay: 0.03, color: 'border-sticky-coral', end: 2.6 },
               ].map((ring) => (
                 <motion.div
                   key={ring.color}
