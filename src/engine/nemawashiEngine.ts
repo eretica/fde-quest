@@ -2,11 +2,14 @@ import { shuffleOptionsDeterministic } from './proposalOrder';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import type {
   AcquiredEndorsement,
+  BurnoutIf,
   CausalReflection,
   CaseScenario,
   ExecutiveAnswerOutput,
   ExecutiveAnswerResult,
   ExecutiveGrade,
+  ExecutivePolicyOption,
+  ExecutiveQuestion,
   HearingSessionState,
   MeetingCandidateCard,
   MeetingAgreement,
@@ -25,6 +28,11 @@ import type {
   NemawashiTurnLog,
   NemawashiWorkloadEffects,
   PanelRevealState,
+  RiskAftermathView,
+  RiskRecheckChoiceId,
+  RiskRecheckOption,
+  RiskRecheckOutcome,
+  RiskRecheckResult,
   StakeholderApproach,
   StakeholderMeeting,
   StakeholderStatus,
@@ -524,6 +532,8 @@ function decide(
     (r) => config.executiveQuestions.find((q) => q.id === r.questionId)?.theme === 'governance'
   );
   if (governanceFailed) return 'hold';
+  // 危険な方針を押し通して炎上したら、計画は凍結（保留）。決裁は「最終的にどうなったか」を表す（ADR-0009 追補）
+  if (results.some((r) => r.riskRecheck?.outcome === 'burned')) return 'hold';
   // 危険な方針を1問でも選んだら、他の問いが最善でも承認・限定試行にはしない（危険案の撤回と代替案の合意が済んでいない）
   if (results.some((r) => r.isDangerous)) return 'investigation';
   const passed = results.filter((r) => r.grade !== 'fail');
@@ -642,7 +652,13 @@ function buildReflection(
     const q = config.executiveQuestions.find((x) => x.id === r.questionId);
     const label = q ? `第${q.order}問` : r.questionId;
     const missing = r.missingPanelIds.map((id) => missingPanelLabel(scenario, state, id));
-    if (r.isDangerous) {
+    if (r.isDangerous && r.riskRecheck) {
+      const policy = q?.policies.find((p) => p.id === r.policyId);
+      candidates.push({
+        weight: (r.riskRecheck.outcome === 'burned' ? 220 : 200) - (q?.order ?? 0),
+        reflection: riskReflection(scenario, state, label, policy, r, workedBase),
+      });
+    } else if (r.isDangerous) {
       // 危険な方針は「通らなかった」だけでなく、決裁全体の上限を下げた理由として最優先で振り返る
       const policyLabel = q?.policies.find((p) => p.id === r.policyId)?.label;
       const outcome = decision === 'hold' ? '保留' : '追加調査止まり';
@@ -818,6 +834,7 @@ export function buildNemawashiFinalSummary(
     }, decision),
     transferQuiz: config.transferQuiz,
     ...(state.workloadEffects ? { workloadNotes: state.workloadEffects.retroNotes } : {}),
+    riskAftermaths: listRiskAftermaths(state, scenario),
   };
 }
 
@@ -1563,6 +1580,8 @@ export function resolveExecutiveChoice(
       agreements,
       executiveResults: [...state.executiveResults, result],
       softenedIds: state.softenedIds.filter((id) => id !== questionId),
+      // 危険な方針は、決裁者の念押し（再確認3択）に答えるまで決着させない
+      pendingRiskRecheckId: policy.isDangerous ? questionId : state.pendingRiskRecheckId,
       logs: lastLog
         ? [...logs, { ...lastLog, summary: `${question.order}問目 ${policy.label}: ${result.grade}`, dialogue: result.dialogue, coaching: result.coaching }]
         : logs,
@@ -1588,6 +1607,10 @@ export function concludeMeeting(
     execution: '実行',
     governance: '統制',
   };
+  // 再確認に答えないまま決裁を仰いだ危険な方針は、立ち止まらずに押し通したものとして扱う
+  if (state.pendingRiskRecheckId) {
+    state = resolveRiskRecheck(state, state.pendingRiskRecheckId, 'proceed', scenario).state;
+  }
   const pending = config.executiveQuestions.filter(
     (q) => !state.executiveResults.some((r) => r.questionId === q.id)
   );
@@ -1610,5 +1633,366 @@ export function concludeMeeting(
     ...state,
     softenedIds: [],
     executiveResults: [...state.executiveResults, ...filled],
+  };
+}
+
+// ===================================================================
+// 危険な方針の再確認（ADR-0009 追補）: 「本当に大丈夫か？」の3択 → 炎上／軽減／回避
+// ===================================================================
+
+/** 条件を付けて被害を抑えた（軽減）ときの懸念スコア。取り下げ（回避, conditional_pass=55）より低く、炎上（0）より高い */
+const RISK_MITIGATED_POINTS = 30;
+
+/** 危険な方針を選んだ直後に出す再確認の3択（全案件共通。どれが効くかは聞き込みの掘り下げで決まる） */
+export const RISK_RECHECK_OPTIONS: ReadonlyArray<RiskRecheckOption & { playerLine: string }> = [
+  {
+    id: 'proceed',
+    label: 'このまま進める',
+    summary: '自信がある。決裁者の念押しにも、このまま押し切る。',
+    playerLine: '大丈夫です。このまま進めさせてください。',
+  },
+  {
+    id: 'pause',
+    label: '一度立ち止まり、聞き込みで得た話と照らし合わせる',
+    summary: 'この方針の前提を崩す事実がないか、手元の証言を確かめてから答える。',
+    playerLine: '……少しお待ちください。聞き込みで伺った話と照らし合わせます。',
+  },
+  {
+    id: 'conditions',
+    label: '条件を付けて進める',
+    summary: '問題が出たらすぐ止められるよう、歯止めの条件を付けて着手する。',
+    playerLine: '問題が出たらすぐ止める条件を付けて、進めさせてください。',
+  },
+];
+
+/** 再確認で決裁者が念を押す台詞（話者なしの平文） */
+export const RISK_RECHECK_PROMPT =
+  '……その方針で、本当に大丈夫なんだな？ 着手してから「知らなかった」は通らんぞ。';
+
+interface RiskProfile {
+  burnoutIfId?: string;
+  monthsLater: number;
+  title: string;
+  story: string;
+  lesson: string;
+  safeguardPanelIds: string[];
+}
+
+/**
+ * 危険な方針の「押し通したらどうなるか」と「気づくための根拠パネル」を求める。
+ * 優先順: 案件側の riskCheck.aftermath → riskCheck.burnoutIfId → 懸念の語句に刺さるパネルの欠落で起きる炎上IF（推定）→ 汎用文。
+ */
+export function resolveRiskProfile(
+  scenario: CaseScenario,
+  question: ExecutiveQuestion,
+  policy: ExecutivePolicyOption
+): RiskProfile {
+  const panelIds = new Set(scenario.panels.map((p) => p.id));
+  const hookPanels = [
+    ...new Set(question.meeting.hooks.flatMap((h) => h.fitCardIds).filter((id) => panelIds.has(id))),
+  ];
+  const rc = policy.riskCheck ?? {};
+  let burn: BurnoutIf | undefined = rc.burnoutIfId
+    ? scenario.burnoutIfs.find((b) => b.id === rc.burnoutIfId)
+    : undefined;
+  if (!burn && !rc.aftermath) {
+    burn = scenario.burnoutIfs.find((b) => b.triggerMissingPanelIds.some((id) => hookPanels.includes(id)));
+  }
+  const safeguard = (rc.safeguardPanelIds ?? burn?.triggerMissingPanelIds ?? hookPanels).filter((id) =>
+    panelIds.has(id)
+  );
+  const safeguardPanelIds = safeguard.length > 0 ? safeguard : hookPanels;
+  if (rc.aftermath) {
+    // 文面だけ案件側で差し替え、出典の炎上IF（記録用ID・根拠パネル）は burnoutIfId のものを使う
+    return { ...rc.aftermath, ...(burn ? { burnoutIfId: burn.id } : {}), safeguardPanelIds };
+  }
+  if (burn) {
+    return {
+      burnoutIfId: burn.id,
+      monthsLater: burn.monthsLater,
+      title: burn.title,
+      story: burn.story,
+      lesson: burn.lesson,
+      safeguardPanelIds,
+    };
+  }
+  const exec = scenario.nemawashi ? executiveTitle(scenario, scenario.nemawashi) : '決裁者';
+  return {
+    monthsLater: 3,
+    title: '確かめていなかった前提が崩れ、計画が止まる',
+    story: `${exec}の承認を得て「${policy.label}」で着手した3ヶ月後。聞き込みで確かめていなかった現場の事情が表に出て、計画は大きな手戻りを迫られた…。`,
+    lesson: policy.coaching,
+    safeguardPanelIds,
+  };
+}
+
+function panelHeadline(scenario: CaseScenario, panelId: string): string {
+  return scenario.nemawashi?.cardFaces[panelId]?.headline ?? panelTitle(scenario, panelId);
+}
+
+/** 鉤括弧で囲む。中に「」を含む見出しは二重カギにする（「「…」…」を避ける） */
+function quoteJa(text: string): string {
+  return text.includes('「') ? `『${text}』` : `「${text}」`;
+}
+
+function panelFog(scenario: CaseScenario, panelId: string): string {
+  const panel = scenario.panels.find((p) => p.id === panelId);
+  return panel?.fogTitle || panel?.title || panelId;
+}
+
+export interface RiskRecheckOutput extends ExecutiveAnswerOutput {
+  /** 自分の発言 */
+  playerLine: string;
+  /** 決裁者の返答（話者なしの平文） */
+  reaction: string;
+  coaching: string;
+}
+
+/**
+ * 危険な方針の再確認に答える（純関数）。根拠パネル（safeguard）を1枚でも取得済みなら、
+ * 立ち止まる→取り下げて回避（avoided）、条件を付ける→被害を小さく抑える（mitigated）。
+ * 未取得なら、どれを選んでも気づけずに押し通し、数ヶ月後に炎上する（burned）。「このまま進める」は常に炎上。
+ * 回避・軽減でも危険な方針を一度出した事実は残り、決裁は追加調査止まり・ランクは C 以下（ADR-0009 追補）。
+ */
+export function resolveRiskRecheck(
+  state: NemawashiSessionState,
+  questionId: string,
+  choiceId: RiskRecheckChoiceId,
+  scenario: CaseScenario
+): RiskRecheckOutput {
+  const config = requireConfig(scenario);
+  const question = config.executiveQuestions.find((q) => q.id === questionId);
+  if (!question) throw new Error(`未定義の質問です: ${questionId}`);
+  const index = state.executiveResults.findIndex((r) => r.questionId === questionId);
+  const prev = state.executiveResults[index];
+  if (!prev || !prev.isDangerous) throw new Error(`質問 ${questionId} では危険な方針を選んでいません`);
+  if (prev.riskRecheck) throw new Error(`質問 ${questionId} の再確認には回答済みです`);
+  const policy = question.policies.find((p) => p.id === prev.policyId);
+  if (!policy) throw new Error(`未定義の方針です: ${prev.policyId}`);
+  const option = RISK_RECHECK_OPTIONS.find((o) => o.id === choiceId);
+  if (!option) throw new Error(`未定義の再確認の選択肢です: ${choiceId}`);
+
+  const profile = resolveRiskProfile(scenario, question, policy);
+  const held = profile.safeguardPanelIds.filter((id) => state.panelStates[id] === 'unlocked');
+  const missing = profile.safeguardPanelIds.filter((id) => state.panelStates[id] !== 'unlocked');
+  const hasEvidence = held.length > 0;
+  const outcome: RiskRecheckOutcome =
+    choiceId === 'proceed' || !hasEvidence ? 'burned' : choiceId === 'pause' ? 'avoided' : 'mitigated';
+
+  const heldHeadline = held[0] ? panelHeadline(scenario, held[0]) : '';
+  const missingFog = missing.map((id) => quoteJa(panelFog(scenario, id))).join('');
+
+  let playerLine = option.playerLine;
+  let reaction: string;
+  let coaching: string;
+  let aftermathText: string;
+  if (outcome === 'avoided') {
+    playerLine = `……お待ちください。聞き込みで${quoteJa(heldHeadline)}と伺っています。この方針は取り下げ、そこを確かめ直させてください。`;
+    reaction = `……${quoteJa(heldHeadline)}か。確かに、それではこの方針は危うい。よく立ち止まった。そこを確かめ直して、出直してくれ。`;
+    coaching = `聞き込みで押さえた${quoteJa(heldHeadline)}という話が、危険な方針に気づく決め手になった。ただ、一度出した危険な方針を取り下げたため、決裁は追加調査止まりになる。`;
+    aftermathText = `押し通していたら、${profile.monthsLater}ヶ月後に${quoteJa(profile.title)}という事態を招いていたおそれがある。会議の場で${quoteJa(heldHeadline)}という証言と照らし合わせて立ち止まったことで、着手前に方針を見直せた。`;
+  } else if (outcome === 'mitigated') {
+    playerLine = `${quoteJa(heldHeadline)}と伺っています。そこを歯止めの条件にして、問題が出たらすぐ止める形で進めさせてください。`;
+    reaction = `${quoteJa(heldHeadline)}を歯止めの条件として書き込むなら、範囲を絞って始めてみろ。条件に触れたら、すぐに止めること。`;
+    coaching = `${quoteJa(heldHeadline)}という話を根拠にした歯止めで、炎上は小さく抑えられる。ただ、危うさが見えた方針は、そもそも取り下げて組み直すのが筋だ。`;
+    aftermathText = `${profile.monthsLater}ヶ月後、${quoteJa(profile.title)}の兆しが出た。だが、会議で付けた条件（${quoteJa(heldHeadline)}を踏まえた歯止め）に沿って早めに止めたため、被害は試行の範囲で収まった。方針そのものは見直しとなり、追加調査からやり直すことになった。`;
+  } else {
+    reaction =
+      choiceId === 'proceed'
+        ? '……そこまで言うなら、君の調べを信じよう。進めてくれ。'
+        : choiceId === 'pause'
+          ? '確かめたうえでの判断なら、任せよう。進めてくれ。'
+          : '止める条件があるなら、進めてよい。';
+    if (choiceId === 'proceed' && hasEvidence) {
+      coaching = `${quoteJa(heldHeadline)}という話は聞けていたのに、照らし合わせずに押し切った。数ヶ月後の結末はリザルトで確かめよう。`;
+    } else if (choiceId === 'pause') {
+      coaching = `立ち止まって手元の証言を見直したが、この方針の危うさを示す事実（${missingFog}）を聞き込みで掘り下げられていなかったため、気づけなかった。数ヶ月後の結末はリザルトで確かめよう。`;
+    } else if (choiceId === 'conditions') {
+      coaching = `歯止めは付けたが、何を見張ればよいかを示す事実（${missingFog}）を聞き込みで掘り下げられていなかったため、条件は的外れだった。数ヶ月後の結末はリザルトで確かめよう。`;
+    } else {
+      coaching = `この方針の危うさを示す事実（${missingFog}）を聞き込みで掘り下げられていなかった。数ヶ月後の結末はリザルトで確かめよう。`;
+    }
+    aftermathText = profile.story;
+  }
+
+  const riskRecheck: RiskRecheckResult = {
+    choiceId,
+    outcome,
+    ...(profile.burnoutIfId ? { burnoutIfId: profile.burnoutIfId } : {}),
+    monthsLater: profile.monthsLater,
+    title: profile.title,
+    aftermathText,
+    lesson: profile.lesson,
+    heldEvidencePanelIds: held,
+    safeguardPanelIds: profile.safeguardPanelIds,
+  };
+
+  let result: ExecutiveAnswerResult;
+  if (outcome === 'avoided') {
+    result = {
+      ...prev,
+      scopeKind: 'investigation',
+      grade: 'conditional_pass',
+      dialogue: reaction,
+      coaching: `${coaching}（${policy.coaching}）`,
+      score: GRADE_POINTS.conditional_pass,
+      riskRecheck,
+    };
+  } else if (outcome === 'mitigated') {
+    result = {
+      ...prev,
+      scopeKind: 'limited_pilot',
+      grade: 'conditional_pass',
+      dialogue: reaction,
+      coaching: `${coaching}（${policy.coaching}）`,
+      score: RISK_MITIGATED_POINTS,
+      riskRecheck,
+    };
+  } else {
+    result = {
+      ...prev,
+      grade: 'fail',
+      dialogue: reaction,
+      coaching: `${coaching}（${policy.coaching}）`,
+      score: 0,
+      riskRecheck,
+    };
+  }
+
+  const agreements =
+    outcome === 'burned'
+      ? state.agreements
+      : upsertAgreement(state.agreements, {
+          sourceId: questionId,
+          kind: 'executive',
+          partyLabel: `${EXEC_THEME_LABEL[question.theme]}（決裁）`,
+          clause:
+            outcome === 'avoided'
+              ? `危険な方針は取り下げ、${quoteJa(heldHeadline)}を確かめ直してから再提案する`
+              : `${quoteJa(heldHeadline)}を歯止めの条件にして、範囲を絞って着手する（条件に触れたら即停止）`,
+          articleTitle: outcome === 'avoided' ? '再提案の条件' : '歯止めの条件',
+          seal: 'conditional',
+        });
+
+  const nextResults = [...state.executiveResults];
+  nextResults[index] = result;
+  const log: NemawashiTurnLog = {
+    kind: 'executive',
+    targetId: questionId,
+    summary: `${question.order}問目 危険な方針の再確認（${option.label}）: ${outcome}`,
+    dialogue: reaction,
+    coaching,
+    usedSpareAction: false,
+  };
+  return {
+    state: {
+      ...state,
+      executiveResults: nextResults,
+      agreements,
+      pendingRiskRecheckId:
+        state.pendingRiskRecheckId === questionId ? undefined : state.pendingRiskRecheckId,
+      logs: [...state.logs, log],
+    },
+    result,
+    playerLine,
+    reaction,
+    coaching,
+  };
+}
+
+/** リザルト表示用: 再確認した危険な方針の帰結（質問順） */
+export function listRiskAftermaths(
+  state: NemawashiSessionState,
+  scenario: CaseScenario
+): RiskAftermathView[] {
+  const config = requireConfig(scenario);
+  const views: RiskAftermathView[] = [];
+  for (const r of state.executiveResults) {
+    if (!r.riskRecheck) continue;
+    const q = config.executiveQuestions.find((x) => x.id === r.questionId);
+    const missing = r.riskRecheck.safeguardPanelIds.filter(
+      (id) => !r.riskRecheck!.heldEvidencePanelIds.includes(id)
+    );
+    views.push({
+      ...r.riskRecheck,
+      questionId: r.questionId,
+      questionOrder: q?.order ?? 0,
+      policyLabel: q?.policies.find((p) => p.id === r.policyId)?.label ?? '',
+      heldEvidenceTitles: r.riskRecheck.heldEvidencePanelIds.map((id) => panelTitle(scenario, id)),
+      missingEvidenceTitles: missing.map((id) => panelFog(scenario, id)),
+    });
+  }
+  return views.sort((a, b) => a.questionOrder - b.questionOrder);
+}
+
+/** 押し通して炎上した危険な方針の炎上IF（EvaluationResult.triggeredBurnouts 互換。案件側の直接記述・汎用文は合成する） */
+export function collectRiskBurnouts(
+  state: NemawashiSessionState,
+  scenario: CaseScenario
+): BurnoutIf[] {
+  const out: BurnoutIf[] = [];
+  const seen = new Set<string>();
+  for (const r of state.executiveResults) {
+    const rr = r.riskRecheck;
+    if (!rr || rr.outcome !== 'burned') continue;
+    const id = rr.burnoutIfId ?? `${r.policyId}__aftermath`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const original = rr.burnoutIfId ? scenario.burnoutIfs.find((b) => b.id === rr.burnoutIfId) : undefined;
+    out.push(
+      original ?? {
+        id,
+        triggerMissingPanelIds: rr.safeguardPanelIds,
+        monthsLater: rr.monthsLater,
+        title: rr.title,
+        summary: rr.title,
+        story: rr.aftermathText,
+        lesson: rr.lesson,
+        recommendedCardId: '',
+      }
+    );
+  }
+  return out;
+}
+
+function riskReflection(
+  scenario: CaseScenario,
+  state: NemawashiSessionState,
+  label: string,
+  policy: ExecutivePolicyOption | undefined,
+  r: ExecutiveAnswerResult,
+  workedBase: string
+): CausalReflection {
+  const rr = r.riskRecheck!;
+  const policyLabel = policy ? `「${policy.label}」` : '';
+  const coachingBase = policy?.coaching ?? '';
+  const heldTitle = rr.heldEvidencePanelIds[0] ? panelHeadline(scenario, rr.heldEvidencePanelIds[0]) : '';
+  const missing = rr.safeguardPanelIds
+    .filter((id) => !rr.heldEvidencePanelIds.includes(id))
+    .map((id) => quoteJa(missingPanelLabel(scenario, state, id)));
+  if (rr.outcome === 'avoided') {
+    return {
+      headline: `${label}で危険な方針を選んだが、${quoteJa(heldTitle)}の証言で立ち止まり、炎上を回避した`,
+      whatHappened: rr.aftermathText,
+      betterMove: `${coachingBase}（危険な方針を一度出すと、取り下げても決裁は追加調査止まりになる。証言から危うさが見えていたなら、最初から別の進め方を選べた）`,
+      whatWorked: `聞き込みで${quoteJa(heldTitle)}を押さえていたから、会議の場で危うさに気づけた。${workedBase}`,
+    };
+  }
+  if (rr.outcome === 'mitigated') {
+    return {
+      headline: `${label}で危険な方針を選んだが、${quoteJa(heldTitle)}を根拠に条件を付け、炎上を小さく抑えた`,
+      whatHappened: rr.aftermathText,
+      betterMove: `${coachingBase}（条件で被害は抑えたが、方針そのものは見直しになった。危うさが見えた方針は、条件で補うより取り下げて組み直すほうが確実）`,
+      whatWorked: `聞き込みで${quoteJa(heldTitle)}を押さえていたことが歯止めになった。${workedBase}`,
+    };
+  }
+  return {
+    headline: `${label}で危険な方針${policyLabel}を押し通し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`,
+    whatHappened: rr.aftermathText,
+    betterMove:
+      rr.heldEvidencePanelIds.length > 0
+        ? `${quoteJa(heldTitle)}は聞けていた。押し切らずに一度立ち止まり、その証言と照らし合わせれば取り下げられた。${coachingBase}`
+        : `聞き込みで${missing.join('')}を掘り下げられていれば、決裁者の念押しの場で立ち止まれた。炎上の多くは、こうした掘り下げ不足から起きる。${coachingBase}`,
+    whatWorked: workedBase,
   };
 }

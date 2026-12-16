@@ -114,6 +114,13 @@ export {
   resolveExecutiveChoice,
   resolveStakeholderChoice,
   MAX_EXECUTIVE_EVIDENCE,
+  RISK_RECHECK_OPTIONS,
+  RISK_RECHECK_PROMPT,
+  resolveRiskProfile,
+  resolveRiskRecheck,
+  listRiskAftermaths,
+  collectRiskBurnouts,
+  type RiskRecheckOutput,
 } from './nemawashiEngine';
 
 export {

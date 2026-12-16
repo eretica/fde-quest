@@ -2342,6 +2342,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c7_burn_zero_promise' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2443,6 +2444,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c7_burn_auto_routing' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2564,6 +2566,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c7_burn_customs_auto' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

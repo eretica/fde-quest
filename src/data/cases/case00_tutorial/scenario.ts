@@ -2330,6 +2330,17 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: {
+              safeguardPanelIds: ['c0_p_scope_fit', 'c0_p_budget'],
+              aftermath: {
+                monthsLater: 1,
+                title: '自動実行が固まらないまま受け入れ初日を迎え、申請とアカウント発行が混乱',
+                story:
+                  '新入社員の受け入れに合わせ、回答だけでなく申請承認とアカウント発行の自動実行まで4週間に詰め込んだ。権限の連携は最後まで固まらず、受け入れ初日、自動実行が途中で止まったり、承認前の申請が通ったりした。情シスは手作業で一件ずつ戻す羽目になり、ボットは公開直後に停止された…。',
+                lesson:
+                  '初回は「根拠付きで答える」だけに絞り、申請・承認・実行は既存の担当者に残す。自動実行は、権限と責任の線引きを決めてから次の段階で入れること。',
+              },
+            },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2453,6 +2464,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c0_burn_salary_leak' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

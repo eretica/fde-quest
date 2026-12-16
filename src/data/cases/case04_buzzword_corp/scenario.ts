@@ -2403,6 +2403,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c4_burn_rag_hollow' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2520,6 +2521,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c4_burn_agile_scope' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue: '桐生社長「終わりの決まっていない開発ほど高くつくものはない。却下だ。」',
@@ -2639,6 +2641,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c4_burn_roi_void' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

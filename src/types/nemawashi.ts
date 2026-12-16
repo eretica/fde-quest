@@ -154,10 +154,75 @@ export interface ExecutivePolicyOption {
   articleTitle?: string;
   comboDialogue?: string;
   comboAllyCharacterId?: string;
+  /**
+   * 危険な方針（isDangerous）の再確認（ADR-0009 追補）。選んだ直後に「本当に大丈夫か？」の3択を出し、
+   * 根拠パネルを聞き込みで取得済みなら回避・軽減できる。未設定でも汎用の推定・汎用文で動く。
+   */
+  riskCheck?: PolicyRiskCheck;
   passDialogue: string;
   partialDialogue: string;
   failDialogue: string;
   coaching: string;
+}
+
+/** 危険な方針を押し通した場合の「数ヶ月後」の帰結（scenario.burnoutIfs から引けないときだけ案件側に直接書く） */
+export interface RiskAftermathStory {
+  monthsLater: number;
+  title: string;
+  story: string;
+  lesson: string;
+}
+
+/** 危険な方針の再確認に使う案件データ（すべて任意） */
+export interface PolicyRiskCheck {
+  /** 押し通したときの帰結として引く scenario.burnoutIfs の ID */
+  burnoutIfId?: string;
+  /** burnoutIfs に合うものがない場合の帰結文（burnoutIfId より優先） */
+  aftermath?: RiskAftermathStory;
+  /**
+   * 再確認で「この方針は危うい」と気づくための根拠パネル（いずれか1枚を取得済みなら回避・軽減できる）。
+   * 未設定なら炎上IFの triggerMissingPanelIds（それもなければ懸念の語句に刺さるパネル）を使う。
+   */
+  safeguardPanelIds?: string[];
+}
+
+/** 危険な方針を選んだ直後の再確認3択 */
+export type RiskRecheckChoiceId = 'proceed' | 'pause' | 'conditions';
+/** burned: 押し通して炎上 / mitigated: 条件で被害を小さく抑えた / avoided: 取り下げて炎上を回避 */
+export type RiskRecheckOutcome = 'burned' | 'mitigated' | 'avoided';
+
+export interface RiskRecheckOption {
+  id: RiskRecheckChoiceId;
+  label: string;
+  summary: string;
+}
+
+/** 再確認の結果（ExecutiveAnswerResult.riskRecheck） */
+export interface RiskRecheckResult {
+  choiceId: RiskRecheckChoiceId;
+  outcome: RiskRecheckOutcome;
+  /** 帰結の出典（scenario.burnoutIfs の ID。案件側の直接記述・汎用文なら未設定） */
+  burnoutIfId?: string;
+  monthsLater: number;
+  title: string;
+  /** リザルトに出す「数ヶ月後…」の帰結文（回避なら「取り下げなければ…」の仮定文） */
+  aftermathText: string;
+  lesson: string;
+  /** 根拠パネルのうち、会議の時点で取得済みだったもの（回避・軽減の理由。どの証言が効いたか） */
+  heldEvidencePanelIds: string[];
+  /** 根拠パネルの候補（全体） */
+  safeguardPanelIds: string[];
+}
+
+/** リザルト表示用: 危険な方針ごとの再確認の帰結 */
+export interface RiskAftermathView extends RiskRecheckResult {
+  questionId: string;
+  questionOrder: number;
+  policyLabel: string;
+  /** 効いた証言（取得済み根拠パネルの正式タイトル） */
+  heldEvidenceTitles: string[];
+  /** 聞き出せていなかった根拠（未取得パネルの霧見出し） */
+  missingEvidenceTitles: string[];
 }
 
 export interface ExecutiveQuestion {
@@ -235,6 +300,8 @@ export interface NemawashiSessionState {
   logs: NemawashiTurnLog[];
   /** 聞き込みで発生させた作業の時間差の影響（ADR-0011。未設定なら従来どおり） */
   workloadEffects?: NemawashiWorkloadEffects;
+  /** 危険な方針を選び、再確認3択の回答待ちの社長質問ID（ADR-0009 追補。未設定なら待ちなし） */
+  pendingRiskRecheckId?: string;
 }
 
 /** 合意書の1条項。full は赤ハンコ（印）、conditional は条件付き（△）の押印 */
@@ -332,6 +399,8 @@ export interface ExecutiveAnswerResult {
   missingPanelIds: string[];
   evidenceIds: string[];
   score: number;
+  /** 危険な方針の再確認の結果（ADR-0009 追補）。未設定なら再確認前（従来どおりの判定） */
+  riskRecheck?: RiskRecheckResult;
 }
 
 export interface ExecutiveAnswerOutput {
@@ -361,4 +430,6 @@ export interface NemawashiFinalSummary {
   transferQuiz: TransferMiniQuiz;
   /** 調べ方の振り返り（ADR-0011。workload のある案件のみ） */
   workloadNotes?: string[];
+  /** 危険な方針の再確認の帰結（「数ヶ月後…」／回避の理由）。再確認した方針がなければ空 */
+  riskAftermaths: RiskAftermathView[];
 }

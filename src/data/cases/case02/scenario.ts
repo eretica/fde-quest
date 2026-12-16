@@ -2208,6 +2208,17 @@ export const CASE_02_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: {
+              burnoutIfId: 'c2_burn_legal_stop',
+              aftermath: {
+                monthsLater: 3,
+                title: 'リリース1週間前の法務ストップ＆監査NG',
+                story:
+                  '苦労してAIエージェントを完成させ、リリース1週間前に法務・コンプライアンス部へ報告した瞬間、会議室の空気が氷点下になった。「AIが顧客に直接答え、契約変更まで書き込む前提になっていますね？ 監査ログも承認の関門もないままAIに契約を書き換えさせるのは、金融ガイドライン上認められません。金融庁検査で一発アウトです」。システムは本番環境に1秒も上がることなくお蔵入りとなった…。',
+                lesson:
+                  '金融・医療など規制産業のFDEは、モデル精度より先に「権限境界・監査ログ・承認ゲート」を設計の土台に置くこと。',
+              },
+            },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2300,6 +2311,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c2_burn_no_api' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2409,6 +2421,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c2_burn_no_kpi' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

@@ -2249,6 +2249,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c3_burn_full_auto', safeguardPanelIds: ['c3_p_breakthrough', 'c3_p_root'] },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2342,6 +2343,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c3_burn_stockout_bias' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2436,6 +2438,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c3_burn_overorder' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

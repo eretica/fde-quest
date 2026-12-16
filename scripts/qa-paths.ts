@@ -23,6 +23,7 @@ import {
 import {
   answerExecutiveQuestion,
   applyHearingOutcome,
+  collectRiskBurnouts,
   concludeMeeting,
   buildBalancedDeckFromCards,
   buildNemawashiFinalSummary,
@@ -42,6 +43,8 @@ import {
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
   resolveInterruptChoice,
+  resolveRiskProfile,
+  resolveRiskRecheck,
   resolveStakeholderChoice,
   visitStakeholder,
 } from '@/engine';
@@ -56,6 +59,7 @@ import type {
   PlayerProgress,
   ProposalPlacement,
   ResultRank,
+  RiskRecheckChoiceId,
   SkillCard,
   StakeholderStatus,
 } from '@/types';
@@ -152,6 +156,8 @@ interface PathReport {
   recoveredAfterMistake?: boolean;
   /** 根回し案件のみ: 実画面と同じ操作APIで再生したときのランク・決裁（従来の評価との照合用） */
   meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
+  /** 危険案経路のみ: 再確認（ADR-0009 追補）の答え方・掘り下げ別に実画面操作で再生した結果 */
+  riskVariants?: RiskVariant[];
   actions: string[];
   violations: Violation[];
   warnings: string[];
@@ -399,6 +405,7 @@ interface EndingResult {
   violations: Violation[];
   /** 根回し案件のみ: 実画面と同じ操作APIで再生した結果（record 時のみ） */
   meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
+  riskVariants?: RiskVariant[];
 }
 
 function combinations<T>(items: T[], maxSize: number): T[][] {
@@ -817,10 +824,12 @@ function runNemawashiEnding(
     });
   }
   const dangerousCount = state.executiveResults.filter((r) => r.isDangerous).length;
+  const riskBurnouts = collectRiskBurnouts(state, scenario);
   // 実画面と同じ操作APIでの再生（評価・計画は従来どおり。record 時のみ実行して照合する）
   let meetingReplay: EndingResult['meetingReplay'];
+  let riskVariants: RiskVariant[] | undefined;
   if (record) {
-    const replay = runMeetingReplay(scenario, hearing, level, dangerous, order);
+    const replay = runMeetingReplay(scenario, hearing, level, dangerous, order, DEFAULT_RISK_CHOICE);
     events.push(...replay.events);
     meetingReplay = {
       rank: replay.rank,
@@ -828,20 +837,47 @@ function runNemawashiEnding(
       decision: replay.decision,
       alliedCount: replay.alliedCount,
     };
+    if (dangerous) {
+      // 再確認の答え方 × 掘り下げ（根拠パネルの有無）で、回避できる経路・できない経路の両方を再生する
+      const shallow: HearingSessionState = { ...hearing, panelStates: lockSafeguards(scenario, hearing.panelStates) };
+      const plans: Array<{ label: string; choice: RiskRecheckChoiceId; shallow: boolean }> = [
+        { label: '掘り下げ済み×立ち止まる', choice: 'pause', shallow: false },
+        { label: '掘り下げ済み×条件を付ける', choice: 'conditions', shallow: false },
+        { label: '掘り下げ済み×このまま進める', choice: 'proceed', shallow: false },
+        { label: '掘り下げ不足×立ち止まる', choice: 'pause', shallow: true },
+        { label: '掘り下げ不足×条件を付ける', choice: 'conditions', shallow: true },
+      ];
+      riskVariants = plans.map((pl) => {
+        const rp =
+          !pl.shallow && pl.choice === DEFAULT_RISK_CHOICE
+            ? replay
+            : runMeetingReplay(scenario, pl.shallow ? shallow : hearing, level, true, order, pl.choice);
+        return {
+          label: pl.label,
+          choice: pl.choice,
+          shallow: pl.shallow,
+          rank: rp.rank,
+          decision: rp.decision,
+          outcomes: rp.riskOutcomes,
+        };
+      });
+      events.push({ phase: 'result', kind: 'risk_recheck_variants', variants: riskVariants });
+    }
   }
   return {
     hearing,
     result: {
       meetingReplay,
+      riskVariants,
       rank: summary.rank,
       score: summary.score,
       cleared: CLEARED_RANKS.includes(summary.rank),
       aborted: false,
       expGained,
       minGuaranteedExp: minGuaranteed(scenario),
-      burnoutCount: 0,
+      burnoutCount: riskBurnouts.length,
       riskyCount: dangerousCount,
-      burnoutTitles: [],
+      burnoutTitles: riskBurnouts.map((b) => b.title),
       events,
       violations,
     },
@@ -879,7 +915,8 @@ function runExecutive(
   stateIn: NemawashiSessionState,
   dangerous: boolean,
   record: boolean,
-  level?: number
+  level?: number,
+  riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE
 ) {
   const config = scenario.nemawashi!;
   let state = stateIn;
@@ -918,6 +955,13 @@ function runExecutive(
     }
     if (!best) continue;
     state = best.state;
+    let answered = best.result;
+    // 危険な方針は実画面と同じく再確認3択に答える（ADR-0009 追補）
+    if (answered.isDangerous) {
+      const rr = resolveRiskRecheck(state, q.id, riskChoice, scenario);
+      state = rr.state;
+      answered = rr.result;
+    }
     if (record) {
       const policy = q.policies.find((p) => p.id === best!.result.policyId);
       events.push({
@@ -927,10 +971,20 @@ function runExecutive(
         policyChosen: policy?.label,
         policySummary: policy?.summary,
         evidencePresented: bestEvidence.map((id) => (panelOf(scenario, id) ? panelTitle(scenario, id) : id)),
-        grade: best.result.grade,
-        comboTriggered: best.result.comboTriggered,
-        reply: best.result.dialogue,
-        coaching: best.result.coaching,
+        grade: answered.grade,
+        comboTriggered: answered.comboTriggered,
+        reply: answered.dialogue,
+        coaching: answered.coaching,
+        ...(answered.riskRecheck
+          ? {
+              riskRecheck: {
+                choice: answered.riskRecheck.choiceId,
+                outcome: answered.riskRecheck.outcome,
+                heldEvidence: knownPanelsLabel(scenario, answered.riskRecheck.heldEvidencePanelIds),
+                aftermath: answered.riskRecheck.aftermathText,
+              },
+            }
+          : {}),
       });
     }
   }
@@ -951,7 +1005,52 @@ interface MeetingReplay {
   score: number;
   decision: string;
   alliedCount: number;
+  /** 危険な方針ごとの再確認の結果（outcome と、会議の時点で取得済みだった根拠パネル数） */
+  riskOutcomes: RiskOutcome[];
   events: TranscriptEvent[];
+}
+
+interface RiskOutcome {
+  order: number;
+  outcome: string;
+  held: number;
+}
+
+interface RiskVariant {
+  label: string;
+  choice: RiskRecheckChoiceId;
+  shallow: boolean;
+  rank: ResultRank;
+  decision: string;
+  outcomes: RiskOutcome[];
+}
+
+/** 実画面再生・従来評価で危険な方針を選んだときの再確認の既定の答え（立ち止まって照らし合わせる） */
+const DEFAULT_RISK_CHOICE: RiskRecheckChoiceId = 'pause';
+
+/** 全ての危険な方針の根拠パネル（safeguard）を未取得に戻した盤面（掘り下げ不足の再現） */
+function lockSafeguards(
+  scenario: CaseScenario,
+  panelStates: HearingSessionState['panelStates']
+): HearingSessionState['panelStates'] {
+  const next = { ...panelStates };
+  for (const q of scenario.nemawashi?.executiveQuestions ?? []) {
+    for (const p of q.policies.filter((x) => x.isDangerous)) {
+      for (const id of resolveRiskProfile(scenario, q, p).safeguardPanelIds) next[id] = 'locked';
+    }
+  }
+  return next;
+}
+
+function riskOutcomesOf(scenario: CaseScenario, state: NemawashiSessionState): RiskOutcome[] {
+  return state.executiveResults
+    .filter((r) => r.riskRecheck)
+    .map((r) => ({
+      order: scenario.nemawashi?.executiveQuestions.find((q) => q.id === r.questionId)?.order ?? 0,
+      outcome: r.riskRecheck!.outcome,
+      held: r.riskRecheck!.heldEvidencePanelIds.length,
+    }))
+    .sort((a, b) => a.order - b.order);
 }
 
 /** 手札（関係カードのみ）から刺さるカードを順に出して軟化させる。語句2つの相手は両方に当てる */
@@ -1021,7 +1120,8 @@ function replayExecutive(
   stateIn: NemawashiSessionState,
   dangerous: boolean,
   level: number,
-  record?: TranscriptEvent[]
+  record?: TranscriptEvent[],
+  riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE
 ) {
   const config = scenario.nemawashi!;
   let state = stateIn;
@@ -1066,6 +1166,13 @@ function replayExecutive(
     }
     if (!best) continue;
     state = best.state;
+    let answered = best.result;
+    // 危険な方針を選ぶと決裁者が念を押す。実画面と同じく再確認3択に答える（ADR-0009 追補）
+    if (state.pendingRiskRecheckId === q.id) {
+      const rr = resolveRiskRecheck(state, q.id, riskChoice, scenario);
+      state = rr.state;
+      answered = rr.result;
+    }
     record?.push({
       phase: 'executive',
       kind: 'meeting_replay_answer',
@@ -1074,8 +1181,11 @@ function replayExecutive(
       interrupted,
       assisted,
       policyChosen: q.policies.find((p) => p.id === best!.result.policyId)?.label,
-      grade: best.result.grade,
-      comboTriggered: best.result.comboTriggered,
+      grade: answered.grade,
+      comboTriggered: answered.comboTriggered,
+      ...(answered.riskRecheck
+        ? { riskRecheck: { choice: answered.riskRecheck.choiceId, outcome: answered.riskRecheck.outcome } }
+        : {}),
     });
   }
   const finalState = concludeMeeting(state, scenario);
@@ -1087,7 +1197,8 @@ function runMeetingReplay(
   hearing: HearingSessionState,
   level: number,
   dangerous: boolean,
-  order: string[]
+  order: string[],
+  riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE
 ): MeetingReplay {
   const config = scenario.nemawashi!;
   const allyUnvisited = (s0: NemawashiSessionState, rec?: TranscriptEvent[]): NemawashiSessionState => {
@@ -1121,11 +1232,11 @@ function runMeetingReplay(
     });
   }
   let bestSpare: Spare | null = null;
-  let bestScore = replayExecutive(scenario, state, dangerous, level).summary.score;
+  let bestScore = replayExecutive(scenario, state, dangerous, level, undefined, riskChoice).summary.score;
   for (const sp of spares) {
     const trial = sp.apply(state);
     if (!trial) continue;
-    const sc = replayExecutive(scenario, trial, dangerous, level).summary.score;
+    const sc = replayExecutive(scenario, trial, dangerous, level, undefined, riskChoice).summary.score;
     if (sc > bestScore) {
       bestScore = sc;
       bestSpare = sp;
@@ -1135,7 +1246,7 @@ function runMeetingReplay(
     events.push({ phase: 'nemawashi', kind: 'meeting_replay_spare', action: bestSpare.label });
     state = bestSpare.apply(state, events) ?? state;
   }
-  const exec = replayExecutive(scenario, state, dangerous, level, events);
+  const exec = replayExecutive(scenario, state, dangerous, level, events, riskChoice);
   events.push({
     phase: 'result',
     kind: 'meeting_replay_result',
@@ -1149,6 +1260,7 @@ function runMeetingReplay(
     score: exec.summary.score,
     decision: exec.summary.decision,
     alliedCount: exec.summary.alliedCount,
+    riskOutcomes: riskOutcomesOf(scenario, exec.state),
     events,
   };
 }
@@ -1338,6 +1450,7 @@ async function playPath(
     burnoutCount: ending.result.burnoutCount,
     riskyCount: ending.result.riskyCount,
     ...(ending.result.meetingReplay ? { meetingReplay: ending.result.meetingReplay } : {}),
+    ...(ending.result.riskVariants ? { riskVariants: ending.result.riskVariants } : {}),
     cardUsage,
     actions,
     violations,
@@ -1535,6 +1648,37 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
   if (pathId === 'landmine_hit' && r.meetingReplay && CLEARED_RANKS.includes(r.meetingReplay.rank)) {
     add('risky_cleared_in_meeting', `実画面と同じ操作で危険案を選んでもクリアランク${r.meetingReplay.rank}`);
   }
+  // 危険な方針の再確認（ADR-0009 追補）: 回避できてもクリアにはしない／結果が「掘り下げ×答え方」の規則どおりか／両方の経路があるか
+  if (pathId === 'landmine_hit' && r.riskVariants) {
+    for (const v of r.riskVariants) {
+      if (CLEARED_RANKS.includes(v.rank)) {
+        add('risky_cleared_in_meeting', `危険案の再確認「${v.label}」でクリアランク${v.rank}`);
+      }
+      for (const o of v.outcomes) {
+        const expected =
+          v.choice === 'proceed' || o.held === 0 ? 'burned' : v.choice === 'pause' ? 'avoided' : 'mitigated';
+        if (o.outcome !== expected) {
+          add(
+            'risk_recheck_inconsistent',
+            `「${v.label}」の第${o.order}問が ${o.outcome}（根拠${o.held}枚。期待は ${expected}）`
+          );
+        }
+        if (o.outcome === 'burned' && v.decision !== 'hold') {
+          add('risk_recheck_inconsistent', `「${v.label}」で炎上したのに決裁が ${v.decision}（保留のはず）`);
+        }
+      }
+    }
+    const all = r.riskVariants.flatMap((v) => v.outcomes.map((o) => ({ v, o })));
+    if (all.length === 0) warn('危険案経路で再確認が一度も発生していない');
+    else {
+      if (!all.some(({ o }) => o.outcome === 'avoided')) {
+        warn('再確認で回避できる経路がない（根拠パネルを掘り下げた経路でも取得できていない）');
+      }
+      if (!all.some(({ v, o }) => v.choice !== 'proceed' && o.outcome === 'burned')) {
+        warn('掘り下げ不足で、確認しても炎上する経路を再現できていない');
+      }
+    }
+  }
 
   switch (pathId) {
     case 'optimal_s':
@@ -1704,6 +1848,14 @@ function printCase(s: CaseSummary): void {
     console.log(
       `  実画面操作の再生: ${replays
         .map((p) => `${p.pathId} ${p.meetingReplay!.rank}/${p.meetingReplay!.decision}/${p.meetingReplay!.score}${p.meetingReplay!.rank !== p.rank ? '≠' : ''}`)
+        .join(' · ')}`
+    );
+  }
+  const risky = s.paths.find((p) => p.riskVariants);
+  if (risky?.riskVariants) {
+    console.log(
+      `  危険案の再確認: ${risky.riskVariants
+        .map((v) => `${v.label} ${v.rank}/${v.decision}[${v.outcomes.map((o) => o.outcome).join(',')}]`)
         .join(' · ')}`
     );
   }

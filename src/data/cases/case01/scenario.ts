@@ -2071,6 +2071,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c1_burn_hallucination' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2160,6 +2161,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: { burnoutIfId: 'c1_burn_pdf' },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
@@ -2249,6 +2251,17 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
+            riskCheck: {
+              safeguardPanelIds: ['c1_p_budget'],
+              aftermath: {
+                monthsLater: 2,
+                title: '止め時のないまま範囲が膨らみ、役員会に何も見せられない',
+                story:
+                  '「走りながら考えよう」と、範囲と予算の上限を決めずに着手した。打ち合わせのたびに「あれもできないか」と要望が増え、役員会の日には動くものが何もなかった。予算の枠はとうに使い切り、止める基準もなかったため誰も撤退を言い出せず、プロジェクトは役員会の判断で凍結された…。',
+                lesson:
+                  '予算と期限の上限、成果が出なければ止める基準は着手前に決める。止め時のない投資は、失敗したときに誰も撤退を決められない。',
+              },
+            },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
