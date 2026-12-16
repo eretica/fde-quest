@@ -3,7 +3,14 @@ import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Layers, Lightbulb, Sparkles, TrendingUp } from 'lucide-react';
 import { useGameStore, useProgressStore } from '@/store';
 import { getScenarioCardsById, LEVEL_RULES, SCENARIOS_BY_ID, SKILL_CARDS_BY_ID } from '@/data';
-import { buildDebriefReport, getLevelInfo } from '@/engine';
+import {
+  agreementsForResult,
+  buildDebriefReport,
+  buildMeetingStumbles,
+  buildResultNarrative,
+  getLevelInfo,
+  noStumbleMessage,
+} from '@/engine';
 import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
@@ -22,29 +29,6 @@ import {
   type ResultTone,
   type StampSfxKind,
 } from './resultFx';
-
-const RANK_META: Record<string, { label: string; comment: string }> = {
-  S: {
-    label: '伝説の現場FDE！',
-    comment: '現場も決裁者も動かした、お手本のような根回しと提案でした！',
-  },
-  A: {
-    label: '頼れるエースFDE！',
-    comment: '重要論点を的確に押さえ、プロジェクトを安全圏へ導きました！',
-  },
-  B: {
-    label: '堅実な現場推進！',
-    comment: '案件は着地できたが、まだ掘り下げられる余地が残っています。',
-  },
-  C: {
-    label: '条件付きの前進',
-    comment: '追加調査止まり。未確認の論点を詰めて、もう一度決裁に挑もう。',
-  },
-  F: {
-    label: '今回は保留…',
-    comment: '手痛い洗礼！だが現場の修羅場こそFDEの糧。得たEXPで再挑戦だ！',
-  },
-};
 
 const AXIS_ITEMS: Array<{ key: keyof FourAxisScore; label: string; color: string }> = [
   { key: 'discovery', label: '要件発掘力', color: 'bg-sticky-sky' },
@@ -82,8 +66,6 @@ const DECISION_STAMP: Record<
   },
 };
 
-/** 危険な方針を押し通して炎上したときの決裁者コメント（決裁は「数ヶ月後にどうなったか」を表す。ADR-0009 追補） */
-const BURNED_COMMENT = '……結局、あの方針で炎上した。計画は凍結だ。何を確かめ損ねたのか、洗い出してから出直してくれ。';
 
 const AFTERMATH_BADGE: Record<RiskAftermathView['outcome'], { label: (m: number) => string; cls: string }> = {
   burned: { label: (m) => `🔥 炎上 — ${m}ヶ月後`, cls: 'bg-sticky-coral' },
@@ -328,7 +310,9 @@ export function ExecutiveResultScreen() {
   );
   const stamp = summary ? DECISION_STAMP[summary.decision] : undefined;
   const burnedAny = Boolean(summary?.riskAftermaths?.some((v) => v.outcome === 'burned'));
-  const stampComment = burnedAny ? BURNED_COMMENT : stamp?.comment;
+  // スタンプ・称号・一言は決裁 × 危険な方針の帰結（炎上／軽減／回避）で決める（engine/resultNarrative）
+  const narrative = useMemo(() => (summary ? buildResultNarrative(summary) : null), [summary]);
+  const stampComment = narrative?.stampComment ?? stamp?.comment;
   const comment = stamp ? `${executive ? `${executive.name}「` : '「'}${stampComment}」` : '';
   const typed = useTypewriter(comment, { instant: skipped, pitch: 0.8 });
 
@@ -339,8 +323,7 @@ export function ExecutiveResultScreen() {
         : null,
     [summary, burnedAny, reduceMotion]
   );
-  const burnedMonths = summary?.riskAftermaths?.find((v) => v.outcome === 'burned')?.monthsLater;
-  const verdict = fx?.tone === 'burned' && burnedMonths ? `🔥 ${burnedMonths}ヶ月後、押し通した方針が炎上 — 計画は凍結` : fx?.verdict;
+  const verdict = (fx?.tone === 'burned' ? narrative?.verdict : undefined) ?? fx?.verdict;
 
   // 「正しくいけた理由」（効いた根拠）と「何が足りなかったか」（欠けたピース）
   const { decisive, missing } = useMemo(() => {
@@ -472,27 +455,29 @@ export function ExecutiveResultScreen() {
     setStage(3);
   };
 
-  if (!summary || !stamp || !fx) return null;
+  if (!summary || !stamp || !fx || !narrative) return null;
   const revealing = !(skipped || stage === 3);
   const feedbackBlocks =
     Number(fx.positive && decisive.length > 0) + Number(fx.showMissing && missing.length > 0) + Number(fx.showLesson);
   const showFeedbackRow = feedbackBlocks > 0;
   const stageAtLeast = (n: Stage) => skipped || stage >= n;
   const quiz = summary.transferQuiz;
-  // 保留の C は「追加調査止まり」の汎用文と食い違うので、保留（炎上）用の一言に差し替える
-  const rankMeta =
-    summary.decision === 'hold' && summary.rank === 'C'
-      ? {
-          label: '今回は保留…',
-          comment: burnedAny
-            ? '押し通した方針が炎上。何を確かめ損ねたかを洗い出して、もう一度決裁に挑もう。'
-            : '根拠が足りず保留。足りなかったピースを埋めて、もう一度決裁に挑もう。',
-        }
-      : RANK_META[summary.rank];
+  const rankMeta = { label: narrative.rankLabel, comment: narrative.rankComment };
+  // 決裁・仲間集めのつまずき（炎上・条件付き決着など）を、聞き込みのつまずきより先に並べる
+  const meetingStumbles =
+    nemawashiState && scenario
+    ? buildMeetingStumbles(nemawashiState, scenario, {
+        decision: summary.decision,
+        missCount: summary.responseAccuracy?.missCount,
+        missPenalty: summary.responseAccuracy?.penalty,
+      })
+    : [];
+  const stumbles = [...meetingStumbles, ...(debrief?.stumblePoints ?? [])];
+  const resultAgreements = agreementsForResult(summary.agreements, summary.riskAftermaths);
   const shareText = [
     `【${APP_META.title}】`,
     `${scenario?.brief.caseCode ?? ''}「${scenario?.title ?? ''}」`,
-    `総合ランク：${summary.rank}（${summary.score}点）／${stamp.label}`,
+    `総合ランク：${summary.rank}（${summary.score}点）／${narrative.stampLabel}`,
     `味方 ${summary.alliedCount}人 ｜ 要件発掘 ${evalResult?.unlockedPanelIds.length ?? 0}/${scenario?.panels.length ?? 0}`,
     APP_META.shareHashtags.join(' '),
   ].join('\n');
@@ -576,7 +561,7 @@ export function ExecutiveResultScreen() {
               }
               className={`relative px-6 py-3 rounded-xl border-[6px] font-black text-4xl bg-white ${stamp.color}`}
             >
-              {stamp.label}
+              {narrative.stampLabel}
               {!skipped && impact > 0 && <StampImpact key={impact} fx={fx} decision={summary.decision} />}
             </motion.div>
           )}
@@ -929,7 +914,7 @@ export function ExecutiveResultScreen() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: skipped ? 0 : 0.4 }}
           >
-            <AgreementSheet agreements={summary.agreements} compact />
+            <AgreementSheet agreements={resultAgreements.agreements} notice={resultAgreements.notice} compact />
           </motion.div>
 
           <motion.div
@@ -1003,19 +988,21 @@ export function ExecutiveResultScreen() {
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-2">
                     <h3 className="text-sm font-black">⚡ 今回のつまずき・改善できるポイント</h3>
-                    {debrief.stumblePoints.length === 0 ? (
+                    {stumbles.length === 0 ? (
                       <div className="rounded-xl border-2 border-ink bg-sticky-mint/35 p-3 text-xs sm:text-sm font-extrabold">
-                        大きなミスや取りこぼしなし！精度の高いヒアリング展開でした。
+                        {noStumbleMessage(summary)}
                       </div>
                     ) : (
-                      debrief.stumblePoints.map((pt, i) => (
+                      stumbles.map((pt, i) => (
                         <div key={i} className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1">
                           <div className="jp-wrap text-xs sm:text-sm font-black">
                             {stripCodes(pt.headline)}
                           </div>
-                          <p className="jp-wrap text-xs font-bold text-ink/70 leading-relaxed">
-                            {stripCodes(pt.whatHappened)}
-                          </p>
+                          {pt.whatHappened && (
+                            <p className="jp-wrap text-xs font-bold text-ink/70 leading-relaxed">
+                              {stripCodes(pt.whatHappened)}
+                            </p>
+                          )}
                           <div className="jp-wrap text-xs font-extrabold text-accent-primary">
                             👉 次の一手：{stripCodes(pt.betterMove)}
                           </div>

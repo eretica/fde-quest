@@ -2053,7 +2053,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'なるほど、そこまで見てくれているんですね。では、初回の範囲と、運用の手間が減ったかどうかの測り方は、どうするつもりですか？',
+            'では、初回の範囲と、運用の手間が減ったかどうかの測り方は、どうするつもりですか？',
           allyBenefit: '運用を引き受ける',
           choices: [
             {
@@ -2165,7 +2165,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'そこまで見ているのですね。では、どの資料をボットにつなぎ、何で確かめるつもりか聞かせてください。',
+            '機密の混在も、作業の時間も確かめてあるなら、相談に乗れます。では、どの資料をボットにつなぎ、何で確かめるつもりか聞かせてください。',
           allyBenefit: '機密の確認を担う',
           choices: [
             {

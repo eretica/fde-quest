@@ -165,6 +165,11 @@ export function collectMeetingScenes(scenario: CaseScenario): MeetingScene[] {
       const fit = fromCards(h.fitCardIds);
       push(`${base}.hooks[${h.id}].followUp`, h.followUp, [...said, ...fit.heard], fit.panels);
       push(`${base}.hooks[${h.id}].followUpCoaching`, h.followUpCoaching, [...said, ...tokensOf(h.followUp), ...fit.heard], fit.panels);
+      // 認定文（acknowledgementByCardId）: そのカードを出した直後にだけ出る
+      for (const [cid, ack] of Object.entries(h.acknowledgementByCardId ?? {})) {
+        const one = fromCards([cid]);
+        push(`${base}.hooks[${h.id}].acknowledgementByCardId[${cid}]`, ack, [...said, ...one.heard], one.panels);
+      }
     }
     const afterHit = [...said, ...tokensOf(m.hitReaction, ...m.hooks.map((h) => h.followUp)), ...allFits.heard];
     push(`${base}.hitReaction`, m.hitReaction, [...said, ...allFits.heard], allFits.panels);

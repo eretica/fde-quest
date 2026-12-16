@@ -1,4 +1,4 @@
-import type { PanelRevealState } from './scenario';
+import type { Expression, PanelRevealState } from './scenario';
 import type { NemawashiWorkloadEffects } from './workload';
 
 /** 根回し相手の状態 */
@@ -65,6 +65,11 @@ export interface MeetingHook {
   followUp?: string;
   /** followUp を出したときのコーチング（どのカードが刺さるかは書かない） */
   followUpCoaching?: string;
+  /**
+   * 任意: このカード（fitCardIds のいずれか）で刺さったときの短い認定文。共通生成（meetingFeedback）の
+   * 「〇〇ということですね。△△の点は分かりました。」では意味が伝わりにくい組み合わせだけに書く。
+   */
+  acknowledgementByCardId?: Record<string, string>;
 }
 
 export type MeetingChoiceQuality = 'best' | 'ok' | 'bad';
@@ -341,6 +346,8 @@ export interface MeetingAgreement {
   /** 条項の見出し（例: 公開条件）。未設定のときは相手ラベルだけを出す */
   articleTitle?: string;
   seal: 'full' | 'conditional';
+  /** リザルト表示用: 炎上した懸念の条項（撤回扱い）。会議中の状態には付けない */
+  revoked?: boolean;
 }
 
 /** 会議で「いま見ている相手」の指定（部長ID／社長の質問ID） */
@@ -364,15 +371,36 @@ export type MeetingStance = 'oppose' | 'wait' | 'ally';
 
 export type MeetingPlayOutcome = 'hit' | 'miss' | 'rejected';
 
+/**
+ * 相手の返答の種類（engine/meetingFeedback.ts が生成）。
+ * acknowledge=初めて論点に答えた / acknowledge_with_concern=認めた点＋残る懸念（仲間集め） /
+ * all_concerns_answered=複数論点の最後に答えた（仲間集め） / add_point=決裁で別論点に2枚目 /
+ * reinforce=決裁で同じ論点の補強 / mismatch=外れ / repeat=答え済みの論点の出し直し（仲間集め） /
+ * guidance=重複・未所持などの操作案内（rejected）
+ */
+export type MeetingFeedbackKind =
+  | 'acknowledge'
+  | 'acknowledge_with_concern'
+  | 'all_concerns_answered'
+  | 'add_point'
+  | 'reinforce'
+  | 'mismatch'
+  | 'repeat'
+  | 'guidance';
+
 /** 反論語句にカードをぶつけた結果（state は新しいオブジェクト） */
 export interface MeetingPlayResult {
   state: NemawashiSessionState;
   outcome: MeetingPlayOutcome;
   /** 自分の発言（プレビュー帯と同じ文面） */
   playerLine: string;
-  /** 相手のリアクション */
+  /** 相手のリアクション（meetingFeedback の生成文。NPC表示・ログと同じ文） */
   reaction: string;
   coaching: string;
+  /** 返答の種類（meetingFeedback） */
+  feedbackKind: MeetingFeedbackKind;
+  /** 返答時の相手の表情（meetingFeedback） */
+  expression: Expression;
   /** 社長への切り返しで、反対の部長が横槍を入れたか */
   interrupted: boolean;
   interjectorId?: string;

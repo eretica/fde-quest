@@ -1912,10 +1912,14 @@ export const CASE_03_SCENARIO: CaseScenario = {
                 'いえ、私が困っているのは、経営会議にどう説明するかなんです。小さく始めても後退ではない、と言える材料はありませんか。',
               missCoaching:
                 '依頼主が気にしているのは、経営会議の方針から後退して見えること。絞っても効く理由か、何をもって成功とするかの事実が効く。',
+              acknowledgementByCardId: {
+                c3_p_root: '廃棄の6割が上位30品目に集まっているなら、絞るのは後退ではなく、効くところから始めるということですね。',
+                c3_p_metric: '合格の基準が先に決まっているなら、小さく始めても「後退」ではなく成果の話にできますね。',
+              },
             },
           ],
           hitReaction:
-            'そこまで整理してもらえるなら、経営会議にも説明できそうです。では、どう進めましょう？',
+            'それなら、経営会議にも説明できそうです。では、どう進めましょう？',
           allyBenefit: '廃棄の扱いを専務に通す役',
           choices: [
             {
@@ -2114,7 +2118,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               missReaction:
                 'いえ、聞きたいのはそこではなくて、おかしな数字をどこで止めるのか、なんです。',
               missCoaching:
-                '情シスが気にしているのは、異常な数字を止める場所。基幹がどう取り込むかを確かめた事実か、人が承認してから流す形が効く。',
+                '情シスが気にしているのは、異常な数字を止める場所。数字が基幹に入るまでの流れについて確かめた事実で答える。',
             },
           ],
           hitReaction:
@@ -2274,7 +2278,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               text: 'POSは5年分そろっている',
               fitCardIds: ['c3_p_data_mine'],
               missReaction: 'そうではない。そのデータで本当に当たるのかを聞いているんだ。',
-              missCoaching: 'データがそろっているという思い込みには、POSに何が残っていないかという事実が効く。',
+              missCoaching: 'データがそろっているという思い込みには、そのデータに何が記録されているかを確かめた事実で答える。',
             },
             {
               id: 'c3_mh_eq2_use',
@@ -2282,7 +2286,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
               fitCardIds: ['c3_p_manager_mine', 'c3_p_breakthrough'],
               missReaction: 'それは別の話だ。現場が使い続ける理由を聞かせてくれ。',
               missCoaching:
-                '使われない不安には、店長が手で直す理由（責任の扱い）か、店長が承認する形で回すという事実が効く。',
+                '使われない不安には、店長がAIの数字をそのまま使えない理由に触れた事実で答える。',
             },
           ],
           hitReaction: 'ふむ……現場の事情まで掴んでいるのか。では、どう回す？',
@@ -2369,14 +2373,14 @@ export const CASE_03_SCENARIO: CaseScenario = {
               fitCardIds: ['c3_p_system_mine', 'c3_p_breakthrough'],
               missReaction: 'そこじゃない。おかしな数字を止める場所を聞いているんだ。',
               missCoaching:
-                '止め所の問いには、基幹がどう取り込み何を確かめているかという事実か、人が承認してから流す形が効く。',
+                '止め所の問いには、数字が基幹に入るまでの流れについて確かめた事実で答える。',
             },
             {
               id: 'c3_mh_eq3_judge',
               text: '何の数字で成否を判断する',
               fitCardIds: ['c3_p_metric'],
               missReaction: 'いや、成否を測る物差しの話をしてくれ。それでは判断できん。',
-              missCoaching: '成否の問いには、廃棄だけでなく欠品も含めた判定基準という事実が効く。',
+              missCoaching: '成否の問いには、何がどうなれば合格かを決めた事実で答える。',
             },
           ],
           hitReaction: 'なるほど、止め所と物差しは考えてあるのか。では、どう決める？',

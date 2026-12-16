@@ -68,6 +68,35 @@ function getCardName(
   return cardsById[cardId]?.shortName ?? cardsById[cardId]?.name ?? cardId;
 }
 
+/** 信頼の増減を符号付きで表す（+5 / -4 / ±0） */
+function signedTrust(delta: number): string {
+  if (delta > 0) return `+${delta}`;
+  if (delta < 0) return `${delta}`;
+  return '±0';
+}
+
+/**
+ * コーチング本文の「（信頼-8）」は減点そのものの大きさで、ほかの加点と相殺されると見出しの増減と食い違う。
+ * 食い違うときだけ「差し引き」を書き添える。
+ */
+function reconcileTrustNote(text: string, delta: number): string {
+  // 尋問疲れの説明文（cardHearingEngine の INTERROGATION_FATIGUE_COACHING）だけを対象にする。案件側の助言文の「信頼-8」は触らない
+  return text.replace(/信頼が下がります（信頼-(\d+)）/g, (m, n: string) =>
+    -Number(n) === delta
+      ? m
+      : `信頼が下がります（この減点は信頼-${n}。ほかの加点と差し引きで、このターンの信頼は${signedTrust(delta)}）`
+  );
+}
+
+function stripInternalTerms(text: string): string {
+  return text.replace(/[（(]hinted[）)]/g, '');
+}
+
+/** パネル名を鉤括弧で囲む。中に「」を含むなら二重カギ */
+function quotePanel(title: string): string {
+  return title.includes('「') ? `『${title}』` : `「${title}」`;
+}
+
 export function buildDebriefReport(
   scenario: CaseScenario,
   hearing: HearingSessionState | null,
@@ -120,8 +149,8 @@ export function buildDebriefReport(
       stumblePoints.push({
         kind: 'miss_turn',
         turn: log.turn,
-        headline: `T${log.turn}：${log.actionLabel}${log.targetPhrase ? ` → 『${log.targetPhrase}』` : ''}（信頼 ${log.trustDelta}）`,
-        whatHappened: log.coachingFeedback,
+        headline: `T${log.turn}：${log.actionLabel}${log.targetPhrase ? ` → 『${log.targetPhrase}』` : ''}（このターンの信頼 ${signedTrust(log.trustDelta)}）`,
+        whatHappened: reconcileTrustNote(log.coachingFeedback, log.trustDelta),
         betterMove,
       });
     } else if (
@@ -158,7 +187,7 @@ export function buildDebriefReport(
         : '案件特化カードや「整理・合意」';
       stumblePoints.push({
         kind: 'left_hinted',
-        headline: `[${panel.code}] が「輪郭（hinted）」のまま未確定`,
+        headline: `${quotePanel(panel.fogTitle || panel.title)}が輪郭止まりで未確定`,
         whatHappened: `手がかりまでは掴めていましたが、最後の裏取り・確定まで届きませんでした。`,
         betterMove: `輪郭が出た後に ${finishCards} を重ねるとチェイン確定でき、決裁者戦の武器になります！`,
       });
@@ -299,12 +328,18 @@ export function buildDebriefReport(
 
   const summaryHeadline =
     result.rank === 'S'
-      ? 'すべての重要論点と地雷を押さえた理想的な商談展開でした！完全モデルルートを開放しました。'
+      ? 'すべての重要論点と地雷を押さえた理想的な商談展開でした！'
       : `今回確定できた証拠は ${result.unlockedPanelIds.length}/${scenario.panels.length} 枚。下の「つまずき点」と「別アプローチ」を試して再挑戦すると、一気に展開が変わります！`;
 
   return {
     timeline,
-    stumblePoints,
+    // 内部語（hinted）は画面に出さない（案件側のコーチング文に混ざっていることがある）
+    stumblePoints: stumblePoints.map((pt) => ({
+      ...pt,
+      headline: stripInternalTerms(pt.headline),
+      whatHappened: stripInternalTerms(pt.whatHappened),
+      betterMove: stripInternalTerms(pt.betterMove),
+    })),
     alternativeApproaches,
     openingStrategyHint,
     modelRoute,

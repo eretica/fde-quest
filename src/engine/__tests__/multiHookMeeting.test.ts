@@ -70,7 +70,10 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(first.outcome).toBe('hit');
     expect(first.partial).toBe(true);
     expect(first.remainingHookIds).toEqual([SPLIT]);
-    expect(first.reaction).toBe(hookOf(PDF).followUp);
+    // 返答は共通生成: 出した根拠（見出し）と当たった論点を認め、followUp の「残る懸念」部分を続ける
+    expect(first.feedbackKind).toBe('acknowledge_with_concern');
+    expect(first.reaction).toContain('共有フォルダに機密PDFが混在');
+    expect(first.reaction).toContain(hookOf(PDF).followUp!.slice(hookOf(PDF).followUp!.indexOf('ただ、')));
     expect(first.coaching).toBe(hookOf(PDF).followUpCoaching);
     expect(first.state.softenedIds).not.toContain(HR);
     expect(first.state.hitHookIds[HR]).toEqual([PDF]);
@@ -84,7 +87,9 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(second.outcome).toBe('hit');
     expect(second.partial).toBeFalsy();
     expect(second.remainingHookIds).toEqual([]);
-    expect(second.reaction).toBe(hrMeeting.hitReaction);
+    expect(second.feedbackKind).toBe('all_concerns_answered');
+    expect(second.reaction).toContain(hrMeeting.hitReaction);
+    expect(second.reaction).not.toBe(first.reaction);
     expect(second.state.softenedIds).toContain(HR);
     expect(getPendingHookHits(second.state, HR)).toEqual([]);
     expect(resolveStakeholderChoice(second.state, HR, 'c0_mc_hr_best', sc0).status).toBe('allied');
@@ -94,7 +99,7 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     const state = createInitialNemawashiState(sc0, panels(sc0));
     const first = playMeetingCardAuto(state, target, 'c0_p_budget', sc0);
     expect(first.partial).toBe(true);
-    expect(first.reaction).toBe(hookOf(SPLIT).followUp);
+    expect(first.reaction).toContain(hookOf(SPLIT).followUp!.slice(hookOf(SPLIT).followUp!.indexOf('ただ、')));
     expect(first.remainingHookIds).toEqual([PDF]);
     const second = playMeetingCardAuto(first.state, target, 'c0_p_data_mine', sc0);
     expect(second.state.softenedIds).toContain(HR);
@@ -106,7 +111,8 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     const first = playMeetingCardAuto(state, target, 'c0_p_data_mine', sc0);
     const miss = playMeetingCardAuto(first.state, target, 'c0_p_root', sc0);
     expect(miss.outcome).toBe('miss');
-    expect(miss.reaction).toBe(hookOf(SPLIT).missReaction);
+    expect(miss.reaction).toContain(hookOf(SPLIT).missReaction);
+    expect(miss.feedbackKind).toBe('mismatch');
     // ADR-0017: 途中経過はそのまま、ミス履歴だけが1件増える
     expect(miss.state).toEqual({
       ...first.state,
@@ -115,7 +121,8 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(getPendingHookHits(miss.state, HR)).toEqual([PDF]);
     const again = playCardOnStakeholder(first.state, HR, PDF, 'c0_p_data_mine', sc0);
     expect(again.outcome).toBe('miss');
-    expect(again.reaction).toBe(hookOf(SPLIT).missReaction);
+    expect(again.reaction).toContain(hookOf(SPLIT).missReaction);
+    expect(again.feedbackKind).toBe('repeat');
     expect(again.state.softenedIds).not.toContain(HR);
   });
 

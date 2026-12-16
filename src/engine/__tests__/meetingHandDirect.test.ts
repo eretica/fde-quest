@@ -68,8 +68,9 @@ describe.each(CASES.map((sc) => [sc.id, sc] as const))('語句選択なしの手
         if (auto.outcome === 'miss') {
           // ズレたときは、そのカードを候補に出していた語句の返しとコーチングを使う
           const hook = meeting.hooks.find((h) => h.id === hookId)!;
-          expect(auto.reaction).toBe(hook.missReaction);
-          expect(auto.coaching).toBe(hook.missCoaching);
+          expect(auto.reaction).toContain(hook.missReaction);
+          expect(auto.coaching).toContain(hook.missCoaching);
+          expect(auto.feedbackKind).toBe('mismatch');
           expect(
             getRecommendedMeetingCards(sc, state, target, hookId).some((c) => c.cardId === cand.cardId)
           ).toBe(true);

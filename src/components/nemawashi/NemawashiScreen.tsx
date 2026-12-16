@@ -23,6 +23,7 @@ import {
   RISK_RECHECK_OPTIONS,
   RISK_RECHECK_PROMPT,
   shuffleOptionsDeterministic,
+  riskRecheckLabel,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -113,11 +114,8 @@ const RISK_MARK: Record<RiskRecheckOutcome, string> = {
   mitigated: '🟡',
   burned: '⚠️',
 };
-const RISK_LABEL: Record<RiskRecheckOutcome, string> = {
-  avoided: '立ち止まって取り下げ',
-  mitigated: '条件付きで着手',
-  burned: '押し通した',
-};
+/** 決着ラベルは選んだ答え方にも合わせる（立ち止まって気づけなかったのに「押し通した」とは言わない） */
+const RISK_LABEL = riskRecheckLabel;
 
 const GRADE_LABEL: Record<ExecutiveGrade, string> = {
   perfect: '完全突破',
@@ -1099,7 +1097,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (play.outcome === 'miss') {
         sfx.playBadHit();
         setFdeExpr('sweating');
-        react(key, 'guarded');
+        // 返答と表情は engine/meetingFeedback の生成結果（ログと同じ文）
+        react(key, play.expression);
         push(key, 'target', quoteLine(play.reaction));
         push(key, 'coach', `🧭 ${play.coaching}`);
         if (!isExecutive) push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta));
@@ -1107,8 +1106,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         return;
       }
       sfx.playCardImpact();
-      setFdeExpr('excited');
-      react(key, isExecutive ? 'guarded' : 'impressed');
+      const halfway = play.feedbackKind === 'acknowledge_with_concern' || play.feedbackKind === 'reinforce';
+      setFdeExpr(halfway ? 'thinking' : 'excited');
+      react(key, play.expression);
       push(key, 'target', quoteLine(play.reaction));
       if (!isExecutive && play.partial) {
         // 語句が2つ以上ある相手: 1つ目が刺さっただけではまだ軟化しない。相手が残りの懸念を切り出し、手札が入れ替わる
@@ -1142,7 +1142,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       }
       if (softened) {
         // 追及のあとに根拠を重ねた2枚目。追及と助け舟は繰り返さず、決め手の選択へ戻す
-        push(key, 'coach', '🧭 根拠を1枚追加した。これで決め手を選ぼう。');
+        // 別論点への追加か、同じ論点の補強か（補強では別の懸念まで答えたことにしない）
+        push(
+          key,
+          'coach',
+          play.feedbackKind === 'reinforce' || play.feedbackKind === 'add_point'
+            ? `🧭 ${play.coaching}これで決め手を選ぼう。`
+            : '🧭 根拠を1枚追加した。これで決め手を選ぼう。'
+        );
         setBusy(false);
         return;
       }
@@ -1736,7 +1743,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {stageClosed && isExecutive && resolvedResult && !riskPending && (
         <div className="rounded-xl border-2 border-ink bg-sticky-yellow/50 px-3 py-2 text-sm font-black text-ink">
           {resolvedResult.riskRecheck
-            ? `${RISK_MARK[resolvedResult.riskRecheck.outcome]} この懸念は決着しました（${RISK_LABEL[resolvedResult.riskRecheck.outcome]}${
+            ? `${RISK_MARK[resolvedResult.riskRecheck.outcome]} この懸念は決着しました（${RISK_LABEL(resolvedResult.riskRecheck)}${
                 resolvedResult.riskRecheck.outcome === 'avoided' ? '' : '。数ヶ月後の結末はリザルトで'
               }）。`
             : `${GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。`}
@@ -2040,7 +2047,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     if (boss) {
       const r = results.find((x) => x.questionId === promptFrom);
       if (r?.riskRecheck) {
-        return `${RISK_MARK[r.riskRecheck.outcome]} ${label}は「${RISK_LABEL[r.riskRecheck.outcome]}」で決着`;
+        return `${RISK_MARK[r.riskRecheck.outcome]} ${label}は「${RISK_LABEL(r.riskRecheck)}」で決着`;
       }
       return r ? `${GRADE_MARK[r.grade]} ${label}は「${GRADE_LABEL[r.grade]}」で決着` : `${label}は決着`;
     }

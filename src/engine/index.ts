@@ -126,9 +126,31 @@ export {
   applyResponseAccuracy,
   type RiskRecheckOutput,
 } from './nemawashiEngine';
+export {
+  agreementsForResult,
+  buildMeetingStumbles,
+  buildResultNarrative,
+  defaultBetterMove,
+  noStumbleMessage,
+  riskRecheckLabel,
+  worstRiskOutcome,
+  BURNED_EXEC_COMMENT,
+  BURNED_STAMP_LABEL,
+  type ResultNarrative,
+  type RiskResultKind,
+} from './resultNarrative';
 
 export {
   buildStatementTree,
   resolveStatementParents,
   type StatementTreeNode,
 } from './statementTree';
+
+export {
+  buildMeetingFeedback,
+  extractRemainingConcern,
+  meetingCardLabel,
+  MEETING_FEEDBACK_FORBIDDEN_PHRASES,
+  type MeetingFeedback,
+  type MeetingFeedbackInput,
+} from './meetingFeedback';

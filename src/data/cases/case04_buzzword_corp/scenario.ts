@@ -2031,7 +2031,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'そこまで現場の作業を見てくれているんですね。では、営業には何をお願いして、効果は何で確かめるつもりですか？',
+            'では、営業には何をお願いして、効果は何で確かめるつもりですか？',
           allyBenefit: '現場の測定を引き受ける',
           choices: [
             {
@@ -2143,7 +2143,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
                 '終わりの線の不安には答えられた。でも相手は、元になる情報の状態をまだ心配している。相手の言葉をよく聞いて、それに答える事実を手札から選ぼう。',
             },
           ],
-          hitReaction: 'そこまで確かめてあるなら話が早い。では、何をどの順番で決めて作りますか？',
+          hitReaction: '元になる情報の扱いと、終わりの線が決まるなら話が早い。では、何をどの順番で決めて作りますか？',
           allyBenefit: '開発の線引きを担う',
           choices: [
             {
@@ -2241,6 +2241,10 @@ export const CASE_04_SCENARIO: CaseScenario = {
                 'いえ、私が気にしているのは、経営会議で成果が小さく見えてしまうことなんです。',
               missCoaching:
                 'スポンサーが恐れているのは、経営会議で成果が小さく見えること。報告できる効果の大きさや、今の看板のままでは効果を説明できないという事実で答える。',
+              acknowledgementByCardId: {
+                c4_p_metric: '月250時間の削減を示せるなら、小さく見えるどころか、数字で語れる成果になりますね。',
+                c4_p_roi_mine: 'いまの看板のままでは、ROIの測り方がなくて成果を説明できない、ということですね。',
+              },
             },
           ],
           hitReaction:
@@ -2438,7 +2442,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               missCoaching: '「元の中身は使えるのか」には、資料や報告の置き場と、最新版の決め方の事実が効く。',
             },
           ],
-          hitReaction: 'ふむ…そこまで実態を押さえているのか。',
+          hitReaction: 'ふむ…段取りと元の情報の実態は見ているのか。',
           blockerStakeholderId: 'c4_nm_cto',
           interjection:
             '佐伯CTO「社長、お待ちください！どこで終わりにするのか、開発側としてはまだ了承していません！」',

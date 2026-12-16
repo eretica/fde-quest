@@ -1861,7 +1861,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               fitCardIds: ['c2_p_legal_mine', 'c2_p_breakthrough'],
               missReaction: 'そうじゃなくて、AIが間違えたときに誰が責任を持つのかを聞いてるの。',
               missCoaching:
-                '誤案内の責任を気にする相手には、AIに任せてよい範囲と、最後に人が確かめる仕組みを示す事実が効く。',
+                '誤案内の責任を気にする相手には、AIの答えがお客様に届くまでに何が決まっているのか（いないのか）を確かめた事実で答える。',
               followUp:
                 'AIがお客様に直接答えない、最後は人が確かめる、というのは分かったわ。でも、そもそもの話よ。コスト半減の号令で入れるなら、結局は私の部下を減らす話になるんじゃないの？',
               followUpCoaching:
@@ -2069,6 +2069,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
               missReaction: 'いえ、そこではなくて。承認済みの中計の数字で出して、何がいけないんですか。',
               missCoaching:
                 '推進役が握っているのは、承認済みの「コスト50%削減」という数字。その数字で決裁者が成否を判断できるのか（何をどう測るのか）を示す事実で答える。',
+              acknowledgementByCardId: {
+                c2_p_kpi_mine: '「コスト半減」の測り方が、まだ決まっていない……と。',
+              },
             },
           ],
           hitReaction:
@@ -2144,7 +2147,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               fitCardIds: ['c2_p_breakthrough', 'c2_p_legal_mine'],
               missReaction: 'そこではない。なぜ顧客に直接答えるAIではいかんのかを聞いている。',
               missCoaching:
-                '「手伝うだけ」への疑問には、AIに任せてはいけない範囲（法務の線引き）か、人の横で支える形に切り替える理由を示す。',
+                '「手伝うだけ」への疑問には、なぜ顧客に直接答えさせないのか、その理由になる事実で答える。',
             },
           ],
           hitReaction:
@@ -2344,7 +2347,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               text: '誤案内したときの責任',
               fitCardIds: ['c2_p_legal_mine', 'c2_p_breakthrough'],
               missReaction: 'いや、AIが間違えたときにどこで止まるのかを聞いているんだ。',
-              missCoaching: '誤案内の責任を問われたら、AIに任せてよい範囲と、最後に人が確かめる仕組みを示す。',
+              missCoaching: '誤案内の責任を問われたら、AIの答えがお客様に届くまでに何が決まっているのか（いないのか）を確かめた事実で答える。',
             },
           ],
           hitReaction: 'ほう……成否と責任の分け目は考えてきたようだな。',

@@ -864,7 +864,9 @@ export function ResultScreen() {
                   </h3>
                   {debrief.stumblePoints.length === 0 ? (
                     <div className="rounded-xl border-2 border-ink bg-sticky-mint/35 p-3.5 text-xs sm:text-sm font-extrabold text-ink">
-                      大きなミスや取りこぼしなし！非常に精度の高いヒアリング展開でした。
+                      {result.triggeredBurnouts.length === 0 && (result.rank === 'S' || result.rank === 'A')
+                        ? '大きなミスや取りこぼしなし！非常に精度の高いヒアリング展開でした。'
+                        : 'ターン単位のつまずきは記録されていません。炎上IFと未発掘パネルが、もう一段上への鍵です。'}
                     </div>
                   ) : (
                     <div className="space-y-2">

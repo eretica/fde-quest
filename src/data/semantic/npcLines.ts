@@ -133,6 +133,9 @@ export function collectNpcLines(scenario: CaseScenario): NpcLine[] {
       for (const h of s.meeting.hooks) {
         push(`meeting.hooks[${h.id}].missReaction`, h.missReaction);
         if (h.followUp) push(`meeting.hooks[${h.id}].followUp`, h.followUp);
+        for (const [cid, ack] of Object.entries(h.acknowledgementByCardId ?? {})) {
+          push(`meeting.hooks[${h.id}].acknowledgementByCardId[${cid}]`, ack);
+        }
       }
       for (const c of s.meeting.choices) push(`meeting.choices[${c.id}].reply`, c.reply);
     }

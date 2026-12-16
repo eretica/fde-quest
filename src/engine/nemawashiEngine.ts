@@ -1,4 +1,6 @@
 import { shuffleOptionsDeterministic } from './proposalOrder';
+import { buildMeetingFeedback, meetingCardLabel } from './meetingFeedback';
+import { defaultBetterMove } from './resultNarrative';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import type {
   AcquiredEndorsement,
@@ -821,7 +823,14 @@ function buildReflection(
     reflection: {
       headline: combo ? `お墨付きと事実の合体が${exec}を動かした` : '根回しと大局回答がかみ合った',
       whatHappened: combo?.dialogue ?? `主要な論点で${exec}の懸念に答えられた。`,
-      betterMove: '次は予備の1手を温存したまま最高評価を狙い、判断の余白を残す。',
+      betterMove: defaultBetterMove({
+        usedSpareAction: state.logs.some((l) => l.usedSpareAction),
+        perfect:
+          decision === 'approved' &&
+          alliedNames.length === config.stakeholders.length &&
+          state.executiveResults.length > 0 &&
+          state.executiveResults.every((r) => r.grade === 'perfect'),
+      }),
       whatWorked: `${workedBase}${hearingNote}`,
     },
   });
@@ -1181,12 +1190,24 @@ function rejectedPlay(
   reason: string,
   playerLine = ''
 ): MeetingPlayResult {
+  const feedback = buildMeetingFeedback({
+    scene: 'stakeholder',
+    judgement: 'rejected',
+    cardId: '',
+    cardLabel: '',
+    statement: '',
+    answeredHooks: [],
+    remainingHooks: [],
+    rejectedReason: reason,
+  });
   return {
     state,
     outcome: 'rejected',
     playerLine,
-    reaction: reason,
-    coaching: reason,
+    reaction: feedback.line,
+    coaching: feedback.coaching ?? reason,
+    feedbackKind: feedback.kind,
+    expression: feedback.expression,
     interrupted: false,
     rejectedReason: reason,
   };
@@ -1226,16 +1247,37 @@ export function playCardOnStakeholder(
 
   const multi = requiresAllHooks(meeting);
   const pending = multi ? getPendingHookHits(state, stakeholderId) : [];
+  const feedbackOf = (
+    judgement: 'hit' | 'partial' | 'miss',
+    target: MeetingHook,
+    answered: string[],
+    remaining: string[]
+  ) =>
+    buildMeetingFeedback({
+      scene: 'stakeholder',
+      judgement,
+      cardId,
+      cardLabel: meetingCardLabel(config, scenario, cardId),
+      statement: meeting.statement,
+      hook: target,
+      answeredHooks: meeting.hooks.filter((h) => answered.includes(h.id)),
+      remainingHooks: meeting.hooks.filter((h) => remaining.includes(h.id)),
+      closingLine: meeting.hitReaction,
+    });
+  const openIds = meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id);
   if (pending.includes(hookId)) {
     // 今回すでに刺さった語句へ重ねても前に進まない。残りの懸念に向けた返しで miss 扱い
     const open = meeting.hooks.find((h) => !pending.includes(h.id)) ?? hook;
     const recorded = recordStakeholderMiss(state, { stakeholderId, hookId: open.id, cardId });
+    const fb = feedbackOf('miss', open, pending, openIds);
     return {
       state: recorded.state,
       outcome: 'miss',
       playerLine,
-      reaction: open.missReaction,
-      coaching: open.missCoaching,
+      reaction: fb.line,
+      coaching: fb.coaching ?? open.missCoaching,
+      feedbackKind: fb.kind,
+      expression: fb.expression,
       interrupted: false,
       remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id),
       accuracyPenaltyDelta: recorded.delta,
@@ -1244,12 +1286,15 @@ export function playCardOnStakeholder(
 
   if (!hook.fitCardIds.includes(cardId)) {
     const recorded = recordStakeholderMiss(state, { stakeholderId, hookId, cardId });
+    const fb = feedbackOf('miss', hook, pending, openIds);
     return {
       state: recorded.state,
       outcome: 'miss',
       playerLine,
-      reaction: hook.missReaction,
-      coaching: hook.missCoaching,
+      reaction: fb.line,
+      coaching: fb.coaching ?? hook.missCoaching,
+      feedbackKind: fb.kind,
+      expression: fb.expression,
       interrupted: false,
       accuracyPenaltyDelta: recorded.delta,
       ...(multi
@@ -1263,9 +1308,10 @@ export function playCardOnStakeholder(
     ? meeting.hooks.filter((h) => !nextPending.includes(h.id)).map((h) => h.id)
     : [];
   if (remainingHookIds.length > 0) {
-    // 1つ目が刺さった: まだ軟化せず、相手が残りの懸念を自分から切り出す
-    const reaction = hook.followUp ?? meeting.hitReaction;
-    const coaching = hook.followUpCoaching ?? '';
+    // 1つ目が刺さった: まだ軟化せず、相手が認めた点と残りの懸念を自分から切り出す
+    const fb = feedbackOf('partial', hook, pending, remainingHookIds);
+    const reaction = fb.line;
+    const coaching = fb.coaching ?? hook.followUpCoaching ?? '';
     const partialLog: NemawashiTurnLog = {
       kind: 'card_play',
       targetId: stakeholderId,
@@ -1285,6 +1331,8 @@ export function playCardOnStakeholder(
       playerLine,
       reaction,
       coaching,
+      feedbackKind: fb.kind,
+      expression: fb.expression,
       interrupted: false,
       partial: true,
       remainingHookIds,
@@ -1293,11 +1341,12 @@ export function playCardOnStakeholder(
 
   const { [stakeholderId]: _cleared, ...restPending } = state.pendingHookHits ?? {};
   void _cleared;
+  const fb = feedbackOf('hit', hook, pending, []);
   const log: NemawashiTurnLog = {
     kind: 'card_play',
     targetId: stakeholderId,
     summary: `${stakeholder.departmentLabel}の反論に的確な切り返し`,
-    dialogue: meeting.hitReaction,
+    dialogue: fb.line,
     coaching: '',
     usedSpareAction: false,
   };
@@ -1311,8 +1360,10 @@ export function playCardOnStakeholder(
     },
     outcome: 'hit',
     playerLine,
-    reaction: meeting.hitReaction,
-    coaching: '',
+    reaction: fb.line,
+    coaching: fb.coaching ?? '',
+    feedbackKind: fb.kind,
+    expression: fb.expression,
     interrupted: false,
     ...(multi ? { remainingHookIds: [] } : {}),
   };
@@ -1464,16 +1515,36 @@ export function playCardOnExecutive(
     );
   }
 
+  const answeredIds = state.hitHookIds[questionId] ?? [];
+  const exFeedback = (judgement: 'hit' | 'miss') => {
+    const answeredAfter = judgement === 'hit' ? [...answeredIds, hookId] : answeredIds;
+    return buildMeetingFeedback({
+      scene: 'executive',
+      judgement,
+      cardId,
+      cardLabel: meetingCardLabel(config, scenario, cardId),
+      statement: meeting.statement,
+      hook,
+      answeredHooks: meeting.hooks.filter((h) => answeredIds.includes(h.id)),
+      remainingHooks: meeting.hooks.filter((h) => !answeredAfter.includes(h.id)),
+      hasPriorEvidence: played.length > 0,
+    });
+  };
   if (!hook.fitCardIds.includes(cardId)) {
+    // 決裁の miss は減点しない（ADR-0017 は仲間集めのみ）。返答で態度が曇るだけ
+    const fb = exFeedback('miss');
     return {
       state,
       outcome: 'miss',
       playerLine,
-      reaction: hook.missReaction,
-      coaching: hook.missCoaching,
+      reaction: fb.line,
+      coaching: fb.coaching ?? hook.missCoaching,
+      feedbackKind: fb.kind,
+      expression: fb.expression,
       interrupted: false,
     };
   }
+  const fb = exFeedback('hit');
 
   const blockerStatus = getMeetingStance(state, meeting.blockerStakeholderId);
   const blocker = blockerStatus === 'oppose';
@@ -1481,17 +1552,21 @@ export function playCardOnExecutive(
   const assist = assisted
     ? { stakeholderId: meeting.blockerStakeholderId, line: meeting.secondStrike.assistLine }
     : undefined;
-  const coaching = blocker
-    ? meeting.interjectionCoaching
-    : assisted
-      ? ''
-      : meeting.secondStrike.noAssistCoaching;
+  // 2枚目以降は追及・助け舟を繰り返さないので、追加分／補強の区別を伝えるコーチングにする
+  const coaching =
+    played.length > 0 && fb.coaching
+      ? fb.coaching
+      : blocker
+        ? meeting.interjectionCoaching
+        : assisted
+          ? ''
+          : meeting.secondStrike.noAssistCoaching;
 
   const log: NemawashiTurnLog = {
     kind: 'card_play',
     targetId: questionId,
     summary: `${question.order}問目の反論語句に切り返し→追及${assisted ? '（助け舟アシスト）' : ''}`,
-    dialogue: meeting.hitReaction,
+    dialogue: fb.line,
     coaching,
     usedSpareAction: false,
   };
@@ -1511,8 +1586,10 @@ export function playCardOnExecutive(
     },
     outcome: 'hit',
     playerLine,
-    reaction: meeting.hitReaction,
+    reaction: fb.line,
     coaching,
+    feedbackKind: fb.kind,
+    expression: fb.expression,
     interrupted: blocker,
     interjectorId: blocker ? meeting.blockerStakeholderId : undefined,
     secondStrike: meeting.secondStrike.challenge,
@@ -1855,11 +1932,19 @@ export function resolveRiskRecheck(
     coaching = `${quoteJa(heldHeadline)}という話を根拠にした歯止めで、炎上は小さく抑えられる。ただ、危うさが見えた方針は、そもそも取り下げて組み直すのが筋だ。`;
     aftermathText = `${profile.monthsLater}ヶ月後、${quoteJa(profile.title)}の兆しが出た。だが、会議で付けた条件（${quoteJa(heldHeadline)}を踏まえた歯止め）に沿って早めに止めたため、被害は試行の範囲で収まった。方針そのものは見直しとなり、追加調査からやり直すことになった。`;
   } else {
+    // 立ち止まった／条件を付けたが根拠がない: FDE が「照らし合わせた結果」を語ってから、決裁者が受ける
+    if (choiceId === 'pause') {
+      playerLine =
+        '……照らし合わせましたが、聞き込みで伺った話の中に、この方針の危うさを示すものは見当たりませんでした。このまま進めさせてください。';
+    } else if (choiceId === 'conditions') {
+      playerLine =
+        '聞き込みの話と照らし合わせましたが、特に見張るべき点は見当たりませんでした。念のため、問題が出たらすぐ止める条件を付けて進めさせてください。';
+    }
     reaction =
       choiceId === 'proceed'
         ? '……そこまで言うなら、君の調べを信じよう。進めてくれ。'
         : choiceId === 'pause'
-          ? '確かめたうえでの判断なら、任せよう。進めてくれ。'
+          ? '照らし合わせて危うい話が出てこなかったなら、任せよう。進めてくれ。'
           : '止める条件があるなら、進めてよい。';
     if (choiceId === 'proceed' && hasEvidence) {
       coaching = `${quoteJa(heldHeadline)}という話は聞けていたのに、照らし合わせずに押し切った。数ヶ月後の結末はリザルトで確かめよう。`;
@@ -2045,7 +2130,12 @@ function riskReflection(
     };
   }
   return {
-    headline: `${label}で危険な方針${policyLabel}を押し通し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`,
+    headline:
+      rr.choiceId === 'pause'
+        ? `${label}で危険な方針${policyLabel}を選び、立ち止まったが危うさに気づけず、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`
+        : rr.choiceId === 'conditions'
+          ? `${label}で危険な方針${policyLabel}に的外れな条件を付けて着手し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`
+          : `${label}で危険な方針${policyLabel}を押し通し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`,
     whatHappened: rr.aftermathText,
     betterMove:
       rr.heldEvidencePanelIds.length > 0

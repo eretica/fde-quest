@@ -8,6 +8,8 @@ export interface AgreementSheetProps {
   totalCount?: number;
   /** 最終結果画面などで、条項を最初から並べて見せる */
   compact?: boolean;
+  /** リザルト用の注記（炎上で合意書が発効していない等） */
+  notice?: string;
 }
 
 const SEAL: Record<MeetingAgreement['seal'], { mark: string; label: string; cls: string }> = {
@@ -16,7 +18,7 @@ const SEAL: Record<MeetingAgreement['seal'], { mark: string; label: string; cls:
 };
 
 /** 『📜 プロジェクト合意書』。懸念を1つ解決するたびに、合意条件が赤いハンコ付きで1行ずつ増える */
-export function AgreementSheet({ agreements, totalCount, compact = false }: AgreementSheetProps) {
+export function AgreementSheet({ agreements, totalCount, compact = false, notice }: AgreementSheetProps) {
   return (
     <section
       aria-label="プロジェクト合意書"
@@ -31,6 +33,12 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
         )}
       </div>
 
+      {notice && (
+        <div className="jp-wrap rounded-lg border-2 border-ink bg-sticky-coral/30 px-2.5 py-1.5 text-xs sm:text-sm font-black">
+          {notice}
+        </div>
+      )}
+
       {agreements.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed border-ink/40 px-3 py-6 text-center text-sm font-bold text-ink/60">
           まだ合意が取れていません…
@@ -40,7 +48,9 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
         <ol className="flex flex-col gap-2" aria-live="polite">
           <AnimatePresence initial={compact ? false : true}>
             {agreements.map((a, i) => {
-              const seal = SEAL[a.seal];
+              const seal = a.revoked
+                ? { mark: '✕', label: '撤回', cls: 'border-ink/50 text-ink/60' }
+                : SEAL[a.seal];
               return (
                 <motion.li
                   key={a.sourceId}
@@ -53,9 +63,12 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
                   <div className="text-[11px] font-black text-ink/60">
                     第{i + 1}条 ／ {a.articleTitle ? `${a.articleTitle}（${a.partyLabel}）` : a.partyLabel}
                   </div>
-                  <div className="text-sm font-bold leading-snug">
+                  <div className={`text-sm font-bold leading-snug ${a.revoked ? 'line-through decoration-2 text-ink/50' : ''}`}>
                     <GlossaryText text={a.clause} />
                   </div>
+                  {a.revoked && (
+                    <div className="text-[11px] font-black text-sticky-coral-deep">🔥 炎上で撤回（計画凍結）</div>
+                  )}
                   <motion.div
                     initial={{ scale: 3, rotate: -30, opacity: 0 }}
                     animate={{ scale: 1, rotate: -12, opacity: 1 }}
@@ -64,7 +77,7 @@ export function AgreementSheet({ agreements, totalCount, compact = false }: Agre
                     aria-label={seal.label}
                   >
                     <span className="text-base">{seal.mark}</span>
-                    <span className="text-[9px]">{a.seal === 'full' ? '✅' : seal.label}</span>
+                    <span className="text-[9px]">{a.revoked ? seal.label : a.seal === 'full' ? '✅' : seal.label}</span>
                   </motion.div>
                 </motion.li>
               );
