@@ -1797,8 +1797,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     boss ? 'p-3' : 'px-3 py-2'
                   }`}
                 >
-                  <div className="jp-wrap font-black text-sm sm:text-base">{c.label}</div>
-                  {c.summary && <div className="jp-wrap text-xs mt-1">{c.summary}</div>}
+                  <div className="jp-wrap font-black text-sm sm:text-base"><GlossaryText text={c.label} /></div>
+                  {c.summary && (
+                    <div className="jp-wrap text-xs mt-1">
+                      <GlossaryText text={c.summary} />
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
@@ -1831,8 +1835,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   onClick={() => handleRiskRecheck(o.id)}
                   className="sticky-note text-left bg-white text-ink hover:bg-sticky-yellow disabled:opacity-60 p-3"
                 >
-                  <div className="jp-wrap font-black text-sm sm:text-base">{o.label}</div>
-                  <div className="jp-wrap text-xs mt-1">{o.summary}</div>
+                  <div className="jp-wrap font-black text-sm sm:text-base"><GlossaryText text={o.label} /></div>
+                  <div className="jp-wrap text-xs mt-1">
+                    <GlossaryText text={o.summary} />
+                  </div>
                 </button>
               ))}
             </div>
