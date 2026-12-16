@@ -474,25 +474,25 @@ const CUTIN_STYLE: Record<
   },
   ally: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-sky via-sticky-mint to-sticky-yellow',
+    band: 'from-sticky-mint via-sticky-mint to-sticky-mint',
     title: 'text-ink',
     face: 'impressed',
   },
   assist: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-yellow via-sticky-mint to-sticky-sky',
+    band: 'from-sticky-sky via-sticky-sky to-sticky-sky',
     title: 'text-ink',
     face: 'impressed',
   },
   interject: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-coral via-sticky-yellow to-sticky-coral',
+    band: 'from-sticky-coral via-sticky-coral to-sticky-coral',
     title: 'text-ink',
     face: 'angry',
   },
   strike: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-rose via-sticky-coral to-sticky-lavender',
+    band: 'from-sticky-rose via-sticky-rose to-sticky-rose',
     title: 'text-ink',
     face: 'angry',
   },
@@ -592,7 +592,7 @@ interface NextPrompt {
 
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
-/** 選べる先が1つ以下のときは中央の案内を出さず、手札トレイの位置にインラインの「次へ」を出す（会話は隠さないので待ちは短く） */
+/** 選べる先が無いときは中央の案内を出さず、手札トレイの位置にインラインの「次へ」を出す（会話は隠さないので待ちは短く） */
 const NEXT_INLINE_DELAY_MS = 300;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
 const SCENE_SETTLE_MS = 350;
@@ -938,7 +938,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     // 盤面の凍結（結果のネタバレ防止）が解けて最新の状態になってから数える
     if (!gate?.typed || cutin || intro || stepCut || meetingSnapshot || !config) return;
     const live = useGameStore.getState().nemawashi;
-    const inline = live ? nextPromptKeys(config, live, gate.key, boss).length <= 1 : false;
+    const inline = live ? nextPromptKeys(config, live, gate.key, boss).length === 0 : false;
     const t = window.setTimeout(() => {
       const state = useGameStore.getState().nemawashi;
       setGate(null);
@@ -2202,8 +2202,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   // ===== 決着後の「次の一手」（画面中央の大きな案内。自動では進まない） =====
   const promptFrom = nextPrompt?.fromKey ?? '';
   const promptNextKeys: string[] = !nextPrompt ? [] : nextPromptKeys(config, nemawashi, promptFrom, boss);
-  /** 選べる先が1つ以下: 中央の案内は出さず、手札トレイの位置にインラインの「次へ」を出す（直前の会話を読みながら押せる） */
-  const promptInline = Boolean(nextPrompt) && promptNextKeys.length <= 1;
+  /** 選べる先が無い（全員決着）: 中央の案内は出さず、手札トレイの位置にインラインの「次へ」を出す（直前の会話を読みながら押せる） */
+  const promptInline = Boolean(nextPrompt) && promptNextKeys.length === 0;
   const promptStakeholder = boss ? undefined : config.stakeholders.find((s) => s.id === promptFrom);
   const promptCharacter = boss ? executive : promptStakeholder ? characterOf(promptStakeholder.characterId) : undefined;
   /** 予備の1手で、同じ相手に再挑戦できる（再挑戦と次へを両方選べる） */

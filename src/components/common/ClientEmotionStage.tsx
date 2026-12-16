@@ -57,7 +57,7 @@ export const EXPRESSION_VISUALS: Record<Expression, ExpressionVisual> = {
     ringClass: 'ring-sticky-sky-deep/40',
   },
   impressed: {
-    emoji: '👍',
+    emoji: '✨',
     label: '納得・乗り気！',
     pillClass: 'bg-sticky-yellow text-ink border-ink',
     auraBg: 'from-[#FEF9C3] via-[#FFFFFF] to-[#DCFCE7]',

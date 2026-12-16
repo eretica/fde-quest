@@ -731,6 +731,29 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
           </motion.g>
         )}
 
+        {/* 表情エフェクト：輝き（納得・感動） */}
+        {expression === 'impressed' && (
+          <motion.g
+            animate={{ scale: [0.9, 1.18, 0.9], rotate: [0, 8, 0] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ originX: '96px', originY: '24px' }}
+          >
+            <path
+              d="M96 12 L99 21 L108 24 L99 27 L96 36 L93 27 L84 24 L93 21 Z"
+              fill="#FACC15"
+              stroke="#1F2430"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M22 22 L24 27 L29 29 L24 31 L22 36 L20 31 L15 29 L20 27 Z"
+              fill="#FACC15"
+              stroke="#1F2430"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </motion.g>
+        )}
       </svg>
 
       {/* 発話中のドットインジケータ */}
@@ -1071,6 +1094,22 @@ export const FdePlayerAvatar: React.FC<FdePlayerAvatarProps> = ({
           strokeLinejoin="round"
         />
 
+        {/* 表情エフェクト：ワクワク輝き */}
+        {expression === 'excited' && (
+          <motion.g
+            animate={{ scale: [0.9, 1.18, 0.9], rotate: [0, 10, 0] }}
+            transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ originX: '96px', originY: '24px' }}
+          >
+            <path
+              d="M96 12 L99 20 L107 23 L99 26 L96 34 L93 26 L85 23 L93 20 Z"
+              fill="#FACC15"
+              stroke="#1F2430"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+          </motion.g>
+        )}
 
         {/* 表情エフェクト：考え中ミニ電球ドット */}
         {expression === 'thinking' && (
