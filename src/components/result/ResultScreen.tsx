@@ -1066,8 +1066,8 @@ export function ResultScreen() {
         </section>
       )}
 
-      {/* フッターアクション */}
-      <section className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      {/* フッターアクション（画面下に固定。長い振り返りを最後までスクロールしなくても再挑戦・ボードへ戻れる） */}
+      <section className="sticky bottom-0 z-20 -mx-2 px-2 pt-2 pb-3 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 backdrop-blur-[2px] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => void handleCopyShare()}

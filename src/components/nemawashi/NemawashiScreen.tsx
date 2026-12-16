@@ -2173,7 +2173,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       <div className="jp-wrap min-w-0 flex-1 text-sm font-black text-ink">
         {promptResultLine}
         <span className="ml-2 text-xs font-bold text-ink-muted">
-          {promptRetry ? '手札から事実カードを選べば、このまま再挑戦もできます。' : '会話を見返したら、次へ進もう。'}
+          {/* 見返し中は手札は出ていない。押せるのは「案内を開く」と（予備の1手があれば）「再挑戦」だけ */}
+          {promptRetry
+            ? '見返したら案内を開いて次を選ぼう。「手札を開いて再挑戦」なら、予備の1手で同じ相手にもう一度切り返せます。'
+            : '会話を見返したら、案内をもう一度開いて次を選ぼう。'}
         </span>
       </div>
       {promptRetry && (
@@ -2182,7 +2185,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           onClick={retryHere}
           className="btn-pop shrink-0 px-4 py-2 rounded-xl bg-sticky-mint text-ink text-sm font-black"
         >
-          🔁 再挑戦する
+          🔁 手札を開いて再挑戦
         </button>
       )}
       <motion.button
@@ -2192,7 +2195,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         transition={{ duration: 1.4, repeat: Infinity }}
         className="btn-pop shrink-0 px-5 py-2 rounded-xl bg-sticky-yellow text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5"
       >
-        {promptFinal ? '次のステップへ' : boss ? '次の懸念を選ぶ' : '次の相談相手を選ぶ'}
+        {promptFinal ? '次のステップへ' : '次の一手の案内を開く'}
         <ArrowRight className="w-5 h-5" aria-hidden />
       </motion.button>
     </motion.section>
