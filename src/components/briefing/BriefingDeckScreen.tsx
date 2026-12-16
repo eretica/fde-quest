@@ -401,7 +401,7 @@ export function BriefingDeckScreen() {
                   </div>
                   <p className="text-xs sm:text-sm font-bold text-ink/90 leading-relaxed">
                     Web Speech API（音声入力）＋テキスト入力で、ペルソナを持ったAIクライアントと直接商談します。
-                    発掘した要件パネルはそのまま次の<strong>提案書ビルダー・決裁者反論バトル・リザルト評価</strong>に引き継がれます。
+                    発掘した要件パネルはそのまま次の<strong>仲間集め（根回し）・決裁バトル・リザルト評価</strong>に引き継がれます。
                   </p>
                 </div>
 

@@ -472,7 +472,7 @@ export function AiVoiceHearingScreen() {
         )}
       </AnimatePresence>
 
-      {/* 上部バー：AIモード状態・AP・提案書遷移 */}
+      {/* 上部バー：AIモード状態・AP・次フェーズ遷移 */}
       <div className="shrink-0 bg-board-manila/95 border-b-2 border-ink px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ink text-sticky-yellow border-2 border-ink text-xs font-black shrink-0">
@@ -538,7 +538,7 @@ export function AiVoiceHearingScreen() {
             }}
             className="btn-pop px-3.5 py-1.5 rounded-xl bg-sticky-yellow font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
           >
-            <span>提案書作成へ</span>
+            <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書作成へ'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -921,7 +921,9 @@ export function AiVoiceHearingScreen() {
             {isOutOfAp ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sticky-yellow/80 border-2 border-ink px-3.5 py-2.5">
                 <div className="text-xs sm:text-sm font-black text-ink">
-                  ヒアリング時間（AP）を使い切りました！発掘した情報をもとに提案書を作成しましょう。
+                  {scenario?.nemawashi
+                    ? 'ヒアリング時間（AP）を使い切りました！発掘した情報を武器に仲間集め（根回し）へ進みましょう。'
+                    : 'ヒアリング時間（AP）を使い切りました！発掘した情報をもとに提案書を作成しましょう。'}
                 </div>
                 <button
                   type="button"
@@ -931,7 +933,7 @@ export function AiVoiceHearingScreen() {
                   }}
                   className="btn-pop px-4 py-2 rounded-xl bg-ink text-sticky-yellow font-black text-xs sm:text-sm inline-flex items-center gap-1.5"
                 >
-                  <span>提案書ビルダーへ進む</span>
+                  <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書ビルダーへ進む'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1043,7 +1045,7 @@ export function AiVoiceHearingScreen() {
           <div className="shrink-0 px-3 py-2 bg-board-subtle border-t-2 border-ink/20 text-[11px] font-bold text-ink-muted flex items-start gap-1.5">
             <HelpCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>
-              各パネルには厳格な解放条件が設定されています。発掘した証拠はそのまま次の「提案書ビルダー」「決裁者反論バトル」で使えます。
+              各パネルには厳格な解放条件が設定されています。発掘した証拠はそのまま次の{scenario?.nemawashi ? '「仲間集め（根回し）」「決裁バトル」' : '「提案書ビルダー」「決裁者反論バトル」'}で使えます。
             </span>
           </div>
         </div>

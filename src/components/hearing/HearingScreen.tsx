@@ -848,8 +848,19 @@ export function HearingScreen() {
     if (scenario && isTargetResolved(hearing, scenario, statement.id, target.id)) return;
 
     // 深掘り中の親語句は、直下の未攻略の子語句へ誘導する
+    // （カード選択中なら、子語句へそのままカードを出す＝1クリックで実行）
     const followUp = findOpenFollowUp(statement, target);
     if (followUp) {
+      const pickedCard = selectedCardId ? scenarioCardsById[selectedCardId] : undefined;
+      if (pickedCard) {
+        startTargetedPlay(
+          pickedCard,
+          followUp.child.id,
+          followUp.childTarget.id,
+          followUp.childTarget.phrase
+        );
+        return;
+      }
       sfx.playClick();
       setSelectedTarget({
         statementId: followUp.child.id,
@@ -1068,7 +1079,9 @@ export function HearingScreen() {
                     : '現在使用できるカードがありません！'}
                 </span>
                 <span className="hidden sm:inline text-xs sm:text-sm font-bold text-ink/85">
-                  発掘した {panelStats.unlocked} 枚の要件パネルを鍵にして提案書を作りましょう。
+                  {scenario?.nemawashi
+                    ? `盤面を見返したら、発掘した ${panelStats.unlocked} 枚の要件パネルを武器に仲間集め（根回し）へ進みましょう。`
+                    : `発掘した ${panelStats.unlocked} 枚の要件パネルを鍵にして提案書を作りましょう。`}
                 </span>
               </div>
               <button

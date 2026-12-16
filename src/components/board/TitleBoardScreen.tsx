@@ -122,20 +122,16 @@ export function TitleBoardScreen() {
     <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* モード切替ヘッダー：カードモード / AI実戦モード */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            document.getElementById('case-board')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="btn-pop text-left rounded-2xl border-2 border-ink bg-sticky-yellow text-ink px-5 py-4 shadow-pop space-y-1"
+        {/* 現在のモードの見出し（押せる見た目にしない。案件一覧はこの下に続く） */}
+        <div
+          className="text-left rounded-2xl border-l-[6px] border-ink bg-sticky-yellow/40 text-ink px-5 py-4 space-y-1"
           aria-current="page"
         >
-          <div className="text-base sm:text-lg font-black">🃏 カードモード（全8案件・基礎＆戦略）</div>
+          <h2 className="text-base sm:text-lg font-black">🃏 カードモード（全8案件・基礎＆戦略）</h2>
           <p className="text-xs sm:text-sm font-bold text-ink/80">
-            デフォルト。案件を選んでカードでヒアリング・提案を組み立てる基本の遊び方。
+            いま選んでいる基本の遊び方。下の案件ボードから案件を選び、カードでヒアリング・提案を組み立てます。
           </p>
-        </button>
+        </div>
         <button
           type="button"
           onClick={() => {

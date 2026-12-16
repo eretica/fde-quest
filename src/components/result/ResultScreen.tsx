@@ -30,7 +30,7 @@ import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import {
   GlossaryText,
-  LevelUpModal,
+  LevelUpCutin,
   RankSlotReveal,
 } from '@/components/common';
 import type { FourAxisScore, ProposalSlotGrade, ResultRank } from '@/types';
@@ -101,7 +101,7 @@ export function ResultScreen() {
   const [epilogueStage, setEpilogueStage] = useState<'intro' | 'outcome' | 'done'>(
     () => (result && result.abortedReason !== 'trust_depleted' ? 'intro' : 'done')
   );
-  // レベルアップ時は着工後ドラマが終わったあとにモーダルを開く
+  // レベルアップ時は着工後ドラマが終わったあとにカットインを出す（自動で消える・操作をふさがない）
   const [levelUpOpen, setLevelUpOpen] = useState(false);
 
   const scenario = result ? SCENARIOS_BY_ID[result.scenarioId] : undefined;
@@ -353,12 +353,11 @@ export function ResultScreen() {
         )}
       </AnimatePresence>
 
-      <LevelUpModal
+      <LevelUpCutin
         open={didLevelUp && levelUpOpen}
         previousLevel={result.previousLevel}
         newLevel={result.newLevel}
         newLevelTitle={newLevelRule.title}
-        expGained={result.expGained}
         onClose={() => setLevelUpOpen(false)}
       />
 

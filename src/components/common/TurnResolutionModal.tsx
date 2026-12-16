@@ -30,6 +30,7 @@ import {
 import { GlossaryText } from './GlossaryText';
 import { RequirementPanelCard } from './RequirementPanelCard';
 import { TypewriterText } from './TypewriterText';
+import { resolveTurnDialogInput, type TurnDialogInput } from './turnResolutionInput';
 
 const CHOICE_GRADE_BADGE = {
   best: { label: '✨ 刺さる切り出し！', color: 'bg-emerald-200' },
@@ -202,6 +203,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   const beatRef = useRef<1 | 2 | 3>(1);
   beatRef.current = beat;
   const beat2PlayedRef = useRef(false);
+  /** 最終ステップに到達した時刻（確定の誤操作ガード用） */
+  const finalBeatAtRef = useRef(0);
   const onConfirmRef = useRef(onConfirm);
   onConfirmRef.current = onConfirm;
 
@@ -270,13 +273,35 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
     }
   };
 
-  /** 1ステップ進める（Step 1 → 2 → 3）。Step 3 以降は何もしない */
-  const advance = () => {
-    if (beatRef.current >= 3) return;
-    const next = (beatRef.current + 1) as 2 | 3;
+  const enterBeat = (next: 2 | 3) => {
     beatRef.current = next;
+    if (next === 3) finalBeatAtRef.current = Date.now();
     setBeat(next);
     setTyped(false);
+  };
+
+  /** 自動進行：1ステップ進める（Step 1 → 2 → 3）。Step 3 以降は何もしない */
+  const advance = () => {
+    if (beatRef.current >= 3) return;
+    enterBeat((beatRef.current + 1) as 2 | 3);
+  };
+
+  /**
+   * 手動入力の処理：途中ならクリック / Space / Enter で最終ステップまで一気にスキップ、
+   * 最終ステップでは確認ボタン / Enter のみ閉じる（到達直後の連打は無視）
+   */
+  const handleInput = (input: TurnDialogInput) => {
+    const action = resolveTurnDialogInput(
+      beatRef.current,
+      input,
+      Date.now() - finalBeatAtRef.current
+    );
+    if (action === 'skip') {
+      enterBeat(3);
+    } else if (action === 'close') {
+      sfx.playClick();
+      onConfirmRef.current();
+    }
   };
 
   // モーダルが開くたびに Step 1 からスタート（自動では絶対に閉じない）
@@ -290,9 +315,9 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
     sfx.playPlayerSpeak();
   }, [open, outcome]);
 
-  // Step 2 突入時にクライアント反応のSEを鳴らす
+  // Step 2 突入時（スキップで Step 3 へ飛んだ場合も）にクライアント反応のSEを鳴らす
   useEffect(() => {
-    if (open && outcome && beat === 2) {
+    if (open && outcome && beat >= 2) {
       playBeat2Sfx(outcome);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,22 +338,17 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
     if (beatRef.current === step) setTyped(true);
   };
 
-  // キーボード操作（Space: 次のステップへ、Enter: 次へ／最終ステップでは確定して閉じる）
+  // キーボード操作（Space: 最終ステップまでスキップ、Enter: スキップ／最終ステップでは確定して閉じる）
   useEffect(() => {
     if (!open || !outcome) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === ' ') {
         e.preventDefault();
-        advance();
+        handleInput('space');
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (beatRef.current < 3) {
-          advance();
-        } else {
-          sfx.playClick();
-          onConfirmRef.current();
-        }
+        handleInput('enter');
       }
     };
 
@@ -337,24 +357,28 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, outcome]);
 
+  /** ダイアログ内クリック：最終ステップまでスキップ（最終ステップでは閉じない） */
   const handleFastForward = () => {
-    advance();
+    handleInput('click');
   };
 
   const handleConfirmClick = () => {
-    sfx.playClick();
-    onConfirm();
+    handleInput('confirm');
   };
+
+  /** スキップ後は文字送りを完了扱い（全文を即表示） */
+  const lineSpeed: PlayerSettings['textSpeed'] = beat >= 3 ? 'instant' : textSpeed;
 
   const theme = outcome ? getOutcomeTheme(outcome) : null;
 
   const trustDelta = nextTrust - previousTrust;
   const impact = outcome && theme ? getImpact(outcome, theme) : null;
 
+  // AP0 で閉じても聞き込み画面に留まり、盤面を見返してから帯のボタンで仲間集めへ進む
   const confirmLabel = outcome?.isTrustDepleted
     ? '信頼度0 — 結果を確認する（Enter）'
     : outcome?.shouldAdvanceToProposal
-      ? 'AP使い切り — 確認して次へ（Enter）'
+      ? 'AP使い切り — 閉じて盤面を確認（Enter）'
       : '確認して商談を続ける（Enter）';
 
   return (
@@ -512,7 +536,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                   <TypewriterText
                     key={`q-${outcome.playerQuestion}`}
                     text={wrapDialogueQuote(outcome.playerQuestion)}
-                    speed={textSpeed}
+                    speed={lineSpeed}
                     speakerPitch={1}
                     onComplete={() => handleTypingDone(1)}
                     className="text-sm sm:text-[15px] font-bold text-ink"
@@ -559,7 +583,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                       <TypewriterText
                         key={`r-${outcome.clientReply.dialogue}`}
                         text={outcome.clientReply.dialogue}
-                        speed={textSpeed}
+                        speed={lineSpeed}
                         speakerPitch={speaker?.role === 'executive' ? 0.85 : 1}
                         onComplete={() => handleTypingDone(2)}
                         className="text-sm sm:text-base font-bold text-ink"
@@ -817,7 +841,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
             <div className="shrink-0 h-14 flex items-center justify-between gap-2 border-t-2 border-ink bg-board-surface px-4 sm:px-5">
               <div className="text-xs font-bold text-ink-muted">
                 {beat < 3
-                  ? `STEP ${beat} / 3 ・ 文字送り後、自動で次へ進みます`
+                  ? `STEP ${beat} / 3 ・ 自動で進みます（クリックで結果まで飛ばせます）`
                   : '専門用語の下線にホバーすると解説を確認できます'}
               </div>
 
@@ -827,11 +851,11 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                   onClick={(e) => {
                     e.stopPropagation();
                     sfx.playClick();
-                    advance();
+                    handleInput('click');
                   }}
                   className="btn-pop inline-flex items-center gap-2 rounded-xl bg-sticky-yellow px-4 py-1.5 text-sm sm:text-base font-black text-ink"
                 >
-                  <span>クリック / Space で次へ進む</span>
+                  <span>クリック / Space で結果へ</span>
                   <ArrowRight className="w-4 h-4" strokeWidth={2.8} />
                 </button>
               ) : (

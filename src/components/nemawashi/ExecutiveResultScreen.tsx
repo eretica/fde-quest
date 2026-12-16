@@ -6,7 +6,7 @@ import { getScenarioCardsById, LEVEL_RULES, SCENARIOS_BY_ID, SKILL_CARDS_BY_ID }
 import { buildDebriefReport, getLevelInfo } from '@/engine';
 import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
-import { GlossaryText, LevelUpModal, RankSlotReveal, SkillCardView } from '@/components/common';
+import { GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import type { FourAxisScore, NemawashiDecision, RiskAftermathView } from '@/types';
 import { AgreementSheet } from './AgreementSheet';
@@ -269,7 +269,8 @@ export function ExecutiveResultScreen() {
   };
   const picked = quiz.choices.find((c) => c.id === quizPick);
   return (
-    <div className="p-3 sm:p-4 flex flex-col gap-3 lg:h-full lg:overflow-y-auto">
+    // ページ全体（window）でスクロールさせる。ここを overflow にすると下部ボタンの sticky が効かない
+    <div className="p-3 sm:p-4 flex flex-col gap-3">
       <div className="mx-auto w-full max-w-[1180px] flex flex-col gap-3">
       {!(skipped || stage === 3) && (
         <div className="flex justify-end">
@@ -693,10 +694,12 @@ export function ExecutiveResultScreen() {
             </div>
           </motion.div>
 
+          {/* 最終段が出たら画面下に固定（長い振り返りを最後までスクロールしなくても再挑戦・ボードへ戻れる） */}
           <motion.div
             initial={skipped ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: skipped ? 0 : 1.2 }}
+            className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 px-1 pt-2 backdrop-blur-[2px]"
           >
             <div data-tutorial="result-actions" className="flex flex-wrap gap-2 justify-center items-center pb-3">
               <button
@@ -741,7 +744,7 @@ export function ExecutiveResultScreen() {
       </div>
 
       {evalResult && (
-        <LevelUpModal
+        <LevelUpCutin
           open={didLevelUp && levelUpOpen}
           previousLevel={evalResult.previousLevel}
           newLevel={evalResult.newLevel}
@@ -749,9 +752,6 @@ export function ExecutiveResultScreen() {
             LEVEL_RULES.find((r) => r.level === evalResult.newLevel)?.title ??
             levelInfo.currentRule.title
           }
-          previousDeckCapacity={evalResult.previousDeckCapacity}
-          newDeckCapacity={evalResult.newDeckCapacity}
-          newlyUnlockedCards={newlyUnlockedCards}
           onClose={() => setLevelUpOpen(false)}
         />
       )}

@@ -40,7 +40,7 @@ export {
   type RewardFlyPlan,
   type RewardPanelChip,
 } from './RewardFlyOverlay';
-export { LevelUpModal, type LevelUpModalProps } from './LevelUpModal';
+export { LevelUpCutin, type LevelUpCutinProps } from './LevelUpCutin';
 export {
   PreSharedMaterialsModal,
   PreSharedMaterialsDrawer,
