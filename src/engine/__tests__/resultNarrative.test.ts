@@ -277,6 +277,10 @@ describe('結果パターン一覧（S/A/B/C/F × 決裁 × 危険な方針の�
       expect(defaultBetterMove({ usedSpareAction: false, perfect })).not.toMatch(/温存|予備/);
     }
     expect(defaultBetterMove({ usedSpareAction: true, perfect: false })).toContain('予備の1手');
+    // 外れ（懸念に刺さらないカード）があれば「文句なし」とは言わない
+    const withMiss = defaultBetterMove({ usedSpareAction: false, perfect: true, missCount: 3 });
+    expect(withMiss).not.toContain('文句なし');
+    expect(withMiss).toContain('3回');
   });
 });
 

@@ -395,6 +395,14 @@ export interface InterruptEvent {
   choices: InterruptChoice[];
 }
 
+/** 汎用ムチャぶりの案件別の文言（未指定の項目は汎用文のまま） */
+export interface CommonInterruptOverride {
+  title?: string;
+  promptDialogue?: string;
+  /** 選択肢IDごとの差し替え */
+  choices?: Record<string, Partial<Pick<InterruptChoice, 'label' | 'utterance' | 'replyDialogue' | 'coachingFeedback'>>>;
+}
+
 export interface CaseScenario {
   id: string;
   stageNumber: number;
@@ -427,6 +435,11 @@ export interface CaseScenario {
   burnoutIfs: BurnoutIf[];
   /** 商談途中に1回発火する突発ムチャぶり割り込み */
   interruptEvent?: InterruptEvent;
+  /**
+   * 汎用ムチャぶり（data/commonInterrupts.ts）の文言を案件に合わせて差し替える（キーはイベントID）。
+   * 会議名・期限など案件の設定と食い違う汎用文をそのまま出さないために使う
+   */
+  commonInterruptOverrides?: Record<string, CommonInterruptOverride>;
   /** 根回し＆社長ボス戦（ADR-0008。未定義の案件は従来の提案書→反論フローのまま） */
   nemawashi?: NemawashiConfig;
   /** 質問すると相手に仕事が発生する試作（ADR-0011。未定義の案件では動かない） */

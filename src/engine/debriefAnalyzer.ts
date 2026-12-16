@@ -137,11 +137,24 @@ export function buildDebriefReport(
         for (const st of scenario.statements) {
           const t = st.targets.find((item) => item.phrase === log.targetPhrase);
           if (t && t.effectiveCardIds.length > 0) {
-            const effNames = t.effectiveCardIds
-              .slice(0, 2)
-              .map((cid) => `「${getCardName(cid, cardsById)}」`)
-              .join(' や ');
-            betterMove = `『${t.phrase}』には ${effNames} で切り込むと確かな手がかり・確定に繋がります。`;
+            // 実際に使ったカードは再提案しない。使ったカード自体が有効だったなら、崩れた原因（聞き方の選び方）に触れる
+            const usedEffective = t.effectiveCardIds.some(
+              (cid) => getCardName(cid, cardsById) === log.actionLabel
+            );
+            const others = t.effectiveCardIds.filter(
+              (cid) => getCardName(cid, cardsById) !== log.actionLabel
+            );
+            if (usedEffective) {
+              betterMove = `『${t.phrase}』に「${log.actionLabel}」を当てた切り口は合っていた。崩れたのは聞き方の選び方で、${
+                log.questionChoiceGrade === 'bad' ? '相手を問い詰める・決めつける言い回し' : '相手の言葉を拾いきれない言い回し'
+              }を選んだこと。同じカードでも、相手の言葉を拾って事実と確認を組み合わせた聞き方を選ぶ。`;
+            } else if (others.length > 0) {
+              const effNames = others
+                .slice(0, 2)
+                .map((cid) => `「${getCardName(cid, cardsById)}」`)
+                .join(' や ');
+              betterMove = `『${t.phrase}』には ${effNames} で切り込むと確かな手がかり・確定に繋がります。`;
+            }
             break;
           }
         }

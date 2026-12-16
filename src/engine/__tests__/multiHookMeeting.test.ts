@@ -70,9 +70,10 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(first.outcome).toBe('hit');
     expect(first.partial).toBe(true);
     expect(first.remainingHookIds).toEqual([SPLIT]);
-    // 返答は共通生成: 出した根拠（見出し）と当たった論点を認め、followUp の「残る懸念」部分を続ける
+    // 返答は共通生成: 出した根拠（中身の言い換え）と当たった論点（中立な呼び名）を認め、followUp の「残る懸念」部分を続ける
     expect(first.feedbackKind).toBe('acknowledge_with_concern');
-    expect(first.reaction).toContain('共有フォルダに機密PDFが混在');
+    expect(first.reaction).toContain(sc0.nemawashi!.cardFaces.c0_p_data_mine!.gist!);
+    expect(first.reaction).toContain(hookOf(PDF).topic!);
     expect(first.reaction).toContain(hookOf(PDF).followUp!.slice(hookOf(PDF).followUp!.indexOf('ただ、')));
     expect(first.coaching).toBe(hookOf(PDF).followUpCoaching);
     expect(first.state.softenedIds).not.toContain(HR);

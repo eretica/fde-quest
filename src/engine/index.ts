@@ -121,9 +121,11 @@ export {
   listRiskAftermaths,
   collectRiskBurnouts,
   countStakeholderMisses,
+  hasAnswerInHand,
   responseAccuracyPenalty,
   responseAccuracyRankCap,
   applyResponseAccuracy,
+  alliedCoaching,
   type RiskRecheckOutput,
 } from './nemawashiEngine';
 export {
@@ -149,6 +151,7 @@ export {
 export {
   buildMeetingFeedback,
   extractRemainingConcern,
+  meetingCardGist,
   meetingCardLabel,
   MEETING_FEEDBACK_FORBIDDEN_PHRASES,
   type MeetingFeedback,

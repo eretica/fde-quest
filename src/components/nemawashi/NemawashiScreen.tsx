@@ -20,6 +20,7 @@ import {
   getStakeholderEntry,
   startsAtChoice,
   getPendingHookHits,
+  hasAnswerInHand,
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
@@ -87,7 +88,8 @@ const THEME_SHORT: Record<ExecutiveTheme, string> = {
 
 const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
   oppose: { label: '😠 反対', cls: 'bg-rose-200 text-rose-900 border-rose-500' },
-  wait: { label: '🟡 様子見', cls: 'bg-amber-200 text-amber-900 border-amber-500' },
+  // 正式な条件付き協力。冒頭の「😊 前向き」から下がったように見えない表記にする（ADR-0018 追補）
+  wait: { label: '🙂 条件付き協力', cls: 'bg-amber-200 text-amber-900 border-amber-500' },
   ally: { label: '🤝 味方', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
 };
 
@@ -96,7 +98,7 @@ const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
  * 正式な協力（味方数・助け舟・横槍）には数えない。訪問後は STANCE_BADGE（正式な協力）に切り替わる。
  */
 const ENTRY_BADGE: Record<InitialMeetingAttitude, { label: string; cls: string }> = {
-  conditional: { label: '🙂 条件付き賛成', cls: 'bg-sky-100 text-sky-900 border-sky-500' },
+  conditional: { label: '😊 前向き', cls: 'bg-sky-100 text-sky-900 border-sky-500' },
   undecided: { label: '🤔 未判断', cls: 'bg-slate-100 text-slate-800 border-slate-400' },
   oppose: STANCE_BADGE.oppose,
 };
@@ -191,6 +193,8 @@ interface Exchange {
   id: number;
   tone: Tone;
   text: string;
+  /** 発言者（助け舟は助っ人本人のアバターで出す） */
+  speaker?: CharacterProfile;
 }
 
 interface Cutin {
@@ -393,17 +397,25 @@ function FeedBubble({
     );
   }
   if (entry.tone === 'assist') {
-    // 味方の助け舟（話者は決裁者ではないので、アバターは出さず黄色い吹き出しで右寄せ）
+    // 味方の助け舟（話者は決裁者ではない。助っ人本人のアバターを添えて、黄色い吹き出しで右寄せ）
     return (
       <motion.div
         initial={{ opacity: 0, x: 24 }}
         animate={{ opacity: 1, x: 0 }}
         onClick={onClick}
-        className={`self-end ml-auto max-w-[88%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-yellow/70 shadow-pop-sm px-3 py-2 font-black text-ink leading-relaxed ${textSize} ${
-          done ? '' : 'cursor-pointer'
-        }`}
+        className={`flex items-start justify-end gap-2.5 ${done ? '' : 'cursor-pointer'}`}
       >
-        <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
+        <div
+          className={`min-w-0 max-w-[88%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-yellow/70 shadow-pop-sm px-3 py-2 font-black text-ink leading-relaxed ${textSize}`}
+        >
+          <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
+        </div>
+        {entry.speaker && (
+          <div className="shrink-0 flex flex-col items-center gap-0.5">
+            <CharacterAvatar character={entry.speaker} expression="impressed" size="sm" />
+            <span className="text-xs font-black text-ink max-w-[64px] truncate">{entry.speaker.name}</span>
+          </div>
+        )}
       </motion.div>
     );
   }
@@ -600,6 +612,7 @@ function StakeholderPickCard({
   character,
   expression,
   badge,
+  opposeReason,
   index,
   wide,
   layoutId,
@@ -611,6 +624,8 @@ function StakeholderPickCard({
   character: CharacterProfile;
   expression: Expression;
   badge: { label: string; cls: string };
+  /** 反対で始まる理由（1行） */
+  opposeReason?: string;
   index: number;
   wide: boolean;
   layoutId?: string;
@@ -633,9 +648,15 @@ function StakeholderPickCard({
       <div className="flex items-center gap-3">
         <CharacterAvatar character={character} expression={expression} size="md" />
         <div className="min-w-0">
-          <div className="text-lg font-black text-ink leading-tight">{character.name}</div>
+          <div
+            className={`font-black text-ink leading-tight whitespace-nowrap ${
+              Array.from(character.name).length >= 7 ? 'text-base' : 'text-lg'
+            }`}
+          >
+            {character.name}
+          </div>
           <div className="text-xs font-bold text-ink-muted leading-snug">{character.title}</div>
-          <span className={`mt-1 inline-flex text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+          <span className={`mt-1 inline-flex whitespace-nowrap text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
             {badge.label}
           </span>
         </div>
@@ -643,6 +664,11 @@ function StakeholderPickCard({
       <div className="rounded-xl rounded-tl-sm border-2 border-ink bg-board-bg px-2.5 py-1.5 text-xs font-bold text-ink leading-relaxed">
         <p className="line-clamp-3">「{preview}」</p>
       </div>
+      {opposeReason && (
+        <div className="jp-wrap text-[11px] font-bold text-rose-900 leading-snug line-clamp-2" title={opposeReason}>
+          😠 {opposeReason}
+        </div>
+      )}
       <div className="jp-wrap text-xs font-black text-ink leading-snug">
         🤝 味方にすると：<span className="font-bold">{stakeholder.meeting.allyBenefit}</span>
       </div>
@@ -930,13 +956,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   if (!meeting) return null;
   const entry = !isExecutive && stakeholder ? getStakeholderEntry(nemawashi, stakeholder.id) : undefined;
   const startAtChoice = !isExecutive && stakeholder ? startsAtChoice(nemawashi, stakeholder.id) : false;
-  /** 聞き込みで解決済みとして手放した懸念（元の語句）。「前の話を覚えている」表示に使う */
-  const settledHookTexts =
-    entry && stakeholder
-      ? entry.settledHookIds
-          .map((id) => stakeholder.meeting.hooks.find((h) => h.id === id)?.text)
-          .filter((t): t is string => Boolean(t))
-      : [];
+  /**
+   * 「聞き込みの話を覚えています」に出す事実（本人の返答で出て確定した事実の見出し）。
+   * 本人が話していない論点や、反論語句の断片（命令形など）は出さない。空なら表示しない
+   */
+  const recalledFacts = (entry?.recalledPanelIds ?? [])
+    .map((id) => config.cardFaces[id]?.headline ?? scenario.panels.find((p) => p.id === id)?.title)
+    .filter((t): t is string => Boolean(t));
 
   const executive = scenario.characters.find((c) => c.id === config.executiveCharacterId);
   const characterOf = (id: string) => scenario.characters.find((c) => c.id === id);
@@ -1016,8 +1042,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         )
           ? '予備の1手もないため追加確認できない'
           : '追加確認でも回収できない'
-      }。今回は${activeCharacter.name}を説得しきれない。`
+      }。今回は${activeCharacter.name}を説得しきれない（カードを出しても減点はなし）。`
     : null;
+  /** 残っている懸念のどれにも、手札の事実では答えられない（出しても減点しない。ADR-0018 追補） */
+  const noAnswerInHand =
+    !isExecutive &&
+    !softened &&
+    !stageClosed &&
+    !hasAnswerInHand(
+      nemawashi,
+      scenario,
+      meeting.hooks.filter((h) => !answeredHookIds.includes(h.id))
+    );
+  /** 手札トレイに1行で出す注記（ホバー中のプレビューで隠さない。全文は title で読める） */
+  const lockNoteShort = unanswerableHook
+    ? `🔒 『${unanswerableHook.text}』に答える事実を前半で聞けていない。今回は説得しきれない（出しても減点なし）`
+    : noAnswerInHand
+      ? nemawashi.spareActionsLeft > 0 &&
+        meeting.hooks.some(
+          (h) =>
+            !answeredHookIds.includes(h.id) &&
+            h.fitCardIds.some((fid) => config.stakeholders.some((s) => s.recovery.panelId === fid))
+        )
+        ? '🔒 手元にこの懸念に答える事実がない。「予備の1手で取りに行く」で根拠を取ろう（出しても減点なし）'
+        : '🔒 手元にこの懸念に答える事実がない。先に他の相手の協力を取り付けてから戻ろう（出しても減点なし）'
+      : null;
   const faceOf = (id: string) => config.cardFaces[id];
   const endorsementInfo = (id: string) => {
     const owner = config.stakeholders.find((s) =>
@@ -1040,9 +1089,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       : STATUS_EXPRESSION[stakeholderStatus];
   const activeExpression = exprOverride[targetKey] ?? baseExpression;
 
-  const push = (key: string, tone: Tone, text: string) => {
+  const push = (key: string, tone: Tone, text: string, speaker?: CharacterProfile) => {
     seq.current += 1;
-    const entry: Exchange = { id: seq.current, tone, text };
+    const entry: Exchange = { id: seq.current, tone, text, ...(speaker ? { speaker } : {}) };
     setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
     return entry.id;
   };
@@ -1160,7 +1209,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         react(key, play.expression);
         push(key, 'target', quoteLine(play.reaction));
         push(key, 'coach', `🧭 ${play.coaching}`);
-        if (!isExecutive) push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta));
+        if (!isExecutive && play.unanswerable) {
+          push(
+            key,
+            'coach',
+            '🧭 この懸念に答えられる事実は、いま手札にない（応答精度の減点はなし）。答える根拠は聞き込みで取るもの。予備の1手で取りに行けるなら取りに行き、無理なら今回は次の相手へ進もう。'
+          );
+        } else if (!isExecutive) push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta));
         setBusy(false);
         return;
       }
@@ -1244,7 +1299,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             title: '🛟 助け舟アシスト！',
             text: play.assist.line,
           });
-          push(key, 'assist', `🛟 助け舟アシスト！ ${quoteLine(play.assist.line)}`);
+          push(key, 'assist', `🛟 助け舟アシスト！ ${quoteLine(play.assist.line)}`, assistCharacter);
           push(key, 'coach', '🧭 助け舟は出た。でも決め手は自分で選ぶ。ここで最善の一手を選べば完全突破。');
         } else if (play.interrupted && play.interjectorId) {
           const blocker = characterOf(
@@ -1430,9 +1485,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   }>;
 
   const benefitFor = (stakeholderId: string) => {
-    const q = config.executiveQuestions.find(
-      (x) => x.meeting.blockerStakeholderId === stakeholderId
-    );
+    // 横槍役（blocker）か、代わりに助け舟を出せる相手（backupAssists）として入る懸念の軸
+    const q =
+      config.executiveQuestions.find((x) => x.meeting.blockerStakeholderId === stakeholderId) ??
+      config.executiveQuestions.find((x) =>
+        (x.meeting.secondStrike.backupAssists ?? []).some((b) => b.stakeholderId === stakeholderId)
+      );
     return q ? THEME_SHORT[q.theme] : '';
   };
 
@@ -1622,22 +1680,25 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </span>
             </div>
             {statementEl}
-            {entry?.concernVariant === 'next' && (
+            {recalledFacts.length > 0 && (
               <div
                 data-testid="carryover-note"
                 className="jp-wrap mt-1.5 rounded-lg border border-ink/40 bg-sticky-sky/30 px-2 py-1 text-[11px] font-bold leading-snug text-ink"
               >
-                📝 聞き込みの話を覚えています
-                {settledHookTexts.length > 0 && (
-                  <>
-                    ：解決済みの懸念{' '}
-                    {settledHookTexts.map((t) => (
-                      <span key={t} className="mr-1 line-through decoration-ink/50">
-                        「{t}」
-                      </span>
-                    ))}
-                  </>
-                )}
+                📝 聞き込みで{activeCharacter.name}さんから聞いた話を覚えています：
+                {recalledFacts.map((t) => (
+                  <span key={t} className="mr-1">
+                    「{t}」
+                  </span>
+                ))}
+              </div>
+            )}
+            {entry?.initialAttitude === 'oppose' && entry.opposeReason && !alreadyVisited && (
+              <div
+                data-testid="oppose-reason"
+                className="jp-wrap mt-1.5 rounded-lg border border-rose-400 bg-rose-50 px-2 py-1 text-[11px] font-bold leading-snug text-ink"
+              >
+                😠 反対で始まる理由：{entry.opposeReason}
               </div>
             )}
           </div>
@@ -1788,7 +1849,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
       {stageClosed && !isExecutive && stakeholderAllied && (
         <div className="rounded-xl border-2 border-ink bg-sticky-mint/30 px-3 py-2 text-sm font-black shadow-pop-sm">
-          🤝 {activeCharacter.name}は味方になりました。決裁バトルでは『{benefitFor(activeId)}』の追及に助け舟を出してくれます。
+          🤝 {activeCharacter.name}は味方になりました。
+          {benefitFor(activeId)
+            ? `決裁バトルでは『${benefitFor(activeId)}』の追及に助け舟を出してくれます。`
+            : `決裁バトルで『${stakeholder?.meeting.allyBenefit ?? ''}』の面で後押ししてくれます。`}
           {manualNextButton}
         </div>
       )}
@@ -1993,8 +2057,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 <span className="font-black text-accent-primary">💬 クリックでこう切り返す：</span>
                 <span className="font-extrabold">『{selectedFace.pitch}』</span>
               </>
-            ) : unanswerableNote ? (
-              <span className="font-black text-ink">🔒 {unanswerableNote}</span>
             ) : partialProgress ? (
               <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
             ) : (
@@ -2008,7 +2070,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               根拠 {playedIds.length}/{MAX_EXECUTIVE_EVIDENCE}
             </span>
           )}
-          <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">🃏 手持ち {cardIds.length}枚</span>
+          <span
+            className="px-2 py-0.5 rounded-full border border-ink bg-board-surface"
+            title="候補＝いま手札に並んでいる事実カード／全＝持っている事実カードの総数"
+          >
+            🃏 候補 {candidates.filter((c) => !c.locked).length}／全 {cardIds.length}枚
+          </span>
           <span className="px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
             予備の1手 {nemawashi.spareActionsLeft}
           </span>
@@ -2029,6 +2096,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             ))}
         </div>
       </div>
+
+      {lockNoteShort && !cardsLocked && (
+        <div
+          data-testid="hand-lock-note"
+          title={unanswerableNote ?? lockNoteShort}
+          className="truncate rounded-lg border border-ink/40 bg-board-surface px-2 py-0.5 text-[11px] font-black text-ink"
+        >
+          {lockNoteShort}
+        </div>
+      )}
 
       {/* 手札: 実際の候補枚数だけ並べる。空のときは何も置かない */}
       <div
@@ -2847,7 +2924,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                         </span>
                       </div>
                       <div className="text-[11px] font-bold text-ink-muted truncate">{ch.title}</div>
-                      <div className="jp-wrap text-[11px] font-bold text-ink leading-snug line-clamp-2">
+                      {/* 4人案件は一覧を詰めて、スクロールなしで全員が見えるようにする（全文は title） */}
+                      <div
+                        className={`jp-wrap text-[11px] font-bold text-ink leading-snug ${
+                          stakeholderCount >= 4 ? 'line-clamp-1' : 'line-clamp-2'
+                        }`}
+                        title={stance !== 'ally' ? `味方にすると：${s.meeting.allyBenefit}` : undefined}
+                      >
                         {stance !== 'ally' ? `味方にすると：${s.meeting.allyBenefit}` : '🤝 決裁バトルで助け舟を出してくれる'}
                       </div>
                     </div>
@@ -2944,6 +3027,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   character={ch}
                   expression={stakeholderExpressionOf(nemawashi, s.id)}
                   badge={stanceBadgeOf(nemawashi, s.id)}
+                  opposeReason={
+                    getStakeholderEntry(nemawashi, s.id)?.initialAttitude === 'oppose'
+                      ? getStakeholderEntry(nemawashi, s.id)?.opposeReason
+                      : undefined
+                  }
                   index={i}
                   wide={stakeholderCount < 4}
                   onPick={() => pickStakeholder(s.id)}

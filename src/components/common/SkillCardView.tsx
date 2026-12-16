@@ -68,6 +68,8 @@ export interface SkillCardViewProps {
   disabled?: boolean;
   disabledReason?: string;
   compact?: boolean;
+  /** grid のみ: 手札が多く（9枚以上）1行に並べるとき、上帯のアイコンを省き名前を小さくして縦割れを防ぐ */
+  dense?: boolean;
   variant?: 'default' | 'tray' | 'grid';
   onClick?: () => void;
 }
@@ -219,6 +221,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
   disabled = false,
   disabledReason,
   compact = false,
+  dense = false,
   variant = 'default',
   onClick,
 }) => {
@@ -260,10 +263,16 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
           className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 shrink-0 ${compact ? 'min-h-[1.9rem]' : 'min-h-[2.4rem]'} ${theme.bandBg}`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-md border-[1.5px] border-ink bg-white text-ink shrink-0">
-              <Icon className="w-3 h-3" strokeWidth={2.5} />
-            </span>
-            <span className="font-display font-black text-xs sm:text-[13px] text-ink leading-tight break-words">
+            {!dense && (
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md border-[1.5px] border-ink bg-white text-ink shrink-0">
+                <Icon className="w-3 h-3" strokeWidth={2.5} />
+              </span>
+            )}
+            <span
+              className={`font-display font-black text-ink leading-tight ${
+                dense ? 'text-[11px] truncate' : 'text-xs sm:text-[13px] break-words'
+              }`}
+            >
               {card.shortName || card.name}
             </span>
           </div>

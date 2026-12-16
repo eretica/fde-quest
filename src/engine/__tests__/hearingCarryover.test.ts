@@ -216,11 +216,140 @@ describe('人物別の関係（聞き込みで信頼を落とした相手）', (
     expect(buildHearingCarryover(withInterrupt).strainedCharacterIds).toEqual(['c1_sales_mgr']);
   });
 
-  it('関連パネルが未確定・信頼が低いと、条件付き賛成にはならない', () => {
+  it('関連パネルが未確定・信頼が低いと、条件付き賛成にはならない（信頼が低いと反対、関係が良好なら未判断）', () => {
     const low = createInitialNemawashiState(sc1, panels(sc1), undefined, { ...goodCarryover(sc1), trust: 40 });
     expect(low.stakeholderEntries!.c1_nm_sales!.initialAttitude).toBe('oppose');
+    expect(low.stakeholderEntries!.c1_nm_sales!.opposeReason).toContain('信頼がまだ低く');
     const missing = createInitialNemawashiState(sc1, panels(sc1, ['c1_p_metric']), undefined, goodCarryover(sc1));
-    expect(missing.stakeholderEntries!.c1_nm_sales!.initialAttitude).toBe('oppose');
+    expect(missing.stakeholderEntries!.c1_nm_sales!.initialAttitude).toBe('undecided');
+  });
+
+  it('反対で始まる相手には、聞き込みのどのやり取りで食い違ったかの理由を1行で持たせる', () => {
+    const l = { ...log('c1_sales_mgr', -8, 1), targetPhrase: '成果の数字' };
+    const carry = buildHearingCarryover(hearingWith([l], { resolvedTargetIds: allTargetIds(sc1) }));
+    expect(carry.strainPhrases).toEqual({ c1_sales_mgr: '成果の数字' });
+    const state = createInitialNemawashiState(sc1, panels(sc1), undefined, carry);
+    const entry = state.stakeholderEntries!.c1_nm_sales!;
+    expect(entry.initialAttitude).toBe('oppose');
+    expect(entry.opposeReason).toContain('『成果の数字』');
+    expect(entry.opposeReason).toContain('佐藤');
+    // 反対でない相手には理由を付けない
+    expect(state.stakeholderEntries!.c1_nm_it!.opposeReason).toBeUndefined();
+  });
+});
+
+describe('ADR-0018 追補: 再プレイテストの引き継ぎ・表示の修正', () => {
+  const sc6 = SCENARIOS.find((s) => s.id === 'case06_factory_ops')!;
+
+  it('佐藤型: 依頼主が信頼100で関係良好なら、必要パネル（P-02）が未確定でも反対ではなく未判断で始まる', () => {
+    const state = createInitialNemawashiState(sc1, panels(sc1, ['c1_p_metric']), undefined, goodCarryover(sc1));
+    const entry = state.stakeholderEntries!.c1_nm_sales!;
+    expect(entry.initialAttitude).toBe('undecided');
+    expect(entry.opposeReason).toBeUndefined();
+    expect(entry.concernVariant).toBe('original');
+    // 決裁の横槍判定は正式な協力のまま（表示だけ未判断）
+    expect(getMeetingStance(state, 'c1_nm_sales')).toBe('oppose');
+  });
+
+  it('早見型: 本人の論点を別人の補足発言側で確定させても、本人の返答で出た事実が確定していれば認識合わせ済み', () => {
+    // 早見室長の発言（c6_t1〜t4）のターゲットは攻略していない。補足発言側（工場長・設備課長）のターゲットだけ攻略
+    const others = sc6.statements.filter((s) => s.speakerId !== 'c6_hayami').flatMap((s) => s.targets.map((t) => t.id));
+    const base = { trust: 100, maxTrust: 100, resolvedTargetIds: others, strainedCharacterIds: [] };
+    const without = createInitialNemawashiState(sc6, panels(sc6), undefined, base);
+    expect(without.stakeholderEntries!.c6_nm_hayami!.initialAttitude).toBe('undecided');
+    // 早見室長が予算枠を答えていた（返答で予算のパネルが出た）→ そのパネルが確定していれば認識合わせ済み
+    const answered = { ...log('c6_hayami', 6, 1), revealedPanelIds: ['c6_p_budget'] };
+    const carry = buildHearingCarryover(hearingWith([answered], { resolvedTargetIds: others }));
+    expect(carry.revealedPanelIdsBySpeaker).toEqual({ c6_hayami: ['c6_p_budget'] });
+    const withAnswer = createInitialNemawashiState(sc6, panels(sc6), undefined, carry);
+    const entry = withAnswer.stakeholderEntries!.c6_nm_hayami!;
+    expect(entry.initialAttitude).toBe('conditional');
+    expect(entry.concernVariant).toBe('next');
+    // 予算パネルが未確定（手がかりだけ）なら、認識合わせとはみなさない
+    const hinted = createInitialNemawashiState(sc6, panels(sc6, ['c6_p_budget']), undefined, carry);
+    expect(hinted.stakeholderEntries!.c6_nm_hayami!.initialAttitude).toBe('undecided');
+  });
+
+  it('答えられない懸念: 残る懸念に答える事実が手札にないときは、外れても応答精度を減点しない', () => {
+    // 佐藤部長（CASE-02）: 成功指標（P-02）を聞けていない。「何から手を付ければ」には真因で答えられる
+    let state = createInitialNemawashiState(sc1, panels(sc1, ['c1_p_metric']), undefined, goodCarryover(sc1));
+    const target = { kind: 'stakeholder' as const, id: 'c1_nm_sales' };
+    // 答えられる懸念が残っている間の外れは、従来どおり減点
+    const wrongFirst = playMeetingCardAuto(state, target, 'c1_p_budget', sc1);
+    expect(wrongFirst.outcome).toBe('miss');
+    expect(wrongFirst.unanswerable).toBeUndefined();
+    expect(wrongFirst.state.stakeholderMisses).toHaveLength(1);
+    // 真因で1つ目に答えると、残るのは答えようのない「成果の数字」だけ
+    const hit = playMeetingCardAuto(state, target, 'c1_p_root', sc1);
+    expect(hit.outcome).toBe('hit');
+    state = hit.state;
+    const miss = playMeetingCardAuto(state, target, 'c1_p_budget', sc1);
+    expect(miss.outcome).toBe('miss');
+    expect(miss.unanswerable).toBe(true);
+    expect(miss.accuracyPenaltyDelta).toBe(0);
+    expect(miss.state.stakeholderMisses ?? []).toHaveLength(0);
+  });
+
+  it('空ラベルを出さない: 「覚えています」は本人の返答で出て確定した、手放した懸念の事実だけ', () => {
+    for (const sc of SCENARIOS.filter((s) => s.nemawashi)) {
+      // 誰の返答で何が出たか分からない（引き継ぎに記録なし）なら、覚えている表示は出さない
+      const state = createInitialNemawashiState(sc, panels(sc), undefined, goodCarryover(sc));
+      for (const s of sc.nemawashi!.stakeholders) {
+        expect(state.stakeholderEntries![s.id]!.recalledPanelIds, `${sc.id}/${s.id}`).toBeUndefined();
+      }
+      // 全員がすべてを話したことにしても、手放す懸念のない相手（settledHookIds が空）には出さない
+      const everyone = Object.fromEntries(sc.characters.map((c) => [c.id, sc.panels.map((p) => p.id)]));
+      const told = createInitialNemawashiState(sc, panels(sc), undefined, {
+        ...goodCarryover(sc),
+        revealedPanelIdsBySpeaker: everyone,
+      });
+      for (const s of sc.nemawashi!.stakeholders) {
+        const recalled = told.stakeholderEntries![s.id]!.recalledPanelIds ?? [];
+        const settled = s.continuity?.settledHookIds ?? [];
+        const entry = told.stakeholderEntries![s.id]!;
+        if (settled.length === 0 || entry.initialAttitude !== 'conditional') {
+          expect(recalled, `${sc.id}/${s.id}`).toEqual([]);
+          continue;
+        }
+        const fits = new Set(s.meeting.hooks.filter((h) => settled.includes(h.id)).flatMap((h) => h.fitCardIds));
+        for (const id of recalled) {
+          expect(fits.has(id), `${sc.id}/${s.id}: ${id}`).toBe(true);
+          expect(sc.nemawashi!.cardFaces[id]?.headline, `${sc.id}/${id} の見出し`).toBeTruthy();
+        }
+      }
+    }
+    // 本人が話していない事実は出さない（CASE-03 渡辺: 真因は本人が話した／地雷は DX室長から聞いた）
+    const cc = createInitialNemawashiState(sc2, panels(sc2), undefined, {
+      ...goodCarryover(sc2),
+      revealedPanelIdsBySpeaker: { c2_cc_mgr: ['c2_p_root'], c2_dx_lead: ['c2_p_politics_mine'] },
+    });
+    expect(cc.stakeholderEntries!.c2_nm_cc!.recalledPanelIds).toEqual(['c2_p_root']);
+  });
+
+  it('横槍役を持たない味方（CASE-03 法務・CASE-08 現地代理店）も、決裁で助け舟を出す', () => {
+    const c7 = SCENARIOS.find((s) => s.id === 'case07_maritime_logistics')!;
+    for (const [sc, legalId, blockerId] of [
+      [sc2, 'c2_nm_legal', 'c2_nm_dx'],
+      [c7, 'c7_nm_agent', 'c7_nm_ops'],
+    ] as const) {
+      const q = sc.nemawashi!.executiveQuestions.find((x) =>
+        (x.meeting.secondStrike.backupAssists ?? []).some((b) => b.stakeholderId === legalId)
+      )!;
+      expect(q.meeting.blockerStakeholderId).toBe(blockerId);
+      const base = createInitialNemawashiState(sc, panels(sc));
+      const state = {
+        ...base,
+        stakeholderStates: { ...base.stakeholderStates, [legalId]: 'allied' as const, [blockerId]: 'conditional' as const },
+      };
+      const hook = q.meeting.hooks[0]!;
+      const fit = hook.fitCardIds.find((id) => state.panelStates[id] === 'unlocked')!;
+      const play = playCardOnExecutive(state, q.id, hook.id, fit, sc);
+      expect(play.assist?.stakeholderId).toBe(legalId);
+      expect(play.state.assistedBy[q.id]).toBe(legalId);
+      // 横槍役が反対（未相談）のままなら、代わりの助け舟は出さない（横槍を優先）
+      const opposed = { ...state, stakeholderStates: { ...state.stakeholderStates, [blockerId]: 'unvisited' as const } };
+      expect(playCardOnExecutive(opposed, q.id, hook.id, fit, sc).assist).toBeUndefined();
+    }
   });
 });
 

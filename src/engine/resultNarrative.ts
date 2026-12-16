@@ -179,7 +179,11 @@ export function noStumbleMessage(input: ResultNarrativeInput): string {
 }
 
 /** 「💡 より良い一手」の既定文（ほかに振り返る論点がないとき）。予備の1手を使っていない・満点のときに「温存」とは言わない */
-export function defaultBetterMove(opts: { usedSpareAction: boolean; perfect: boolean }): string {
+export function defaultBetterMove(opts: { usedSpareAction: boolean; perfect: boolean; missCount?: number }): string {
+  // 外れ（懸念に刺さらないカード）があれば「文句なし」とは言わない
+  if ((opts.missCount ?? 0) > 0) {
+    return `決着はついたが、仲間集めで懸念に刺さらないカードを${opts.missCount}回出した。次は相手の懸念の言葉（下線）とカードの「言えること」が噛み合うかを確かめてから出し、外れなしで同じ決着を狙う。`;
+  }
   if (opts.perfect && !opts.usedSpareAction) {
     return '文句なしの決着。次は別の案件で、同じ順番（聞き込みで根拠を確定→味方を作る→根拠を添えて決裁）を再現しよう。';
   }
@@ -299,6 +303,28 @@ export function buildMeetingStumbles(
   for (const s of config.stakeholders) {
     const status = state.stakeholderStates[s.id];
     if (status === 'allied') continue;
+    // 実際の会話を引用する（聞き込みで解決済みの懸念を、つまずきとして蒸し返さない。ADR-0018 追補）
+    const lastVisit = [...state.logs].reverse().find((l) => l.kind === 'visit' && l.targetId === s.id);
+    const entry = state.stakeholderEntries?.[s.id];
+    const activeStatement =
+      entry?.concernVariant === 'next' && s.continuity?.nextConcern ? s.continuity.nextConcern.statement : undefined;
+    if (lastVisit?.dialogue || (status === 'unvisited' || !status) && activeStatement) {
+      out.push({
+        kind: 'choice_suboptimal',
+        headline:
+          status === 'conditional'
+            ? `仲間集め：${s.departmentLabel}の協力が条件付きに留まった`
+            : status === 'hold'
+              ? `仲間集め：${s.departmentLabel}への根回しが保留になった`
+              : `仲間集め：${s.departmentLabel}に根回しできないまま決裁に臨んだ`,
+        whatHappened: lastVisit?.dialogue || activeStatement || s.openingConcern,
+        betterMove:
+          status === 'conditional'
+            ? lastVisit?.coaching || s.approaches[0]?.coachingOnConditional || `${s.departmentLabel}の協力条件を詰め直す。`
+            : lastVisit?.coaching || `${s.departmentLabel}の懸念に答える根拠をヒアリングで押さえて臨む。`,
+      });
+      continue;
+    }
     out.push({
       kind: 'choice_suboptimal',
       headline:

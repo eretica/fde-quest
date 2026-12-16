@@ -1092,7 +1092,8 @@ function injectStakeholderMisses(
       );
       if (!off) break;
       const r = playMeetingCardAuto(state, target, off.cardId, scenario);
-      if (r.outcome !== 'miss') break;
+      // 答える事実が手札にない相手への外れは減点されない（ADR-0018 追補）。減点対象の相手でだけ挿入する
+      if (r.outcome !== 'miss' || r.unanswerable) break;
       state = r.state;
       injected += 1;
     }

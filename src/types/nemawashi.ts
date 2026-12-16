@@ -45,13 +45,28 @@ export interface MeetingCardFace {
   headline: string;
   /** 「このカードで切り返す」ときの自分の発言（鉤括弧・二重カギなしの平文） */
   pitch: string;
+  /**
+   * 相手が返答でこのカードの中身を言い換えるときの要約（鉤括弧なし・普通体で終わる節。句点なし）。
+   * 例: 見積の時間を食っているのは、過去案件と原価表の探し物だ。見出しをそのまま読み上げない（meetingFeedback）
+   */
+  gist?: string;
+  /** 否定的な事実（無い・足りない・危ない）。返答で「それなら判断できる」とは言わず、前提が変わったことを認める */
+  negative?: boolean;
 }
+
+/** 仲間集めの相手の口調（返答生成）。polite=丁寧語 / plain=ぶっきらぼう / soft=くだけた柔らかい口調 */
+export type MeetingVoice = 'polite' | 'plain' | 'soft';
 
 /** 相手の発言中にハイライトされる「引っかかり語句」 */
 export interface MeetingHook {
   id: string;
   /** statement にそのまま含まれる部分文字列 */
   text: string;
+  /**
+   * 論点の中立な呼び名（名詞句。例: 入力の手間 / 投資の理由）。返答で「〇〇は、それで分かった」「聞いているのは〇〇だ」と
+   * 言うときに使い、相手自身の主張（text）を引用して認めたように読めるのを防ぐ
+   */
+  topic?: string;
   /** この語句に刺さるカードID（パネルIDまたはお墨付きID） */
   fitCardIds: string[];
   /** ズレたカードをぶつけられたときの相手の返し */
@@ -98,6 +113,8 @@ export interface StakeholderMeeting {
   /** 味方にするとどうなるか（バッジ表示用の短文） */
   allyBenefit: string;
   choices: MeetingChoice[];
+  /** 返答の口調（未指定なら発言の語尾から丁寧／ぶっきらぼうを判定） */
+  voice?: MeetingVoice;
 }
 
 /** 社長の1懸念の会議用スクリプト（方針3択は ExecutiveQuestion.policies を使う） */
@@ -120,6 +137,11 @@ export interface ExecutiveSecondStrike {
   challenge: string;
   /** blockerStakeholderId の部長が味方（allied）のときに横から入る助け舟の台詞 */
   assistLine: string;
+  /**
+   * 任意: blockerStakeholderId が味方でない（ただし反対でもない）とき、代わりに助け舟を出せる相手（横槍・反対の判定には使わない）。
+   * 横槍役を持たない相手（新メンバー等）にも、味方にした見返りの助け舟を持たせる。先頭から順に、味方になっている最初の1人。
+   */
+  backupAssists?: Array<{ stakeholderId: string; line: string }>;
   /** 助け舟がない（味方でない）ときに出すコーチング */
   noAssistCoaching: string;
 }
@@ -175,6 +197,13 @@ export interface HearingCarryover {
   resolvedTargetIds: string[];
   /** 聞き込みで信頼を落としたまま回復していない人物ID（別人への好手や全体信頼の上昇では消えない） */
   strainedCharacterIds: string[];
+  /** 任意: 関係悪化の手がかり（人物ID→信頼を落としたやり取りの語句）。反対で始まる理由の1行に使う */
+  strainPhrases?: Record<string, string>;
+  /**
+   * 任意: 聞き込みで、その人物の返答で手がかり・事実が出たパネル（人物ID→パネルID）。
+   * 本人の論点を別人の補足発言側で確定させた場合の認識合わせと、「本人が実際に話した事実」だけを覚えている表示に使う
+   */
+  revealedPanelIdsBySpeaker?: Record<string, string[]>;
 }
 
 /** 相手ごとの冒頭の状態（会議開始時に確定。ADR-0018） */
@@ -186,6 +215,13 @@ export interface StakeholderEntryState {
   concernVariant: 'original' | 'next';
   /** 全懸念が解決済みで、協力条件の3択から始める */
   directToChoice?: boolean;
+  /**
+   * 「聞き込みの話を覚えています」に出す事実（パネルID）。手放した懸念に答える事実のうち、本人の発言で確定したものだけ。
+   * 空・未設定なら覚えている表示は出さない（本人が話していない論点や語句の断片を出さない）
+   */
+  recalledPanelIds?: string[];
+  /** 反対で始まる理由（表示用の1行）。initialAttitude=oppose のときだけ */
+  opposeReason?: string;
 }
 
 export type ExecutiveScopeKind = 'full_launch' | 'limited_pilot' | 'investigation';
@@ -365,6 +401,8 @@ export interface NemawashiSessionState {
    * 未設定（旧セーブ）は0回扱い。
    */
   stakeholderMisses?: StakeholderMissRecord[];
+  /** 決裁の切り返しで外した履歴（減点はしない。2回目以降の返答の言い回しを変えるためだけに使う） */
+  executiveMisses?: ExecutiveMissRecord[];
   /**
    * 聞き込みからの引き継ぎで決まった相手ごとの冒頭の状態（ADR-0018）。表示と懸念の差し替えだけに使い、
    * 訪問済み・お墨付き・正式な合意・味方数・横槍／助け舟の判定には使わない。未設定（旧状態）は従来どおり。
@@ -376,6 +414,13 @@ export interface NemawashiSessionState {
 export interface StakeholderMissRecord {
   stakeholderId: string;
   /** 外した（相手が反応した）反論語句ID */
+  hookId: string;
+  cardId: string;
+}
+
+/** 決裁の切り返しで外した記録（減点なし。返答の言い回しを変えるためだけ） */
+export interface ExecutiveMissRecord {
+  questionId: string;
   hookId: string;
   cardId: string;
 }
@@ -478,6 +523,11 @@ export interface MeetingPlayResult {
   remainingHookIds?: string[];
   /** 仲間集めの miss で増えた「懸念への応答精度」の減点（上限到達後は0）。miss 以外は未設定 */
   accuracyPenaltyDelta?: number;
+  /**
+   * 仲間集めの miss のうち、残っている懸念に答えられる事実が手札に1枚もなかった（答えようがない）もの。
+   * 選び方の誤りではないので応答精度の減点・記録はしない
+   */
+  unanswerable?: boolean;
 }
 
 /** visit / recover の結果（state は新しいオブジェクト） */

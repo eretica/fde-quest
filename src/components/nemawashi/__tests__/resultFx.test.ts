@@ -107,6 +107,18 @@ describe('pickDecisiveEvidence', () => {
     expect(picks.map((p) => p.id)).toEqual(['p2', 'p3']);
   });
 
+  it('通った問いごとに最低1枚は残す（3問すべて通れば3件。統制の懸念で使った根拠が漏れない）', () => {
+    const picks = pickDecisiveEvidence(
+      [
+        { grade: 'perfect', evidenceIds: ['p1', 'p2'] },
+        { grade: 'perfect', evidenceIds: ['p2'] },
+        { grade: 'good', evidenceIds: ['p3'] },
+      ],
+      titleOf
+    );
+    expect(picks.map((p) => p.id)).toEqual(['p2', 'p1', 'p3']);
+  });
+
   it('不合格の問いの根拠や表示名の無いIDは選ばない', () => {
     const picks = pickDecisiveEvidence(
       [

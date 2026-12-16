@@ -1,10 +1,28 @@
-import type { InterruptEvent } from '@/types';
+import type { CommonInterruptOverride, InterruptEvent } from '@/types';
 
 /**
  * どの案件でも自然に起こり得る汎用ムチャぶりイベント（3パターン）。
  * 発言者は案件のメイン商談相手を割り当てるため、ファクトリで生成する。
  */
-export function buildCommonInterrupts(speakerId: string): InterruptEvent[] {
+export function buildCommonInterrupts(
+  speakerId: string,
+  overrides?: Record<string, CommonInterruptOverride>
+): InterruptEvent[] {
+  return baseCommonInterrupts(speakerId).map((ev) => applyOverride(ev, overrides?.[ev.id]));
+}
+
+/** 案件別の文言（CaseScenario.commonInterruptOverrides）を重ねる */
+function applyOverride(ev: InterruptEvent, o: CommonInterruptOverride | undefined): InterruptEvent {
+  if (!o) return ev;
+  return {
+    ...ev,
+    ...(o.title ? { title: o.title } : {}),
+    ...(o.promptDialogue ? { promptDialogue: o.promptDialogue } : {}),
+    choices: ev.choices.map((c) => ({ ...c, ...(o.choices?.[c.id] ?? {}) })),
+  };
+}
+
+function baseCommonInterrupts(speakerId: string): InterruptEvent[] {
   return [
     {
       id: 'common_interrupt_rough_estimate',

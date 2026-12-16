@@ -369,9 +369,16 @@ export function HearingScreen() {
   }, [scenario, hearing, panelStates]);
 
   // 手札は4〜6枚：全文が読める大きな1行グリッド（6枚を5列にすると2段になり、右のホワイトボードが潰れる）
+  // 7枚以上（全カード持ち込みで最大10枚）も lg 以上では1行に収める（2行目が画面下端で切れるのを防ぐ）
+  const WIDE_COLS: Record<number, string> = {
+    7: 'lg:grid-cols-7',
+    8: 'lg:grid-cols-8',
+    9: 'lg:grid-cols-9',
+    10: 'lg:grid-cols-10',
+  };
   const cardGridColsClass =
     deckCards.length >= 7
-      ? 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
+      ? `grid-cols-2 sm:grid-cols-4 ${WIDE_COLS[Math.min(deckCards.length, 10)]}`
       : deckCards.length === 6
         ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
         : deckCards.length >= 5
@@ -2011,6 +2018,7 @@ export function HearingScreen() {
                     card={card}
                     variant="grid"
                     compact
+                    dense={deckCards.length >= 9}
                     selected={selectedCardId === card.id}
                     disabled={disabled}
                     disabledReason={disabledReason}

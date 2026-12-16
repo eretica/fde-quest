@@ -466,7 +466,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                     {targetPhrase ? `対象：「${targetPhrase}」` : '対象：盤面全体'}
                   </span>
 
-                  {outcome.questionChoiceGrade && (
+                  {/* 言い直し成功は右側のカットインバッジ（🔄 軌道修正成功！）と同じ文言になるため、左の評価バッジは出さない */}
+                  {outcome.questionChoiceGrade && !(outcome.recovery?.success && theme.badgeText.includes('軌道修正')) && (
                     <span
                       className={`hidden sm:inline-flex shrink-0 items-center rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold text-ink ${
                         outcome.recovery

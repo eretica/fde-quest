@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LEVEL_RULES, SCENARIOS_BY_ID } from '@/data';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
+import { useLevelReveal } from '@/components/common/levelReveal';
 import { sfx } from '@/audio/sfx';
 import { bgm, type BgmMood } from '@/audio/bgm';
 import { ErrorBoundary, TopBar } from '@/components/common';
@@ -58,6 +59,17 @@ export default function App() {
   const [previewMood, setPreviewMood] = useState<BgmMood | null>(null);
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
+  // リザルトでレベルアップしたときは、演出（カットイン／成長レポート）と同時にヘッダーの Lv を上げる
+  const levelRevealed = useLevelReveal((s) => s.revealed);
+  const heldLevel =
+    phase === 'executive_result' && result && result.newLevel > result.previousLevel && !levelRevealed
+      ? result.previousLevel
+      : undefined;
+  const shownLevel = heldLevel ?? levelInfo.level;
+  const shownLevelTitle =
+    heldLevel !== undefined
+      ? LEVEL_RULES.find((r) => r.level === heldLevel)?.title ?? levelInfo.currentRule.title
+      : levelInfo.currentRule.title;
 
   // ゲーム状態に応じた3ムードBGM自動算出
   const bgmMood: BgmMood = useMemo(() => {
@@ -290,8 +302,8 @@ export default function App() {
       }`}
     >
       <TopBar
-        level={levelInfo.level}
-        levelTitle={levelInfo.currentRule.title}
+        level={shownLevel}
+        levelTitle={shownLevelTitle}
         muted={settings.muted}
         textSpeed={settings.textSpeed}
         onToggleMute={handleToggleMute}

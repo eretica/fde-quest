@@ -189,11 +189,25 @@ export function pickDecisiveEvidence(
       else scores.set(id, { score: w, order: order++ });
     }
   }
-  return [...scores.entries()]
+  const ranked = [...scores.entries()]
     .sort((a, b) => b[1].score - a[1].score || a[1].order - b[1].order)
-    .map(([id]) => ({ id, title: titleOf(id) }))
-    .filter((p): p is EvidencePiece => Boolean(p.title))
-    .slice(0, max);
+    .map(([id]) => id)
+    .filter((id) => Boolean(titleOf(id)));
+  // 通った問いごとに最低1枚は残す（統制の懸念で使った根拠だけが漏れる、を防ぐ）。問いの数が max を超える分だけ枠を広げる
+  const passed = results.filter((r) => GRADE_WEIGHT[r.grade] > 0 && r.evidenceIds.some((id) => titleOf(id)));
+  const limit = Math.max(max, passed.length);
+  const picked: string[] = [];
+  for (const r of passed) {
+    if (r.evidenceIds.some((id) => picked.includes(id))) continue;
+    const best = ranked.find((id) => r.evidenceIds.includes(id));
+    if (best) picked.push(best);
+  }
+  for (const id of ranked) {
+    if (picked.length >= limit) break;
+    if (!picked.includes(id)) picked.push(id);
+  }
+  const keep = new Set(picked.slice(0, limit));
+  return ranked.filter((id) => keep.has(id)).map((id) => ({ id, title: titleOf(id)! }));
 }
 
 export interface MissingPiece extends EvidencePiece {

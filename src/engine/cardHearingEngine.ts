@@ -485,7 +485,7 @@ export function planInterrupt(
   const speakerId = own?.speakerId ?? scenario.characters[0]?.id ?? '';
   const pool: InterruptEvent[] = [
     ...(own ? Array(SCENARIO_INTERRUPT_WEIGHT).fill(own) : []),
-    ...buildCommonInterrupts(speakerId),
+    ...buildCommonInterrupts(speakerId, scenario.commonInterruptOverrides),
   ];
   const pick = nextRandom(occur.nextSeed);
   const event = pool[Math.floor(pick.value * pool.length)]!;
@@ -1215,8 +1215,11 @@ function resolveTargetedCardTurn(
   );
 
   const isTrustDepleted = nextTrust <= 0;
+  // 言い直し（recovery）を経たターンは、言い直した発言を「あなたの質問」として残す（言い直し前の発言のままにしない）
   const playerQuestion =
-    choice?.utterance.trim() || resolvePlayerQuestion(reaction, card, target);
+    (recovery ? reaction.playerQuestion?.trim() : undefined) ||
+    choice?.utterance.trim() ||
+    resolvePlayerQuestion(reaction, card, target);
   const coachingFeedback = resolveCoachingFeedback({
     reaction,
     card,

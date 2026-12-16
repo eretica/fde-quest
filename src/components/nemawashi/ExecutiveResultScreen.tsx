@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Layers, Lightbulb, Sparkles, TrendingUp } from 'lucide-react';
 import { useGameStore, useProgressStore } from '@/store';
@@ -15,6 +15,7 @@ import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
+import { useLevelReveal } from '@/components/common/levelReveal';
 import type { FourAxisScore, NemawashiDecision, RiskAftermathView } from '@/types';
 import { AgreementSheet } from './AgreementSheet';
 import { ROLE_BADGE } from './meetingTheme';
@@ -434,14 +435,28 @@ export function ExecutiveResultScreen() {
   }, [stage, skipped, finalScore, reduceMotion]);
 
   const stage3Reached = skipped || stage === 3;
+  /** 炎上（計画凍結）・ランクF では、祝賀のカットインを出さず成長レポートで控えめに伝える（凍結スタンプと温度差を作らない） */
+  const levelUpSubdued = burnedAny || summary?.rank === 'F';
+  const setLevelRevealed = useLevelReveal((s) => s.setRevealed);
+  // ヘッダーの Lv は、レベルアップの演出と同時に上げる（それまでは直前のレベルを出す）
+  useLayoutEffect(() => {
+    if (!didLevelUp) return;
+    setLevelRevealed(false);
+    return () => setLevelRevealed(true);
+  }, [didLevelUp, setLevelRevealed]);
   useEffect(() => {
     if (!stage3Reached || !didLevelUp) return;
-    const t = window.setTimeout(() => {
-      setLevelUpOpen(true);
-      sfx.playLevelUp();
-    }, 1600);
+    const t = window.setTimeout(
+      () => {
+        setLevelRevealed(true);
+        if (levelUpSubdued) return;
+        setLevelUpOpen(true);
+        sfx.playLevelUp();
+      },
+      levelUpSubdued ? 2400 : 1600
+    );
     return () => window.clearTimeout(t);
-  }, [stage3Reached, didLevelUp]);
+  }, [stage3Reached, didLevelUp, levelUpSubdued, setLevelRevealed]);
 
   const stage3Timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(stage3Timer.current), []);
@@ -850,12 +865,17 @@ export function ExecutiveResultScreen() {
                   <TrendingUp className="w-5 h-5" /> FDEキャリア成長レポート
                   <span className="font-mono text-accent-primary">+{evalResult.expGained} EXP</span>
                 </h2>
-                {didLevelUp && (
-                  <span className="px-3 py-1 rounded-full bg-sticky-yellow border-2 border-ink text-sm font-black inline-flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> LEVEL UP! Lv.{evalResult.previousLevel} → Lv.
-                    {evalResult.newLevel}
-                  </span>
-                )}
+                {didLevelUp &&
+                  (levelUpSubdued ? (
+                    <span className="px-3 py-1 rounded-full bg-board-subtle border-2 border-ink/40 text-sm font-black inline-flex items-center gap-1.5 text-ink/80">
+                      経験は積んだ：Lv.{evalResult.previousLevel} → Lv.{evalResult.newLevel}（失敗の学びも次に活きる）
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-full bg-sticky-yellow border-2 border-ink text-sm font-black inline-flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4" /> LEVEL UP! Lv.{evalResult.previousLevel} → Lv.
+                      {evalResult.newLevel}
+                    </span>
+                  ))}
               </div>
               <div className="rounded-xl border-2 border-ink/20 bg-board-bg p-3 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
