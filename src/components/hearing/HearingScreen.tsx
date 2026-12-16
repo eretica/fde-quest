@@ -1547,19 +1547,14 @@ export function HearingScreen() {
               className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1"
             >
               <div className="space-y-2 pb-1">
-                {/* ジャンル枠ごとに表示（見た目の整理のみ・枠ごとの総数は出さない）。未発掘パネルは従来どおり霧カード（fogTitle）で手がかりを残し、空枠は破線＋「まだ聞けていません」 */}
+                {/* ジャンル枠ごとに表示（見た目の整理のみ・枠ごとの総数は出さない）。未発掘パネルは従来どおり霧カード（fogTitle）がヒントになる */}
                 {groupPanelsByGenre(scenario.panels).map((genre) => {
-                  const empty = genre.panels.every((p) => (panelStates[p.id] ?? 'locked') === 'locked');
                   return (
                     <div key={genre.id} data-panel-genre={genre.id}>
                       <div className="flex items-center gap-2 mb-1 text-[11px] font-black text-ink-muted">
                         <span className="shrink-0">{genre.label}</span>
                         <span className="h-px flex-1 bg-ink/15" />
                       </div>
-                      <div className={empty ? 'rounded-xl border-2 border-dashed border-ink/20 p-1.5' : ''}>
-                      {empty && (
-                        <p className="px-1.5 pb-1 text-xs font-bold text-ink-muted/80">まだ聞けていません</p>
-                      )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
                 {genre.panels.map((panel) => {
                   const state = panelStates[panel.id] ?? 'locked';
@@ -1594,7 +1589,6 @@ export function HearingScreen() {
                   );
                 })}
                 </div>
-                      </div>
                     </div>
                   );
                 })}
