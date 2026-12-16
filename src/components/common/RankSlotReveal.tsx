@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { sfx } from '@/audio/sfx';
 
 /** スロットが回るランクの並び（下位 → 上位） */
@@ -35,13 +35,14 @@ export function playRankSettleSfx(rank: string): void {
   else sfx.playStamp();
 }
 
-const SPARKLES = [
-  { x: -70, y: -60, d: 0 },
-  { x: 72, y: -52, d: 0.08 },
-  { x: -84, y: 18, d: 0.15 },
-  { x: 86, y: 30, d: 0.05 },
-  { x: -20, y: -84, d: 0.12 },
-  { x: 30, y: 78, d: 0.18 },
+/** S/A 確定時に飛び散る紙ふぶき（パステル＋ink 縁取り。発光グローやキラキラ粒は使わない） */
+const CONFETTI = [
+  { x: -78, y: -58, r: 30, d: 0, cls: 'bg-sticky-yellow' },
+  { x: 80, y: -50, r: -25, d: 0.06, cls: 'bg-sticky-sky' },
+  { x: -88, y: 24, r: 60, d: 0.12, cls: 'bg-sticky-rose' },
+  { x: 90, y: 34, r: -50, d: 0.04, cls: 'bg-sticky-mint' },
+  { x: -18, y: -92, r: 15, d: 0.1, cls: 'bg-sticky-lavender' },
+  { x: 32, y: 86, r: -35, d: 0.16, cls: 'bg-sticky-yellow' },
 ];
 
 /** 「ルルルル…」と高速回転して減速し、ランクが確定するスロット枠 */
@@ -58,6 +59,7 @@ export function RankSlotReveal({
   const steps = RANK_LADDER.length * LOOPS + targetIdx + 1;
   const delays = useMemo(() => planSlotDelays(steps, durationMs), [steps, durationMs]);
 
+  const reduceMotion = useReducedMotion() ?? false;
   const [step, setStep] = useState(-1);
   const settledRef = useRef(false);
   const onSettledRef = useRef(onSettled);
@@ -84,16 +86,21 @@ export function RankSlotReveal({
 
   const high = settled && (rank === 'S' || rank === 'A');
   const low = settled && (rank === 'D' || rank === 'F');
+  // 演出スキップ・prefers-reduced-motion では確定の動きを出さない（静かに確定表示）
+  const animateSettle = settled && !skip && !reduceMotion;
 
   return (
     <motion.div
       className={`relative w-36 h-36 sm:w-44 sm:h-44 rounded-3xl border-4 border-ink shadow-pop-lg flex flex-col items-center justify-center overflow-visible ${className}`}
       animate={
-        high
-          ? { scale: [1, 1.22, 0.95, 1.06, 1], rotate: [-6, -2, -8, -5, -6] }
-          : low
-            ? { x: [0, -10, 10, -8, 8, -4, 0] }
-            : { scale: 1 }
+        !animateSettle
+          ? { scale: 1 }
+          : high
+            ? { scale: [1, 1.22, 0.95, 1.06, 1], rotate: [-6, -2, -8, -5, -6] }
+            : low
+              ? // 「ズシン」: 重く沈んでから戻る
+                { y: [0, 10, -2, 4, 0], scaleY: [1, 0.9, 1.03, 0.98, 1] }
+              : { scale: [1, 1.1, 0.97, 1] }
       }
       transition={{ duration: high ? 0.7 : 0.5 }}
       role="img"
@@ -107,18 +114,27 @@ export function RankSlotReveal({
       >
         {shownRank}
       </span>
-      {high &&
-        SPARKLES.map((p, i) => (
+      {animateSettle && !low && (
+        // 確定の衝撃波リング（ink の縁取り）
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-3xl border-4 border-ink"
+          initial={{ scale: 1, opacity: 0.55 }}
+          animate={{ scale: high ? 1.45 : 1.25, opacity: 0 }}
+          transition={{ duration: 0.55, ease: 'easeOut' }}
+        />
+      )}
+      {animateSettle &&
+        high &&
+        CONFETTI.map((p, i) => (
           <motion.span
             key={i}
-            className="absolute left-1/2 top-1/2 text-2xl pointer-events-none"
-            initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
-            animate={{ x: p.x, y: p.y, opacity: [0, 1, 0], scale: [0.3, 1.2, 0.6] }}
-            transition={{ duration: 0.9, delay: p.d }}
+            className={`absolute left-1/2 top-1/2 -ml-1.5 -mt-1.5 h-3 w-3 rounded-[3px] border-2 border-ink pointer-events-none ${p.cls}`}
+            initial={{ x: 0, y: 0, opacity: 0, scale: 0.3, rotate: 0 }}
+            animate={{ x: p.x, y: p.y, opacity: [0, 1, 0], scale: [0.3, 1.1, 0.8], rotate: p.r }}
+            transition={{ duration: 0.85, delay: p.d }}
             aria-hidden
-          >
-            ✨
-          </motion.span>
+          />
         ))}
     </motion.div>
   );

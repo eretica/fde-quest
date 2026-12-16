@@ -672,6 +672,108 @@ class SfxEngine {
     });
   }
 
+  /** 決裁ハンコ（承認）: 「ドン！」に明るい「チャリン」を重ねた、軽快で手応えのある押印音 */
+  public playStampApproved(): void {
+    this.playStamp();
+    this.playNoise({ duration: 0.05, delay: 0.01, gain: 0.05, highpassHz: 2600 });
+    [1046.5, 1567.98].forEach((freq, idx) => {
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        duration: idx === 1 ? 0.32 : 0.12,
+        delay: 0.07 + idx * 0.07,
+        gain: 0.09,
+      });
+    });
+  }
+
+  /** 決裁ハンコ（限定検証）: 「ドン」＋控えめな上行2音（前進だが条件付き） */
+  public playStampPilot(): void {
+    this.playStamp();
+    [659.25, 783.99].forEach((freq, idx) => {
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        duration: idx === 1 ? 0.22 : 0.1,
+        delay: 0.08 + idx * 0.08,
+        gain: 0.075,
+      });
+    });
+  }
+
+  /** 決裁ハンコ（追加調査・保留）: 低く重い「ズシン」＋沈む短二度 */
+  public playStampHeavy(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 120,
+      endFrequency: 38,
+      duration: 0.38,
+      gain: 0.24,
+      attack: 0.004,
+    });
+    this.playNoise({ duration: 0.16, gain: 0.13, lowpassHz: 700 });
+    [311.13, 293.66].forEach((freq, idx) => {
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        endFrequency: freq * 0.94,
+        duration: 0.26,
+        delay: 0.16 + idx * 0.14,
+        gain: 0.06,
+      });
+    });
+  }
+
+  /** 決裁ハンコ（炎上で凍結）: 重いハンコ＋「パチパチ」とくすぶる音 */
+  public playStampBurned(): void {
+    this.playStampHeavy();
+    [0.22, 0.3, 0.41, 0.5].forEach((delay, idx) => {
+      this.playNoise({ duration: 0.035, delay, gain: 0.05 - idx * 0.008, highpassHz: 3000 });
+    });
+    this.playNoise({ duration: 0.5, delay: 0.2, gain: 0.035, highpassHz: 1200, lowpassHz: 4000 });
+  }
+
+  /** S/A 全面承認の追加祝福: 短い上行ファンファーレ（レベルアップより軽く） */
+  public playApprovalFanfare(): void {
+    const melody = [783.99, 987.77, 1174.66, 1567.98];
+    melody.forEach((freq, idx) => {
+      const isLast = idx === melody.length - 1;
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        duration: isLast ? 0.36 : 0.09,
+        delay: idx * 0.075,
+        gain: 0.1,
+      });
+    });
+  }
+
+  /** 足りなかったピースのスロットが並ぶ「コトッ」という空の音 */
+  public playMissingSlot(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 330,
+      endFrequency: 220,
+      duration: 0.09,
+      gain: 0.09,
+      attack: 0.003,
+    });
+    this.playNoise({ duration: 0.03, gain: 0.03, lowpassHz: 1200 });
+  }
+
+  /** 失敗から学びを得たときの、やわらかい上行チャイム */
+  public playLessonGet(): void {
+    [523.25, 659.25, 880].forEach((freq, idx) => {
+      this.playTone({
+        type: 'sine',
+        frequency: freq,
+        duration: idx === 2 ? 0.34 : 0.12,
+        delay: idx * 0.09,
+        gain: 0.08,
+      });
+    });
+  }
+
   /** 決裁者論破成功（「そこだ！」逆転風の決めヒット＋ファンファーレ） */
   public playObjectionSuccess(): void {
     this.playStamp();
@@ -855,6 +957,27 @@ export const sfx = {
   },
   playStamp(): void {
     engine.playStamp();
+  },
+  playStampApproved(): void {
+    engine.playStampApproved();
+  },
+  playStampPilot(): void {
+    engine.playStampPilot();
+  },
+  playStampHeavy(): void {
+    engine.playStampHeavy();
+  },
+  playStampBurned(): void {
+    engine.playStampBurned();
+  },
+  playApprovalFanfare(): void {
+    engine.playApprovalFanfare();
+  },
+  playMissingSlot(): void {
+    engine.playMissingSlot();
+  },
+  playLessonGet(): void {
+    engine.playLessonGet();
   },
   playObjectionSuccess(): void {
     engine.playObjectionSuccess();

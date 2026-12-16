@@ -1,16 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Layers, Lightbulb, Sparkles, TrendingUp } from 'lucide-react';
 import { useGameStore, useProgressStore } from '@/store';
 import { getScenarioCardsById, LEVEL_RULES, SCENARIOS_BY_ID, SKILL_CARDS_BY_ID } from '@/data';
 import { buildDebriefReport, getLevelInfo } from '@/engine';
 import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
-import { GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
+import { CharacterAvatar, GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import type { FourAxisScore, NemawashiDecision, RiskAftermathView } from '@/types';
 import { AgreementSheet } from './AgreementSheet';
 import { ROLE_BADGE } from './meetingTheme';
+import {
+  collectMissingPieces,
+  DECISION_LADDER,
+  decisionLadderIndex,
+  pickDecisiveEvidence,
+  resultFxFor,
+  stepsToApproval,
+  type ResultFx,
+  type ResultTone,
+  type StampSfxKind,
+} from './resultFx';
 
 const RANK_META: Record<string, { label: string; comment: string }> = {
   S: {
@@ -141,11 +152,149 @@ const RANK_BG: Record<string, string> = {
 };
 
 const STAMP_DELAY_MS = 150;
-const STAGE1_MS = 800;
 const STAGE2_MS = 1400;
+const STAGE2_MS_REDUCED = 700;
 const STAGE2_TO_3_MS = 450;
 
 type Stage = 1 | 2 | 3;
+
+const STAMP_SFX: Record<StampSfxKind, () => void> = {
+  approved: () => sfx.playStampApproved(),
+  pilot: () => sfx.playStampPilot(),
+  heavy: () => sfx.playStampHeavy(),
+  burned: () => sfx.playStampBurned(),
+};
+
+/** 衝撃波リングの色（パステル）。決裁の種別ごと */
+const RING_TONE: Record<NemawashiDecision, string> = {
+  approved: 'border-sticky-mint',
+  limited_pilot: 'border-sticky-sky',
+  investigation: 'border-sticky-yellow',
+  hold: 'border-sticky-rose',
+};
+
+/** ハンコ下の一言ピル（triumph はパステル帯で別描画） */
+const VERDICT_TONE: Record<ResultTone, string> = {
+  triumph: 'bg-sticky-yellow',
+  success: 'bg-sticky-mint/70',
+  partial: 'bg-sticky-sky/60',
+  setback: 'bg-board-subtle',
+  burned: 'bg-sticky-coral/60',
+};
+
+/** 承認メーターの塗り色（到達した段まで） */
+const METER_FILL: Record<ResultTone, string> = {
+  triumph: 'bg-sticky-mint',
+  success: 'bg-sticky-mint',
+  partial: 'bg-sticky-sky',
+  setback: 'bg-sticky-yellow',
+  burned: 'bg-sticky-coral',
+};
+
+const METER_LABEL: Record<NemawashiDecision, string> = {
+  hold: '保留',
+  investigation: '追加調査',
+  limited_pilot: '限定検証',
+  approved: '承認',
+};
+
+/** ハンコ着地の衝撃波（成功）／土ぼこり（失敗） */
+function StampImpact({ fx, decision }: { fx: ResultFx; decision: NemawashiDecision }) {
+  if (fx.ring === 'none') return null;
+  if (fx.ring === 'dust') {
+    const puffs = [-1, 1].flatMap((dir) => [
+      { dir, dist: 70, y: 6, d: 0.2 },
+      { dir, dist: 44, y: -4, d: 0.24 },
+    ]);
+    return (
+      <>
+        {puffs.map((p, i) => (
+          <motion.span
+            key={i}
+            aria-hidden
+            className="pointer-events-none absolute bottom-0 left-1/2 -ml-3 h-6 w-6 rounded-full border-2 border-ink/20 bg-board-subtle"
+            initial={{ x: 0, y: 0, scale: 0.3, opacity: 0 }}
+            animate={{ x: p.dir * p.dist, y: p.y, scale: [0.3, 1.3, 1.6], opacity: [0, 0.9, 0] }}
+            transition={{ duration: 0.7, delay: p.d, ease: 'easeOut' }}
+          />
+        ))}
+      </>
+    );
+  }
+  const waves = fx.ring === 'double' ? [0, 0.14] : [0];
+  return (
+    <>
+      {waves.map((d) => (
+        <span key={d} aria-hidden className="pointer-events-none absolute inset-0">
+          <motion.span
+            className={`absolute inset-0 rounded-2xl border-[6px] ${RING_TONE[decision]}`}
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: [0.9, 1.75], opacity: [0, 0.9, 0] }}
+            transition={{ duration: 0.6, delay: 0.1 + d, ease: 'easeOut' }}
+          />
+          <motion.span
+            className="absolute inset-0 rounded-2xl border-[3px] border-ink"
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: [0.95, 1.5], opacity: [0, 0.6, 0] }}
+            transition={{ duration: 0.5, delay: 0.1 + d, ease: 'easeOut' }}
+          />
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** 承認メーター: 保留→追加調査→限定検証→承認 のどこに着地したかを、左から順に塗って見せる */
+function DecisionMeter({
+  decision,
+  tone,
+  burned,
+  instant,
+}: {
+  decision: NemawashiDecision;
+  tone: ResultTone;
+  burned: boolean;
+  instant: boolean;
+}) {
+  const reached = decisionLadderIndex(decision);
+  const left = stepsToApproval(decision);
+  return (
+    <div className="w-full max-w-md flex flex-col items-center gap-1" aria-label={`決裁メーター：${METER_LABEL[decision]}`}>
+      <div className="grid w-full grid-cols-4 gap-1">
+        {DECISION_LADDER.map((d, i) => {
+          const on = i <= reached;
+          const here = i === reached;
+          return (
+            <motion.div
+              key={d}
+              className={`relative rounded-md border-2 px-1 py-0.5 text-center text-[11px] sm:text-xs font-black ${
+                on ? `border-ink ${METER_FILL[tone]}` : 'border-dashed border-ink/30 bg-white text-ink/40'
+              }`}
+              initial={instant ? false : { opacity: 0.35, scale: 0.92 }}
+              animate={here ? { opacity: 1, scale: [0.92, 1.12, 1] } : { opacity: on ? 1 : 0.8, scale: 1 }}
+              transition={{ duration: here ? 0.35 : 0.2, delay: instant ? 0 : 0.25 + i * 0.09 }}
+            >
+              {d === 'hold' && burned ? '🔥 凍結' : METER_LABEL[d]}
+              {here && (
+                <span aria-hidden className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] leading-none">
+                  ▼
+                </span>
+              )}
+            </motion.div>
+          );
+        })}
+      </div>
+      <motion.div
+        className="text-[11px] sm:text-xs font-black text-ink/70"
+        initial={instant ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: instant ? 0 : 0.3 + reached * 0.09 + 0.2 }}
+      >
+        {left === 0 ? '✅ 最上段の「承認」まで到達' : `承認まで あと${left}段`}
+      </motion.div>
+    </div>
+  );
+}
 
 /** Phase 4: 決裁バトルのあとの終了・振り返り画面。①決裁者コメント＋スタンプ → ②ランクスロット＆スコア → ③4軸評価・発掘・EXP・合意書・因果・戦略振り返り・ミニ問題 */
 export function ExecutiveResultScreen() {
@@ -155,7 +304,10 @@ export function ExecutiveResultScreen() {
   const retry = useGameStore((s) => s.retryCurrentScenario);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
   const hearing = useGameStore((s) => s.hearing);
+  const nemawashiState = useGameStore((s) => s.nemawashi);
   const exp = useProgressStore((s) => s.exp);
+  const reduceMotion = useReducedMotion() ?? false;
+  const shakeControls = useAnimationControls();
 
   const [copied, setCopied] = useState(false);
   const [levelUpOpen, setLevelUpOpen] = useState(false);
@@ -164,6 +316,11 @@ export function ExecutiveResultScreen() {
   const [stampShown, setStampShown] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [score, setScore] = useState(0);
+  /** ハンコが着地した回数（衝撃波・画面の沈みを再生するキー） */
+  const [impact, setImpact] = useState(0);
+  const [rankSettled, setRankSettled] = useState(false);
+  /** 画面の沈み（失敗系）を出している間だけ true。全面の backdrop-filter を常駐させない */
+  const [sinking, setSinking] = useState(false);
 
   const scenario = scenarioId ? SCENARIOS_BY_ID[scenarioId] : undefined;
   const executive = scenario?.characters.find(
@@ -174,6 +331,43 @@ export function ExecutiveResultScreen() {
   const stampComment = burnedAny ? BURNED_COMMENT : stamp?.comment;
   const comment = stamp ? `${executive ? `${executive.name}「` : '「'}${stampComment}」` : '';
   const typed = useTypewriter(comment, { instant: skipped, pitch: 0.8 });
+
+  const fx = useMemo(
+    () =>
+      summary
+        ? resultFxFor({ decision: summary.decision, rank: summary.rank, burned: burnedAny }, { reducedMotion: reduceMotion })
+        : null,
+    [summary, burnedAny, reduceMotion]
+  );
+  const burnedMonths = summary?.riskAftermaths?.find((v) => v.outcome === 'burned')?.monthsLater;
+  const verdict = fx?.tone === 'burned' && burnedMonths ? `🔥 ${burnedMonths}ヶ月後、押し通した方針が炎上 — 計画は凍結` : fx?.verdict;
+
+  // 「正しくいけた理由」（効いた根拠）と「何が足りなかったか」（欠けたピース）
+  const { decisive, missing } = useMemo(() => {
+    if (!scenario || !nemawashiState) return { decisive: [], missing: [] };
+    const panelsById = new Map(scenario.panels.map((p) => [p.id, p]));
+    const endorsementTitle = new Map(
+      (scenario.nemawashi?.stakeholders ?? []).flatMap((st) =>
+        st.approaches.flatMap((a) => (a.endorsement ? [[a.endorsement.id, a.endorsement.title] as const] : []))
+      )
+    );
+    const titleOf = (id: string) =>
+      scenario.nemawashi?.cardFaces[id]?.headline ?? panelsById.get(id)?.title ?? endorsementTitle.get(id);
+    const results = nemawashiState.executiveResults;
+    return {
+      decisive: pickDecisiveEvidence(results, titleOf, 2),
+      missing: collectMissingPieces(
+        results,
+        nemawashiState.panelStates,
+        {
+          titleOf,
+          fogTitleOf: (id) => panelsById.get(id)?.fogTitle,
+          fallbackPanelIds: scenario.panels.map((p) => p.id),
+        },
+        3
+      ),
+    };
+  }, [scenario, nemawashiState]);
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
   const debrief = useMemo(() => {
@@ -195,30 +389,66 @@ export function ExecutiveResultScreen() {
   // Stage 1: コメントを送り終えたら決裁スタンプ → 一定時間後に Stage 2
   useEffect(() => {
     if (!hasSummary || skipped || stage !== 1 || !typed.done) return;
+    const holdMs = fx?.holdMs ?? 800;
     const t1 = window.setTimeout(() => {
       setStampShown(true);
-      sfx.playStamp();
+      if (fx) STAMP_SFX[fx.stampSfx]();
+      setImpact((n) => n + 1);
     }, STAMP_DELAY_MS);
-    const t2 = window.setTimeout(() => setStage(2), STAMP_DELAY_MS + STAGE1_MS);
+    // S/A の全面承認だけ、ハンコの直後に短いファンファーレを重ねる
+    const t3 = fx?.celebrate ? window.setTimeout(() => sfx.playApprovalFanfare(), STAMP_DELAY_MS + 300) : undefined;
+    const t2 = window.setTimeout(() => setStage(2), STAMP_DELAY_MS + holdMs);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
     };
-  }, [hasSummary, skipped, stage, typed.done]);
+  }, [hasSummary, skipped, stage, typed.done, fx]);
+
+  // ハンコ着地の揺れ: 成功は横に「ドン」、失敗は縦に「ズシン」
+  useEffect(() => {
+    if (impact === 0 || !fx || fx.shakePx <= 0) return;
+    const a = fx.shakePx;
+    const delay = fx.stampMotion === 'slam' ? 0.1 : 0.2;
+    void shakeControls.start(
+      fx.shakeAxis === 'x'
+        ? { x: [0, -a, a, -a * 0.6, a * 0.6, -a * 0.25, 0], transition: { duration: 0.38, delay } }
+        : { y: [0, a, -a * 0.4, a * 0.3, 0], transition: { duration: 0.42, delay } }
+    );
+  }, [impact, fx, shakeControls]);
+
+  useEffect(() => {
+    if (impact === 0 || !fx?.sink) return;
+    setSinking(true);
+    const t = window.setTimeout(() => setSinking(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [impact, fx]);
+
+  // ランク確定後: 欠けたピースが「コトッ」と並び、失敗なら学びバッジのチャイム
+  useEffect(() => {
+    if (!rankSettled || skipped || !fx) return;
+    const timers: number[] = [];
+    if (fx.showMissing && missing.length > 0 && !fx.positive) {
+      timers.push(window.setTimeout(() => sfx.playMissingSlot(), 250));
+    }
+    if (fx.showLesson) timers.push(window.setTimeout(() => sfx.playLessonGet(), 650));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [rankSettled, skipped, fx, missing.length]);
 
   // Stage 2: スコアのカウントアップ（ランクスロットと同じ時間で止まる）
   useEffect(() => {
     if (stage !== 2 || skipped) return;
     let raf = 0;
     const start = performance.now();
+    const duration = reduceMotion ? STAGE2_MS_REDUCED : STAGE2_MS;
     const tick = (now: number) => {
-      const p = Math.min((now - start) / STAGE2_MS, 1);
+      const p = Math.min((now - start) / duration, 1);
       setScore(Math.round(finalScore * (1 - (1 - p) ** 2)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [stage, skipped, finalScore]);
+  }, [stage, skipped, finalScore, reduceMotion]);
 
   const stage3Reached = skipped || stage === 3;
   useEffect(() => {
@@ -238,13 +468,27 @@ export function ExecutiveResultScreen() {
     setSkipped(true);
     setStampShown(true);
     setScore(finalScore);
+    setRankSettled(true);
     setStage(3);
   };
 
-  if (!summary || !stamp) return null;
+  if (!summary || !stamp || !fx) return null;
+  const revealing = !(skipped || stage === 3);
+  const feedbackBlocks =
+    Number(fx.positive && decisive.length > 0) + Number(fx.showMissing && missing.length > 0) + Number(fx.showLesson);
+  const showFeedbackRow = feedbackBlocks > 0;
   const stageAtLeast = (n: Stage) => skipped || stage >= n;
   const quiz = summary.transferQuiz;
-  const rankMeta = RANK_META[summary.rank];
+  // 保留の C は「追加調査止まり」の汎用文と食い違うので、保留（炎上）用の一言に差し替える
+  const rankMeta =
+    summary.decision === 'hold' && summary.rank === 'C'
+      ? {
+          label: '今回は保留…',
+          comment: burnedAny
+            ? '押し通した方針が炎上。何を確かめ損ねたかを洗い出して、もう一度決裁に挑もう。'
+            : '根拠が足りず保留。足りなかったピースを埋めて、もう一度決裁に挑もう。',
+        }
+      : RANK_META[summary.rank];
   const shareText = [
     `【${APP_META.title}】`,
     `${scenario?.brief.caseCode ?? ''}「${scenario?.title ?? ''}」`,
@@ -287,29 +531,92 @@ export function ExecutiveResultScreen() {
         </div>
       )}
 
-      {/* Stage 1: 決裁者の最終コメント → 決裁スタンプ */}
-      <div className="card-pop-sm p-4 flex flex-col items-center gap-3">
-        <div
-          className="w-full text-center text-base sm:text-lg font-black min-h-[1.8em]"
-          onClick={() => !typed.done && typed.skip()}
-        >
-          {typed.shown}
+      {/* Stage 1〜2 の演出中は、どこをクリックしても最後まで飛ばせる */}
+      <motion.div
+        animate={shakeControls}
+        className={`flex flex-col gap-3 ${revealing ? 'cursor-pointer' : ''}`}
+        onClick={() => {
+          if (revealing) skipAll();
+        }}
+        title={revealing ? 'クリックで演出をスキップ' : undefined}
+      >
+      {/* Stage 1: 決裁者の最終コメント → 決裁スタンプ → 一言＋承認メーター */}
+      <div className="card-pop-sm p-4 flex flex-col items-center gap-3" data-result-tone={fx.tone}>
+        <div className="w-full flex items-center justify-center gap-3">
+          {executive && (
+            <CharacterAvatar
+              character={executive}
+              expression={stampShown ? fx.executiveExpression : 'neutral'}
+              size="sm"
+              speaking={!typed.done}
+            />
+          )}
+          <div className="jp-wrap text-left text-base sm:text-lg font-black min-h-[1.8em]">{typed.shown}</div>
         </div>
-        <div className="min-h-[84px] flex items-center justify-center">
+        <div className="relative min-h-[84px] flex items-center justify-center">
           {stampShown && (
             <motion.div
-              initial={skipped ? false : { scale: 3, rotate: -40, opacity: 0 }}
-              animate={{ scale: 1, rotate: -8, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 12 }}
-              className={`px-6 py-3 rounded-xl border-[6px] font-black text-4xl bg-white ${stamp.color}`}
+              key={`stamp-${skipped ? 'skip' : 'play'}`}
+              initial={
+                skipped || reduceMotion
+                  ? false
+                  : fx.stampMotion === 'slam'
+                    ? { scale: 3, rotate: -40, opacity: 0 }
+                    : { y: -70, scaleX: 1.5, scaleY: 1.5, rotate: -8, opacity: 0 }
+              }
+              animate={
+                fx.stampMotion === 'slam' || skipped || reduceMotion
+                  ? { scale: 1, scaleX: 1, scaleY: 1, y: 0, rotate: -8, opacity: 1 }
+                  : { y: [-70, 0, 0], scaleX: [1.5, 1.08, 1], scaleY: [1.5, 0.82, 1], rotate: -8, opacity: 1 }
+              }
+              transition={
+                fx.stampMotion === 'slam'
+                  ? { type: 'spring', stiffness: 260, damping: 12 }
+                  : { duration: 0.42, times: [0, 0.55, 1], ease: 'easeIn' }
+              }
+              className={`relative px-6 py-3 rounded-xl border-[6px] font-black text-4xl bg-white ${stamp.color}`}
             >
               {stamp.label}
+              {!skipped && impact > 0 && <StampImpact key={impact} fx={fx} decision={summary.decision} />}
             </motion.div>
           )}
         </div>
+        {stampShown && (
+          <>
+            {fx.celebrate ? (
+              <div className="relative w-full max-w-2xl flex justify-center py-1">
+                <motion.div
+                  aria-hidden
+                  className="absolute inset-x-0 top-0 bottom-0 -skew-y-1 bg-gradient-to-r from-sticky-yellow via-sticky-mint to-sticky-sky border-y-4 border-ink"
+                  initial={skipped || reduceMotion ? false : { scaleX: 0, originX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.28, delay: 0.25, ease: 'easeOut' }}
+                />
+                <motion.div
+                  className="relative text-xl sm:text-2xl font-black tracking-wide drop-shadow-[2px_2px_0_#ffffff]"
+                  initial={skipped || reduceMotion ? false : { x: 60, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 22, delay: 0.35 }}
+                >
+                  🎊 {verdict}
+                </motion.div>
+              </div>
+            ) : (
+              <motion.div
+                className={`jp-wrap rounded-full border-2 border-ink px-4 py-1 text-sm sm:text-base font-black ${VERDICT_TONE[fx.tone]}`}
+                initial={skipped ? false : { opacity: 0, y: fx.positive ? 6 : -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.3 }}
+              >
+                {verdict}
+              </motion.div>
+            )}
+            <DecisionMeter decision={summary.decision} tone={fx.tone} burned={burnedAny} instant={skipped} />
+          </>
+        )}
       </div>
 
-      {/* Stage 2: スコアカウントアップ＋ランクスロット */}
+      {/* Stage 2: スコアカウントアップ＋ランクスロット → 効いた根拠／足りなかったピース */}
       {stageAtLeast(2) && (
         <motion.div
           initial={skipped ? false : { opacity: 0, y: 10 }}
@@ -318,10 +625,11 @@ export function ExecutiveResultScreen() {
         >
           <RankSlotReveal
             rank={summary.rank}
-            durationMs={STAGE2_MS}
+            durationMs={reduceMotion ? STAGE2_MS_REDUCED : STAGE2_MS}
             skip={skipped}
             className={RANK_BG[summary.rank] ?? 'bg-white'}
             onSettled={() => {
+              setRankSettled(true);
               if (skipped) return;
               stage3Timer.current = window.setTimeout(() => setStage(3), STAGE2_TO_3_MS);
             }}
@@ -345,7 +653,107 @@ export function ExecutiveResultScreen() {
               <p className="jp-wrap text-sm font-bold text-ink/80">{rankMeta.comment}</p>
             </div>
           )}
+          {(rankSettled || skipped) && showFeedbackRow && (
+            <div
+              className={`basis-full grid gap-2 ${feedbackBlocks >= 3 ? 'lg:grid-cols-3' : feedbackBlocks === 2 ? 'md:grid-cols-2' : 'max-w-2xl mx-auto w-full'}`}
+              aria-label="決裁の決め手と足りなかったこと"
+            >
+              {fx.positive && decisive.length > 0 && (
+                <motion.div
+                  initial={skipped ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="rounded-xl border-2 border-ink bg-sticky-mint/30 p-2.5 flex flex-col gap-1.5"
+                >
+                  <div className="text-xs sm:text-sm font-black">🔑 正しくいけた理由 — 決め手になった根拠</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {decisive.map((p, i) => (
+                      <motion.span
+                        key={p.id}
+                        initial={skipped ? false : { scale: 0.6, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: 'spring', stiffness: 320, damping: 16, delay: skipped ? 0 : 0.12 + i * 0.12 }}
+                        className="jp-wrap rounded-lg border-2 border-ink bg-sticky-yellow px-2 py-0.5 text-xs sm:text-sm font-black shadow-pop-sm"
+                      >
+                        ✔ {p.title}
+                      </motion.span>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+              {fx.showMissing && missing.length > 0 && (
+                <motion.div
+                  initial={skipped ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: skipped ? 0 : 0.15 }}
+                  className="rounded-xl border-2 border-ink bg-white p-2.5 flex flex-col gap-1.5"
+                >
+                  <div className="text-xs sm:text-sm font-black">
+                    🧩 {fx.positive ? 'もう一段上へ — まだ埋まっていないピース' : '足りなかったピース — 次はここを埋めよう'}
+                  </div>
+                  <div className="grid gap-1.5 sm:grid-cols-3">
+                    {missing.map((m, i) => (
+                      <motion.div
+                        key={m.id}
+                        initial={skipped ? false : { y: -10, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        transition={{ duration: 0.25, delay: skipped ? 0 : 0.25 + i * 0.1, ease: 'easeIn' }}
+                        className="rounded-lg border-2 border-dashed border-ink/50 bg-board-subtle px-2 py-1.5"
+                      >
+                        <div className="text-[10px] font-black text-ink/60">
+                          {m.kind === 'unheard' ? '🔒 聞けていない' : '🗂 聞けたのに出せていない'}
+                        </div>
+                        <div className="jp-wrap text-xs font-black leading-snug line-clamp-2">{m.title}</div>
+                      </motion.div>
+                    ))}
+                  </div>
+                  <div className="jp-wrap text-[11px] sm:text-xs font-bold text-ink/70">
+                    👉{' '}
+                    {missing.some((m) => m.kind === 'unheard')
+                      ? '次は聞き込みで🔒の論点を掘り、根拠カードにしてから決裁へ。'
+                      : '聞けていた事実を、決裁の問いに根拠として添えよう。'}
+                  </div>
+                </motion.div>
+              )}
+              {fx.showLesson && (
+                <motion.div
+                  initial={skipped ? false : { opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 18, delay: skipped ? 0 : 0.6 }}
+                  className="rounded-xl border-2 border-ink bg-sticky-lavender/40 p-2.5 flex items-center gap-2.5"
+                >
+                  <span aria-hidden className="text-3xl leading-none">
+                    📘
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-black">
+                      学びを獲得！{evalResult ? ` +${evalResult.expGained} EXP` : ''}
+                    </span>
+                    <span className="jp-wrap text-[11px] sm:text-xs font-bold text-ink/70">
+                      {fx.tone === 'burned'
+                        ? 'この炎上は成長記録に残る。何を確かめ損ねたかが、次の武器になる。'
+                        : 'この決裁の経験は成長記録に残る。足りなかったピースが、次の勝ち筋になる。'}
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+            </div>
+          )}
         </motion.div>
+      )}
+      </motion.div>
+
+      {/* 失敗系: ハンコの「ズシン」に合わせて画面を一瞬だけ沈める（彩度・明度を少し落とす。暗転はしない） */}
+      {sinking && !skipped && (
+        <motion.div
+          key={`sink-${impact}`}
+          aria-hidden
+          className="pointer-events-none fixed inset-0 z-30 bg-slate-500/10"
+          style={{ backdropFilter: 'grayscale(0.5) brightness(0.96)', WebkitBackdropFilter: 'grayscale(0.5) brightness(0.96)' }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 1, 0] }}
+          transition={{ duration: reduceMotion ? 0.9 : 1.5, times: [0, 0.15, 0.65, 1], delay: 0.2 }}
+        />
       )}
 
       {/* Stage 3: 危険な方針の行方 → 4軸評価・発掘・EXP → 合意書 → 因果＋戦略振り返り → ミニ問題 */}
