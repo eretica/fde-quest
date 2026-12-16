@@ -8,7 +8,7 @@ import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
 import { GlossaryText, LevelUpModal, RankSlotReveal, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
-import type { FourAxisScore, NemawashiDecision } from '@/types';
+import type { FourAxisScore, NemawashiDecision, RiskAftermathView } from '@/types';
 import { AgreementSheet } from './AgreementSheet';
 import { ROLE_BADGE } from './meetingTheme';
 
@@ -71,6 +71,67 @@ const DECISION_STAMP: Record<
   },
 };
 
+/** 危険な方針を押し通して炎上したときの決裁者コメント（決裁は「数ヶ月後にどうなったか」を表す。ADR-0009 追補） */
+const BURNED_COMMENT = '……結局、あの方針で炎上した。計画は凍結だ。何を確かめ損ねたのか、洗い出してから出直してくれ。';
+
+const AFTERMATH_BADGE: Record<RiskAftermathView['outcome'], { label: (m: number) => string; cls: string }> = {
+  burned: { label: (m) => `🔥 炎上 — ${m}ヶ月後`, cls: 'bg-sticky-coral' },
+  mitigated: { label: (m) => `🧯 小火で収まった — ${m}ヶ月後`, cls: 'bg-sticky-yellow' },
+  avoided: { label: () => '🛑 炎上を回避', cls: 'bg-sticky-mint' },
+};
+
+/** 鉤括弧で囲む。中に「」を含む見出しは二重カギにする */
+const quoteJa = (t: string) => (t.includes('「') ? `『${t}』` : `「${t}」`);
+
+/** 危険な方針の行方: 炎上なら「数ヶ月後…」の帰結、回避・軽減ならどの証言が効いたか */
+function RiskAftermathSection({ views }: { views: RiskAftermathView[] }) {
+  return (
+    <section className="card-pop-sm p-4 flex flex-col gap-2.5" aria-label="危険な方針の行方">
+      <h2 className="text-base font-black">⏳ その後のプロジェクト — 危険な方針の行方</h2>
+      {views.map((v) => {
+        const badge = AFTERMATH_BADGE[v.outcome];
+        return (
+          <div key={v.questionId} className="rounded-xl border-2 border-ink bg-white p-3 flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-md border-2 border-ink px-2 py-0.5 text-xs font-black ${badge.cls}`}>
+                {badge.label(v.monthsLater)}
+              </span>
+              <span className="jp-wrap text-xs font-bold text-ink/70">
+                第{v.questionOrder}問で選んだ「{v.policyLabel}」
+              </span>
+            </div>
+            {/* 回避・軽減の本文は炎上IFの見出しを含むので、見出しは炎上したときだけ出す */}
+            {v.outcome === 'burned' && <div className="jp-wrap text-sm sm:text-base font-black">{v.title}</div>}
+            <p className="jp-wrap text-sm font-bold leading-relaxed">
+              <GlossaryText text={v.aftermathText} />
+            </p>
+            {v.heldEvidenceTitles.length > 0 && v.outcome !== 'burned' && (
+              <div className="jp-wrap rounded-lg border-2 border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-xs sm:text-sm font-black">
+                🔑 効いた証言：{v.heldEvidenceTitles.map(quoteJa).join('')}
+              </div>
+            )}
+            {v.outcome === 'burned' && v.heldEvidenceTitles.length > 0 && (
+              <div className="jp-wrap rounded-lg border-2 border-ink bg-sticky-yellow/50 px-2.5 py-1.5 text-xs sm:text-sm font-black">
+                🔍 {v.heldEvidenceTitles.map(quoteJa).join('')}は聞けていた。押し通さずに照らし合わせていれば、立ち止まれた。
+              </div>
+            )}
+            {v.outcome === 'burned' && v.heldEvidenceTitles.length === 0 && v.missingEvidenceTitles.length > 0 && (
+              <div className="jp-wrap rounded-lg border-2 border-ink bg-sticky-yellow/50 px-2.5 py-1.5 text-xs sm:text-sm font-black">
+                🔍 聞き込みで掘り下げられていなかった事実：
+                {v.missingEvidenceTitles.map(quoteJa).join('')}
+                。これを聞けていれば、念押しの場で立ち止まれた。
+              </div>
+            )}
+            <div className="jp-wrap text-xs sm:text-sm font-bold text-ink/80">
+              📘 教訓：<GlossaryText text={v.lesson} />
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 const RANK_BG: Record<string, string> = {
   S: 'bg-sticky-yellow',
   A: 'bg-sticky-mint',
@@ -109,7 +170,9 @@ export function ExecutiveResultScreen() {
     (c) => c.id === scenario.nemawashi?.executiveCharacterId
   );
   const stamp = summary ? DECISION_STAMP[summary.decision] : undefined;
-  const comment = stamp ? `${executive ? `${executive.name}「` : '「'}${stamp.comment}」` : '';
+  const burnedAny = Boolean(summary?.riskAftermaths?.some((v) => v.outcome === 'burned'));
+  const stampComment = burnedAny ? BURNED_COMMENT : stamp?.comment;
+  const comment = stamp ? `${executive ? `${executive.name}「` : '「'}${stampComment}」` : '';
   const typed = useTypewriter(comment, { instant: skipped, pitch: 0.8 });
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
@@ -284,9 +347,18 @@ export function ExecutiveResultScreen() {
         </motion.div>
       )}
 
-      {/* Stage 3: 4軸評価・発掘・EXP → 合意書 → 因果＋戦略振り返り → ミニ問題 */}
+      {/* Stage 3: 危険な方針の行方 → 4軸評価・発掘・EXP → 合意書 → 因果＋戦略振り返り → ミニ問題 */}
       {stageAtLeast(3) && (
         <>
+          {(summary.riskAftermaths?.length ?? 0) > 0 && (
+            <motion.div
+              initial={skipped ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+            >
+              <RiskAftermathSection views={summary.riskAftermaths} />
+            </motion.div>
+          )}
           {evalResult && scenario && (
             <motion.div
               initial={skipped ? false : { opacity: 0, y: 12 }}
@@ -626,7 +698,7 @@ export function ExecutiveResultScreen() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: skipped ? 0 : 1.2 }}
           >
-            <div className="flex flex-wrap gap-2 justify-center items-center pb-3">
+            <div data-tutorial="result-actions" className="flex flex-wrap gap-2 justify-center items-center pb-3">
               <button
                 type="button"
                 onClick={() => void handleCopyShare()}

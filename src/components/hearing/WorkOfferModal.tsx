@@ -68,6 +68,8 @@ interface WorkOfferModalProps {
   charactersById: Record<string, CharacterProfile>;
   onChoose: (optionId: string) => WorkOfferResolution | null;
   onAcknowledgeNotice: () => void;
+  /** 回答結果の表示中かどうか（親はこの間、背景の盤面を操作前のまま保つ） */
+  onResultOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -82,8 +84,13 @@ export function WorkOfferModal({
   charactersById,
   onChoose,
   onAcknowledgeNotice,
+  onResultOpenChange,
 }: WorkOfferModalProps) {
   const [resolved, setResolved] = useState<WorkOfferResolution | null>(null);
+  const resultOpen = resolved !== null;
+  useEffect(() => {
+    onResultOpenChange?.(resultOpen);
+  }, [resultOpen, onResultOpenChange]);
   const shownOffer = resolved?.offer ?? offer;
   const open = Boolean(shownOffer) || Boolean(notice);
 

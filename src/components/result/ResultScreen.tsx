@@ -10,7 +10,6 @@ import {
   FileText,
   Flame,
   Home,
-  Layers,
   Lightbulb,
   RotateCcw,
   ShieldCheck,
@@ -33,7 +32,6 @@ import {
   GlossaryText,
   LevelUpModal,
   RankSlotReveal,
-  SkillCardView,
 } from '@/components/common';
 import type { FourAxisScore, ProposalSlotGrade, ResultRank } from '@/types';
 
@@ -64,7 +62,7 @@ const RANK_META: Record<
   F: {
     bg: 'bg-sticky-rose',
     label: '大炎上案件…！',
-    comment: '手痛い洗礼！だが現場の修羅場こそFDEの糧。得たEXPと新カードで再挑戦だ！',
+    comment: '手痛い洗礼！だが現場の修羅場こそFDEの糧。今回の学びを活かして再挑戦だ！',
   },
 };
 
@@ -117,13 +115,6 @@ export function ResultScreen() {
     if (!result || !scenario) return null;
     return buildDebriefReport(scenario, hearing, result, scenarioCardsById);
   }, [result, scenario, hearing, scenarioCardsById]);
-
-  const newlyUnlockedCards = useMemo(() => {
-    if (!result) return [];
-    return result.newlyUnlockedCardIds
-      .map((id) => SKILL_CARDS_BY_ID[id])
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-  }, [result]);
 
   useEffect(() => {
     if (!result) return;
@@ -367,9 +358,7 @@ export function ResultScreen() {
         previousLevel={result.previousLevel}
         newLevel={result.newLevel}
         newLevelTitle={newLevelRule.title}
-        previousDeckCapacity={result.previousDeckCapacity}
-        newDeckCapacity={result.newDeckCapacity}
-        newlyUnlockedCards={newlyUnlockedCards}
+        expGained={result.expGained}
         onClose={() => setLevelUpOpen(false)}
       />
 
@@ -725,7 +714,7 @@ export function ResultScreen() {
         )}
       </section>
 
-      {/* 経験値＆レベルアップ＆新カード獲得 */}
+      {/* 経験値＆レベルアップ（称号・成長記録） */}
       <section className="card-pop bg-board-surface p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -767,12 +756,6 @@ export function ResultScreen() {
               現在：Lv.{levelInfo.level} {levelInfo.currentRule.title}
             </span>
             <div className="flex items-center gap-3">
-              {result.newDeckCapacity > result.previousDeckCapacity && (
-                <span className="px-2.5 py-0.5 rounded-md bg-sticky-mint border border-ink font-black inline-flex items-center gap-1">
-                  <Layers className="w-4 h-4" />
-                  手札枠 {result.previousDeckCapacity} → {result.newDeckCapacity}枚！
-                </span>
-              )}
               <span className="font-mono text-ink-muted">
                 {levelInfo.nextRule
                   ? `${levelInfo.expInLevel} / ${levelInfo.expForNextLevel} EXP`
@@ -790,26 +773,6 @@ export function ResultScreen() {
           </div>
         </div>
 
-        {/* 新カード獲得ハイライト */}
-        {newlyUnlockedCards.length > 0 && (
-          <div className="space-y-3 pt-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sticky-yellow border-2 border-ink text-xs sm:text-sm font-black">
-              <Sparkles className="w-4 h-4" />
-              <span>NEW SKILL CARD 解放！（{newlyUnlockedCards.length}枚）</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {newlyUnlockedCards.map((card) => (
-                <motion.div
-                  key={card.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                >
-                  <SkillCardView card={card} selected />
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 📊 商談戦略まとめ＆別アプローチ振り返り（段階開示） */}
@@ -1146,11 +1109,7 @@ export function ResultScreen() {
             className="btn-pop px-6 py-3 rounded-xl bg-sticky-yellow font-black text-sm sm:text-base text-ink inline-flex items-center gap-2"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>
-              {newlyUnlockedCards.length > 0
-                ? '新カードでリベンジ！'
-                : 'もう一度挑戦する！'}
-            </span>
+            <span>もう一度挑戦する！</span>
           </button>
         </div>
       </section>

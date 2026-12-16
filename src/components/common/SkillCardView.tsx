@@ -67,7 +67,6 @@ export interface SkillCardViewProps {
   selected?: boolean;
   disabled?: boolean;
   disabledReason?: string;
-  locked?: boolean;
   compact?: boolean;
   variant?: 'default' | 'tray' | 'grid';
   onClick?: () => void;
@@ -219,14 +218,13 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
   selected = false,
   disabled = false,
   disabledReason,
-  locked = false,
   compact = false,
   variant = 'default',
   onClick,
 }) => {
   const theme = CATEGORY_THEMES[card.category];
   const Icon = resolveCardIcon(card.icon, card.category);
-  const isUnplayable = disabled || locked;
+  const isUnplayable = disabled;
   const isClickable = !isUnplayable && Boolean(onClick);
   const isHighRisk = card.riskLevel === 'high';
   const isCaseSpecific = card.scope === 'case';
@@ -332,7 +330,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         </div>
 
         {/* 使用不可オーバーレイ */}
-        {disabled && !locked && (
+        {disabled && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/80 backdrop-blur-[0.5px] p-1.5 text-center">
             {disabledReason ? (
               <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2 py-0.5 text-xs font-extrabold text-accent-danger leading-snug shadow-sm">
@@ -343,16 +341,6 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
                 使用不可
               </span>
             )}
-          </div>
-        )}
-
-        {/* 未解放ロックオーバーレイ */}
-        {locked && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center gap-1 bg-board-bg/85 backdrop-blur-[1px] p-1.5 text-center">
-            <Lock className="w-3.5 h-3.5 text-ink shrink-0" strokeWidth={2.6} />
-            <span className="rounded-full border-2 border-ink bg-sticky-yellow px-2 py-0.5 font-mono text-xs font-extrabold text-ink">
-              Lv.{card.unlockLevel}解放
-            </span>
           </div>
         )}
       </motion.button>
@@ -460,7 +448,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         </div>
 
         {/* 使用不可オーバーレイ（高さを崩さず理由を明示） */}
-        {disabled && !locked && (
+        {disabled && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/75 backdrop-blur-[0.5px] p-2 text-center">
             {disabledReason ? (
               <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2.5 py-1 text-xs font-extrabold text-accent-danger leading-snug shadow-sm line-clamp-2">
@@ -471,16 +459,6 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
                 使用不可
               </span>
             )}
-          </div>
-        )}
-
-        {/* 未解放ロックオーバーレイ */}
-        {locked && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center gap-1.5 bg-board-bg/85 backdrop-blur-[1px] p-2 text-center">
-            <Lock className="w-4 h-4 text-ink shrink-0" strokeWidth={2.6} />
-            <span className="rounded-full border-2 border-ink bg-sticky-yellow px-2.5 py-0.5 font-mono text-xs font-extrabold text-ink">
-              Lv.{card.unlockLevel}解放
-            </span>
           </div>
         )}
       </motion.button>
@@ -510,7 +488,7 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
           ? 'cursor-not-allowed'
           : 'cursor-pointer hover:shadow-pop-lg'
       } ${
-        disabled && !locked ? 'opacity-65 saturate-75' : ''
+        disabled ? 'opacity-65 saturate-75' : ''
       } ${compact ? 'min-h-[158px]' : 'min-h-[204px]'}`}
     >
       {/* 上部カテゴリバンド */}
@@ -630,24 +608,12 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
         )}
 
         {/* 使用不可理由 */}
-        {disabled && !locked && disabledReason && (
+        {disabled && disabledReason && (
           <div className="mt-0.5 rounded-lg border-2 border-accent-danger/70 bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-accent-danger leading-tight">
             {disabledReason}
           </div>
         )}
       </div>
-
-      {/* 未解放ロックオーバーレイ */}
-      {locked && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-board-bg/85 backdrop-blur-[1.5px] p-3 text-center">
-          <span className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-ink bg-board-subtle text-ink shadow-pop-sm">
-            <Lock className="w-5 h-5" strokeWidth={2.5} />
-          </span>
-          <span className="rounded-full border-2 border-ink bg-sticky-yellow px-3 py-0.5 font-mono text-xs font-extrabold text-ink shadow-pop-sm">
-            Lv.{card.unlockLevel} で解放
-          </span>
-        </div>
-      )}
     </motion.button>
   );
 };

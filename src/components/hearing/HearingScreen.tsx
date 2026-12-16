@@ -32,6 +32,14 @@ import { WorkOfferModal } from './WorkOfferModal';
 import { WorkloadBoard } from './WorkloadBoard';
 import { groupPanelsByGenre } from './panelGenres';
 import {
+  decideSnapshot,
+  freezeSnapshot,
+  resolveDisplayState,
+  SNAPSHOT_ARM_TIMEOUT_MS,
+  type DisplaySnapshot,
+  type SnapshotReason,
+} from '@/components/common/displaySnapshot';
+import {
   getPendingWorkOffer,
   getUnseenWorkNotices,
   projectedSpareActions,
@@ -139,12 +147,15 @@ interface ResolutionModalState {
   previousTrust: number;
   nextTrust: number;
   actedStatementId?: string;
+  actedTargetId?: string;
 }
 
 /** 応答モーダルを閉じてから割り込みモーダルを出すまでの間（この間は他操作をロック） */
 const INTERRUPT_AFTER_MODAL_MS = 220;
 /** 💡ひらめきカードのキラキラ枠を残す時間 */
 const INSPIRE_HIGHLIGHT_MS = 2000;
+/** 盤面反映直後の語句マーカー／新しい往復の強調時間 */
+const REFLECT_FLASH_MS = 900;
 
 interface PendingQuestionChoice {
   card: SkillCard;
@@ -155,7 +166,13 @@ interface PendingQuestionChoice {
 }
 
 export function HearingScreen() {
-  const hearing = useGameStore((s) => s.hearing);
+  const liveHearing = useGameStore((s) => s.hearing);
+  const phase = useGameStore((s) => s.phase);
+  // 結果ダイアログ表示中は操作前の盤面を描く（閉じた瞬間に最新へ切り替えて反映演出）
+  const [displaySnapshot, setDisplaySnapshot] = useState<DisplaySnapshot<
+    NonNullable<typeof liveHearing>
+  > | null>(null);
+  const hearing = resolveDisplayState(liveHearing, displaySnapshot);
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
   const isResolvingTurn = useGameStore((s) => s.isResolvingTurn);
   const playHearingCard = useGameStore((s) => s.playHearingCard);
@@ -216,9 +233,16 @@ export function HearingScreen() {
   const [heldPanels, setHeldPanels] = useState<Record<string, PanelRevealState> | null>(null);
   const [trustImpact, setTrustImpact] = useState<TrustCellPulse>({ tick: 0, slot: -1, gain: true });
   const [justLandedPanelIds, setJustLandedPanelIds] = useState<string[]>([]);
-  const modalBusy = resolutionModal.open || rewardPlan !== null;
+  const modalBusy = resolutionModal.open || rewardPlan !== null || displaySnapshot !== null;
   // 突発割り込みの結果表示中は、作業の申し出・連絡を重ねない（閉じてから出す）
   const [interruptResultOpen, setInterruptResultOpen] = useState(false);
+  // 作業の申し出の結果表示中（この間も盤面はスナップショットのまま）
+  const [workOfferResultOpen, setWorkOfferResultOpen] = useState(false);
+  // 割り込み回答でひらめいたカード。結果を閉じて盤面へ反映するときに手札へ着弾させる
+  const pendingInterruptInspiredRef = useRef<string[]>([]);
+  // 反映直後の控えめな強調：使った語句マーカーの光、タイムラインの新しい往復のフェードイン
+  const [flashTargetKey, setFlashTargetKey] = useState<string | null>(null);
+  const [freshLogId, setFreshLogId] = useState<string | null>(null);
 
   // 勝負どころの聞き方3択（選択待ち）
   const [pendingChoice, setPendingChoice] = useState<PendingQuestionChoice | null>(null);
@@ -239,6 +263,15 @@ export function HearingScreen() {
       if (!el) return;
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     });
+  }, []);
+
+  /** 結果ダイアログを開く操作の直前に、操作前の盤面を表示用スナップショットとして凍結する */
+  const freezeDisplay = useCallback((reason: SnapshotReason) => {
+    const current = useGameStore.getState().hearing;
+    if (!current) return;
+    setDisplaySnapshot((prev) =>
+      freezeSnapshot(prev, current, reason, current.scenarioId, Date.now())
+    );
   }, []);
 
   const charactersById = useMemo(() => {
@@ -373,6 +406,8 @@ export function HearingScreen() {
       setSelectedCardId(null);
       setSelectedTarget(null);
       setAimedTargetKey(null);
+      // 判定（ストア更新）より先に操作前の盤面を凍結する。投擲演出〜応答モーダルを閉じるまで背景は変わらない
+      freezeDisplay('card');
 
       sfx.playCardPlay();
 
@@ -406,6 +441,7 @@ export function HearingScreen() {
         previousTrust,
         nextTrust,
         actedStatementId: statementId,
+        actedTargetId: targetId,
       });
     },
     [
@@ -415,6 +451,7 @@ export function HearingScreen() {
       modalBusy,
       scenarioCardsById,
       playHearingCard,
+      freezeDisplay,
     ]
   );
 
@@ -462,17 +499,30 @@ export function HearingScreen() {
     );
   }, []);
 
-  /** 割り込み回答で信頼が動いてひらめきが起きた場合（飛翔演出なしで直接手札へ） */
+  /** 割り込み回答：結果表示中は盤面を凍結し、閉じたときに信頼・パネル・ひらめきをまとめて反映する */
   const handleInterruptChoose = useCallback(
     (choiceId: string) => {
+      freezeDisplay('interrupt');
       const result = resolveInterruptChoice(choiceId);
-      const ids = result?.inspiredCardIds ?? [];
-      if (ids.length > 0) {
-        window.setTimeout(() => handleInspiredLand(ids), 450);
+      if (!result) {
+        setDisplaySnapshot(null);
+        return result;
       }
+      pendingInterruptInspiredRef.current = result.inspiredCardIds ?? [];
       return result;
     },
-    [resolveInterruptChoice, handleInspiredLand]
+    [resolveInterruptChoice, freezeDisplay]
+  );
+
+  /** 作業の申し出への回答：結果表示中は盤面（予定表・AP等）を凍結する */
+  const handleWorkOfferChoose = useCallback(
+    (optionId: string) => {
+      freezeDisplay('workOffer');
+      const r = resolveWorkOffer(optionId);
+      if (!r) setDisplaySnapshot(null);
+      return r;
+    },
+    [resolveWorkOffer, freezeDisplay]
   );
 
   /** 応答モーダルを閉じた(または飛翔演出が終わった)直後、約220ms置いて割り込みモーダルを出す */
@@ -518,12 +568,120 @@ export function HearingScreen() {
     scheduleInterrupt();
   }, [scheduleInterrupt]);
 
+  /** 盤面へ反映した直後の控えめな強調（使った語句マーカーの光・タイムラインの新しい往復） */
+  const flashReflect = useCallback((targetKey: string | null) => {
+    const logs = useGameStore.getState().hearing?.logs ?? [];
+    const lastLogId = logs[logs.length - 1]?.id ?? null;
+    setFlashTargetKey(targetKey);
+    setFreshLogId(lastLogId);
+    window.setTimeout(() => {
+      setFlashTargetKey((k) => (k === targetKey ? null : k));
+      setFreshLogId((id) => (id === lastLogId ? null : id));
+    }, REFLECT_FLASH_MS);
+  }, []);
+
+  /**
+   * 割り込み・作業の申し出の結果を閉じたとき：操作前→最新の差分（信頼・パネル・ひらめき）を
+   * 既存の飛翔演出で盤面へ反映する。差分が無ければ何もしない（表示はそのまま最新へ）。
+   */
+  const startReflectFx = useCallback(
+    (
+      prev: NonNullable<typeof liveHearing>,
+      next: NonNullable<typeof liveHearing>,
+      inspiredIds: string[]
+    ) => {
+      if (!scenario) return;
+      const orbs = planTrustOrbs(prev.trust, next.trust, scenario.maxTrust);
+      const chips: RewardPanelChip[] = scenario.panels.flatMap((p) => {
+        const before = prev.panelStates[p.id] ?? 'locked';
+        const after = next.panelStates[p.id] ?? 'locked';
+        return before !== after
+          ? [{ panelId: p.id, code: p.code, previousState: before, nextState: after }]
+          : [];
+      });
+      const inspiredCards = inspiredIds.flatMap((id) => {
+        const c = scenarioCardsById[id];
+        return c && next.handCardIds.includes(id) ? [{ cardId: id, cardName: c.name }] : [];
+      });
+      if (orbs.length === 0 && chips.length === 0 && inspiredCards.length === 0) return;
+      setHeldTrust(prev.trust);
+      setHeldPanels(Object.fromEntries(chips.map((c) => [c.panelId, c.previousState])));
+      setRecentPanelIds([]);
+      setHeldInspiredIds(inspiredCards.map((c) => c.cardId));
+      if (chips.length > 0) setUnreadBoardCount((n) => n + chips.length);
+      setRewardPlan({
+        key: `${Date.now()}-reflect`,
+        trustDelta: next.trust - prev.trust,
+        orbs,
+        panels: chips,
+        inspiredCards: inspiredCards.length > 0 ? inspiredCards : undefined,
+        handTrayRect: handTrayRef.current?.getBoundingClientRect() ?? null,
+      });
+    },
+    [scenario, scenarioCardsById]
+  );
+
+  // 表示用スナップショットの監視：ダイアログが開いたら確定、閉じたら最新へ。
+  // ウォッチドッグ：フェーズ/案件が変わった、またはダイアログが開かないまま時間切れなら破棄する
+  const cardDialogOpen = throwingCard !== null || resolutionModal.open || isResolvingTurn;
+  const snapshotDialogOpen =
+    displaySnapshot?.reason === 'card'
+      ? cardDialogOpen
+      : displaySnapshot?.reason === 'interrupt'
+        ? interruptResultOpen
+        : workOfferResultOpen;
+  const [snapshotWatchdogTick, setSnapshotWatchdogTick] = useState(0);
+  useEffect(() => {
+    if (!displaySnapshot) return;
+    const decision = decideSnapshot(displaySnapshot, {
+      dialogOpen: snapshotDialogOpen,
+      liveScenarioId: liveHearing?.scenarioId ?? null,
+      phase,
+      now: Date.now(),
+    });
+    if (decision === 'arm') {
+      setDisplaySnapshot((p) => (p ? { ...p, armed: true } : p));
+      return;
+    }
+    if (decision === 'release') {
+      setDisplaySnapshot(null);
+      const inspired = pendingInterruptInspiredRef.current;
+      pendingInterruptInspiredRef.current = [];
+      if (
+        displaySnapshot.reason !== 'card' &&
+        displaySnapshot.armed &&
+        liveHearing &&
+        phase === 'hearing'
+      ) {
+        startReflectFx(displaySnapshot.state, liveHearing, inspired);
+      }
+      return;
+    }
+    if (!displaySnapshot.armed) {
+      const wait = Math.max(0, displaySnapshot.frozenAt + SNAPSHOT_ARM_TIMEOUT_MS - Date.now());
+      const t = window.setTimeout(() => setSnapshotWatchdogTick((n) => n + 1), wait + 16);
+      return () => window.clearTimeout(t);
+    }
+  }, [
+    displaySnapshot,
+    snapshotDialogOpen,
+    liveHearing,
+    phase,
+    snapshotWatchdogTick,
+    startReflectFx,
+  ]);
+
   // モーダル確認ボタン押下後に盤面更新・追加証言インサート・タイムラインスクロール・打ち切り遷移を実行
   const handleConfirmResolution = useCallback(() => {
-    const { outcome, actedStatementId, previousTrust, nextTrust } = resolutionModal;
+    const { outcome, actedStatementId, actedTargetId, previousTrust, nextTrust } = resolutionModal;
     setResolutionModal((prev) => ({ ...prev, open: false }));
+    // 閉じた瞬間に表示用スナップショットを破棄し、最新の盤面へ切り替える（以下の演出と同じ描画で反映）
+    setDisplaySnapshot(null);
 
     if (!outcome) return;
+
+    if (actedStatementId && actedTargetId) flashReflect(`${actedStatementId}:${actedTargetId}`);
+    else flashReflect(null);
 
     // 戦利品の飛翔演出（信頼度変動 or パネル更新があるときだけ）。信頼切れ終了時は演出なしで遷移
     const trustDelta = nextTrust - previousTrust;
@@ -608,6 +766,7 @@ export function HearingScreen() {
     scrollChatToBottom,
     abortByTrustDepleted,
     scheduleInterrupt,
+    flashReflect,
   ]);
 
   // 割り込みが解決したらゲートを閉じる／アンマウント時にタイマー解放
@@ -799,10 +958,11 @@ export function HearingScreen() {
             ? null
             : (getUnseenWorkNotices(hearing, scenario)[0] ?? null)
         }
-        hearing={hearing}
+        hearing={liveHearing ?? hearing}
         charactersById={charactersById}
-        onChoose={resolveWorkOffer}
+        onChoose={handleWorkOfferChoose}
         onAcknowledgeNotice={acknowledgeWorkNotices}
+        onResultOpenChange={setWorkOfferResultOpen}
       />
       <QuestionChoiceModal
         pending={pendingChoice}
@@ -853,7 +1013,7 @@ export function HearingScreen() {
         </div>
 
         {/* スリム1行リソースゲージ */}
-        <div className="w-full lg:w-auto lg:flex-1 lg:max-w-[540px] order-3 lg:order-2">
+        <div data-tutorial="hearing-ap" className="w-full lg:w-auto lg:flex-1 lg:max-w-[540px] order-3 lg:order-2">
           <ResourceBars
             compact
             hideTrust
@@ -876,6 +1036,7 @@ export function HearingScreen() {
 
           <button
             type="button"
+            data-tutorial="hearing-to-nemawashi"
             disabled={isTrustZero || modalBusy}
             onClick={() => {
               sfx.playStamp();
@@ -1230,6 +1391,10 @@ export function HearingScreen() {
                                   )
                                 }
                                 className={`relative inline-flex items-center gap-0.5 mx-0.5 px-1.5 py-px rounded-md border-2 font-black transition-all align-baseline ${chipStyle} ${
+                                  flashTargetKey === targetKey
+                                    ? 'ring-4 ring-yellow-300 shadow-[0_0_12px_3px_rgba(250,204,21,0.8)]'
+                                    : ''
+                                } ${
                                   isAimed
                                     ? 'z-10 ring-2 ring-accent-danger bg-sticky-yellow cursor-crosshair'
                                     : isSelected
@@ -1393,8 +1558,11 @@ export function HearingScreen() {
                 const fdeExpr = getFdeExpression(log.feedbackTag, log.trustDelta);
 
                 return (
-                  <div
+                  <motion.div
                     key={log.id}
+                    initial={log.id === freshLogId ? { opacity: 0, y: 10 } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, ease: 'easeOut' }}
                     className="space-y-1.5 pt-1.5 border-t-2 border-dashed border-ink/15"
                   >
                     {/* あなた（FDE主人公）の右寄せ吹き出し */}
@@ -1489,7 +1657,7 @@ export function HearingScreen() {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
@@ -1663,7 +1831,7 @@ export function HearingScreen() {
             {/* 手札常時オープン＋💡ひらめき待機カウンター */}
             <div className="flex items-center gap-1 text-xs font-black">
               <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">
-                🃏 手札 {hearing.handCardIds.length}枚
+                🃏 手札 {hearing.handCardIds.filter((id) => !heldInspiredIds.includes(id)).length}枚
               </span>
               {hearing.reserveCardIds.length > 0 && (
                 <div

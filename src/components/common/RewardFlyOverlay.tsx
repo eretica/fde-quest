@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Lightbulb, Sparkles } from 'lucide-react';
 import type { PanelRevealState } from '@/types';
 import type { TrustOrbPlan } from './TrustDotMeter';
@@ -127,6 +127,8 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
   const [landedPanels, setLandedPanels] = useState<number[]>([]);
   const cbRef = useRef({ onTrustImpact, onPanelImpact, onInspiredLand, onDone });
   cbRef.current = { onTrustImpact, onPanelImpact, onInspiredLand, onDone };
+  // prefers-reduced-motion：飛翔を省き、モーダルが消えた時点で一括反映する
+  const reduceMotion = useReducedMotion() ?? false;
 
   useEffect(() => {
     const timers: number[] = [];
@@ -138,6 +140,19 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
     setLandedPanels([]);
     setLandedInspired([]);
     const inspiredList = plan.inspiredCards ?? [];
+
+    if (reduceMotion) {
+      later(REWARD_MODAL_EXIT_MS, () => {
+        const lastOrb = plan.orbs[plan.orbs.length - 1];
+        if (lastOrb) cbRef.current.onTrustImpact(lastOrb, plan.orbs.length - 1);
+        plan.panels.forEach((chip) => cbRef.current.onPanelImpact(chip));
+        if (inspiredList.length > 0) {
+          cbRef.current.onInspiredLand?.(inspiredList.map((c) => c.cardId));
+        }
+      });
+      later(REWARD_MODAL_EXIT_MS + SETTLE_MS, () => cbRef.current.onDone());
+      return () => timers.forEach((t) => window.clearTimeout(t));
+    }
 
     later(REWARD_MODAL_EXIT_MS, () => setPhase('float'));
     later(REWARD_MODAL_EXIT_MS + FLOAT_MS, () => {
@@ -191,7 +206,7 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.key]);
 
-  if (phase === 'wait') return null;
+  if (phase === 'wait' || reduceMotion) return null;
 
   const cx = window.innerWidth / 2;
   const cy = window.innerHeight / 2;

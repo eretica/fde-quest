@@ -17,6 +17,7 @@ import { ExecutiveResultScreen } from '@/components/nemawashi/ExecutiveResultScr
 import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
 import { ResultScreen } from '@/components/result/ResultScreen';
 import { SoundRoomScreen } from '@/components/sound/SoundRoomScreen';
+import { TutorialHost } from '@/components/tutorial/TutorialHost';
 import type { PlayerSettings } from '@/types';
 
 const TEXT_SPEED_ORDER: PlayerSettings['textSpeed'][] = [
@@ -351,6 +352,9 @@ export default function App() {
           </div>
         </ErrorBoundary>
       </main>
+
+      {/* 初回プレイ用チュートリアル（CASE-01 の各ステージで1回だけ・操作の説明のみ） */}
+      <TutorialHost suspended={showSoundRoom} />
     </div>
   );
 }

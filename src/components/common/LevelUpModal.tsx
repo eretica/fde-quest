@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Layers, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Sparkles } from 'lucide-react';
 import { sfx } from '@/audio/sfx';
 import type { SkillCard } from '@/types';
-import { SkillCardView } from './SkillCardView';
 
 export interface LevelUpModalProps {
   open: boolean;
   previousLevel: number;
   newLevel: number;
   newLevelTitle: string;
-  previousDeckCapacity: number;
-  newDeckCapacity: number;
-  newlyUnlockedCards: SkillCard[];
+  /** 今回の獲得EXP（成長記録として表示。省略可） */
+  expGained?: number;
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止（表示しない） */
+  previousDeckCapacity?: number;
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止（表示しない） */
+  newDeckCapacity?: number;
+  /** @deprecated ADR-0016 でカード解放を廃止（表示しない） */
+  newlyUnlockedCards?: SkillCard[];
   onClose: () => void;
 }
 
@@ -49,13 +53,10 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   previousLevel,
   newLevel,
   newLevelTitle,
-  previousDeckCapacity,
-  newDeckCapacity,
-  newlyUnlockedCards,
+  expGained,
   onClose,
 }) => {
   const confetti = useMemo(buildConfetti, []);
-  const deckExpanded = newDeckCapacity > previousDeckCapacity;
 
   // Enter / Space でも閉じられる
   useEffect(() => {
@@ -152,44 +153,26 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
             </div>
 
             <div className="px-4 py-5 sm:px-6 space-y-5">
-              {deckExpanded && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 }}
-                  className="flex justify-center"
-                >
-                  <span className="inline-flex items-center gap-2 rounded-xl border-[3px] border-ink bg-sticky-mint px-4 py-2 text-base sm:text-lg font-black text-ink shadow-pop-sm">
-                    <Layers className="w-5 h-5" />
-                    手札枠 {previousDeckCapacity}枚 → {newDeckCapacity}枚 UP!
-                  </span>
-                </motion.div>
-              )}
-
-              {newlyUnlockedCards.length > 0 && (
-                <div className="space-y-3">
-                  <div className="text-center text-sm sm:text-base font-black text-ink">
-                    ✨ 新しいスキルカードが解放されました（{newlyUnlockedCards.length}枚）
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {newlyUnlockedCards.map((card, idx) => (
-                      <motion.div
-                        key={card.id}
-                        initial={{ opacity: 0, y: 24, rotate: -4 }}
-                        animate={{ opacity: 1, y: 0, rotate: 0 }}
-                        transition={{
-                          delay: 0.6 + idx * 0.15,
-                          type: 'spring',
-                          stiffness: 280,
-                          damping: 18,
-                        }}
-                      >
-                        <SkillCardView card={card} variant="grid" selected />
-                      </motion.div>
-                    ))}
-                  </div>
+              {/* レベルは称号・成長記録のみ（ADR-0016）。カード解放・手札枠の拡張はない */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                className="mx-auto max-w-md rounded-xl border-[3px] border-ink bg-sticky-mint/70 px-4 py-3 text-center shadow-pop-sm space-y-1"
+              >
+                <div className="inline-flex items-center gap-2 text-base sm:text-lg font-black text-ink">
+                  <BookOpen className="w-5 h-5" />
+                  <span>成長記録を更新しました</span>
                 </div>
-              )}
+                <p className="text-xs sm:text-sm font-bold text-ink/85 leading-relaxed">
+                  {expGained !== undefined && (
+                    <>
+                      今回 <span className="font-mono">+{expGained}</span> EXP。
+                    </>
+                  )}
+                  これまでの商談の積み重ねが称号になりました。
+                </p>
+              </motion.div>
 
               <div className="flex justify-center pt-1">
                 <button
@@ -200,7 +183,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
                   }}
                   className="btn-pop inline-flex items-center gap-2 rounded-2xl bg-accent-primary px-8 py-3.5 text-base sm:text-xl font-black text-white"
                 >
-                  <span>[ 新しい力で結果を見る！ ]</span>
+                  <span>[ 結果を見る！ ]</span>
                   <ArrowRight className="w-5 h-5" strokeWidth={3} />
                 </button>
               </div>

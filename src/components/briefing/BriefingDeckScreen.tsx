@@ -19,16 +19,9 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import {
-  getScenarioCards,
-  getScenarioCardsById,
-  getScenarioDeckCapacity,
-  getUnlockedScenarioCards,
-  SCENARIOS_BY_ID,
-} from '@/data';
+import { getAvailableScenarioCards, SCENARIOS_BY_ID } from '@/data';
 import { checkAiServerHealth, type AiServerHealth } from '@/engine';
-import { useGameStore, useProgressStore } from '@/store';
-import type { DeckPreset } from '@/store/useProgressStore';
+import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import {
   CharacterAvatar,
@@ -46,12 +39,6 @@ const ROLE_BADGE: Record<CharacterRole, { label: string; color: string }> = {
   legal: { label: '法務/監査', color: 'bg-sticky-lavender' },
   pm: { label: 'PM/推進', color: 'bg-board-manila' },
 };
-
-const DECK_PRESETS: Array<{ id: DeckPreset; label: string; hint: string; color: string }> = [
-  { id: 'balanced', label: '⚖️ バランス', hint: '4カテゴリを偏りなく編成', color: 'bg-sticky-lavender' },
-  { id: 'tech_data', label: '🔧 データ・技術重視', hint: 'データ・システム系の論点を厚めに', color: 'bg-sticky-sky' },
-  { id: 'org_field', label: '🤝 現場・組織重視', hint: '現場・信頼構築系の論点を厚めに', color: 'bg-sticky-mint' },
-];
 
 const CATEGORY_META: Record<CardCategory, { label: string; color: string }> = {
   probe: { label: '深掘り', color: 'bg-sticky-yellow' },
@@ -102,79 +89,22 @@ export function BriefingDeckScreen() {
     };
   }, []);
 
-  const {
-    level,
-    deckCapacity: baseDeckCapacity,
-    stageDecks,
-    getStageDeck,
-    toggleStageDeckCard,
-    autoBuildStageDeck,
-  } = useProgressStore();
-
   const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
-  const deckCapacity = scenario
-    ? getScenarioDeckCapacity(scenario, baseDeckCapacity)
-    : baseDeckCapacity;
 
-  const allScenarioCards = useMemo(
-    () => (scenario ? getScenarioCards(scenario) : []),
+  // ADR-0016: レベル・枠による絞り込みはなく、案件の全カードを持ち込む。
+  // 初期手札（inspireWhen なし）と💡ひらめき待機（あり）に分けて見せるだけ
+  const deckCards = useMemo(
+    () => (scenario ? getAvailableScenarioCards(scenario) : []),
     [scenario]
   );
-
-  const scenarioCardsById = useMemo(
-    () => (scenario ? getScenarioCardsById(scenario) : {}),
-    [scenario]
+  const initialHandCards = useMemo(
+    () =>
+      [...deckCards.filter((c) => !c.inspireWhen)].sort(
+        (a, b) => (b.scope === 'case' ? 1 : 0) - (a.scope === 'case' ? 1 : 0)
+      ),
+    [deckCards]
   );
-
-  const unlockedScenarioCards = useMemo(
-    () => (scenario ? getUnlockedScenarioCards(scenario, level) : []),
-    [scenario, level]
-  );
-
-  const unlockedIdSet = useMemo(
-    () => new Set(unlockedScenarioCards.map((c) => c.id)),
-    [unlockedScenarioCards]
-  );
-
-  const commonUnlockedCards = useMemo(
-    () => unlockedScenarioCards.filter((c) => c.scope === 'common'),
-    [unlockedScenarioCards]
-  );
-
-  const caseUnlockedCards = useMemo(
-    () => unlockedScenarioCards.filter((c) => c.scope === 'case'),
-    [unlockedScenarioCards]
-  );
-
-  const lockedScenarioCards = useMemo(
-    () => allScenarioCards.filter((c) => !unlockedIdSet.has(c.id)),
-    [allScenarioCards, unlockedIdSet]
-  );
-
-  const activeDeckIds = useMemo(() => {
-    if (!scenario) return [];
-    // stageDecks の変化も購読しつつ、ストアの安全解決済みデッキを取得
-    const stored = stageDecks[scenario.id];
-    const resolved = stored ? stored : getStageDeck(scenario.id);
-    return resolved
-      .filter((id) => unlockedIdSet.has(id))
-      .slice(0, deckCapacity);
-  }, [scenario, stageDecks, getStageDeck, unlockedIdSet, deckCapacity]);
-
-  const deckSet = useMemo(() => new Set(activeDeckIds), [activeDeckIds]);
-
-  // 構造サマリー：初期手札（inspireWhen なし）と💡ひらめき待機（あり）の内訳
-  const deckSplit = useMemo(() => {
-    let initial = 0;
-    let inspire = 0;
-    for (const id of activeDeckIds) {
-      const card = scenarioCardsById[id];
-      if (!card) continue;
-      if (card.inspireWhen) inspire += 1;
-      else initial += 1;
-    }
-    return { initial, inspire };
-  }, [activeDeckIds, scenarioCardsById]);
+  const inspireCards = useMemo(() => deckCards.filter((c) => c.inspireWhen), [deckCards]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CardCategory, number> = {
@@ -183,12 +113,9 @@ export function BriefingDeckScreen() {
       rapport_struct: 0,
       hypothesis: 0,
     };
-    for (const id of activeDeckIds) {
-      const card = scenarioCardsById[id];
-      if (card) counts[card.category] += 1;
-    }
+    for (const card of deckCards) counts[card.category] += 1;
     return counts;
-  }, [activeDeckIds, scenarioCardsById]);
+  }, [deckCards]);
 
   if (!scenario) {
     return (
@@ -208,18 +135,7 @@ export function BriefingDeckScreen() {
     );
   }
 
-  const isDeckFull = activeDeckIds.length >= deckCapacity;
-  const canStart = activeDeckIds.length > 0;
-
-  const handleToggleCard = (cardId: string) => {
-    sfx.playClick();
-    toggleStageDeckCard(scenario.id, cardId);
-  };
-
-  const handlePreset = (preset: DeckPreset) => {
-    sfx.playClick();
-    autoBuildStageDeck(scenario.id, preset);
-  };
+  const canStart = deckCards.length > 0;
 
   const handleStart = () => {
     if (hearingAdapterMode === 'ai_voice') {
@@ -229,7 +145,7 @@ export function BriefingDeckScreen() {
     }
     if (!canStart) return;
     sfx.playStamp();
-    startHearing(activeDeckIds);
+    startHearing(deckCards.map((c) => c.id));
   };
 
   return (
@@ -250,7 +166,7 @@ export function BriefingDeckScreen() {
           </button>
           <div className="min-w-0">
             <div className="text-xs font-black uppercase tracking-wider text-accent-primary">
-              BRIEFING &amp; DECK SETUP — {scenario.brief.caseCode}
+              BRIEFING &amp; CARDS — {scenario.brief.caseCode}
             </div>
             <h1 className="text-lg sm:text-xl font-black text-ink truncate">
               {scenario.title}
@@ -281,7 +197,7 @@ export function BriefingDeckScreen() {
       <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* 左カラム：依頼メール＆同席メンバー（内部スクロール） */}
         <div className="lg:col-span-5 flex flex-col lg:min-h-0">
-          <div className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-3.5 pb-1">
+          <div data-tutorial="briefing-mail" className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-3.5 pb-1">
             {/* 依頼メールUI */}
             <div className="card-pop bg-board-surface overflow-hidden">
               <div className="px-4 py-2.5 bg-ink text-white flex items-center justify-between gap-2">
@@ -415,7 +331,7 @@ export function BriefingDeckScreen() {
           </div>
         </div>
 
-        {/* 右カラム：モード切替（カード基礎 vs AI×音声プロ）＋デッキ編成／AIモード案内＋下部固定「商談スタート！」フッター */}
+        {/* 右カラム：モード切替（カード基礎 vs AI×音声プロ）＋持ち込みカードの確認／AIモード案内＋下部固定「商談スタート！」フッター */}
         <div className="lg:col-span-7 flex flex-col lg:min-h-0">
           <div className="flex-1 lg:min-h-0 card-pop bg-board-surface flex flex-col overflow-hidden">
             {/* モード切替タブ（固定最上段） */}
@@ -526,49 +442,22 @@ export function BriefingDeckScreen() {
               </div>
             ) : (
               <>
-            {/* 編成ヘッダー（固定） */}
-            <div className="shrink-0 p-4 pb-3 border-b-2 border-ink/15 space-y-2.5 bg-board-surface">
+            {/* 持ち込みカードの見出し（固定） */}
+            <div data-tutorial="briefing-cards" className="shrink-0 p-4 pb-3 border-b-2 border-ink/15 space-y-2.5 bg-board-surface">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-ink flex items-center gap-2">
                     <Layers className="w-5 h-5 text-accent-primary" />
-                    <span>質問スキル手札を編成（最大 {deckCapacity} 枚）</span>
+                    <span>今回使える質問カード（全 {deckCards.length} 枚）</span>
                   </h2>
                   <p className="text-xs sm:text-sm text-ink-muted font-bold mt-0.5">
-                    「共通基礎」と「{scenario.brief.caseCode} 特化カード」から最大 {deckCapacity} 枚を選んで商談へ！
+                    この案件のカードはすべて持ち込めます。最初は初期手札で聞き始め、話が進むと💡ひらめきで手札が増えます。
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`px-3 py-1.5 rounded-xl border-2 border-ink text-sm font-black ${
-                      isDeckFull ? 'bg-sticky-mint' : 'bg-sticky-yellow'
-                    }`}
-                  >
-                    初期手札 <span className="font-mono">{deckSplit.initial}</span>枚 ＋ 💡ひらめき待機{' '}
-                    <span className="font-mono">{deckSplit.inspire}</span>枚（合計{' '}
-                    <span className="font-mono">{activeDeckIds.length}/{deckCapacity}</span>）
-                  </div>
-                </div>
-              </div>
-
-              {/* 仮説プリセット */}
-              <div className="space-y-1">
-                <div className="text-xs font-black text-ink-muted">
-                  事前資料から立てた仮説でワンクリック編成
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {DECK_PRESETS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => handlePreset(p.id)}
-                      title={p.hint}
-                      className={`btn-pop px-3.5 py-1.5 rounded-xl ${p.color} font-extrabold text-xs sm:text-sm text-ink`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
+                <div className="px-3 py-1.5 rounded-xl border-2 border-ink bg-sticky-yellow text-sm font-black">
+                  初期手札 <span className="font-mono">{initialHandCards.length}</span>枚 ＋ 💡ひらめき待機{' '}
+                  <span className="font-mono">{inspireCards.length}</span>枚
                 </div>
               </div>
 
@@ -588,101 +477,47 @@ export function BriefingDeckScreen() {
               </div>
             </div>
 
-            {/* 所持カード一覧（案件特化セクション＋共通基礎セクション＋未解放プレビュー） */}
+            {/* 持ち込みカード一覧（初期手札セクション＋💡ひらめき待機セクション） */}
             <div className="flex-1 lg:min-h-0 lg:overflow-y-auto p-4 space-y-5">
-              {/* この案件の特化カード */}
-              {caseUnlockedCards.length > 0 && (
+              {initialHandCards.length > 0 && (
                 <div className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sticky-yellow border-2 border-ink text-xs font-black text-ink">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 border-2 border-ink text-xs font-black text-ink">
                       <Star className="w-3.5 h-3.5 fill-ink" />
-                      <span>{scenario.brief.caseCode} 案件特化カード</span>
+                      <span>初期手札（{initialHandCards.length}枚）</span>
                     </span>
                     <span className="text-xs font-bold text-ink-muted">
-                      この現場ならではの論点・地雷に切り込む専用スキル
+                      商談の最初から手札に並ぶカード。使っても手札に残ります
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {caseUnlockedCards.map((card) => {
-                      const isSelected = deckSet.has(card.id);
-                      const blockedByCap = !isSelected && isDeckFull;
-                      return (
-                        <div key={card.id} className="min-w-0">
-                          <SkillCardView
-                            card={card}
-                            selected={isSelected}
-                            disabled={blockedByCap}
-                            disabledReason={
-                              blockedByCap ? '枠上限（他を外すと選択可）' : undefined
-                            }
-                            onClick={() => {
-                              if (!blockedByCap || isSelected) {
-                                handleToggleCard(card.id);
-                              }
-                            }}
-                          />
-                          <InspireBadge card={card} />
-                        </div>
-                      );
-                    })}
+                    {initialHandCards.map((card) => (
+                      <div key={card.id} className="min-w-0">
+                        <SkillCardView card={card} />
+                        <InspireBadge card={card} />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* 共通基礎カード */}
-              {commonUnlockedCards.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sticky-sky/60 border-2 border-ink text-xs font-black text-ink">
-                      <span>共通基礎カード</span>
-                    </span>
-                    <span className="text-xs font-bold text-ink-muted">
-                      どの案件でも使うFDEの基本ヒアリングスキル
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    {commonUnlockedCards.map((card) => {
-                      const isSelected = deckSet.has(card.id);
-                      const blockedByCap = !isSelected && isDeckFull;
-                      return (
-                        <div key={card.id} className="min-w-0">
-                          <SkillCardView
-                            card={card}
-                            selected={isSelected}
-                            disabled={blockedByCap}
-                            disabledReason={
-                              blockedByCap ? '枠上限（他を外すと選択可）' : undefined
-                            }
-                            onClick={() => {
-                              if (!blockedByCap || isSelected) {
-                                handleToggleCard(card.id);
-                              }
-                            }}
-                          />
-                          <InspireBadge card={card} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 未解放カードチラ見せ */}
-              {lockedScenarioCards.length > 0 && (
+              {inspireCards.length > 0 && (
                 <div className="pt-3 border-t-2 border-dashed border-ink/15 space-y-2.5">
-                  <div className="text-xs sm:text-sm font-extrabold text-ink-muted">
-                    FDEレベルアップでこの案件に解放される上位特化カード（残り {lockedScenarioCards.length} 枚）
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-200 border-2 border-ink text-xs font-black text-ink">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>💡ひらめき待機（{inspireCards.length}枚）</span>
+                    </span>
+                    <span className="text-xs font-bold text-ink-muted">
+                      {scenario.brief.caseCode} ならではの切り口。条件を満たすと商談中に手札へ加わります
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 opacity-80">
-                    {lockedScenarioCards.map((card) => (
-                      <SkillCardView
-                        key={card.id}
-                        card={card}
-                        locked
-                        compact
-                        disabled
-                        disabledReason={`Lv.${card.unlockLevel} で解放`}
-                      />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {inspireCards.map((card) => (
+                      <div key={card.id} className="min-w-0">
+                        <SkillCardView card={card} />
+                        <InspireBadge card={card} />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -696,29 +531,18 @@ export function BriefingDeckScreen() {
               <div className="text-sm font-bold text-ink">
                 {hearingAdapterMode === 'ai_voice' ? (
                   <span className="font-black">
-                    デッキ編成不要！マイクまたはテキストでそのまま実戦AI商談へ挑めます。
-                  </span>
-                ) : !canStart ? (
-                  <span className="text-accent-danger font-black">
-                    最低1枚以上のカードを選択してください
-                  </span>
-                ) : activeDeckIds.length < deckCapacity ? (
-                  <span>
-                    あと{' '}
-                    <strong className="font-mono text-base">
-                      {deckCapacity - activeDeckIds.length}
-                    </strong>{' '}
-                    枚追加できます（このまま開始もOK）
+                    カード不要！マイクまたはテキストでそのまま実戦AI商談へ挑めます。
                   </span>
                 ) : (
                   <span className="font-black">
-                    準備万端！{activeDeckIds.length} 枚の質問カードでヒアリングに挑もう！
+                    準備万端！初期手札 {initialHandCards.length} 枚から聞き始めよう（💡ひらめき {inspireCards.length} 枚が待機中）
                   </span>
                 )}
               </div>
 
               <button
                 type="button"
+                data-tutorial="briefing-start"
                 disabled={hearingAdapterMode === 'card' && !canStart}
                 onClick={handleStart}
                 className={`btn-pop px-7 py-3 rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed font-black text-base inline-flex items-center gap-2 shrink-0 ${

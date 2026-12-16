@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   Gavel,
@@ -19,11 +19,19 @@ import {
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
+  RISK_RECHECK_OPTIONS,
+  RISK_RECHECK_PROMPT,
   shuffleOptionsDeterministic,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, FdePlayerAvatar, GlossaryText, type FdePlayerExpression } from '@/components/common';
+import {
+  decideSnapshot,
+  freezeSnapshot,
+  resolveDisplayState,
+  type DisplaySnapshot,
+} from '@/components/common/displaySnapshot';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { AgreementSheet } from './AgreementSheet';
 import { WorkloadAftermath } from './WorkloadAftermath';
@@ -50,6 +58,8 @@ import type {
   NemawashiConfig,
   NemawashiSessionState,
   NemawashiStakeholder,
+  RiskRecheckChoiceId,
+  RiskRecheckOutcome,
   StakeholderStatus,
 } from '@/types';
 
@@ -94,6 +104,18 @@ const GRADE_MARK: Record<ExecutiveGrade, string> = {
   good: '✅',
   conditional_pass: '🟡',
   fail: '❌',
+};
+
+/** 危険な方針の再確認（ADR-0009 追補）の決着表示 */
+const RISK_MARK: Record<RiskRecheckOutcome, string> = {
+  avoided: '🛑',
+  mitigated: '🟡',
+  burned: '⚠️',
+};
+const RISK_LABEL: Record<RiskRecheckOutcome, string> = {
+  avoided: '立ち止まって取り下げ',
+  mitigated: '条件付きで着手',
+  burned: '押し通した',
 };
 
 const GRADE_LABEL: Record<ExecutiveGrade, string> = {
@@ -365,9 +387,15 @@ function typeMs(text: string, cap = 1600): number {
 
 /** カットインは他の演出（stepCut）と同じ明るい統一テーマ。種類の差は付箋色の帯だけで出す */
 const CUTIN_STYLE: Record<
-  Exclude<Cutin['kind'], 'breakthrough'>,
+  Cutin['kind'],
   { overlay: string; band: string; title: string; face: Expression }
 > = {
+  breakthrough: {
+    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
+    band: 'from-sticky-mint via-sticky-yellow to-sticky-sky',
+    title: 'text-ink',
+    face: 'impressed',
+  },
   ally: {
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
     band: 'from-sticky-sky via-sticky-mint to-sticky-yellow',
@@ -464,6 +492,10 @@ interface NextPrompt {
 
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
+/** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
+const SCENE_SETTLE_MS = 350;
+/** 凍結の上限（決裁者の追及→助け舟の最長連鎖より長く。演出タイマーが失われても最新へ追従する） */
+const MEETING_SNAPSHOT_MAX_HOLD_MS = 15000;
 
 interface PendingGate {
   key: string;
@@ -591,11 +623,19 @@ function DealTrigger({ dealKey, onDeal }: { dealKey: string; onDeal: () => void 
 
 export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const selectedScenarioId = useGameStore((s) => s.selectedScenarioId);
-  const nemawashi = useGameStore((s) => s.nemawashi);
+  const liveNemawashi = useGameStore((s) => s.nemawashi);
+  const phase = useGameStore((s) => s.phase);
+  // 場面の演出（反応台詞・カットイン）が明けるまでは操作前の盤面を描く（結果のネタバレ防止）
+  const [meetingSnapshot, setMeetingSnapshot] = useState<DisplaySnapshot<
+    NonNullable<typeof liveNemawashi>
+  > | null>(null);
+  const nemawashi = resolveDisplayState(liveNemawashi, meetingSnapshot);
+  const reduceMotion = useReducedMotion() ?? false;
   const playMeetingCardDirect = useGameStore((s) => s.playMeetingCardDirect);
   const chooseStakeholderPolicy = useGameStore((s) => s.chooseStakeholderPolicy);
   const chooseExecutivePolicy = useGameStore((s) => s.chooseExecutivePolicy);
   const openExecutiveFloor = useGameStore((s) => s.openExecutiveFloor);
+  const answerRiskRecheck = useGameStore((s) => s.answerRiskRecheck);
   const recover = useGameStore((s) => s.recoverNemawashiPanel);
   const finishMeeting = useGameStore((s) => s.finishMeeting);
   const startExecutiveBattle = useGameStore((s) => s.startExecutiveBattle);
@@ -612,13 +652,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [concernId, setConcernId] = useState<string>(config?.executiveQuestions[0]?.id ?? '');
   /** 全員と話し終えたあと、予備の1手で再挑戦するために手札を開いた相手（それ以外は「次へ」の案内を優先して出す） */
   const [armedKey, setArmedKey] = useState<string | null>(null);
+  /** ホバー／フォーカス中の手札（行動プレビュー帯に切り返しの台詞を出すだけ。クリックで即座に出す。ADR-0014 追記） */
   const [cardId, setCardId] = useState<string | null>(null);
   const [feed, setFeed] = useState<Record<string, Exchange[]>>({});
   const [exprOverride, setExprOverride] = useState<Record<string, Expression>>({});
   const [cutin, setCutin] = useState<Cutin | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [freshCardIds, setFreshCardIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [sceneBusy, setBusy] = useState(false);
+  /** 演出中、または盤面が凍結中（どちらも操作を受け付けない） */
+  const busy = sceneBusy || meetingSnapshot !== null;
+  const [snapshotTick, setSnapshotTick] = useState(0);
   const [flights, setFlights] = useState<CardFlightPlan[]>([]);
   const [flyingIds, setFlyingIds] = useState<string[]>([]);
   /** 着地した瞬間に「ポンッ」と弾ませる手札（id → 着地回数。key にして弾みを再生する） */
@@ -707,6 +751,55 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     timers.current.push(window.setTimeout(fn, ms));
   };
 
+  // 表示用スナップショットの監視：場面の演出（busy・カットイン）が明けて少し経ったら最新へ切り替える。
+  // ウォッチドッグ：フェーズ/案件が変わった、または凍結から一定時間を超えたら即座に最新へ追従する
+  const sceneActive = sceneBusy || cutin !== null;
+  useEffect(() => {
+    if (!meetingSnapshot) return;
+    const now = Date.now();
+    const obs = {
+      liveScenarioId: liveNemawashi ? selectedScenarioId : null,
+      phase,
+      expectedPhase: boss ? 'executive_boss' : 'nemawashi',
+      maxHoldMs: MEETING_SNAPSHOT_MAX_HOLD_MS,
+      now,
+    };
+    const forced = decideSnapshot(meetingSnapshot, { ...obs, dialogOpen: true }) === 'release';
+    if (forced) {
+      setMeetingSnapshot(null);
+      return;
+    }
+    const decision = decideSnapshot(meetingSnapshot, { ...obs, dialogOpen: sceneActive });
+    if (decision === 'arm') {
+      setMeetingSnapshot((p) => (p ? { ...p, armed: true } : p));
+      return;
+    }
+    if (decision === 'release') {
+      // 演出の切れ目（台詞→カットインの間など）で早まって反映しないよう、短い猶予を置く
+      const t = window.setTimeout(
+        () => setMeetingSnapshot(null),
+        reduceMotion ? 0 : SCENE_SETTLE_MS
+      );
+      return () => window.clearTimeout(t);
+    }
+    const wait = Math.max(0, meetingSnapshot.frozenAt + MEETING_SNAPSHOT_MAX_HOLD_MS - now);
+    const t = window.setTimeout(() => setSnapshotTick((n) => n + 1), wait + 16);
+    return () => window.clearTimeout(t);
+  }, [meetingSnapshot, sceneActive, liveNemawashi, selectedScenarioId, phase, boss, reduceMotion, snapshotTick]);
+
+  /** 結果を返す操作の直前に、操作前の盤面を凍結する（場面はこの時点で始まっているので arm 済みにする） */
+  const freezeScene = () => {
+    const current = useGameStore.getState().nemawashi;
+    if (!current || !selectedScenarioId) return;
+    const frozenAt = Date.now();
+    setMeetingSnapshot((prev) => ({
+      ...freezeSnapshot(prev, current, 'meetingScene', selectedScenarioId, frozenAt),
+      armed: true,
+    }));
+  };
+  /** 操作が成立しなかった（拒否・無効）ときは凍結を即解除する */
+  const dropScene = () => setMeetingSnapshot(null);
+
   const shuffledChoices = useMemo(() => {
     if (!scenario || !config) return {} as Record<string, unknown[]>;
     const out: Record<string, unknown[]> = {};
@@ -762,6 +855,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const resolvedResult = isExecutive
     ? results.find((r) => r.questionId === concernId)
     : undefined;
+  /** 危険な方針を選び、決裁者の念押し（再確認3択）に答える前 */
+  const riskPending = isExecutive && nemawashi.pendingRiskRecheckId === concernId;
   const stakeholderStatus = stakeholder
     ? nemawashi.stakeholderStates[stakeholder.id] ?? 'unvisited'
     : 'unvisited';
@@ -780,7 +875,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const cardsLocked = stageClosed || (softened && !canAddEvidence);
 
   const approval = previewApprovalPercent(nemawashi, scenario);
-  const resolvedCount = results.length;
+  // 再確認（本当に大丈夫か？）の回答待ちは、まだ決着に数えない
+  const resolvedCount = results.filter((r) => r.questionId !== nemawashi.pendingRiskRecheckId).length;
   const allResolved = resolvedCount >= config.executiveQuestions.length;
   const alliedCount = config.stakeholders.filter(
     (s) => nemawashi.stakeholderStates[s.id] === 'allied'
@@ -832,7 +928,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
 
   const baseExpression: Expression = isExecutive
-    ? resolvedResult
+    ? riskPending
+      ? 'guarded'
+      : resolvedResult
       ? GRADE_EXPRESSION[resolvedResult.grade]
       : softened
         ? 'guarded'
@@ -927,17 +1025,23 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setArmedKey(targetKey);
   };
 
-  const handlePlay = () => {
-    if (!cardId || busy || cardsLocked) return;
+  /** 手札をクリックした瞬間に出す（確認用の「ぶつける！」ボタンは廃止）。連打・出し済み・手札終了は無効 */
+  const handlePlay = (playId: string) => {
+    if (busy || cardsLocked || playedIds.includes(playId)) return;
     const key = targetKey;
     sfx.playCardPlay();
-    const play = playMeetingCardDirect(isExecutive ? 'executive' : 'stakeholder', key, cardId);
+    freezeScene();
+    const play = playMeetingCardDirect(isExecutive ? 'executive' : 'stakeholder', key, playId);
     setCardId(null);
     setNextPrompt(null);
-    if (!play) return;
+    if (!play) {
+      dropScene();
+      return;
+    }
     push(key, 'player', quoteLine(play.playerLine));
 
     if (play.outcome === 'rejected') {
+      dropScene();
       setFdeExpr('thinking');
       later(() => push(key, 'coach', `🧭 ${play.rejectedReason ?? ''}`), 250);
       return;
@@ -975,7 +1079,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           showCutin(
             {
               kind: 'breakthrough',
-              title: '✨ 突破口を開いた！',
+              title: '突破口を開いた！',
               text: `次は「${STEP_HEADING.plan}」。どう進めるか、選ぼう！`,
             },
             2300
@@ -1057,7 +1161,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const key = stakeholder.id;
     const character = characterOf(stakeholder.characterId);
     sfx.playPlayerSpeak();
+    freezeScene();
     const action = chooseStakeholderPolicy(key, choiceId);
+    if (!action || !choice || !action.ok) dropScene();
     if (!action || !choice) return;
     if (!action.ok) {
       // 選べない理由を黙って捨てない（無反応に見えるため）
@@ -1106,10 +1212,25 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const policy = question.policies.find((p) => p.id === policyId);
     const key = question.id;
     sfx.playPlayerSpeak();
+    freezeScene();
     const result = chooseExecutivePolicy(key, policyId);
-    if (!result || !policy) return;
+    if (!result || !policy) {
+      dropScene();
+      return;
+    }
     push(key, 'player', quoteLine(policy.label));
     setBusy(true);
+    if (result.isDangerous && !result.riskRecheck) {
+      // 危険な方針: すぐに決着させず、決裁者が念を押す（再確認3択。ADR-0009 追補）
+      later(() => {
+        push(key, 'target', quoteLine(RISK_RECHECK_PROMPT));
+        push(key, 'coach', '🧭 決裁者が念を押している。この方針の前提を崩す事実はないか？ 答え方を選ぼう。');
+        react(key, 'guarded');
+        sfx.playPanelHint();
+        setBusy(false);
+      }, 520);
+      return;
+    }
     later(() => {
       const entryId = push(key, 'target', quoteLine(result.dialogue));
       push(key, 'coach', `🧭 ${result.coaching}`);
@@ -1118,6 +1239,32 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (result.grade === 'fail') sfx.playBadHit();
       else if (result.grade === 'perfect') sfx.playPanelFanfare();
       else sfx.playPanelHint();
+      setBusy(false);
+    }, 520);
+  };
+
+  const handleRiskRecheck = (choiceId: RiskRecheckChoiceId) => {
+    if (!question || busy) return;
+    const key = question.id;
+    sfx.playPlayerSpeak();
+    freezeScene();
+    const out = answerRiskRecheck(key, choiceId);
+    if (!out?.result.riskRecheck) {
+      dropScene();
+      return;
+    }
+    const outcome = out.result.riskRecheck.outcome;
+    push(key, 'player', quoteLine(out.playerLine));
+    setBusy(true);
+    later(() => {
+      const entryId = push(key, 'target', quoteLine(out.reaction));
+      push(key, 'coach', `🧭 ${out.coaching}`);
+      setGate({ key, entryId, typed: false, reply: out.reaction, coaching: out.coaching });
+      react(key, outcome === 'avoided' ? 'impressed' : outcome === 'mitigated' ? 'guarded' : 'neutral');
+      setFdeExpr(outcome === 'avoided' ? 'confident' : outcome === 'mitigated' ? 'thinking' : 'confident');
+      if (outcome === 'avoided') sfx.playPanelUnlock();
+      else if (outcome === 'mitigated') sfx.playPanelHint();
+      else sfx.playBadHit();
       setBusy(false);
     }, 520);
   };
@@ -1305,7 +1452,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       </button>
     ) : null;
   const ctaVisible =
-    finalReady && !gate && !nextPrompt && !stepCut && !busy && !handArmed && !pickerOpen;
+    finalReady &&
+    !nemawashi.pendingRiskRecheckId &&
+    !gate &&
+    !nextPrompt &&
+    !stepCut &&
+    !busy &&
+    !handArmed &&
+    !pickerOpen;
 
   // ===== 共通パーツ（見た目は mode で切り替える） =====
 
@@ -1447,6 +1601,40 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
       )}
 
+      {/* 危険な方針の再確認（本当に大丈夫か？）: 聞き込みで掘り下げた事実があれば、ここで立ち止まれる */}
+      {riskPending && !busy && (
+        <div ref={choicesRef}>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative overflow-clip rounded-xl border-2 border-ink bg-[#FFFBE6] p-3 shadow-pop"
+          >
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <h3 className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sticky-coral px-2 py-0.5 text-sm sm:text-base font-black text-ink">
+                ⚠️ 本当に大丈夫か？
+              </h3>
+              <span className="jp-wrap text-xs font-bold text-ink-muted">
+                この方針の前提を崩す事実はないか。聞き込みで掘り下げた話が、ここで効いてくる。
+              </span>
+            </div>
+            <div className="grid gap-2 grid-cols-1">
+              {RISK_RECHECK_OPTIONS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleRiskRecheck(o.id)}
+                  className="sticky-note text-left bg-white text-ink hover:bg-sticky-yellow disabled:opacity-60 p-3"
+                >
+                  <div className="jp-wrap font-black text-sm sm:text-base">{o.label}</div>
+                  <div className="jp-wrap text-xs mt-1">{o.summary}</div>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       {isExecutive && !softened && !stageClosed && (
         <button
           type="button"
@@ -1496,9 +1684,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {manualNextButton}
         </div>
       )}
-      {stageClosed && isExecutive && resolvedResult && (
+      {stageClosed && isExecutive && resolvedResult && !riskPending && (
         <div className="rounded-xl border-2 border-ink bg-sticky-yellow/50 px-3 py-2 text-sm font-black text-ink">
-          {GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。
+          {resolvedResult.riskRecheck
+            ? `${RISK_MARK[resolvedResult.riskRecheck.outcome]} この懸念は決着しました（${RISK_LABEL[resolvedResult.riskRecheck.outcome]}${
+                resolvedResult.riskRecheck.outcome === 'avoided' ? '' : '。数ヶ月後の結末はリザルトで'
+              }）。`
+            : `${GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。`}
           {manualNextButton}
         </div>
       )}
@@ -1549,7 +1741,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const hidden = flyingIds.includes(id) || willFly;
     const tick = landTick[id] ?? 0;
     const fresh = freshCardIds.includes(id);
-    const on = cardId === id;
     const used = playedIds.includes(id);
     let body: ReactNode;
     if (cand.locked) {
@@ -1587,31 +1778,24 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <motion.button
           type="button"
           disabled={used || busy || cardsLocked || hidden}
-          aria-pressed={on}
-          onClick={() => {
-            sfx.playClick();
-            setCardId((cur) => (cur === id ? null : id));
-          }}
-          animate={on ? { y: -6, scale: 1.02 } : { y: 0, scale: 1 }}
-          whileHover={!on && !used && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
+          aria-label={face.pitch ? `このカードで切り返す：${face.pitch}` : undefined}
+          onClick={() => handlePlay(id)}
+          onMouseEnter={() => setCardId(id)}
+          onFocus={() => setCardId(id)}
+          onMouseLeave={() => setCardId((cur) => (cur === id ? null : cur))}
+          onBlur={() => setCardId((cur) => (cur === id ? null : cur))}
+          whileHover={!used && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
           whileTap={{ scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 430, damping: 25 }}
-          className={`block h-full w-full text-left disabled:cursor-not-allowed ${used ? 'opacity-50' : ''} ${
-            on ? 'relative z-20' : ''
-          }`}
+          className={`block h-full w-full text-left disabled:cursor-not-allowed ${used ? 'opacity-50' : ''}`}
         >
           <HandCardFace
             {...face}
-            selected={on}
             className={fresh ? 'ring-4 ring-amber-300' : ''}
             status={
-              used || on ? (
-                <span
-                  className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${
-                    used ? 'bg-board-subtle text-ink-muted' : 'bg-accent-primary text-white'
-                  }`}
-                >
-                  {used ? '✔ ぶつけ済み' : '選択中'}
+              used ? (
+                <span className="shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none bg-board-subtle text-ink-muted">
+                  ✔ ぶつけ済み
                 </span>
               ) : undefined
             }
@@ -1672,7 +1856,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </span>
             ) : selectedFace ? (
               <>
-                <span className="font-black text-accent-primary">💬 このカードで切り返す：</span>
+                <span className="font-black text-accent-primary">💬 クリックでこう切り返す：</span>
                 <span className="font-extrabold">『{selectedFace.pitch}』</span>
               </>
             ) : unanswerableNote ? (
@@ -1680,7 +1864,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             ) : partialProgress ? (
               <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
             ) : (
-              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう。</span>
+              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（クリックですぐ出す）。</span>
             )}
           </div>
         </div>
@@ -1709,14 +1893,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 <span className="truncate">追加確認：{s.recovery.promptLabel}</span>
               </button>
             ))}
-          <button
-            type="button"
-            disabled={!selectedFace || busy || cardsLocked}
-            onClick={handlePlay}
-            className="btn-pop px-4 py-1 rounded-lg bg-sticky-yellow text-ink font-black text-sm disabled:opacity-50 inline-flex items-center gap-1"
-          >
-            🗣️ ぶつける！
-          </button>
         </div>
       </div>
 
@@ -1824,6 +2000,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const label = labelOfKey(promptFrom);
     if (boss) {
       const r = results.find((x) => x.questionId === promptFrom);
+      if (r?.riskRecheck) {
+        return `${RISK_MARK[r.riskRecheck.outcome]} ${label}は「${RISK_LABEL[r.riskRecheck.outcome]}」で決着`;
+      }
       return r ? `${GRADE_MARK[r.grade]} ${label}は「${GRADE_LABEL[r.grade]}」で決着` : `${label}は決着`;
     }
     const st = nemawashi.stakeholderStates[promptFrom] ?? 'unvisited';
@@ -2057,43 +2236,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
   const cutinOverlay = (
     <AnimatePresence>
-      {cutin && cutin.kind === 'breakthrough' && (
-        <motion.div
-          key={cutin.id}
-          className="fixed inset-x-0 top-24 z-50 pointer-events-none flex justify-center"
-          initial={{ opacity: 0, y: -30 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-        >
-          <motion.div
-            initial={{ scale: 0.6, rotate: -4 }}
-            animate={{ scale: [0.6, 1.12, 1], rotate: [-4, 1, 0] }}
-            transition={{ duration: 0.5 }}
-            className="relative rounded-full border-4 border-amber-400 bg-gradient-to-r from-amber-200 via-emerald-200 to-sky-200 px-8 py-3 text-center shadow-[0_0_40px_10px_rgba(251,191,36,0.6)]"
-          >
-            <div className="text-2xl sm:text-3xl font-black text-emerald-900">{cutin.title}</div>
-            <div className="text-xs sm:text-sm font-bold text-ink/80">{cutin.text}</div>
-            {SPARKS.map((sp, i) => (
-              <motion.span
-                key={i}
-                aria-hidden
-                className="absolute left-1/2 top-1/2 text-lg"
-                initial={{ x: 0, y: 0, opacity: 0 }}
-                animate={{
-                  x: Math.cos(sp.angle) * (sp.dist + 120),
-                  y: Math.sin(sp.angle) * (sp.dist * 0.55),
-                  opacity: [0, 1, 0],
-                  scale: [0.5, 1.3, 0.7],
-                }}
-                transition={{ duration: 1.3, delay: i * 0.03, ease: 'easeOut' }}
-              >
-                {sp.glyph}
-              </motion.span>
-            ))}
-          </motion.div>
-        </motion.div>
-      )}
-      {cutin && cutin.kind !== 'breakthrough' && (
+      {cutin && (
         <motion.div
           key={cutin.id}
           className={`fixed inset-0 z-50 pointer-events-none flex items-center justify-center ${CUTIN_STYLE[cutin.kind].overlay}`}
@@ -2108,7 +2251,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             transition={{ duration: 0.18 }}
           />
           <motion.div
-            initial={{ x: cutin.kind === 'assist' || cutin.kind === 'ally' ? '-80vw' : '80vw' }}
+            initial={{ x: cutin.kind === 'assist' || cutin.kind === 'ally' || cutin.kind === 'breakthrough' ? '-80vw' : '80vw' }}
             animate={{ x: 0 }}
             transition={{ type: 'spring', stiffness: 240, damping: 20 }}
             className="relative flex items-center gap-6 px-6 max-w-[1100px] w-full"
@@ -2134,7 +2277,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <div
                 className={`jp-wrap mt-2 text-lg sm:text-2xl font-black leading-snug ${CUTIN_STYLE[cutin.kind].title}`}
               >
-                {quoteLine(cutin.text)}
+                {cutin.kind === 'breakthrough' ? cutin.text : quoteLine(cutin.text)}
               </div>
             </div>
           </motion.div>
@@ -2145,12 +2288,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
   // ===== Phase 3: 決裁バトル（明るいテーマのまま、大立ち絵・金のアクセント・カットインで特別感を出す） =====
   if (boss) {
-    const aura: BossAura = resolvedResult ? 'resolved' : softened ? 'softened' : 'threat';
+    const aura: BossAura = riskPending
+      ? 'softened'
+      : resolvedResult
+        ? 'resolved'
+        : softened
+          ? 'softened'
+          : 'threat';
     return (
       <BossRoom className="lg:h-full">
         <div className="relative mx-auto w-full max-w-[1680px] px-3 sm:px-4 py-1.5 flex flex-col gap-1.5 lg:h-full lg:overflow-y-auto">
           {/* ヘッダー: 懸念タブ・承認メーター・助っ人・合意書・最終決裁 */}
-          <header className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <header data-tutorial="boss-header" className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <div className="flex items-center gap-2 min-w-0">
               <span className="px-2 py-0.5 rounded-md bg-sticky-yellow border-2 border-ink text-xs font-black shrink-0">
                 STEP 3
@@ -2180,7 +2329,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                       }`}
                       title={`${THEME_LABEL[q.theme]}の懸念`}
                     >
-                      {THEME_LABEL[q.theme]} {r ? GRADE_MARK[r.grade] : open ? '✨' : '◯'}
+                      {THEME_LABEL[q.theme]}{' '}
+                      {nemawashi.pendingRiskRecheckId === q.id
+                        ? '⚠️'
+                        : r?.riskRecheck
+                          ? RISK_MARK[r.riskRecheck.outcome]
+                          : r
+                            ? GRADE_MARK[r.grade]
+                            : open
+                              ? '✨'
+                              : '◯'}
                     </button>
                   );
                 })}
@@ -2211,7 +2369,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </button>
               <motion.button
                 type="button"
-                disabled={busy}
+                data-tutorial="boss-finish"
+                disabled={busy || Boolean(nemawashi.pendingRiskRecheckId)}
                 onClick={handleFinish}
                 animate={
                   allResolved
@@ -2400,6 +2559,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </span>
           <motion.button
             type="button"
+            data-tutorial="nemawashi-to-boss"
             disabled={busy || pickerOpen}
             onClick={handleProceed}
             animate={

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  BookOpen,
   Briefcase,
   CheckCircle2,
   ChevronDown,
@@ -13,25 +12,18 @@ import {
   Layers,
   Lock,
   RotateCcw,
-  Search,
   Sparkles,
   Star,
   Target,
-  X,
 } from 'lucide-react';
 import { APP_META } from '@/config/appMeta';
-import {
-  COMMON_CARDS,
-  COMMON_CARDS_V2,
-  LEVEL_RULES,
-  SCENARIOS,
-  SKILL_CARDS,
-} from '@/data';
+import { LEVEL_RULES, SCENARIOS } from '@/data';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
-import { GlossaryText, SkillCardView } from '@/components/common';
-import type { CaseScenario, ResultRank, SkillCard } from '@/types';
+import { GlossaryText } from '@/components/common';
+import { TutorialReplayButton } from '@/components/tutorial/TutorialHost';
+import type { CaseScenario, ResultRank } from '@/types';
 
 const RANK_STYLE: Record<ResultRank, string> = {
   S: 'bg-sticky-yellow text-ink border-ink',
@@ -44,26 +36,26 @@ const RANK_STYLE: Record<ResultRank, string> = {
 const GUIDE_STEPS = [
   {
     step: '01',
-    title: '依頼メール＆手札編成',
-    body: 'ふわっとした相談メールを読み、共通基礎＋案件特化の質問スキルカードを編成しよう。',
+    title: '聞き込みで要件を発掘',
+    body: '相談メールを読んだら商談スタート。相手のセリフの黄色マーカーをクリックし、手札の質問カードで深掘りしよう。勝負どころの聞き方3択や💡ひらめきカードで、真の要件と地雷を暴け。',
     color: 'bg-sticky-yellow',
   },
   {
     step: '02',
-    title: '曖昧語を突いて発掘',
-    body: '相手のセリフの黄色マーカーをクリック！勝負どころの聞き方3択や💡ひらめきカードで真の要件と地雷を暴け。',
+    title: '仲間集め（根回し）',
+    body: '関係者の懸念に、聞き込みで集めた事実カードで答えて進め方を提案しよう。味方になった人は決裁バトルで助け舟を出してくれる。',
     color: 'bg-sticky-sky',
   },
   {
     step: '03',
-    title: '提案書スライドを完成',
-    body: '発掘した事実と照らし合わせて、現場に刺さる現実的な提案方針を各章から選んで1枚の提案書に仕上げろ。',
+    title: '決裁バトル',
+    body: '決裁者の懸念に根拠のカードをぶつけ、味方の裏付けもふまえて決め手を選べ。危ない方針は「本当に大丈夫か？」と念を押される…！',
     color: 'bg-sticky-mint',
   },
   {
     step: '04',
-    title: '決裁者反論を論破',
-    body: '鋭いツッコミに発掘済みの根拠パネルをつきつけろ！見落とし地雷は着工後に炎上…！？',
+    title: 'リザルトで振り返り',
+    body: '決裁の結果とその後のプロジェクトの行方、4軸のスキル評価を確認。つまずきと別ルートを見て再挑戦しよう。',
     color: 'bg-sticky-coral',
   },
 ];
@@ -72,17 +64,12 @@ export function TitleBoardScreen() {
   const {
     exp,
     level,
-    deckCapacity,
-    unlockedCardIds,
     stageRecords,
     resetProgress,
   } = useProgressStore();
   const selectScenario = useGameStore((s) => s.selectScenario);
   const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
 
-  const [showCodex, setShowCodex] = useState(false);
-  // 図鑑のスコープタブ：'common'（共通基礎）または各案件ID
-  const [codexTab, setCodexTab] = useState<string>('common');
   const [showGuide, setShowGuide] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -96,44 +83,14 @@ export function TitleBoardScreen() {
     );
   }, [levelInfo]);
 
-  const unlockedSet = useMemo(() => new Set(unlockedCardIds), [unlockedCardIds]);
-
-  const isCardUnlocked = (card: SkillCard): boolean =>
-    unlockedSet.has(card.id) || card.unlockLevel <= level;
-
-  const unlockedTotalCount = useMemo(
-    () => SKILL_CARDS.filter((c) => unlockedSet.has(c.id) || c.unlockLevel <= level).length,
-    [unlockedSet, level]
-  );
-
-  const codexTabs = useMemo(() => {
-    return [
-      {
-        id: 'common',
-        label: '共通基礎',
-        badge: `${COMMON_CARDS.length}枚`,
-        cards: COMMON_CARDS,
-        subtitle: 'CASE-02以降で使えるFDEの基本ヒアリングカード',
-      },
-      {
-        id: 'common_v2',
-        label: '共通5型',
-        badge: `${COMMON_CARDS_V2.length}枚`,
-        cards: COMMON_CARDS_V2,
-        subtitle: '場面（シチュエーションタグ）から選ぶ新体系の共通カード。CASE-01で先行導入',
-      },
-      ...SCENARIOS.map((sc) => ({
-        id: sc.id,
-        label: sc.brief.caseCode,
-        badge: `${sc.caseCards.length}枚`,
-        cards: sc.caseCards,
-        subtitle: `${sc.title}（${sc.brief.clientName}）の案件特化カード`,
-      })),
-    ];
-  }, []);
-
-  const activeCodexTab =
-    codexTabs.find((t) => t.id === codexTab) ?? codexTabs[0];
+  // 成長記録（ADR-0016: レベルは称号・成長記録のみ。カード解放・手札枠は廃止）
+  const growth = useMemo(() => {
+    const records = Object.values(stageRecords);
+    return {
+      attempts: records.reduce((sum, r) => sum + r.attempts, 0),
+      cleared: records.filter((r) => r.cleared).length,
+    };
+  }, [stageRecords]);
 
   const isScenarioLocked = (scenario: CaseScenario): { locked: boolean; reason?: string } => {
     const cond = scenario.unlockCondition;
@@ -239,20 +196,6 @@ export function TitleBoardScreen() {
                 type="button"
                 onClick={() => {
                   sfx.playClick();
-                  setShowCodex(true);
-                }}
-                className="btn-pop inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sticky-sky font-extrabold text-sm text-ink"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>
-                  所持カード図鑑（{unlockedTotalCount}/{SKILL_CARDS.length}）
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.playClick();
                   setShowGuide((prev) => !prev);
                 }}
                 className="btn-pop inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-board-subtle font-extrabold text-sm text-ink"
@@ -287,7 +230,9 @@ export function TitleBoardScreen() {
                 </div>
                 <div className="px-3 py-1.5 rounded-lg bg-board-surface border-2 border-ink text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
                   <Layers className="w-4 h-4 text-accent-primary" />
-                  <span>手札枠 {deckCapacity}枚</span>
+                  <span>
+                    挑戦 {growth.attempts}回・クリア {growth.cleared}/{SCENARIOS.length}件
+                  </span>
                 </div>
               </div>
 
@@ -316,7 +261,7 @@ export function TitleBoardScreen() {
                 {levelInfo.nextRule ? (
                   <>
                     <span className="font-bold text-ink">
-                      次Lv解放：手札枠 {levelInfo.nextRule.deckCapacity}枚 ＆ 新質問カード
+                      次の称号：Lv.{levelInfo.nextRule.level}「{levelInfo.nextRule.title}」
                     </span>
                     <span className="font-mono font-extrabold text-accent-primary shrink-0">
                       あと {Math.max(0, levelInfo.expForNextLevel - levelInfo.expInLevel)} EXP
@@ -324,7 +269,7 @@ export function TitleBoardScreen() {
                   </>
                 ) : (
                   <span className="font-bold text-accent-success">
-                    全FDEランク到達！すべての質問カードが解放済みです
+                    最高位の称号に到達！
                   </span>
                 )}
               </div>
@@ -360,6 +305,13 @@ export function TitleBoardScreen() {
                     </p>
                   </div>
                 ))}
+              </div>
+              {/* 初回だけ自動で出る操作説明（チュートリアル）の再生 */}
+              <div className="mt-3.5 flex flex-wrap items-center gap-3">
+                <TutorialReplayButton />
+                <span className="text-xs sm:text-sm font-bold text-ink-muted">
+                  各画面の操作の案内（CASE-01 で初回だけ表示）を、最初からもう一度見られます。
+                </span>
               </div>
             </motion.div>
           )}
@@ -404,6 +356,7 @@ export function TitleBoardScreen() {
             return (
               <motion.div
                 key={scenario.id}
+                data-tutorial={isTutorial ? 'case-card-tutorial' : undefined}
                 whileHover={lockInfo.locked ? undefined : { y: -3 }}
                 className="relative pt-5 flex flex-col"
               >
@@ -452,9 +405,6 @@ export function TitleBoardScreen() {
                                 }`}
                               />
                             ))}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-board-subtle border border-ink/30 text-ink-muted">
-                            推奨 Lv.{scenario.recommendedLevel}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-sticky-rose/50 border border-ink/30 text-ink">
                             地雷 {landmineCount}件
@@ -617,121 +567,6 @@ export function TitleBoardScreen() {
           </div>
         )}
       </footer>
-
-      {/* 所持カード図鑑モーダル（共通基礎＋案件別タブ整理） */}
-      <AnimatePresence>
-        {showCodex && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-            onClick={() => setShowCodex(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="card-pop bg-board-bg w-full max-w-6xl max-h-[88vh] flex flex-col overflow-hidden"
-            >
-              <div className="p-4 sm:p-5 bg-board-surface border-b-2 border-ink flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-black text-ink flex items-center gap-2">
-                    <BookOpen className="w-5 h-5 text-accent-primary" />
-                    <span>FDE質問スキルカード図鑑（共通基礎＆案件特化）</span>
-                  </h2>
-                  <p className="text-xs sm:text-sm text-ink-muted font-bold mt-0.5">
-                    解放済み {unlockedTotalCount} / {SKILL_CARDS.length} 枚（FDEレベルが上がると各案件の特化カードが解放！）
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.playClick();
-                    setShowCodex(false);
-                  }}
-                  className="btn-pop w-9 h-9 rounded-xl bg-board-subtle flex items-center justify-center"
-                  aria-label="閉じる"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* 共通基礎＋案件別タブ */}
-              <div className="px-4 sm:px-5 py-3 bg-board-subtle border-b border-ink/20 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
-                  {codexTabs.map((tab) => {
-                    const isActive = tab.id === activeCodexTab?.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          sfx.playClick();
-                          setCodexTab(tab.id);
-                        }}
-                        className={`px-3.5 py-1.5 rounded-full border-2 border-ink text-xs sm:text-sm font-black transition-colors inline-flex items-center gap-1.5 ${
-                          isActive
-                            ? 'bg-sticky-yellow text-ink shadow-pop-sm'
-                            : 'bg-board-surface text-ink-muted hover:text-ink'
-                        }`}
-                      >
-                        {tab.id !== 'common' && (
-                          <Star className="w-3.5 h-3.5 fill-sticky-yellow-deep text-ink" />
-                        )}
-                        <span>{tab.label}</span>
-                        <span className="font-mono text-xs opacity-75">
-                          ({tab.badge})
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {activeCodexTab && (
-                  <span className="text-xs font-bold text-ink-muted">
-                    {activeCodexTab.subtitle}
-                  </span>
-                )}
-              </div>
-
-              {/* カード一覧 */}
-              <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {activeCodexTab?.cards.map((card) => {
-                  const unlocked = isCardUnlocked(card);
-                  return (
-                    <div key={card.id} className="flex flex-col gap-1.5">
-                      <SkillCardView
-                        card={card}
-                        locked={!unlocked}
-                        disabled={!unlocked}
-                        disabledReason={
-                          !unlocked ? `FDE Lv.${card.unlockLevel} で解放` : undefined
-                        }
-                      />
-                      {unlocked && (
-                        <div className="px-3 py-2 rounded-xl bg-board-surface border border-ink/20 text-xs text-ink space-y-1 leading-relaxed">
-                          <div className="flex items-start gap-1.5 font-extrabold text-accent-primary">
-                            <Search className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            <span>
-                              確認内容：
-                              <GlossaryText text={card.actionPreview} oncePerBlock />
-                            </span>
-                          </div>
-                          <div className="text-ink-muted">
-                            <span className="font-extrabold text-ink">言い回し例：</span>
-                            「<GlossaryText text={card.exampleUtterance} oncePerBlock />」
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
