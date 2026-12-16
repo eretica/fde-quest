@@ -410,9 +410,9 @@ export interface CaseScenario {
   characters: CharacterProfile[];
   /** この案件で使用する共通基礎カードID一覧 */
   commonCardIds: string[];
-  /** 初期手札が通常のデッキ枠（Lv別 deckCapacity）を超える案件向けの最低デッキ枠（例: 共通5＋特化2=7） */
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止（未使用） */
   minDeckCapacity?: number;
-  /** この案件に特化した専用カード群（Lv1初期〜Lv4解放まで含められる） */
+  /** この案件に特化した専用カード群（全カードを持ち込む。inspireWhen 付きはひらめきで手札へ） */
   caseCards: SkillCard[];
   /** 会議の残り時間（行動ポイント） */
   maxAp: number;

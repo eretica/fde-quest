@@ -51,7 +51,10 @@ export interface SkillCard {
   category: CardCategory;
   apCost: number;
   riskLevel: CardRiskLevel;
-  /** 1 = 初期手札、2以降 = FDEレベルアップで解放 */
+  /**
+   * @deprecated ADR-0016 でレベルによるカード解放を廃止（データ上の目安として残すのみ、ゲームでは使わない）。
+   * 初期手札かひらめき待機かは inspireWhen の有無で決まる。
+   */
   unlockLevel: number;
   description: string;
   /** 効果の簡潔な要約（カード表面表示用） */

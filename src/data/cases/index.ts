@@ -84,25 +84,33 @@ export function getScenarioCardsById(
 }
 
 /**
- * 指定案件において、現在のFDEレベルで解放済みのカード一覧を返す
+ * 指定案件で使えるカード一覧（ADR-0016: レベルによる絞り込みは廃止。案件のカードはすべて持ち込む）。
+ * 初期手札／💡ひらめき待機への振り分けは `inspireWhen` の有無で createInitialHearingState が行う。
  */
-export function getUnlockedScenarioCards(
-  scenarioOrId: CaseScenario | string,
-  playerLevel: number
+export function getAvailableScenarioCards(
+  scenarioOrId: CaseScenario | string
 ): SkillCard[] {
-  return getScenarioCards(scenarioOrId).filter(
-    (card) => card.unlockLevel <= playerLevel
-  );
+  return getScenarioCards(scenarioOrId);
 }
 
 /**
- * 案件ごとの実効デッキ枠。初期手札が Lv別 deckCapacity を超える案件（minDeckCapacity 指定あり）は
- * その最低枠まで持ち込める。
+ * @deprecated ADR-0016 でレベルによるカード解放を廃止。playerLevel は無視し、案件の全カードを返す。
+ * 新規コードは getAvailableScenarioCards を使う。
+ */
+export function getUnlockedScenarioCards(
+  scenarioOrId: CaseScenario | string,
+  _playerLevel?: number
+): SkillCard[] {
+  return getAvailableScenarioCards(scenarioOrId);
+}
+
+/**
+ * @deprecated ADR-0016 で持ち込みデッキ枠を廃止。baseCapacity は無視し、案件の全カード枚数
+ * （＝全カードが収まる枠）を返す。旧呼び出し側（デッキ自動編成・QAスクリプト）の互換用。
  */
 export function getScenarioDeckCapacity(
   scenarioOrId: CaseScenario | string,
-  baseCapacity: number
+  _baseCapacity?: number
 ): number {
-  const scenario = resolveScenario(scenarioOrId);
-  return Math.max(baseCapacity, scenario?.minDeckCapacity ?? 0);
+  return getAvailableScenarioCards(scenarioOrId).length;
 }

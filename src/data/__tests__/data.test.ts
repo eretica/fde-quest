@@ -14,7 +14,8 @@ import {
   getUnlockedScenarioCards,
   validateAllData,
 } from '@/data';
-import { SUMMARIZE_CARD_IDS } from '@/data/commonCards';
+import { ALL_COMMON_CARDS, SUMMARIZE_CARD_IDS } from '@/data/commonCards';
+import { validateGameData } from '@/data/validate';
 import { checkScenarioSolvability } from '@/data/solvability';
 import { shuffleOptionsDeterministic } from '@/engine';
 
@@ -45,17 +46,18 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
       expect(scenarioCards.length).toBe(
         scenario.commonCardIds.length + scenario.caseCards.length
       );
-      const lv1Unlocked = getUnlockedScenarioCards(scenario, 1);
-      expect(lv1Unlocked.length).toBeGreaterThanOrEqual(6);
+      // ADR-0016: レベルによる絞り込みはなく、案件の全カードを持ち込む
+      expect(getUnlockedScenarioCards(scenario, 1).map((c) => c.id)).toEqual(
+        scenarioCards.map((c) => c.id)
+      );
+      expect(scenarioCards.filter((c) => !c.inspireWhen).length).toBeGreaterThanOrEqual(6);
     }
   });
 
-  it('レベルルールが Lv1〜Lv5 でデッキ枠上限が 6→7→8→9→10 へ成長拡張される', () => {
+  it('レベルルールは Lv1〜Lv5 の称号とEXP閾値のみ（ADR-0016: デッキ枠は廃止）', () => {
     expect(LEVEL_RULES).toHaveLength(5);
-    expect(LEVEL_RULES.map((r) => r.deckCapacity)).toEqual([6, 7, 8, 9, 10]);
-    expect(LEVEL_RULES[0]).toMatchObject({ level: 1, requiredExp: 0, deckCapacity: 6 });
-    expect(LEVEL_RULES[1]).toMatchObject({ level: 2, requiredExp: 80, deckCapacity: 7 });
-    expect(LEVEL_RULES[4]).toMatchObject({ level: 5, requiredExp: 550, deckCapacity: 10 });
+    expect(LEVEL_RULES.map((r) => r.requiredExp)).toEqual([0, 80, 200, 360, 550]);
+    for (const r of LEVEL_RULES) expect(r.title.trim().length).toBeGreaterThan(0);
   });
 
   it('専門用語辞書（GLOSSARY_ENTRIES）が40語以上定義され、全5カテゴリを網羅している', () => {
@@ -276,16 +278,48 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     }
   });
 
-  it('Lv2以上の特化カードはすべて inspireWhen を持ち、Lv1特化カードは持たない（初期手札）', () => {
+  it('各案件に初期手札（inspireWhen なし）と💡ひらめき待機（inspireWhen あり）の両方がある（ADR-0016）', () => {
     for (const scenario of SCENARIOS) {
-      for (const card of scenario.caseCards) {
-        if (card.unlockLevel >= 2) {
-          expect(card.inspireWhen, `${card.id}`).toBeTruthy();
-        } else {
-          expect(card.inspireWhen, `${card.id}`).toBeUndefined();
-        }
+      const cards = getScenarioCards(scenario);
+      expect(cards.filter((c) => !c.inspireWhen).length, scenario.id).toBeGreaterThan(0);
+      expect(scenario.caseCards.filter((c) => c.inspireWhen).length, scenario.id).toBeGreaterThan(0);
+      for (const card of cards) {
+        if (card.scope !== 'case') expect(card.inspireWhen, card.id).toBeUndefined();
       }
     }
+  });
+
+  it('inspireWhen の検証はレベルに依存しない（Lv1カードにひらめき条件を付けても整合なら通る）', () => {
+    const scenario = structuredClone(SCENARIOS_BY_ID.case01!);
+    const lv1 = scenario.caseCards.find((c) => !c.inspireWhen)!;
+    const donor = scenario.caseCards.find((c) => c.inspireWhen)!;
+    lv1.inspireWhen = structuredClone(donor.inspireWhen);
+    const cards = SKILL_CARDS.map((c) => (c.id === lv1.id ? lv1 : c));
+    const scenarios = SCENARIOS.map((s) => (s.id === scenario.id ? scenario : s));
+    const result = validateGameData({
+      cards,
+      commonCards: ALL_COMMON_CARDS,
+      scenarios,
+      levelRules: LEVEL_RULES,
+      glossaryEntries: GLOSSARY_ENTRIES,
+    });
+    expect(result.errors.filter((e) => e.includes(lv1.id))).toEqual([]);
+  });
+
+  it('inspireWhen が存在しないパネルを指すと検証エラーになる', () => {
+    const scenario = structuredClone(SCENARIOS_BY_ID.case01!);
+    const inspired = scenario.caseCards.find((c) => c.inspireWhen)!;
+    inspired.inspireWhen = { ...inspired.inspireWhen!, anyPanelIds: ['no_such_panel'] };
+    const cards = SKILL_CARDS.map((c) => (c.id === inspired.id ? inspired : c));
+    const scenarios = SCENARIOS.map((s) => (s.id === scenario.id ? scenario : s));
+    const result = validateGameData({
+      cards,
+      commonCards: ALL_COMMON_CARDS,
+      scenarios,
+      levelRules: LEVEL_RULES,
+      glossaryEntries: GLOSSARY_ENTRIES,
+    });
+    expect(result.errors.some((e) => e.includes(inspired.id) && e.includes('no_such_panel'))).toBe(true);
   });
 });
 

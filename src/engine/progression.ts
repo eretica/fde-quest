@@ -142,6 +142,7 @@ export function evaluateFinalResult(params: {
   proposalEvaluation: ProposalEvaluation;
   objectionResults: ObjectionTurnResult[];
   progress: PlayerProgress;
+  /** @deprecated ADR-0016 でカード解放を廃止したため未使用（呼び出し互換のため残す） */
   allCards: SkillCard[];
   levelRules: LevelRule[];
   abortedReason?: 'trust_depleted';
@@ -152,7 +153,6 @@ export function evaluateFinalResult(params: {
     proposalEvaluation,
     objectionResults,
     progress,
-    allCards,
     levelRules,
     abortedReason,
   } = params;
@@ -320,14 +320,6 @@ export function evaluateFinalResult(params: {
   const prevLevelInfo = getLevelInfo(progress.exp, levelRules);
   const newLevelInfo = getLevelInfo(progress.exp + expGained, levelRules);
 
-  const existingUnlockedCards = new Set(progress.unlockedCardIds);
-  const newlyUnlockedCardIds = allCards
-    .filter(
-      (c) =>
-        c.unlockLevel <= newLevelInfo.level && !existingUnlockedCards.has(c.id)
-    )
-    .map((c) => c.id);
-
   return {
     scenarioId: scenario.id,
     rank,
@@ -343,8 +335,9 @@ export function evaluateFinalResult(params: {
     expGained,
     previousLevel: prevLevelInfo.level,
     newLevel: newLevelInfo.level,
-    newlyUnlockedCardIds,
+    // ADR-0016: レベルは称号・成長記録のみ。カード解放・デッキ枠の拡張は発生しない
+    newlyUnlockedCardIds: [],
     previousDeckCapacity: prevLevelInfo.currentRule.deckCapacity,
-    newDeckCapacity: newLevelInfo.currentRule.deckCapacity,
+    newDeckCapacity: prevLevelInfo.currentRule.deckCapacity,
   };
 }

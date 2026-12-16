@@ -306,24 +306,19 @@ describe('ADR-0012 コーチングを手札に合わせて言い換える', () =
     ).toBe('「整理・合意形成」で確定させよう（1手空けて）！');
   });
 
-  it('名指しが残る文は削り、レベル未解放なら「レベルが上がると」の一文に置き換える', () => {
+  it('名指しが残る文は削り、まだひらめいていないカードなら「ひらめきで手札に加わると」の一文に置き換える（ADR-0016）', () => {
+    expect(trace.inspireWhen).toBeDefined();
     const out = adaptCoachingToHand('輪郭が見えました。次は「営業の1日トレース」で確かめよう。', hand, cards);
     expect(out).not.toContain(trace.name);
     expect(out).toContain('輪郭が見えました。');
-    expect(out).toContain('レベルが上がって');
+    expect(out).toContain('ひらめき');
+    expect(out).not.toContain('レベル');
   });
 
-  it('全案件: 推奨レベルの自動編成デッキで、手札にないカード名がコーチングに残らない', async () => {
-    const { LEVEL_RULES } = await import('@/data/levels');
-    const { buildBalancedDeckFromCards } = await import('@/engine');
-    const { getUnlockedScenarioCards, getScenarioDeckCapacity } = await import('@/data');
+  it('全案件: 初期手札だけの状態で、手札にないカード名がコーチングに残らない（ADR-0016）', () => {
     for (const s of SCENARIOS) {
-      const rule = LEVEL_RULES.find((r) => r.level === s.recommendedLevel)!;
-      const deck = buildBalancedDeckFromCards(
-        getUnlockedScenarioCards(s, s.recommendedLevel),
-        getScenarioDeckCapacity(s, rule.deckCapacity)
-      );
       const all = getScenarioCards(s);
+      const deck = all.filter((c) => !c.inspireWhen).map((c) => c.id);
       const missing = all.filter((c) => !deck.includes(c.id));
       const texts = s.statements.flatMap((st) =>
         st.targets.flatMap((t) =>

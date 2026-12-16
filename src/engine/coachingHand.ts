@@ -5,11 +5,12 @@ import type { SkillCard } from '@/types';
  * 手札にないカードを「」で名指しする部分を、次の順で取り除く。
  *  1. そのカード名を含む括弧書き（（手元にあれば「X」も有効）等）を丸ごと削る
  *  2. 並列の言い回し（「A」か「X」／「X」や「A」／「A」（または「X」）等）から X だけを外す
- *  3. それでも残る文は文ごと削る。レベル未解放のカードなら「レベルが上がると〜」の一文に置き換える
+ *  3. それでも残る文は文ごと削る。まだひらめいていないカード（inspireWhen 付き）なら
+ *     「💡ひらめきで手札に加わると〜」の一文に置き換える（ADR-0016: レベルによる解放は廃止）
  * 文がすべて消えた場合は、手札で続けるよう促す汎用文を返す。
  */
 
-const LEVEL_UP_NOTE = 'この先は、レベルが上がって解放されるカードで確かめられるようになります。';
+const INSPIRE_NOTE = 'この先は、💡ひらめきで手札に加わるカードで確かめられるようになります。';
 const GENERIC_NOTE = '今の手札のカードで、同じ狙いの確認を続けよう。';
 
 function escapeRegExp(text: string): string {
@@ -74,9 +75,6 @@ export function adaptCoachingToHand(
   const missing = allCards.filter((c) => !hand.has(c.id) && text.includes(`「${c.name}」`));
   if (missing.length === 0) return text;
 
-  const handCards = allCards.filter((c) => hand.has(c.id));
-  const maxHandLevel = handCards.reduce((m, c) => Math.max(m, c.unlockLevel), 1);
-
   let cur = text;
   for (const card of missing) {
     const quoted = `「${card.name}」`;
@@ -84,7 +82,7 @@ export function adaptCoachingToHand(
     cur = removeAlternatives(cur, quoted);
   }
 
-  let addedLevelNote = false;
+  let addedInspireNote = false;
   const kept: string[] = [];
   let dropped = false;
   for (const sentence of splitSentences(cur)) {
@@ -94,14 +92,14 @@ export function adaptCoachingToHand(
       continue;
     }
     dropped = true;
-    if (!addedLevelNote && hit.some((c) => c.unlockLevel > maxHandLevel)) {
-      kept.push(LEVEL_UP_NOTE);
-      addedLevelNote = true;
+    if (!addedInspireNote && hit.some((c) => Boolean(c.inspireWhen))) {
+      kept.push(INSPIRE_NOTE);
+      addedInspireNote = true;
     }
   }
 
   const result = kept.join('').replace(/\s{2,}/g, ' ').trim();
   if (!result) return GENERIC_NOTE;
-  if (dropped && !addedLevelNote) return `${result}${GENERIC_NOTE}`;
+  if (dropped && !addedInspireNote) return `${result}${GENERIC_NOTE}`;
   return result;
 }

@@ -401,7 +401,6 @@ export function validateGameData(params: {
 
   // 2. LevelRules validation
   let prevExp = -1;
-  let prevDeckCap = 0;
   for (const rule of levelRules) {
     const parsed = levelRuleSchema.safeParse(rule);
     if (!parsed.success) {
@@ -410,11 +409,8 @@ export function validateGameData(params: {
     if (rule.requiredExp <= prevExp) {
       errors.push(`[level:${rule.level}] requiredExp は単調増加である必要があります`);
     }
-    if (rule.deckCapacity < prevDeckCap) {
-      errors.push(`[level:${rule.level}] deckCapacity が前のレベルより減少しています`);
-    }
+    // deckCapacity は ADR-0016 で廃止（旧セーブ互換の値のみ）。大小関係は検査しない
     prevExp = rule.requiredExp;
-    prevDeckCap = rule.deckCapacity;
   }
 
   // 3. Glossary validation
@@ -842,16 +838,27 @@ export function validateGameData(params: {
       checkReactionRefs(gCtx, action.reaction);
     }
 
-    // 💡ひらめき派生: Lv2以上の案件特化カードは inspireWhen 必須、Lv1は初期手札なので不要
+    // 💡ひらめき派生（ADR-0016: レベルとは切り離し、inspireWhen の有無そのものの整合を見る）
+    //  - inspireWhen なし＝初期手札、あり＝商談中の条件達成で手札へ。共通カードはひらめき対象にしない
+    //  - 初期手札が空だと最初の一手が打てないため、少なくとも1枚は inspireWhen なしのカードが要る
+    //  - 条件は実在するパネル／証言を指し、自分自身でしか確定できないパネルだけを待つ循環は不可
+    for (const cid of scenario.commonCardIds) {
+      const common = commonCards.find((c) => c.id === cid);
+      if (common?.inspireWhen) {
+        errors.push(`${prefix}[commonCard:${cid}] 共通カードに inspireWhen は指定できません（初期手札専用）`);
+      }
+    }
+    {
+      const initialHandCount =
+        scenario.commonCardIds.filter((cid) => !commonCards.find((c) => c.id === cid)?.inspireWhen)
+          .length + scenario.caseCards.filter((c) => !c.inspireWhen).length;
+      if (initialHandCount === 0) {
+        errors.push(`${prefix} 初期手札（inspireWhen なしのカード）が1枚もありません`);
+      }
+    }
     for (const card of scenario.caseCards) {
       const iCtx = `${prefix}[caseCard:${card.id}]`;
       const cond = card.inspireWhen;
-      if (card.unlockLevel >= 2 && !cond) {
-        errors.push(`${iCtx} Lv${card.unlockLevel}の特化カードには inspireWhen が必要です`);
-      }
-      if (card.unlockLevel <= 1 && cond) {
-        errors.push(`${iCtx} Lv1の特化カードは初期手札のため inspireWhen は不要です`);
-      }
       if (!cond) continue;
       if (!cond.hintLabel.trim()) errors.push(`${iCtx} inspireWhen.hintLabel が空です`);
       const hasCondition =
@@ -869,6 +876,36 @@ export function validateGameData(params: {
       }
       if (cond.minTrust !== undefined && cond.minTrust > scenario.maxTrust) {
         errors.push(`${iCtx} inspireWhen.minTrust が maxTrust を超えています`);
+      }
+      // 待っているパネルが「このカード自身でしか確定できない」なら永遠にひらめかない
+      const waitPanels = cond.anyPanelIds ?? [];
+      if (
+        waitPanels.length > 0 &&
+        (cond.anyStatementIds?.length ?? 0) === 0 &&
+        cond.minTrust === undefined
+      ) {
+        const unlockableByOthers = waitPanels.some((pid) =>
+          scenario.statements.some((st) =>
+            st.targets.some((t) =>
+              Object.entries({ ...t.reactions, ...(t.chainReactions ?? {}) }).some(
+                ([rcid, r]) =>
+                  rcid !== card.id &&
+                  (t.panelId === pid ||
+                    (r.additionalPanelUpdates ?? []).some((u) => u.panelId === pid))
+              )
+            )
+          ) ||
+          (scenario.globalCardActions ?? []).some(
+            (g) =>
+              g.cardId !== card.id &&
+              (g.reaction.additionalPanelUpdates ?? []).some((u) => u.panelId === pid)
+          )
+        );
+        if (!unlockableByOthers) {
+          errors.push(
+            `${iCtx} inspireWhen.anyPanelIds のパネルが自分自身でしか確定できず、ひらめきが発生しません`
+          );
+        }
       }
     }
 

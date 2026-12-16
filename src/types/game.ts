@@ -130,8 +130,11 @@ export interface EvaluationResult {
   expGained: number;
   previousLevel: number;
   newLevel: number;
+  /** @deprecated ADR-0016 でレベルによるカード解放を廃止。常に空配列 */
   newlyUnlockedCardIds: string[];
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止。newDeckCapacity と同値（表示しない） */
   previousDeckCapacity: number;
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止。previousDeckCapacity と同値（表示しない） */
   newDeckCapacity: number;
 }
 
@@ -222,19 +225,35 @@ export interface PlayerProgress {
   schemaVersion: number;
   level: number;
   exp: number;
-  /** デッキに持ち込める厳選デッキ枠上限（Lv1=6枚 → Lv2=7枚 → Lv3=8枚 → Lv4=9枚 → Lv5=10枚） */
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止。旧セーブ互換のため保存だけ続ける（未使用） */
   deckCapacity: number;
+  /** @deprecated ADR-0016 でカード解放を廃止。全カードIDを保持する（未使用） */
   unlockedCardIds: string[];
+  /** @deprecated ADR-0016 でデッキ編成を廃止（未使用） */
   deckCardIds: string[];
-  /** 案件ごとのデッキ編成（scenarioId -> 持ち込みカードID一覧） */
+  /** @deprecated ADR-0016 でデッキ編成を廃止。旧セーブの値は読み捨てる（未使用） */
   stageDecks: Record<string, string[]>;
   stageRecords: Record<string, StageRecord>;
   settings: PlayerSettings;
+  /**
+   * 初回プレイ用チュートリアル（操作説明）の既読状態。任意フィールドで schemaVersion は上げない。
+   * 無い旧セーブは「未見」として扱う。
+   */
+  tutorial?: TutorialProgress;
+}
+
+/** チュートリアルの既読状態（ステージ＝フェーズ単位で1回だけ出す） */
+export interface TutorialProgress {
+  /** 見終えた（またはスキップした）ステージのID */
+  seenFlowIds: string[];
+  /** 「チュートリアルをすべてスキップ」した */
+  skippedAll?: boolean;
 }
 
 export interface LevelRule {
   level: number;
   requiredExp: number;
   title: string;
+  /** @deprecated ADR-0016 で持ち込みデッキ枠を廃止（値は旧セーブ互換用、ゲームでは使わない） */
   deckCapacity: number;
 }

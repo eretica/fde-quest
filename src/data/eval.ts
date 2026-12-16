@@ -18,6 +18,7 @@ import {
   VOLUME_CARD_IDS,
   getScenarioCards,
   getScenarioCardsById,
+  getAvailableScenarioCards,
   getScenarioDeckCapacity,
   getUnlockedScenarioCards,
   validateAllData,
@@ -252,7 +253,8 @@ function enumerateDeckCombos(cardIds: string[], size: number): string[][] {
 }
 
 /**
- * 持ち込みデッキ枠の範囲で「初期手札常時オープン＋💡ひらめき派生でSランクに到達できるデッキ」を探す。
+ * 「初期手札常時オープン＋💡ひらめき派生でSランクに到達できるデッキ」を探す。
+ * ADR-0016 以降は持ち込み枠がなく案件の全カードを持ち込むため、実質「全カードで S に届くか」の確認になる。
  * まず重み付けヒューリスティックの編成を試し、駄目なら枠内の全組み合わせを重み順に探索する。
  */
 async function findSolvableDeck(
@@ -1203,12 +1205,13 @@ async function runHandAndEventEval(): Promise<{
   for (const scenario of SCENARIOS) {
     const cardsById = getScenarioCardsById(scenario);
 
-    // 1. レベル別デッキ: inspireWhen なし=初期手札 / あり=ひらめき待機 に過不足なく分かれる
-    for (let level = 1; level <= 5; level += 1) {
-      const deck = buildOptimalDeckForScenario(scenario, level);
+    // 1. 持ち込み（ADR-0016: レベルに関係なく案件の全カード）が inspireWhen なし=初期手札 /
+    //    あり=ひらめき待機 に過不足なく分かれる
+    {
+      const deck = getAvailableScenarioCards(scenario).map((c) => c.id);
       checkedHands += 1;
       const st = createInitialHearingState(scenario, deck);
-      const tag = `${scenario.id}/Lv${level}`;
+      const tag = scenario.id;
       const expectedHand = deck.filter((id) => !cardsById[id]?.inspireWhen);
       const expectedReserve = deck.filter((id) => Boolean(cardsById[id]?.inspireWhen));
       if (st.handCardIds.join() !== expectedHand.join()) {
@@ -1221,18 +1224,11 @@ async function runHandAndEventEval(): Promise<{
       if (all.length !== deck.length || new Set(all).size !== deck.length) {
         failures.push(`${tag}: 手札＋待機の合計がデッキと一致しません`);
       }
+      // 共通4枚＋案件初期2枚の計6枚（以上）が常時手札に並ぶ
+      if (st.handCardIds.length < 6) {
+        failures.push(`${tag}: 初期手札が6枚未満です（手札${st.handCardIds.length}）`);
+      }
     }
-    // Lv1 は共通4枚＋案件初期2枚の計6枚（以上）が常時手札に並ぶ
-    const lv1 = createInitialHearingState(
-      scenario,
-      buildOptimalDeckForScenario(scenario, 1)
-    );
-    if (lv1.handCardIds.length < 6 || lv1.reserveCardIds.length !== 0) {
-      failures.push(
-        `${scenario.id}/Lv1: 初期手札が6枚（待機0枚）ではありません（手札${lv1.handCardIds.length}・待機${lv1.reserveCardIds.length}）`
-      );
-    }
-
     // 2. ひらめき詰みゼロ: 全カード持ち込みで、全特化カードが実際に手札へ飛び込む
     const { deck: fullDeck, seen } = await collectReachableHandCards(scenario);
     const inspireCards = scenario.caseCards.filter((c) => c.inspireWhen);

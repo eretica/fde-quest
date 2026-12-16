@@ -1101,10 +1101,10 @@ describe('progression & final evaluation', () => {
     settings: { muted: false, textSpeed: 'normal' },
   };
 
-  it('calculates 6 -> 10 deck capacity curve and awards S rank', () => {
-    expect(getLevelInfo(0, MOCK_LEVEL_RULES).currentRule.deckCapacity).toBe(6);
-    expect(getLevelInfo(80, MOCK_LEVEL_RULES).currentRule.deckCapacity).toBe(7);
-    expect(getLevelInfo(550, MOCK_LEVEL_RULES).currentRule.deckCapacity).toBe(10);
+  it('awards S rank and levels up as title-only growth (ADR-0016: no card unlock / deck capacity growth)', () => {
+    expect(getLevelInfo(0, MOCK_LEVEL_RULES).level).toBe(1);
+    expect(getLevelInfo(80, MOCK_LEVEL_RULES).level).toBe(2);
+    expect(getLevelInfo(550, MOCK_LEVEL_RULES).level).toBe(5);
 
     const hearing = {
       ...createInitialHearingState(MOCK_SCENARIO, baseProgress.deckCardIds),
@@ -1138,7 +1138,8 @@ describe('progression & final evaluation', () => {
 
     expect(res.rank).toBe('S');
     expect(res.newLevel).toBe(2);
-    expect(res.newDeckCapacity).toBe(7);
+    expect(res.newlyUnlockedCardIds).toEqual([]);
+    expect(res.newDeckCapacity).toBe(res.previousDeckCapacity);
   });
 
   it('triggers in_proposal burnout if risky proposal chosen despite unlocked landmine', () => {
@@ -2167,7 +2168,7 @@ describe('新カード体系 共通5型 × CASE-01（case00_tutorial）', () => 
     };
   };
 
-  it('共通5型は situationTags 付きで、Lv1初期手札（共通5＋特化2＝7枚）が揃う', () => {
+  it('共通5型は situationTags 付きで、初期手札（共通5＋特化2＝7枚）が揃う', () => {
     expect(scenario.commonCardIds).toEqual([
       'card_details',
       'card_volume',
@@ -2179,9 +2180,9 @@ describe('新カード体系 共通5型 × CASE-01（case00_tutorial）', () => 
       expect(cardsById[id]!.situationTags?.length).toBeGreaterThanOrEqual(2);
     }
     expect(cardsById['card_details']!.situationTags).toEqual(['曖昧な内容', '業務が見えない']);
-    const lv1 = deck.filter((id) => cardsById[id]!.unlockLevel === 1);
-    expect(lv1).toHaveLength(7);
-    expect(scenario.minDeckCapacity).toBe(7);
+    const initialHand = deck.filter((id) => !cardsById[id]!.inspireWhen);
+    expect(initialHand).toHaveLength(7);
+    expect(createInitialHearingState(scenario, deck).handCardIds).toHaveLength(7);
     expect(t1Statement.text).not.toMatch(/多い・大変|規模が不明|曖昧な内容/);
   });
 

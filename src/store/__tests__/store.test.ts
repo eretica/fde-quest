@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LEVEL_RULES, SCENARIOS_BY_ID, getUnlockedScenarioCards } from '@/data';
+import { APP_META } from '@/config/appMeta';
+import { LEVEL_RULES, SCENARIOS_BY_ID, getScenarioCards } from '@/data';
+import { PROGRESS_SCHEMA_VERSION } from '@/types';
 import { useGameStore, useProgressStore } from '@/store';
 
 const SCENARIO_ID = 'case01';
@@ -13,59 +15,104 @@ function startCase01() {
   return useGameStore.getState();
 }
 
-describe('useProgressStore: 厳選デッキ枠＆仮説プリセット', () => {
+describe('useProgressStore: 案件の全カード持ち込み（ADR-0016）', () => {
   beforeEach(() => useProgressStore.getState().resetProgress());
 
-  it('Lv1 のデッキ枠は6枚（LEVEL_RULES準拠）で、初期編成も枠内', () => {
-    expect(LEVEL_RULES.map((r) => r.deckCapacity)).toEqual([6, 7, 8, 9, 10]);
-    const progress = useProgressStore.getState();
-    expect(progress.deckCapacity).toBe(6);
-    expect(progress.getStageDeck(SCENARIO_ID).length).toBeLessThanOrEqual(6);
+  it('レベルに関係なく、案件の全カードを持ち込む', () => {
+    const scenario = SCENARIOS_BY_ID[SCENARIO_ID]!;
+    const all = getScenarioCards(scenario).map((c) => c.id);
+    expect(useProgressStore.getState().getStageDeck(SCENARIO_ID)).toEqual(all);
+    useProgressStore.setState({ level: 5, exp: 999 });
+    expect(useProgressStore.getState().getStageDeck(SCENARIO_ID)).toEqual(all);
   });
 
-  it('autoBuildStageDeck は preset ごとに枠内で編成し、重視カテゴリが変わる', () => {
-    useProgressStore.setState({ level: 5, deckCapacity: 8 });
-    const scenario = SCENARIOS_BY_ID[SCENARIO_ID]!;
-    const pool = Object.fromEntries(
-      getUnlockedScenarioCards(scenario, 5).map((c) => [c.id, c])
-    );
-    const countCat = (ids: string[], cats: string[]) =>
-      ids.filter((id) => cats.includes(pool[id]!.category)).length;
+  it('レベルアップしても EXP・称号・記録だけが更新され、カード解放やデッキ枠の変化はない', () => {
+    const before = useProgressStore.getState().getStageDeck(SCENARIO_ID);
+    useProgressStore.getState().applyEvaluationResult({
+      scenarioId: SCENARIO_ID,
+      rank: 'A',
+      totalScore: 80,
+      cleared: true,
+      axes: { discovery: 80, landmineAvoidance: 80, proposalQuality: 80, persuasion: 80 },
+      unlockedPanelIds: [],
+      missedLandmineIds: [],
+      triggeredBurnouts: [],
+      proposalEvaluation: {} as never,
+      objectionResults: [],
+      expGained: LEVEL_RULES[1]!.requiredExp,
+      previousLevel: 1,
+      newLevel: 2,
+      newlyUnlockedCardIds: [],
+      previousDeckCapacity: 6,
+      newDeckCapacity: 6,
+    });
+    const after = useProgressStore.getState();
+    expect(after.level).toBe(2);
+    expect(after.stageRecords[SCENARIO_ID]?.attempts).toBe(1);
+    expect(after.getStageDeck(SCENARIO_ID)).toEqual(before);
+  });
 
-    const store = useProgressStore.getState();
-    store.autoBuildStageDeck(SCENARIO_ID);
-    const balanced = useProgressStore.getState().stageDecks[SCENARIO_ID]!;
-    useProgressStore.getState().autoBuildStageDeck(SCENARIO_ID, 'tech_data');
-    const tech = useProgressStore.getState().stageDecks[SCENARIO_ID]!;
-    useProgressStore.getState().autoBuildStageDeck(SCENARIO_ID, 'org_field');
-    const org = useProgressStore.getState().stageDecks[SCENARIO_ID]!;
-
-    for (const deck of [balanced, tech, org]) {
-      expect(deck.length).toBe(8);
-      expect(new Set(deck).size).toBe(8);
-    }
-    expect(countCat(tech, ['tech_constraint', 'hypothesis'])).toBeGreaterThanOrEqual(
-      countCat(org, ['tech_constraint', 'hypothesis'])
+  it('旧セーブ（デッキ編成・解放状態あり）を復元しても落ちず、EXP・記録は保持される', async () => {
+    const key = APP_META.storageKey;
+    const legacy = {
+      state: {
+        schemaVersion: PROGRESS_SCHEMA_VERSION,
+        level: 3,
+        exp: 210,
+        deckCapacity: 8,
+        unlockedCardIds: ['card_concrete', 'removed_old_card'],
+        deckCardIds: ['card_concrete', 'removed_old_card'],
+        stageDecks: { [SCENARIO_ID]: ['card_concrete'], gone_case: ['x'] },
+        stageRecords: {
+          [SCENARIO_ID]: {
+            bestRank: 'B',
+            bestScore: 60,
+            attempts: 2,
+            cleared: true,
+            discoveredPanelIds: [],
+            triggeredBurnoutIds: [],
+            lastPlayedAt: '2026-12-01T00:00:00.000Z',
+          },
+        },
+        settings: { muted: true, textSpeed: 'fast' },
+      },
+      version: 0,
+    };
+    useProgressStore.persist.setOptions({
+      storage: {
+        getItem: () => legacy as never,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
+    await useProgressStore.persist.rehydrate();
+    const p = useProgressStore.getState();
+    expect(p.exp).toBe(210);
+    expect(p.level).toBe(3);
+    expect(p.stageRecords[SCENARIO_ID]?.attempts).toBe(2);
+    expect(p.settings.textSpeed).toBe('fast');
+    expect(p.getStageDeck(SCENARIO_ID)).toEqual(
+      getScenarioCards(SCENARIOS_BY_ID[SCENARIO_ID]!).map((c) => c.id)
     );
-    expect(countCat(org, ['probe', 'rapport_struct'])).toBeGreaterThanOrEqual(
-      countCat(tech, ['probe', 'rapport_struct'])
-    );
+    expect(key.length).toBeGreaterThan(0);
   });
 });
 
 describe('useGameStore: 手札常時オープン・ひらめき・聞き方3択・割り込み', () => {
-  it('開始時は Lv1 の基礎6枚が常時手札に並び、待機カードはなし。手札にないカードは使えない', async () => {
+  it('開始時は inspireWhen なしの6枚が常時手札に並び、ひらめき待ちのカードは待機。手札にないカードは使えない', async () => {
     const game = startCase01();
     const hearing = game.hearing!;
+    const scenario = SCENARIOS_BY_ID[SCENARIO_ID]!;
+    const inspireIds = scenario.caseCards.filter((c) => c.inspireWhen).map((c) => c.id);
     expect(hearing.handCardIds).toHaveLength(6);
-    expect(hearing.reserveCardIds).toHaveLength(0);
+    expect([...hearing.reserveCardIds].sort()).toEqual([...inspireIds].sort());
     expect(await useGameStore.getState().playHearingCard('no_such_card')).toBeNull();
   });
 
-  it('Lv3 の特化カードは待機し、条件達成のターンで💡ひらめいて手札へ追加される', async () => {
+  it('ひらめき条件付きの特化カードは待機し、条件達成のターンで💡ひらめいて手札へ追加される', async () => {
     useProgressStore.getState().resetProgress();
     const scenario = SCENARIOS_BY_ID[SCENARIO_ID]!;
-    const allIds = getUnlockedScenarioCards(scenario, 5).map((c) => c.id);
+    const allIds = getScenarioCards(scenario).map((c) => c.id);
     const game = useGameStore.getState();
     game.returnToTitle();
     game.selectScenario(SCENARIO_ID);

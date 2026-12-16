@@ -1,9 +1,10 @@
 import type { LevelRule } from '@/types';
 
 /**
- * FDEレベルアップ＆持ち込みデッキ枠ルール
- * - deckCapacity: 案件に持ち込めるデッキ枠（Lv1=6 → Lv2=7 → Lv3=8 → Lv4=9 → Lv5=10）
- * - 手札は常時オープン。inspireWhen 付きの上位特化カードは商談中の💡ひらめきで手札へ飛び込む
+ * FDEレベル（称号・成長記録のみ。ADR-0016）
+ * - レベルはカード解放・持ち込み枠に影響しない。案件のカードはすべて持ち込む
+ * - deckCapacity は旧仕様（持ち込みデッキ枠）の名残。旧セーブ互換のため値だけ残し、ゲームでは使わない
+ * - 手札は常時オープン。inspireWhen 付きの特化カードは商談中の💡ひらめきで手札へ飛び込む
  */
 export const LEVEL_RULES: LevelRule[] = [
   {

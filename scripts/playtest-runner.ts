@@ -16,7 +16,6 @@ import {
 } from '@/data';
 import {
   applyHearingOutcome,
-  buildBalancedDeckFromCards,
   cardHearingEngine,
   createInitialHearingState,
   evaluateFinalResult,
@@ -368,8 +367,8 @@ function cmdStart(opts: Record<string, string>): void {
   if (!scenario) {
     throw new CliError(`未登録の案件: ${caseId}（登録済み: ${Object.keys(SCENARIOS_BY_ID).join(', ')}）`);
   }
-  const rule = LEVEL_RULES.find((r) => r.level === level) ?? LEVEL_RULES[LEVEL_RULES.length - 1]!;
-  const deck = buildBalancedDeckFromCards(getUnlockedScenarioCards(scenario, level), rule.deckCapacity);
+  // ADR-0016: レベル・枠による絞り込みは廃止。案件の全カードを持ち込む（level は進捗の見かけのみ）
+  const deck = getUnlockedScenarioCards(scenario).map((c) => c.id);
   const seed = opts.seed !== undefined ? Number(opts.seed) >>> 0 : (Date.now() >>> 0);
   const hearing = createInitialHearingState(scenario, deck, {
     seed,

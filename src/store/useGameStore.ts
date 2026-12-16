@@ -12,6 +12,7 @@ import {
   applyHearingOutcome,
   cardHearingEngine,
   buildNemawashiFinalSummary,
+  collectRiskBurnouts,
   concludeMeeting,
   createInitialHearingState,
   createInitialNemawashiState,
@@ -25,6 +26,8 @@ import {
   playMeetingCardAuto,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
+  resolveRiskRecheck,
+  type RiskRecheckOutput,
   resolveInterruptChoice as resolveInterruptChoiceInEngine,
   resolveStakeholderChoice,
 } from '@/engine';
@@ -51,6 +54,7 @@ import type {
   ObjectionTurnResult,
   ProposalPlacement,
   ProposalSlotId,
+  RiskRecheckChoiceId,
 } from '@/types';
 import { useProgressStore } from './useProgressStore';
 
@@ -144,6 +148,8 @@ export interface GameStoreActions {
   ) => ExecutiveAnswerResult | null;
   /** 刺さるカードがなくても、未確認を明示して社長の3択へ進む */
   openExecutiveFloor: (questionId: string) => void;
+  /** 危険な方針を選んだ直後の「本当に大丈夫か？」3択（ADR-0009 追補） */
+  answerRiskRecheck: (questionId: string, choiceId: RiskRecheckChoiceId) => RiskRecheckOutput | null;
   /** Phase 2（仲間集め）→ Phase 3（決裁バトル）へ進む */
   startExecutiveBattle: () => void;
   recoverNemawashiPanel: (stakeholderId: string) => NemawashiActionResult | null;
@@ -476,6 +482,18 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     return output.result;
   },
 
+  answerRiskRecheck: (questionId, choiceId) => {
+    const { selectedScenarioId, nemawashi } = get();
+    if (!selectedScenarioId || !nemawashi) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario?.nemawashi) return null;
+    const target = nemawashi.executiveResults.find((r) => r.questionId === questionId);
+    if (!target?.isDangerous || target.riskRecheck) return null;
+    const output = resolveRiskRecheck(nemawashi, questionId, choiceId, scenario);
+    set({ nemawashi: output.state });
+    return output;
+  },
+
   openExecutiveFloor: (questionId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return;
@@ -510,9 +528,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     // 未決着の懸念を埋めて最終サマリー＆進捗反映（EvaluationResult 互換）
     const concluded = concludeMeeting(nemawashi, scenario);
     const progress = useProgressStore.getState();
-    const summary = buildNemawashiFinalSummary(concluded, scenario, hearing, {
-      playerLevel: progress.level,
-    });
+    // ADR-0016: レベルで聞ける本音が変わらないため playerLevel は渡さない（持ち込みは案件の全カード）
+    const summary = buildNemawashiFinalSummary(concluded, scenario, hearing);
     const prevLevelInfo = getLevelInfo(progress.exp, LEVEL_RULES);
     const multiplier = NEMAWASHI_RANK_EXP_MULTIPLIER[summary.rank];
     const expGained = Math.max(
@@ -521,10 +538,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       Math.round(scenario.baseExpReward * multiplier)
     );
     const newLevelInfo = getLevelInfo(progress.exp + expGained, LEVEL_RULES);
-    const owned = new Set(progress.unlockedCardIds);
-    const newlyUnlockedCardIds = getScenarioCards(scenario)
-      .filter((c) => c.unlockLevel <= newLevelInfo.level && !owned.has(c.id))
-      .map((c) => c.id);
     const unlockedPanelIds = scenario.panels
       .filter((p) => concluded.panelStates[p.id] === 'unlocked')
       .map((p) => p.id);
@@ -552,15 +565,17 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       },
       unlockedPanelIds,
       missedLandmineIds: [],
-      triggeredBurnouts: [],
+      // 危険な方針を押し通して炎上したものだけ（再確認で回避・軽減したものは含めない）
+      triggeredBurnouts: collectRiskBurnouts(concluded, scenario),
       proposalEvaluation: evaluateProposal(scenario, {}, concluded.panelStates),
       objectionResults: [],
       expGained,
       previousLevel: prevLevelInfo.level,
       newLevel: newLevelInfo.level,
-      newlyUnlockedCardIds,
+      // ADR-0016: レベルは称号・成長記録のみ。カード解放・デッキ枠の拡張は発生しない
+      newlyUnlockedCardIds: [],
       previousDeckCapacity: prevLevelInfo.currentRule.deckCapacity,
-      newDeckCapacity: newLevelInfo.currentRule.deckCapacity,
+      newDeckCapacity: prevLevelInfo.currentRule.deckCapacity,
     };
     progress.applyEvaluationResult(evalResult);
     set({

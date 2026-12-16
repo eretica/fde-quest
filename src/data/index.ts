@@ -32,6 +32,7 @@ export {
   SCENARIOS_BY_ID,
   getScenarioCards,
   getScenarioCardsById,
+  getAvailableScenarioCards,
   getScenarioDeckCapacity,
   getUnlockedScenarioCards,
 } from './cases';
@@ -52,9 +53,11 @@ export const SKILL_CARDS_BY_ID: Record<string, SkillCard> = Object.fromEntries(
   SKILL_CARDS.map((card) => [card.id, card])
 );
 
-export const INITIAL_UNLOCKED_CARD_IDS: string[] = SKILL_CARDS.filter(
-  (card) => card.unlockLevel === 1
-).map((card) => card.id);
+/**
+ * 使用可能なカードID一覧（ADR-0016: レベルによる解放は廃止したため全カード）。
+ * 旧セーブ互換の `unlockedCardIds` を埋めるために残している。
+ */
+export const INITIAL_UNLOCKED_CARD_IDS: string[] = SKILL_CARDS.map((card) => card.id);
 
 export function validateAllData(): DataValidationResult {
   return validateGameData({
