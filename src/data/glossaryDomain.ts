@@ -803,11 +803,46 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
   {
     id: 'dom_c07_demurrage',
     term: 'デマレージ',
+    aliases: ['滞留料'],
     category: 'business',
     shortDef:
       'コンテナを港やターミナルに無料で置ける期間（フリータイム）を過ぎて留め置いたときにかかる超過料金。',
     fdeTip:
       '費用は「いつ気づいたか」で抑えられる場合がある。発生に気づくまでの流れと、かかっている日数を聞こう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_port_delay',
+    term: '港湾遅延',
+    reading: 'こうわんちえん',
+    category: 'business',
+    shortDef:
+      '港が混み合って、船の接岸や荷役（積み下ろし）が予定より遅れること。到着が遅れ、その後の輸送計画にも影響する。',
+    fdeTip:
+      '遅れの原因が自社の外（港・天候など）か内かで打てる手が変わる。何が遅れ、誰が困っているかを分けて聞こう。',
+    aliases: ['港湾混雑'],
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_loading_plan',
+    term: '積付',
+    reading: 'つみつけ',
+    category: 'business',
+    shortDef:
+      'どのコンテナを船のどこに、どんな順番で積むかを決めること。船の安全や、降ろす順番の効率に関わる。',
+    fdeTip:
+      '積み方は安全や規則とも絡む。AIに任せる範囲と、人が最終確認する範囲を分けて考えよう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_matching',
+    term: '突合',
+    reading: 'とつごう',
+    category: 'business',
+    shortDef:
+      '2つ以上の書類やデータを照らし合わせて、内容が食い違っていないか確かめること。',
+    fdeTip:
+      '誰が、どの書類同士を、どれくらいの量で突き合わせているかを聞くと、手作業の重さが見える。',
     caseIds: [C07],
   },
   {
