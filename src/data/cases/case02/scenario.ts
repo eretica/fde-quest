@@ -1145,7 +1145,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
       id: 'c2_s6',
       speakerId: 'c2_it_mgr',
       topicLabel: '⑥ 情シス部長の警告（追加証言）',
-      text: '改めて言っておくぞ。あの15年物のオンプレCRMにリアルタイムAPIなど存在せん。安全に出せるのは夜間CSVバッチだけだ。無理な改修は絶対に認めんぞ。',
+      text: '情シスとして、ここだけは釘を刺しておく。基幹から外に出せるのは夜間CSVバッチだけだ。それを越えて基幹に手を入れるような無理な改修は、絶対に認めんぞ。',
       initiallyVisible: false,
       defaultExpression: 'angry',
       targets: [
@@ -1160,10 +1160,10 @@ export const CASE_02_SCENARIO: CaseScenario = {
               {
                 id: 'c2_t9_sum_best',
                 utterance:
-                  '整理させてください。基幹CRMはAPI連携ができず、夜間のCSVバッチのみという前提で、基幹側の改修が不要な参照アシスト型の設計にする、という合意でよろしいでしょうか？',
+                  '整理させてください。基幹CRMからリアルタイムに連携する前提は置かず、今外に出している夜間のCSVバッチのみを使って、基幹側の改修が不要な参照アシスト型の設計にする、という合意でよろしいでしょうか？',
                 grade: 'best',
                 coachingFeedback:
-                  'プロの合意の握り方：制約（API不可・夜間CSVのみ）と設計方針（改修ゼロの参照アシスト型）をセットで言語化し、相手の懸念である基幹への影響を先回りして解消できています。',
+                  'プロの合意の握り方：制約（リアルタイム連携に頼らず夜間CSVのみ）と設計方針（改修ゼロの参照アシスト型）をセットで言語化し、相手の懸念である基幹への影響を先回りして解消できています。',
               },
               {
                 id: 'c2_t9_sum_ok',
@@ -1208,9 +1208,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             card_summarize: {
               playerQuestion:
-                '整理させてください。基幹CRMはAPI不可・夜間CSVバッチのみを前提とし、基幹改修ゼロで設計する方針ですね？',
+                '整理させてください。基幹CRMとはリアルタイムに繋がず、夜間CSVバッチのみを前提とし、基幹改修ゼロで設計する方針ですね？',
               dialogue:
-                'うむ、基幹CRMはAPI不可・夜間CSVバッチ前提だとちゃんと理解したようだな。それなら話が早い。',
+                'うむ、リアルタイムに繋がず夜間CSVバッチ前提で、基幹には触らない。そこを理解しているなら話が早い。',
               expression: 'neutral',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -1245,9 +1245,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
           chainReactions: {
             c02_crm_api: {
               playerQuestion:
-                '15年物のオンプレCRMを壊さず守るため、夜間CSVバッチ＋参照専用DBの疎結合設計を大前提に置かせてください！',
+                '長年守ってこられた基幹CRMを壊さないため、夜間CSVバッチ＋参照専用DBの疎結合設計を大前提に置かせてください！',
               dialogue:
-                'ふん、今までの口先ベンダーとは違うようだな！ 夜間CSVバッチ前提の参照専用構成なら情シスとしても協力してやる！',
+                'ふん、今までの口先ベンダーとは違うようだな！ なら、はっきり言っておく。あれは15年物のオンプレCRMで、リアルタイムAPIはない。夜間CSVバッチ前提の参照専用構成なら、情シスとしても協力してやる！',
               expression: 'impressed',
               trustDelta: 14,
               revealTo: 'unlocked',
