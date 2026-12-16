@@ -1105,7 +1105,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '深掘りチェイン！',
               coachingFeedback:
-                '完璧なチェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+                '完璧なチェイン確定！AP1返却＋信頼UPしつつ、仲間集めと決裁で効く要の真因パネル（P-01）を確定しました！',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,

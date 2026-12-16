@@ -214,7 +214,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       category: 'constraint',
       severity: 'core',
       fogTitle: '最初の検証の予算・期間・対象範囲',
-      hintText: '3ヶ月で形にしたいらしいが、予算と対象ラインはまだ誰も口にしていない…',
+      hintText: '3ヶ月で形にしたいらしい。予算・対象ライン・工事の制限は、まだ全部はそろっていない…',
       title:
         '制約：パイロットは予算1,000万円・3ヶ月・ボトルネック第3ライン限定。ラインの改造停止はGW・お盆のみ',
       summary:
@@ -786,7 +786,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '期間と予算が見えた！',
               coachingFeedback:
-                '室長から「3ヶ月・1,000万円」という期間と予算を握れました。対象範囲（どのラインで試すか）と工事の制限はまだ聞けていないので、続けて確認し、この枠で勝つMVPを組み立てる土台にしよう。',
+                '室長から「3ヶ月・1,000万円」という期間と予算を握れました。対象範囲（どのラインで試すか）と工事の制限はまだ聞けていません。この発言にもう一度「予算と期限は？」を当てるか、「数字・頻度を聞く」で規模を聞き切ると、枠が確定します。',
             },
             card_why_now: {
               playerQuestion:

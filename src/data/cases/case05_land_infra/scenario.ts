@@ -221,7 +221,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       category: 'constraint',
       severity: 'core',
       fogTitle: '初期検証の予算・期間・過去データの状態',
-      hintText: '今年度に成果を出したいらしいが、予算・対象範囲・過去データの状態はまだ誰も口にしていない…',
+      hintText: '今年度に成果を出したいらしい。予算・対象範囲・過去データの状態は、まだ全部はそろっていない…',
       title:
         '制約：今年度パイロット3橋梁・800万円・4ヶ月。過去20年分の点検履歴は紙ファイルと古いPDF図面が混在',
       summary:
@@ -785,7 +785,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '予算と期間が見えた！',
               coachingFeedback:
-                '「800万円・4ヶ月」という予算と期間を握れました。ただ、この枠で『何橋梁・どの範囲から試すのか』という対象範囲と、使える過去データの状態はまだ聞けていません。金額と期間だけでは提案の大きさが決まらないので、範囲を絞る観点で相手に確認し、この枠で勝つMVPの土台にしよう。',
+                '「800万円・4ヶ月」という予算と期間を握れました。ただ、この枠で『何橋梁・どの範囲から試すのか』という対象範囲と、使える過去データの状態はまだ聞けていません。金額と期間だけでは提案の大きさが決まらないので、この発言にもう一度「予算と期限は？」を当てて範囲まで聞き切るか、「過去の点検履歴の保管状況を確認」でデータの状態を確かめると、枠が確定します。',
             },
             c05_legacy_records: {
               playerQuestion:
@@ -1157,7 +1157,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '工程チェイン確定！',
               coachingFeedback:
-                '完璧な工程チェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+                '完璧な工程チェイン確定！AP1返却＋信頼UPしつつ、仲間集めと決裁で効く要の真因パネル（P-01）を確定しました！',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,

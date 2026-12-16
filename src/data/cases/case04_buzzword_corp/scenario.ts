@@ -232,7 +232,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       category: 'constraint',
       severity: 'core',
       fogTitle: '初期検証の予算・期間・対象範囲',
-      hintText: '来月末が目標らしいが、予算と対象人数はまだ誰も口にしていない…',
+      hintText: '来月末が目標らしい。期間・予算・対象人数の枠は、まだ全部はそろっていない…',
       title: '制約：初期検証は6週間・予算250万円・まず営業1チーム（10名）限定',
       summary:
         '桐生社長が承認した初期検証の枠は、期間6週間・予算250万円で、まず営業1チーム（10名）に限定する。全社展開や大規模な基盤整備はこの枠では不可能。',
@@ -881,7 +881,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '期間と予算が見えた！',
               coachingFeedback:
-                '社長自らの「6週間・250万円」という期間と予算を握れました。対象範囲（何名で試すか）はまだ聞けていないので、続けて対象範囲を確認し、この枠で勝つMVPを組み立てる土台にしよう。',
+                '社長自らの「6週間・250万円」という期間と予算を握れました。対象範囲（何名で試すか）はまだ聞けていません。この発言にもう一度「予算と期限は？」を当てて対象人数まで聞き切ると、枠（C-01）が確定します。',
             },
             card_why_now: {
               playerQuestion:
@@ -942,7 +942,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                'ここまで聞けた範囲を前提に、「試す対象の範囲が未確定」という点を整理できました。ただ、要約だけでは枠（期間・予算・対象範囲）までは確定しません。制約まわりは、ストレートに聞いて確かめよう。',
+                'ここまで聞けた範囲を前提に、「試す対象の範囲が未確定」という点を整理できました。ただ、要約だけでは枠（期間・予算・対象範囲）までは確定しません。この発言に「予算と期限は？」を当てて、ストレートに聞いて確かめよう。',
             },
             card_budget_deadline: {
               playerQuestion:
@@ -1250,7 +1250,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '翻訳チェイン！',
               coachingFeedback:
-                '完璧な翻訳チェイン確定！AP1返却＋信頼UPしつつ、提案デッキの要となる真因パネル（P-01）をロックしました！',
+                '完璧な翻訳チェイン確定！AP1返却＋信頼UPしつつ、仲間集めと決裁で効く要の真因パネル（P-01）を確定しました！',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,

@@ -847,26 +847,23 @@ export function HearingScreen() {
 
     if (scenario && isTargetResolved(hearing, scenario, statement.id, target.id)) return;
 
-    // 深掘り中の親語句は、直下の未攻略の子語句へ誘導する
-    // （カード選択中なら、子語句へそのままカードを出す＝1クリックで実行）
+    // 深掘り中の親語句は、直下の未攻略の子語句へ誘導する。
+    // カード選択中でも勝手に子語句へ出さない（意図しない付け替えでAPを失わせない）。
+    // 子語句を選択＆光らせて見せ、カードは持ったまま→子語句をクリックすれば1回で実行できる
     const followUp = findOpenFollowUp(statement, target);
     if (followUp) {
-      const pickedCard = selectedCardId ? scenarioCardsById[selectedCardId] : undefined;
-      if (pickedCard) {
-        startTargetedPlay(
-          pickedCard,
-          followUp.child.id,
-          followUp.childTarget.id,
-          followUp.childTarget.phrase
-        );
-        return;
-      }
       sfx.playClick();
       setSelectedTarget({
         statementId: followUp.child.id,
         targetId: followUp.childTarget.id,
         phrase: followUp.childTarget.phrase,
       });
+      const childKey = `${followUp.child.id}:${followUp.childTarget.id}`;
+      setFlashTargetKey(childKey);
+      window.setTimeout(
+        () => setFlashTargetKey((k) => (k === childKey ? null : k)),
+        REFLECT_FLASH_MS
+      );
       window.setTimeout(() => {
         const el = topicsScrollRef.current?.querySelector<HTMLElement>(
           `[data-statement-id="${followUp.child.id}"]`
@@ -1366,7 +1363,9 @@ export function HearingScreen() {
                               !throwingCard;
 
                             const isHot =
-                              hearing.hotTargetIds.includes(target.id) && !hasOpenFollowUp;
+                              hearing.hotTargetIds.includes(target.id) &&
+                              !hasOpenFollowUp &&
+                              !targetResolved;
                             const chipStyle = targetResolved
                               ? 'bg-sticky-mint/40 border-sticky-mint-deep/60 text-ink-muted'
                               : hasOpenFollowUp
@@ -1424,7 +1423,7 @@ export function HearingScreen() {
                                   targetResolved
                                     ? '✅ 探り終わった語句です（もうカードは不要）'
                                     : hasOpenFollowUp
-                                    ? '深掘り中！返答から出た新しい発言の語句に、続きのカードをぶつけよう'
+                                    ? '深掘り中！クリックすると続きの語句（↳の発言）へ移動します。カードはそちらに出そう'
                                     : rawPanelState === 'unlocked' && !targetResolved
                                     ? '新しい制約！この発言はまだ攻略していません（解決すると✅）'
                                     : panelState === 'hinted'
@@ -1434,8 +1433,9 @@ export function HearingScreen() {
                                       : 'クリックして曖昧語を深掘り'
                                 }
                               >
-                                {/* バッジは語句の直前にインライン配置（absolute で上の行に被せない） */}
-                                {isHot && !isAimed && (
+                                {/* 聞きどきバッジは語句の直前にインライン配置（absolute で上の行に被せない）。
+                                    照準中も出したままにして、ホバーで幅が変わり行が折り返さないようにする */}
+                                {isHot && (
                                   <span
                                     data-testid="hot-badge"
                                     className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-orange-500 text-white border border-ink text-[11px] leading-4 font-black animate-pulse"
@@ -1443,8 +1443,13 @@ export function HearingScreen() {
                                     🔥 今が聞きどき
                                   </span>
                                 )}
+                                {/* 照準バッジはレイアウトに参加させず語句の上に重ねる（マーカーがカーソルの下から逃げない） */}
                                 {isAimed && (
-                                  <span className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-accent-danger text-white border border-ink text-[11px] leading-4 font-black">
+                                  <span
+                                    aria-hidden
+                                    data-testid="aim-badge"
+                                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-4 z-20 whitespace-nowrap inline-flex items-center gap-0.5 px-1.5 rounded-full bg-accent-danger text-white border border-ink text-[11px] leading-4 font-black shadow-pop-sm"
+                                  >
                                     🎯 ぶつける！
                                   </span>
                                 )}
@@ -1905,6 +1910,15 @@ export function HearingScreen() {
                 <span>盤面全体に使う</span>
               </button>
             )}
+            {/* 整理・合意形成は「盤面全体＝節目の中間整理」と「輪郭の出た語句へ当てる＝確定」の2通り */}
+            {selectedCard?.canUseWithoutTarget &&
+              selectedCard.category === 'rapport_struct' &&
+              !isApEmpty &&
+              !isTrustZero && (
+                <span className="text-xs font-bold text-ink-muted">
+                  または輪郭(⚡)の語句マーカーに当てて確定
+                </span>
+              )}
 
             {!selectedCard &&
               !isApEmpty &&

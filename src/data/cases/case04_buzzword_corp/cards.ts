@@ -125,7 +125,7 @@ export const CASE_04_CARDS: SkillCard[] = [
     inspireWhen: {
       anyPanelIds: ['c4_p_roi_mine'],
       minTrust: 60,
-      hintLabel: 'ROIの掛け声から、計算根拠が気になった！',
+      hintLabel: '話が深まって、ROIの計算根拠が気になった！',
     },
     condition: {
       minTrust: 60,
@@ -153,7 +153,7 @@ export const CASE_04_CARDS: SkillCard[] = [
     icon: 'Scissors',
     inspireWhen: {
       anyPanelIds: ['c4_p_metric', 'c4_p_budget'],
-      hintLabel: '現場の負担と枠が見えて、小さな約束が浮かんだ！',
+      hintLabel: '現場の負担や検証の枠が見えてきて、小さな約束が浮かんだ！',
     },
     canUseWithoutTarget: true,
     condition: {

@@ -76,7 +76,7 @@ export const CASE_03_CARDS: SkillCard[] = [
     inspireWhen: {
       anyStatementIds: ['c3_s4'],
       anyPanelIds: ['c3_p_data_mine'],
-      hintLabel: '店長の朝の動きが気になってひらめいた！',
+      hintLabel: '発注の現場の話から、店長の朝の動きが気になった！',
     },
   },
   {
@@ -129,7 +129,7 @@ export const CASE_03_CARDS: SkillCard[] = [
     inspireWhen: {
       anyPanelIds: ['c3_p_manager_mine'],
       minTrust: 55,
-      hintLabel: '現場の責任の話からひらめいた！',
+      hintLabel: '話が深まって、店長の責任や査定の扱いが気になった！',
     },
   },
   {
@@ -160,7 +160,7 @@ export const CASE_03_CARDS: SkillCard[] = [
     inspireWhen: {
       anyPanelIds: ['c3_p_system_mine', 'c3_p_manager_mine'],
       minTrust: 65,
-      hintLabel: '現場と基幹の事情が揃ってひらめいた！',
+      hintLabel: '現場や基幹の事情が見えてきて、小さく始める形がひらめいた！',
     },
   },
 ];

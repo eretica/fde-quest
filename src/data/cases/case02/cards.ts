@@ -98,7 +98,7 @@ export const CASE_02_CARDS: SkillCard[] = [
     icon: 'ShieldAlert',
     inspireWhen: {
       anyPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
-      hintLabel: '基幹の制約と契約変更の話からひらめいた！',
+      hintLabel: '基幹や契約まわりの制約の話からひらめいた！',
     },
     comboGroup: 'constraint',
   },
@@ -123,7 +123,7 @@ export const CASE_02_CARDS: SkillCard[] = [
     inspireWhen: {
       anyStatementIds: ['c2_s5'],
       minTrust: 55,
-      hintLabel: '現場長の本音を聞いてひらめいた！',
+      hintLabel: '話が深まって、キーマンそれぞれの利害が気になった！',
     },
     condition: {
       minTrust: 55,
@@ -150,7 +150,7 @@ export const CASE_02_CARDS: SkillCard[] = [
     icon: 'Scissors',
     inspireWhen: {
       anyPanelIds: ['c2_p_root', 'c2_p_legal_mine'],
-      hintLabel: '現場の痛みと制約が揃ってひらめいた！',
+      hintLabel: '現場の痛みや制約が見えてきて、スコープの切り直しがひらめいた！',
     },
     canUseWithoutTarget: true,
     condition: {

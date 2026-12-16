@@ -100,6 +100,23 @@ function suggestPerspectiveNames(
   return names.slice(0, 2);
 }
 
+/** 輪郭（hinted）の発言を確定（unlocked）まで持っていけるカード名（チェイン・固有反応の定義から） */
+function suggestConfirmCardNames(target: AmbiguousTarget, scenario: CaseScenario): string[] {
+  const ids = [
+    ...Object.entries(target.chainReactions ?? {}),
+    ...Object.entries(target.reactions),
+  ]
+    .filter(([, r]) => r?.revealTo === 'unlocked' && (r.requiresFactIds ?? []).length === 0)
+    .map(([id]) => id);
+  const names: string[] = [];
+  for (const id of ids) {
+    const name =
+      scenario.caseCards.find((c) => c.id === id)?.name ?? COMMON_CARDS_BY_ID[id]?.name;
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names.slice(0, 2);
+}
+
 function resolveCoachingFeedback(params: {
   reaction: TargetCardReaction;
   card: SkillCard;
@@ -154,15 +171,22 @@ function resolveCoachingFeedback(params: {
   switch (reaction.feedbackTag) {
     case 'critical': {
       if (unlockedPanel) {
-        return `ナイスヒアリング！「${card.name}」で「${unlockedPanel.title}」を確定できました。この事実が提案デッキの真打カード解放や決裁者論破の強力な武器になります。`;
+        return `ナイスヒアリング！「${card.name}」で「${unlockedPanel.title}」を確定できました。この事実は、仲間集めで味方を増やし、決裁で承認を取る強力な根拠になります。`;
       }
       const targetPanel = target
         ? scenario.panels.find((p) => p.id === target.panelId)
         : undefined;
       return `「${targetPanel?.title ?? 'この論点'}」はすでに発掘済みです。残りAPを活かすため、まだ霧に包まれた別の曖昧語へ切り込みましょう。`;
     }
-    case 'partial':
-      return `良い入り口で手がかり（輪郭）を掴みました！まだ表層情報なので、次は専門カードで深掘りするか「整理・合意形成」をこの曖昧語へ当てて言語化・確定させましょう。`;
+    case 'partial': {
+      // 次の一手は「この発言を実際に確定できるカード」だけを名指しする（効かないカードを勧めて堂々巡りさせない）
+      const names = target ? suggestConfirmCardNames(target, scenario) : [];
+      const next =
+        names.length > 0
+          ? `次はこの発言（マーカー）に「${names.join('」か「')}」を当てると確定できます。`
+          : '次は別の切り口のカードで、この発言をもう一段深掘りしましょう。';
+      return `良い入り口で手がかり（輪郭）を掴みました！まだ表層情報です。${next}`;
+    }
     case 'rapport':
       if (unlockedPanel) {
         return `引き出した手がかりを言語化して「${unlockedPanel.title}」を確定できました！曖昧な輪郭を自分の言葉で確認する理想的なFDEムーブです。`;
@@ -1657,7 +1681,7 @@ export function applyHearingOutcome(
     nextAp > 0 &&
     nextTrust > 0;
 
-  return {
+  const nextState: HearingSessionState = {
     ...state,
     turn: nextTurn,
     remainingAp: nextAp,
@@ -1685,6 +1709,21 @@ export function applyHearingOutcome(
     hotStatementIds: [...outcome.newStatementIds],
     pendingInterrupt: shouldFireInterrupt && interrupt ? interrupt : null,
   };
+  // 確定済み（✅）のターゲットは押せないので「聞きどき」を点灯しない。
+  // 点灯ターゲットが1つも残らない新着証言は「このターン限定チャンス」も出さない
+  const liveHotTargetIds = nextState.hotTargetIds.filter((tid) =>
+    scenario.statements.some(
+      (s) =>
+        nextState.visibleStatementIds.includes(s.id) &&
+        s.targets.some((t) => t.id === tid) &&
+        !isTargetResolved(nextState, scenario, s.id, tid)
+    )
+  );
+  const liveHotStatementIds = nextState.hotStatementIds.filter((sid) => {
+    const targets = scenario.statements.find((s) => s.id === sid)?.targets ?? [];
+    return targets.length === 0 || targets.some((t) => liveHotTargetIds.includes(t.id));
+  });
+  return { ...nextState, hotTargetIds: liveHotTargetIds, hotStatementIds: liveHotStatementIds };
 }
 
 /** 突発ムチャぶりの選択肢を決定論的にシャッフルした表示順で返す（正解位置を固定させない） */

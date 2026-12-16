@@ -74,7 +74,7 @@ export const CASE_00_CARDS: SkillCard[] = [
     inspireWhen: {
       anyPanelIds: ['c0_p_metric', 'c0_p_data_mine'],
       minTrust: 80,
-      hintLabel: '本業への影響の話題から、日々の対応が気になってきた！',
+      hintLabel: '話を聞き進めるうちに、情シスの日々の対応が気になってきた！',
     },
     condition: {
       prefersHintedTarget: true,

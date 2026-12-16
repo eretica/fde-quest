@@ -154,7 +154,7 @@ export const CASE_06_CARDS: SkillCard[] = [
     icon: 'Scissors',
     inspireWhen: {
       anyPanelIds: ['c6_p_metric', 'c6_p_budget'],
-      hintLabel: '現場の数字と予算の枠が見えて、小さな約束が浮かんだ！',
+      hintLabel: '現場の数字や予算の枠が見えてきて、小さな約束が浮かんだ！',
     },
     canUseWithoutTarget: true,
     condition: {

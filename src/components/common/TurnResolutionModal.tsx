@@ -198,6 +198,13 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   onConfirm,
 }) => {
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
+  // 会話ログ（質問＋応答）は内容に合わせて伸び、長いときはスクロール。応答が出たら見える位置へ寄せる
+  const dialogueScrollRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (beat !== 2) return;
+    const el = dialogueScrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [beat]);
   /** 現在のステップの文字送りが完了したか */
   const [typed, setTyped] = useState(false);
   const beatRef = useRef<1 | 2 | 3>(1);
@@ -519,7 +526,10 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
             {/* === 本文エリア（固定高さ・上端基準。会話ログは Step 進行でも動かさない） === */}
             <div className="flex-1 min-h-0 flex flex-col">
             {/* 上段：会話ログ（Step 1 / 2） */}
-            <div className="shrink-0 h-[216px] sm:h-[208px] overflow-y-auto px-4 pt-3 sm:px-5 space-y-2.5">
+            <div
+              ref={dialogueScrollRef}
+              className="shrink-0 min-h-[120px] max-h-[52%] overflow-y-auto px-4 pt-3 pb-1 sm:px-5 space-y-2.5"
+            >
               {/* BEAT 1：あなた（FDE）の質問 */}
               <motion.div
                 initial={{ opacity: 0, x: 24, scale: 0.96 }}
@@ -628,8 +638,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                             strokeWidth={2.5}
                           />
                           <span className="font-display text-xs font-black text-ink">
-                            🔥 絶好のタイミング！（信頼+{outcome.hotWindowBonus.bonusTrust} / AP+
-                            {outcome.hotWindowBonus.apRefund}返却）
+                            {/* AP返却は右上の「AP +N 返却！」に合計で1か所だけ出す */}
+                            🔥 絶好のタイミング！（信頼+{outcome.hotWindowBonus.bonusTrust}）
                           </span>
                         </motion.div>
                       )}
@@ -650,8 +660,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                             </span>
                           </div>
                           <span className="text-xs font-extrabold text-sticky-coral-deep shrink-0">
-                            信頼+{outcome.comboTriggered.bonusTrust} / AP+
-                            {outcome.comboTriggered.apRefund}
+                            信頼+{outcome.comboTriggered.bonusTrust}
                           </span>
                         </motion.div>
                       )}

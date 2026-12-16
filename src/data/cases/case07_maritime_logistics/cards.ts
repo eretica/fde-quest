@@ -119,7 +119,7 @@ export const CASE_07_CARDS: SkillCard[] = [
     icon: 'Map',
     inspireWhen: {
       anyPanelIds: ['c7_p_root', 'c7_p_scope'],
-      hintLabel: '遅延対応の重さが見えて、対象範囲の絞り込みが気になった！',
+      hintLabel: '遅延対応の重さや検証の枠が見えて、対象範囲の絞り込みが気になった！',
     },
     condition: {
       prefersHintedTarget: true,
@@ -148,7 +148,7 @@ export const CASE_07_CARDS: SkillCard[] = [
     icon: 'Scissors',
     inspireWhen: {
       anyPanelIds: ['c7_p_metric', 'c7_p_scope'],
-      hintLabel: '現場の負担と枠が見えて、小さな約束が浮かんだ！',
+      hintLabel: '現場の負担や検証の枠が見えてきて、小さな約束が浮かんだ！',
     },
     canUseWithoutTarget: true,
     condition: {
