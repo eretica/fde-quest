@@ -6,6 +6,7 @@ import {
   centerPlacement,
   computeCoachPlacement,
   isRectVisible,
+  TOP_SAFE,
   type CoachPlacement,
   type Rect,
   type Size,
@@ -90,6 +91,8 @@ export function TutorialCoach({ flow, onShown, onDone, onSkipAll }: TutorialCoac
   const [steps, setSteps] = useState(flow.steps);
   const [paused, setPaused] = useState(false);
   const [target, setTarget] = useState<Rect | null>(null);
+  /** カードで隠したくない領域（step.avoid と、画面下に固定されたバー） */
+  const [avoidRects, setAvoidRects] = useState<Rect[]>([]);
   const [viewport, setViewport] = useState<Size>(() => readViewport());
   const [cardSize, setCardSize] = useState<Size>(DEFAULT_CARD);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -135,18 +138,36 @@ export function TutorialCoach({ flow, onShown, onDone, onSkipAll }: TutorialCoac
       const vp = readViewport();
       setViewport((prev) => (prev.width === vp.width && prev.height === vp.height ? prev : vp));
       const el = findAnchor(step.anchors, root);
+      // 画面下に固定されたバー（再挑戦ボタンなど）。対象がバーの中でなければ、バーの裏に隠れる分も「画面外」とみなす
+      const bar = document.querySelector<HTMLElement>('[data-tutorial-bottom-safe]');
+      const barRect = bar && el && !bar.contains(el) ? bar.getBoundingClientRect() : null;
+      const bottomSafe =
+        barRect && barRect.height > 0 && barRect.top < vp.height ? Math.max(0, vp.height - barRect.top) : 0;
       if (el && !blocked && scrolledStepRef.current !== step.id) {
         scrolledStepRef.current = step.id;
         const r = el.getBoundingClientRect();
-        // 画面外にあるときだけ、そっと見える位置へ（内部スクロール領域にも効く）
-        if (r.top < 0 || r.bottom > vp.height || r.left < 0 || r.right > vp.width) {
+        // 画面外（固定バーの裏を含む）にあるときだけ、そっと見える位置へ（内部スクロール領域にも効く）
+        if (r.top < 0 || r.bottom > vp.height - bottomSafe || r.left < 0 || r.right > vp.width) {
           try {
-            el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+            el.scrollIntoView({
+              block: bottomSafe > 0 && r.height < vp.height - bottomSafe - TOP_SAFE ? 'center' : 'nearest',
+              inline: 'nearest',
+              behavior: 'smooth',
+            });
           } catch {
             // 古いブラウザ
           }
         }
       }
+      const nextAvoid: Rect[] = [];
+      for (const sel of step.avoid ?? []) {
+        const a = findAnchor([sel], root);
+        if (a) nextAvoid.push(toRect(a.getBoundingClientRect()));
+      }
+      if (bottomSafe > 0 && barRect) nextAvoid.push(toRect(barRect));
+      setAvoidRects((prev) =>
+        prev.length === nextAvoid.length && prev.every((p, i) => sameRect(p, nextAvoid[i]!)) ? prev : nextAvoid
+      );
       const next = el ? toRect(el.getBoundingClientRect()) : null;
       setTarget((prev) => (sameRect(prev, next) ? prev : next));
     };
@@ -231,7 +252,7 @@ export function TutorialCoach({ flow, onShown, onDone, onSkipAll }: TutorialCoac
 
   const hasTarget = isRectVisible(target, viewport);
   const placement: CoachPlacement = hasTarget
-    ? computeCoachPlacement(target, cardSize, viewport, step.placement)
+    ? computeCoachPlacement(target, cardSize, viewport, step.placement, avoidRects)
     : centerPlacement(cardSize, viewport);
   const cardWidth = Math.min(DEFAULT_CARD.width, Math.max(240, viewport.width - 24));
 

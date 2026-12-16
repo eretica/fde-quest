@@ -176,7 +176,9 @@ export function computeCoachPlacement(
   target: Rect | null,
   card: Size,
   viewport: Size,
-  preferred?: CoachSide
+  preferred?: CoachSide,
+  /** カードで隠したくない領域（決裁者のセリフなど）。重ならない置き場所があればそちらを選ぶ */
+  avoid: Rect[] = []
 ): CoachPlacement {
   if (
     viewport.width < MIN_ANCHOR_VIEWPORT.width ||
@@ -205,21 +207,38 @@ export function computeCoachPlacement(
   };
   const order: CoachSide[] = ['bottom', 'top', 'right', 'left'];
   const candidates = preferred ? [preferred, ...order.filter((s) => s !== preferred)] : order;
-  const side = candidates.find((s) => fits[s]);
-  if (side) {
+  const at = (side: CoachSide): { top: number; left: number } => {
     switch (side) {
       case 'bottom':
-        return { mode: 'anchored', side, top: Math.round(t.top + t.height + GAP), left: centerX };
+        return { top: Math.round(t.top + t.height + GAP), left: centerX };
       case 'top':
-        return { mode: 'anchored', side, top: Math.round(t.top - GAP - card.height), left: centerX };
+        return { top: Math.round(t.top - GAP - card.height), left: centerX };
       case 'right':
-        return { mode: 'anchored', side, top: centerY, left: Math.round(t.left + t.width + GAP) };
+        return { top: centerY, left: Math.round(t.left + t.width + GAP) };
       case 'left':
-        return { mode: 'anchored', side, top: centerY, left: Math.round(t.left - GAP - card.width) };
+        return { top: centerY, left: Math.round(t.left - GAP - card.width) };
+    }
+  };
+  const hidesAvoid = (pos: { top: number; left: number }) =>
+    avoid.some((r) => overlapArea({ ...pos, width: card.width, height: card.height }, r) > 0);
+  const fitting = candidates.filter((s) => fits[s]);
+  const side = fitting.find((s) => !hidesAvoid(at(s))) ?? (avoid.length === 0 ? fitting[0] : undefined);
+  if (side) return { mode: 'anchored', side, ...at(side) };
+
+  // 収まる側が隠したくない領域にかかる: その領域のすぐ下（空いていれば）に置く
+  for (const r of avoid) {
+    const pos = {
+      top: Math.round(r.top + r.height + GAP),
+      left: clamp(Math.round(r.left + r.width - card.width), MARGIN, maxLeft),
+    };
+    const box = { ...pos, width: card.width, height: card.height };
+    if (pos.top + card.height <= viewport.height - MARGIN && overlapArea(box, t) === 0 && !hidesAvoid(pos)) {
+      return { mode: 'corner', ...pos };
     }
   }
 
-  // 対象が大きくてどの側にも収まらない: 四隅のうち対象と最も重ならない位置
+  // 対象が大きくてどの側にも収まらない／収まる側が隠したくない領域にかかる:
+  // 四隅のうち、隠したくない領域と対象に最も重ならない位置
   const corners = [
     { top: maxTop, left: maxLeft },
     { top: maxTop, left: MARGIN },
@@ -229,11 +248,20 @@ export function computeCoachPlacement(
   let best = corners[0]!;
   let bestOverlap = Number.POSITIVE_INFINITY;
   for (const c of corners) {
-    const o = overlapArea({ ...c, width: card.width, height: card.height }, t);
+    const box = { ...c, width: card.width, height: card.height };
+    // 隠したくない領域にかかるのは、対象にかかるより重く見る
+    const o = overlapArea(box, t) + avoid.reduce((sum, r) => sum + overlapArea(box, r) * 4, 0);
     if (o < bestOverlap) {
       best = c;
       bestOverlap = o;
     }
+  }
+  if (avoid.length > 0 && fitting.length > 0) {
+    // 角でも隠してしまうなら、対象の横（重なりの少ない側）に戻す
+    const sideBest = fitting
+      .map((s) => ({ s, o: avoid.reduce((sum, r) => sum + overlapArea({ ...at(s), width: card.width, height: card.height }, r), 0) * 4 }))
+      .sort((x, y) => x.o - y.o)[0]!;
+    if (sideBest.o < bestOverlap) return { mode: 'anchored', side: sideBest.s, ...at(sideBest.s) };
   }
   return { mode: 'corner', top: best.top, left: best.left };
 }

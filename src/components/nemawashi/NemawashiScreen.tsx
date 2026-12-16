@@ -205,6 +205,11 @@ interface Cutin {
   text: string;
 }
 
+/** 3択の見出し（「〜する」）をそのまま読み上げず、提案の発言にする */
+function proposalLine(label: string): string {
+  return `${label.replace(/[。．]$/, '')}、という進め方をご提案します。`;
+}
+
 /** 台詞が話者つき（「」入り）ならそのまま、平文なら鉤括弧で包む（二重カギを避ける） */
 function quoteLine(text: string): string {
   return text.includes('「') ? text : `「${text}」`;
@@ -238,6 +243,7 @@ function Statement({
 }) {
   const { shown, done, skip } = useTypewriter(text, { instant, pitch, onDone: onTyped });
   const nodes: ReactNode[] = [];
+  const badges: ReactNode[] = [];
   if (!done) {
     nodes.push(shown);
   } else {
@@ -263,21 +269,23 @@ function Statement({
           }`}
         >
           <GlossaryText text={hook.text} />
-          {answered && (
-            <span
-              aria-label="答えた懸念"
-              className="ml-0.5 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 text-emerald-700 px-1 py-px whitespace-nowrap"
-            >
-              ✓
-            </span>
-          )}
-          {seal && (
-            <span className="ml-1 align-middle text-[10px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5 whitespace-nowrap">
-              {seal === 'full' ? '✅ 合意済み' : '△ 条件付き合意'}
-            </span>
-          )}
         </span>
       );
+      // バッジは文の途中に割り込ませず、発言の下にまとめて出す
+      if (seal || answered) {
+        badges.push(
+          <span
+            key={`b-${hook.id}`}
+            aria-label={seal ? undefined : '答えた懸念'}
+            className={`text-[10px] sm:text-[11px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5 whitespace-nowrap ${
+              seal ? 'text-ink' : 'text-emerald-700'
+            }`}
+          >
+            {seal === 'full' ? '✅ 合意済み' : seal === 'conditional' ? '△ 条件付き合意' : '✓ 答えた'}：
+            {hook.topic ?? hook.text}
+          </span>
+        );
+      }
       cursor = start + hook.text.length;
     }
     if (cursor < text.length) nodes.push(<GlossaryText key={`t${cursor}`} text={text.slice(cursor)} />);
@@ -291,6 +299,7 @@ function Statement({
       onClick={() => {
         if (!done) skip();
       }}
+      data-tutorial="meeting-statement"
       className={`jp-wrap relative w-full ${frame} ${done ? '' : 'cursor-pointer'}`}
       title={done ? undefined : 'クリックで全文を表示'}
     >
@@ -301,6 +310,7 @@ function Statement({
         />
       )}
       「{nodes}」
+      {badges.length > 0 && <span className="mt-1 flex flex-wrap gap-1 leading-normal">{badges}</span>}
       {!done && (
         <button
           type="button"
@@ -1340,7 +1350,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       push(key, 'coach', `🧭 ${action.rejectedReason ?? ''}`);
       return;
     }
-    push(key, 'player', quoteLine(choice.label));
+    push(key, 'player', quoteLine(proposalLine(choice.label)));
     setBusy(true);
     later(() => {
       const entryId = push(key, 'target', quoteLine(action.dialogue));
@@ -1387,7 +1397,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       dropScene();
       return;
     }
-    push(key, 'player', quoteLine(policy.label));
+    push(key, 'player', quoteLine(proposalLine(policy.label)));
     setBusy(true);
     if (result.isDangerous && !result.riskRecheck) {
       // 危険な方針: すぐに決着させず、決裁者が念を押す（再確認3択。ADR-0009 追補）
@@ -2917,13 +2927,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   >
                     <CharacterAvatar character={ch} expression={expression} size="sm" speaking={on} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-black truncate">{ch.name}</span>
+                      {/* 1280px 幅でも名前・役職を切らない（バッジは収まらなければ次の行へ） */}
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                        <span className="text-sm font-black whitespace-nowrap">{ch.name}</span>
                         <span className={`shrink-0 text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </div>
-                      <div className="text-[11px] font-bold text-ink-muted truncate">{ch.title}</div>
+                      <div className="jp-wrap text-[11px] font-bold text-ink-muted leading-snug">{ch.title}</div>
                       {/* 4人案件は一覧を詰めて、スクロールなしで全員が見えるようにする（全文は title） */}
                       <div
                         className={`jp-wrap text-[11px] font-bold text-ink leading-snug ${

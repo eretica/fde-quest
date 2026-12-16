@@ -550,7 +550,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '失敗解剖チェイン！',
               coachingFeedback:
-                '見事な過去失敗解剖チェイン！CFOが一番気にする「なぜ前回と違うのか」を論破する強力な証拠（PF-01）をゲットしました！',
+                '見事な過去失敗解剖チェイン！CFOが一番気にする「なぜ前回と違うのか」に答える強力な証拠（PF-01）をゲットしました！',
               comboTrigger: {
                 group: 'org',
                 apRefund: 1,
@@ -2406,7 +2406,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               missReaction: 'そうではない。基幹のデータをどう取り出すのかを聞いているんだ。',
               acknowledgementByCardId: {
                 c2_p_crm_mine:
-                  '基幹にAPIはなく、外に出せるのは夜間のCSVだけ、ということか。……それなら、基幹に手を入れずに済む繋ぎ方になるわけだな。',
+                  '……夜間のファイルで受け取るしかない、か。それなら、基幹に手を入れずに済む繋ぎ方になるわけだな。',
               },
               missCoaching: 'CFOが知りたいのは、基幹のデータをどう取り出すのか。今のカードは、繋ぎ方の話になっていない。',
             },
@@ -2418,7 +2418,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               missReaction: 'その話ではない。前回と何が違うのかを聞いている。',
               acknowledgementByCardId: {
                 c2_p_past_fail:
-                  '前回は誤回答の責任を持つ担当が決まらずに止まった、ということか。……今度は、そこを先に決めるわけだな。',
+                  '……止まった原因は、責任の持ち手か。今度は、そこを先に決めるわけだな。',
               },
               missCoaching:
                 'CFOは、前回と同じ所で止まらないかを疑っている。今のカードは、前回との違いを語っていない。',
@@ -2509,7 +2509,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               missReaction: 'そこではない。何が何%良くなれば合格なのかを聞いている。',
               acknowledgementByCardId: {
                 c2_p_kpi_mine:
-                  'コスト半減は掛け声で、測り方がまだ決まっていない、ということか。……では、物差しから決め直す必要があるな。',
+                  '……掛け声だけで、物差しが無かったのか。では、そこから決め直す必要があるな。',
               },
               missCoaching:
                 'CFOが知りたいのは、何がどれだけ良くなれば合格で、いつ止めるのか。今のカードは、成否の物差しになっていない。',

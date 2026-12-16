@@ -52,6 +52,8 @@ export interface TurnResolutionModalProps {
   nextTrust: number;
   /** 文字送り速度（既定 'normal'） */
   textSpeed?: PlayerSettings['textSpeed'];
+  /** 現在のパネル状態（書き込みが無いターンで「確定済み」を伝えるため） */
+  panelStates?: Record<string, string>;
   onConfirm: () => void;
 }
 
@@ -195,6 +197,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   previousTrust,
   nextTrust,
   textSpeed = 'normal',
+  panelStates,
   onConfirm,
 }) => {
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
@@ -240,6 +243,16 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
         } => item !== null
       );
   }, [outcome, scenario.panels]);
+
+  // 書き込みが無いターンでも、狙った論点がすでに確定済みなら「確定済み」と伝える（同じ論点を別の言葉から固めた場合）
+  const targetPanel = useMemo(() => {
+    if (!targetPhrase) return null;
+    for (const st of scenario.statements) {
+      const t = st.targets.find((x) => x.phrase === targetPhrase);
+      if (t) return scenario.panels.find((p) => p.id === t.panelId) ?? null;
+    }
+    return null;
+  }, [targetPhrase, scenario.statements, scenario.panels]);
 
   // 💡このターンでひらめいたカード（名前＋ひらめき理由）
   const inspiredCards = useMemo(() => {
@@ -713,7 +726,9 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                           </div>
                         ) : (
                           <p className="rounded-lg border border-dashed border-ink/25 bg-white/60 px-3 py-4 text-center text-xs font-bold text-ink-soft">
-                            今回は新しい書き込みはありませんでした
+                            {targetPanel && !theme.isNegative && panelStates?.[targetPanel.id] === 'unlocked'
+                              ? `「${targetPanel.title}」はすでに確定済みです。今回のやり取りで、その裏付けがさらに固まりました`
+                              : '今回は新しい書き込みはありませんでした'}
                           </p>
                         )}
 

@@ -110,9 +110,11 @@ describe('buildMeetingFeedback: 決定論と状況別の役割', () => {
     const target: MeetingTarget = { kind: 'executive', id: 'c0_eq1' };
     const first = playMeetingCardAuto(state, target, 'c0_p_budget', sc);
     expect(first.feedbackKind).toBe('acknowledge');
-    // カード見出しを「」で読み上げず、中身の言い換えで受け止める
+    // カード見出しを「」で読み上げず、FDEの発言（中身）を「〜ということか」と復唱しない。論点で受け止める
     expect(first.reaction).not.toContain('「残り4週間・上限150万円」');
-    expect(first.reaction).toContain(cfg.cardFaces.c0_p_budget!.gist!);
+    expect(first.reaction).not.toContain(cfg.cardFaces.c0_p_budget!.gist!);
+    expect(first.reaction).not.toContain('ということか');
+    expect(first.reaction).toContain(`${eq1.meeting.hooks[0]!.topic}は`);
     // まだ答えていない論点を「まだ聞いていない」と示す（全部分かったとは言わない）。論点は中立な呼び名で言う
     expect(first.reaction).toContain(`${eq1.meeting.hooks[1]!.topic}のほうは、まだ聞いていない`);
 

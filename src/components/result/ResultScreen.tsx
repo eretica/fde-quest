@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Award,
   Check,
-  CheckCircle2,
   Copy,
   FileText,
   Flame,
@@ -16,7 +15,6 @@ import {
   Sparkles,
   Star,
   TrendingUp,
-  XCircle,
 } from 'lucide-react';
 import { APP_META } from '@/config/appMeta';
 import {
@@ -74,7 +72,7 @@ const AXIS_ITEMS: Array<{
   { key: 'discovery', label: '要件発掘力', color: 'bg-sticky-sky' },
   { key: 'landmineAvoidance', label: '地雷回避力', color: 'bg-sticky-coral' },
   { key: 'proposalQuality', label: '提案構築力', color: 'bg-sticky-mint' },
-  { key: 'persuasion', label: '決裁者論破・信頼管理力', color: 'bg-sticky-yellow' },
+  { key: 'persuasion', label: '決裁での説得力', color: 'bg-sticky-yellow' },
 ];
 
 const PROPOSAL_GRADE_BADGE: Record<
@@ -96,7 +94,7 @@ export function ResultScreen() {
   const exp = useProgressStore((s) => s.exp);
 
   const [copied, setCopied] = useState(false);
-  const [debriefTab, setDebriefTab] = useState<'strategy' | 'timeline' | 'model'>('strategy');
+  const [debriefTab, setDebriefTab] = useState<'strategy' | 'timeline'>('strategy');
   // 着工後シミュレーション演出（通常完了時のみ。信頼0打ち切り時は即リザルト表示）
   const [epilogueStage, setEpilogueStage] = useState<'intro' | 'outcome' | 'done'>(
     () => (result && result.abortedReason !== 'trust_depleted' ? 'intro' : 'done')
@@ -206,7 +204,9 @@ export function ResultScreen() {
     `【${APP_META.title}】`,
     `${scenario.brief.caseCode}「${scenario.title}」`,
     `総合ランク：${result.rank}（${result.totalScore}点）`,
-    `要件発掘 ${result.unlockedPanelIds.length}/${scenario.panels.length} ｜ 炎上IF ${result.triggeredBurnouts.length}件`,
+    result.abortedReason === 'trust_depleted'
+      ? `要件発掘 ${result.unlockedPanelIds.length}/${scenario.panels.length} ｜ 聞き込みで信頼0・打ち切り`
+      : `要件発掘 ${result.unlockedPanelIds.length}/${scenario.panels.length} ｜ 炎上 ${result.triggeredBurnouts.length}件`,
     APP_META.shareHashtags.join(' '),
   ].join('\n');
 
@@ -367,14 +367,10 @@ export function ResultScreen() {
           <AlertOctagon className="w-7 h-7 text-accent-danger shrink-0" />
           <div>
             <div className="text-base sm:text-lg font-black text-ink">
-              {result.objectionResults.length > 0
-                ? 'プレゼン途中打ち切り（クライアント信頼度 0）'
-                : '商談途中打ち切り（クライアント信頼度 0）'}
+              聞き込み途中で打ち切り（クライアント信頼度 0）
             </div>
             <div className="text-xs sm:text-sm font-bold text-ink/90">
-              {result.objectionResults.length > 0
-                ? '決裁者プレゼンの反論対応中に信頼が尽き、案件受注を逃しました。下の教訓とEXPを糧にリベンジしよう！'
-                : '信頼関係を損ねてしまい、提案フェーズへ進めませんでした。下の教訓とEXPを糧にリベンジしよう！'}
+              信頼関係を損ねてしまい、仲間集めへ進めませんでした。下の振り返りを糧にリベンジしよう！
             </div>
           </div>
         </div>
@@ -389,13 +385,11 @@ export function ResultScreen() {
             <div className="space-y-0.5 text-xs sm:text-sm font-bold text-ink leading-relaxed">
               <div className="font-black">💡 今回の振り返りと次回の勝ち方</div>
               <p>
-                {result.unlockedPanelIds.length < Math.ceil(scenario.panels.length / 2)
-                  ? `ヒアリングで確定できた証拠が ${result.unlockedPanelIds.length}/${scenario.panels.length} 枚と少なかったため、提案の裏付けと決裁者プレゼンの武器が不足しました。次回は「数字・頻度」や案件特化カードでまず半数以上のパネルを確定（unlocked）させてから提案書へ進もう！`
-                  : result.triggeredBurnouts.length > 0
-                    ? `見落とした重要地雷（${result.missedLandmineIds.length}件）が着工後に炎上しました。ヒアリングで案件特化カード（💡ひらめきカード含む）を使い、右上の「地雷潜伏」を0にしてから提案書を組もう！`
-                    : result.objectionResults.some((o) => o.outcome !== 'perfect')
-                      ? 'ヒアリングと提案書は良い線まで行っています！決裁者プレゼンで「このラウンドで守る提案方針」と噛み合う根拠パネルを選んで全問論破すればSランクに届きます！'
-                      : 'あと一歩でSランク！提案書ビルダーで「🟢 現場の証拠で裏付け済み」の方針を揃え、地雷ゼロ＆全問論破を目指そう！'}
+                {result.abortedReason === 'trust_depleted'
+                  ? '聞き込みの途中で信頼が0になり、打ち切りになりました。下の「つまずき」で信頼が大きく下がったターンを確かめよう。根拠を握る前のハイリスクな切り込みや、同じ系統の質問の繰り返しを避け、相手の言葉を拾って掘り下げれば信頼は保てます。'
+                  : result.unlockedPanelIds.length < Math.ceil(scenario.panels.length / 2)
+                    ? `聞き込みで確定できた証拠が ${result.unlockedPanelIds.length}/${scenario.panels.length} 枚と少なく、仲間集めと決裁で使える根拠が不足しました。次回は「数字・頻度」や案件特化カードで半数以上のパネルを確定させてから仲間集めへ進もう！`
+                    : `見落とした論点が残りました。聞き込みで案件特化カード（💡ひらめきカード含む）を使い、地雷を掘り起こしてから仲間集めへ進もう！`}
               </p>
             </div>
           </div>
@@ -472,7 +466,7 @@ export function ResultScreen() {
               })}
             </div>
 
-            {/* 発掘・シナジー・反論突破ミニサマリー */}
+            {/* 発掘・信頼・到達ミニサマリー */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="card-pop-sm bg-board-surface p-3.5 space-y-1">
                 <div className="text-xs font-bold text-ink-muted">発掘要件パネル</div>
@@ -485,46 +479,17 @@ export function ResultScreen() {
               </div>
 
               <div className="card-pop-sm bg-board-surface p-3.5 space-y-1">
-                <div className="text-xs font-bold text-ink-muted">提案デッキシナジー</div>
+                <div className="text-xs font-bold text-ink-muted">クライアント信頼度</div>
                 <div className="text-xl font-mono font-black text-ink">
-                  {result.proposalEvaluation.triggeredSynergies.length}{' '}
-                  <span className="text-sm text-ink-muted">件発動</span>
+                  {hearing?.trust ?? 0}{' '}
+                  <span className="text-sm text-ink-muted">/ {hearing?.maxTrust ?? 100}</span>
                 </div>
-                {(result.proposalEvaluation.riskyCount > 0 ||
-                  result.proposalEvaluation.unselectedCount > 0) && (
-                  <div className="text-xs font-extrabold text-accent-danger">
-                    危険案 {result.proposalEvaluation.riskyCount} / 未選択{' '}
-                    {result.proposalEvaluation.unselectedCount}
-                  </div>
-                )}
               </div>
 
               <div className="card-pop-sm bg-board-surface p-3.5 space-y-1">
-                <div className="text-xs font-bold text-ink-muted">決裁者反論バトル</div>
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  {result.objectionResults.length === 0 ? (
-                    <span className="text-sm font-bold text-ink-muted">未到達</span>
-                  ) : (
-                    result.objectionResults.map((obj, idx) => (
-                      <span
-                        key={`${obj.objectionId}-${idx}`}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-ink font-black text-xs ${
-                          obj.outcome === 'perfect'
-                            ? 'bg-sticky-mint'
-                            : obj.outcome === 'partial'
-                              ? 'bg-sticky-yellow'
-                              : 'bg-sticky-rose'
-                        }`}
-                      >
-                        {obj.outcome === 'perfect' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        Q{idx + 1}
-                      </span>
-                    ))
-                  )}
+                <div className="text-xs font-bold text-ink-muted">仲間集め・決裁</div>
+                <div className="text-xl font-black text-ink-muted">
+                  {result.abortedReason ? '未到達' : '—'}
                 </div>
               </div>
             </div>
@@ -533,7 +498,8 @@ export function ResultScreen() {
       </section>
 
       {/* 提案デッキ振り返り */}
-      {result.proposalEvaluation.slotResults.length > 0 && (
+      {/* 旧フロー（提案書ビルダー）の振り返り。聞き込みで打ち切った場合は出さない */}
+      {!result.abortedReason && result.proposalEvaluation.slotResults.length > 0 && (
         <section className="card-pop bg-board-surface p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base sm:text-lg font-black text-ink flex items-center gap-2">
@@ -609,7 +575,8 @@ export function ResultScreen() {
         </section>
       )}
 
-      {/* 着工Xヶ月後の炎上IFレポート */}
+      {/* 着工Xヶ月後の炎上IFレポート（聞き込みで打ち切った場合は着工していないので出さない） */}
+      {!result.abortedReason && (
       <section className="space-y-3">
         <div className="flex items-center gap-3">
           <div
@@ -712,6 +679,7 @@ export function ResultScreen() {
           </div>
         )}
       </section>
+      )}
 
       {/* 経験値＆レベルアップ（称号・成長記録） */}
       <section className="card-pop bg-board-surface p-5 sm:p-6 space-y-4">
@@ -824,22 +792,6 @@ export function ResultScreen() {
               >
                 ② 今回の商談フロー（{debrief.timeline.length}手）
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={debriefTab === 'model'}
-                onClick={() => {
-                  sfx.playClick();
-                  setDebriefTab('model');
-                }}
-                className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-black ${
-                  debriefTab === 'model'
-                    ? 'bg-sticky-mint shadow-pop-sm text-ink'
-                    : 'bg-board-subtle text-ink-muted'
-                }`}
-              >
-                {debrief.modelRoute ? '③ 🏆 完全モデルルート' : '③ 🔒 完全モデルルート（Sで解放）'}
-              </button>
             </div>
           </div>
 
@@ -866,7 +818,7 @@ export function ResultScreen() {
                     <div className="rounded-xl border-2 border-ink bg-sticky-mint/35 p-3.5 text-xs sm:text-sm font-extrabold text-ink">
                       {result.triggeredBurnouts.length === 0 && (result.rank === 'S' || result.rank === 'A')
                         ? '大きなミスや取りこぼしなし！非常に精度の高いヒアリング展開でした。'
-                        : 'ターン単位のつまずきは記録されていません。炎上IFと未発掘パネルが、もう一段上への鍵です。'}
+                        : 'ターン単位のつまずきは記録されていません。未発掘のパネルが、もう一段上への鍵です。'}
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -1013,63 +965,11 @@ export function ResultScreen() {
             </div>
           )}
 
-          {debriefTab === 'model' && (
-            <div>
-              {debrief.modelRoute ? (
-                <div className="space-y-2">
-                  <p className="text-xs sm:text-sm font-extrabold text-accent-success">
-                    🏆 Sランク到達特典！この案件の理想的な発掘フロー（プロFDEモデルルート）です。
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {debrief.modelRoute.map((s) => (
-                      <div
-                        key={s.step}
-                        className="rounded-xl border-2 border-ink bg-board-bg p-3 space-y-1"
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black">
-                          <span className="px-1.5 py-0.5 rounded bg-ink text-sticky-yellow font-mono">
-                            STEP {s.step}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-sticky-sky border border-ink">
-                            {s.phaseLabel}
-                          </span>
-                          <span className="font-mono px-1.5 py-0.5 rounded bg-sticky-mint border border-ink">
-                            {s.panelCode}
-                          </span>
-                          {s.hasChoice && (
-                            <span className="px-1.5 py-0.5 rounded bg-sticky-yellow border border-ink text-[10px]">
-                              🎯 3択あり
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs sm:text-sm font-black text-ink">
-                          「{s.cardName}」
-                          {s.targetPhrase ? ` → 『${s.targetPhrase}』` : '（盤面全体）'}
-                        </div>
-                        <div className="text-xs font-bold text-ink-muted">
-                          獲得：{s.panelTitle}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border-2 border-dashed border-ink/45 bg-board-subtle/70 p-6 text-center space-y-2">
-                  <div className="text-base font-black text-ink">
-                    🔒 完全モデルルートは Sランク達成で解放されます
-                  </div>
-                  <p className="text-xs sm:text-sm font-bold text-ink-muted max-w-lg mx-auto">
-                    まずは「① つまずき＆別アプローチ」のヒントをもとに、未発掘パネルや💡ひらめきカードを試して再挑戦してみよう！
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
         </section>
       )}
 
       {/* フッターアクション（画面下に固定。長い振り返りを最後までスクロールしなくても再挑戦・ボードへ戻れる） */}
-      <section className="sticky bottom-0 z-20 -mx-2 px-2 pt-2 pb-3 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 backdrop-blur-[2px] flex flex-wrap items-center justify-between gap-3">
+      <section data-tutorial-bottom-safe className="sticky bottom-0 z-20 -mx-2 px-2 pt-2 pb-3 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 backdrop-blur-[2px] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => void handleCopyShare()}

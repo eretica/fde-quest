@@ -27,7 +27,7 @@ import {
   VOLUME_CARD_IDS,
 } from '@/data/commonCards';
 import { normalizeDialogueBody } from './dialogueQuote';
-import { adaptCoachingToHand } from './coachingHand';
+import { adaptCoachingToHand, dropResolvedAdvice } from './coachingHand';
 
 const REVEAL_ORDER: Record<PanelRevealState, number> = {
   locked: 0,
@@ -363,6 +363,14 @@ function buildFallbackTargetReaction(
 
   const defaultMiss = target.reactions.default_miss;
   if (defaultMiss) {
+    // 共通カードで外したときは、案件側の汎用質問ではなく、出したカードの観点で聞いたことにする（カード名と台詞を食い違わせない）
+    if (card.scope === 'common' && !isSummarizeCard(card)) {
+      const topic = (card.shortName ?? card.name).replace(/(は？|を聞く)$/, '');
+      return {
+        ...defaultMiss,
+        playerQuestion: `『${target.phrase}』の件で、${topic}について伺ってもよろしいですか？`,
+      };
+    }
     return defaultMiss;
   }
 
@@ -1434,9 +1442,15 @@ export const cardHearingEngine: HearingEngineAdapter = {
       clamp(state.trust + refreshed.trustDelta, 0, state.maxTrust)
     );
     // 手札（持ち込みデッキ）にないカードをコーチングで名指ししない（ADR-0012）
-    const coachingFeedback = adaptCoachingToHand(
-      refreshed.coachingFeedback,
-      [...state.deckCardIds, ...state.handCardIds, ...inspiredCardIds],
+    // 確定済みの論点を確かめるカードは、もう勧めない
+    const coachingFeedback = dropResolvedAdvice(
+      adaptCoachingToHand(
+        refreshed.coachingFeedback,
+        [...state.deckCardIds, ...state.handCardIds, ...inspiredCardIds],
+        Object.values(cardsById)
+      ),
+      scenario,
+      nextPanelStates,
       Object.values(cardsById)
     );
     return { ...refreshed, coachingFeedback, inspiredCardIds };

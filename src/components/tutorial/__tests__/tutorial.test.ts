@@ -193,3 +193,21 @@ describe('チュートリアル: 上部バーを避ける', () => {
     for (const p of cases) expect(p.top).toBeGreaterThanOrEqual(TOP_SAFE);
   });
 });
+
+describe('コーチカードは隠したくない領域（決裁者のセリフ・固定バー）を避ける', () => {
+  it('対象の下に決裁者のセリフがあれば、下には置かずセリフと重ならない位置にする', () => {
+    const header = { top: 60, left: 100, width: 1000, height: 40 };
+    const statement = { top: 120, left: 300, width: 700, height: 160 };
+    const p = computeCoachPlacement(header, CARD, VP, 'bottom', [statement]);
+    const box = { top: p.top, left: p.left, width: CARD.width, height: CARD.height };
+    const overlap =
+      Math.max(0, Math.min(box.left + box.width, statement.left + statement.width) - Math.max(box.left, statement.left)) *
+      Math.max(0, Math.min(box.top + box.height, statement.top + statement.height) - Math.max(box.top, statement.top));
+    expect(overlap).toBe(0);
+  });
+
+  it('避ける領域がなければ従来どおり', () => {
+    const t = { top: 100, left: 500, width: 200, height: 40 };
+    expect(computeCoachPlacement(t, CARD, VP, 'bottom', [])).toEqual(computeCoachPlacement(t, CARD, VP, 'bottom'));
+  });
+});

@@ -41,7 +41,7 @@ const GRADE_THEME: Record<
     label: '無難な対応',
     banner: 'bg-sticky-yellow text-ink',
     coachingBg: 'bg-sticky-yellow/60',
-    coachingLabel: '💡 FDEナイス対応',
+    coachingLabel: '💡 FDEワンポイント',
     good: true,
   },
   bad: {

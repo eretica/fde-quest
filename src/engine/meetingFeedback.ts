@@ -3,7 +3,8 @@
  *
  * - 認めるのは「FDEが出した根拠（カードの中身）」。相手自身の主張・懸念の言葉を「〜の点は分かった」と引用しない
  *   （引用すると相手の主張を認めたように読める）。論点は中立な呼び名（MeetingHook.topic）で言う
- * - カード見出しを「」で読み上げない。中身の言い換え（MeetingCardFace.gist）で受け止める
+ * - カード見出しを「」で読み上げない。FDEの発言（pitch）をそのまま繰り返さない（「〜ということか」型の復唱をしない）。
+ *   直前の発言への短い反応＋論点（topic）で受け止める。中身を言い換えたい組み合わせだけ案件側で acknowledgementByCardId を書く
  * - 否定的な事実（negative: 無い・足りない・危ない）は「それなら判断できる」とは言わず、前提が変わったことを認める
  * - 口調は相手に合わせる（丁寧／ぶっきらぼう／くだけた柔らかい口調）。決裁者とは別の言い回しにする
  * - 2枚目以降は「追加分への反応」「同じ論点の補強」で1枚目と同じ文にしない。外れも2回目以降は言い回しを変える
@@ -132,10 +133,6 @@ export function meetingCardGist(
   };
 }
 
-function gistOf(input: MeetingFeedbackInput): string {
-  return (input.cardGist ?? input.cardLabel).replace(/[「」『』]/g, "");
-}
-
 /** 論点の中立な呼び名。topic が無ければ相手の言葉を「」なしで（引用調にしない） */
 function topicOf(hook: MeetingHook): string {
   return hook.topic ?? `${hook.text.replace(/[「」『』]/g, "")}という点`;
@@ -148,7 +145,7 @@ function voiceOf(input: MeetingFeedbackInput): MeetingVoice {
 }
 
 function joinTopics(hooks: MeetingHook[]): string {
-  return hooks.map(topicOf).join("も");
+  return hooks.map(topicOf).join("と");
 }
 
 /** 仲間集め: 根拠を認める1文（論点は topic で言う。相手の主張は引用しない） */
@@ -159,38 +156,37 @@ function stakeholderAck(
 ): string {
   const custom = hook.acknowledgementByCardId?.[input.cardId];
   if (custom) return custom;
-  const g = gistOf(input);
   const t = topicOf(hook);
   const neg = Boolean(input.cardNegative);
   const voice = voiceOf(input);
   if (voice === "polite") {
     if (mode === "also") {
       return neg
-        ? `${g}、ということも承知のうえなら、${t}のほうも話ができます。`
-        : `${g}、ということなら、${t}のほうも見えてきました。`;
+        ? `その点も承知のうえなら、${t}のほうも話ができます。`
+        : `なるほど、それなら${t}のほうも見えてきました。`;
     }
     return neg
-      ? `${g}、という点も押さえたうえでのお話なんですね。${t}については、それなら話ができます。`
-      : `${g}、ということですね。${t}については、それで見えてきました。`;
+      ? `その点も押さえたうえでのお話なんですね。${t}については、それなら話ができます。`
+      : `なるほど、そういうことでしたか。${t}については、それで見えてきました。`;
   }
   if (voice === "soft") {
     if (mode === "also") {
       return neg
-        ? `${g}、ということも分かったうえでなら、${t}のほうも話ができるわ。`
-        : `${g}、ということなら、${t}のほうも分かったわ。`;
+        ? `それも分かったうえでなら、${t}のほうも話ができるわ。`
+        : `それなら、${t}のほうも分かったわ。`;
     }
     return neg
-      ? `${g}、ということも分かっているのね。${t}のことは、それなら話ができるわ。`
-      : `${g}、ということね。${t}のことは、それで分かったわ。`;
+      ? `それも分かっているのね。${t}のことは、それなら話ができるわ。`
+      : `そういうことなのね。${t}のことは、それで分かったわ。`;
   }
   if (mode === "also") {
     return neg
-      ? `${g}、ってのも承知のうえなら、${t}のほうも聞ける。`
-      : `${g}、か。${t}のほうも、それで分かった。`;
+      ? `それも承知のうえなら、${t}のほうも聞ける。`
+      : `……なるほどな。${t}のほうも、それで分かった。`;
   }
   return neg
-    ? `${g}、ってのは承知のうえか。${t}のことは、それなら聞ける。`
-    : `${g}、ってわけか。${t}のことは、それで分かった。`;
+    ? `それは承知のうえか。${t}のことは、それなら聞ける。`
+    : `……そういうことか。${t}のことは、それで分かった。`;
 }
 
 /** 再挑戦の前置き（前回の約束・やり取りを踏まえる） */
@@ -243,7 +239,6 @@ function stakeholderFeedback(input: MeetingFeedbackInput): MeetingFeedback {
   const voice = voiceOf(input);
   const hook = input.hook;
   if (!hook) throw new Error("仲間集めの返答生成には論点が必要です");
-  const g = gistOf(input);
 
   if (input.judgement === "miss") {
     const count = input.priorMissCount ?? 0;
@@ -267,10 +262,10 @@ function stakeholderFeedback(input: MeetingFeedbackInput): MeetingFeedback {
     }
     const lead =
       voice === "polite"
-        ? `${g}、というお話ですね。`
+        ? "お話は分かります。"
         : voice === "soft"
-          ? `${g}、という話ね。`
-          : `${g}、って話か。`;
+          ? "話は分かるわ。"
+          : "……ふむ。";
     return {
       kind: "mismatch",
       line: count === 0 ? `${lead}${hook.missReaction}` : stakeholderMissAgain(voice, topicOf(hook), count),
@@ -311,7 +306,6 @@ function stakeholderFeedback(input: MeetingFeedbackInput): MeetingFeedback {
 function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
   const hook = input.hook;
   if (!hook) throw new Error("決裁の返答生成には論点が必要です");
-  const g = gistOf(input);
   const t = topicOf(hook);
   const neg = Boolean(input.cardNegative);
   const custom = hook.acknowledgementByCardId?.[input.cardId];
@@ -324,7 +318,7 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
     const done = input.answeredHooks.length > 0 ? input.answeredHooks : [hook];
     return {
       kind: "reinforce",
-      line: `${g}、という話か。${joinTopics(done)}は、もう聞いている。今の判断の補足として受け取っておく。`,
+      line: `その話は、判断の補足として受け取っておく。${joinTopics(done)}は、もう聞いている。`,
       expression: "neutral",
       coaching: "論点にはもう答え終えている。このカードは判断の補足にとどまる。",
     };
@@ -334,7 +328,7 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
     const count = input.priorMissCount ?? 0;
     return {
       kind: "mismatch",
-      line: count === 0 ? `${g}、という話か。${hook.missReaction}` : executiveMissAgain(t, count),
+      line: count === 0 ? `……ふむ。${hook.missReaction}` : executiveMissAgain(t, count),
       expression: "angry",
       coaching: missCoaching(input, hook),
     };
@@ -346,8 +340,8 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
     const head =
       custom ??
       (neg
-        ? `${g}、ということか。${t}の前提として、覚えておく。`
-        : `${g}、ということか。${t}の裏付けにはなる。`);
+        ? `その事実も、${t}の前提として覚えておく。`
+        : `その話も、${t}の裏付けにはなる。`);
     return {
       kind: "reinforce",
       line: `${head}${
@@ -366,8 +360,8 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
     const head =
       custom ??
       (neg
-        ? `それに、${g}、ということか。${t}のほうも、その事実を前提に考えるしかないな。`
-        : `それに、${g}、ということか。${t}のほうも、それで判断できる。`);
+        ? `それに、その事実か。${t}のほうも、それを前提に考えるしかないな。`
+        : `それに、その話なら${t}のほうも判断できる。`);
     return {
       kind: "add_point",
       line: `${head}${others[0] ? `残るは${topicOf(others[0])}だな。` : ""}`,
@@ -385,12 +379,12 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
   else if (covered.length > 0) {
     const all = joinTopics([hook, ...covered]);
     head = neg
-      ? `${g}、ということか。……楽観はできんな。${all}も、その事実を前提に考えよう。`
-      : `${g}、ということか。${all}も、それで見えてきた。`;
+      ? `……楽観はできんな。${all}も、その事実を前提に考えよう。`
+      : `……なるほどな。${all}も、それで見えてきた。`;
   } else {
     head = neg
-      ? `${g}、ということか。……楽観はできんな。${t}は、その事実を前提に考えよう。`
-      : `${g}、ということか。${t}は、それで見えてきた。`;
+      ? `……楽観はできんな。${t}は、その事実を前提に考えよう。`
+      : `……なるほどな。${t}は、それで見えてきた。`;
   }
   return {
     kind: "acknowledge",

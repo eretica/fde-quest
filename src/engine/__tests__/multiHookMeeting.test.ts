@@ -72,7 +72,8 @@ describe('仲間集め: 下線2つの相手（case00 人事総務）', () => {
     expect(first.remainingHookIds).toEqual([SPLIT]);
     // 返答は共通生成: 出した根拠（中身の言い換え）と当たった論点（中立な呼び名）を認め、followUp の「残る懸念」部分を続ける
     expect(first.feedbackKind).toBe('acknowledge_with_concern');
-    expect(first.reaction).toContain(sc0.nemawashi!.cardFaces.c0_p_data_mine!.gist!);
+    // FDEの発言を復唱せず、論点で受け止める
+    expect(first.reaction).not.toContain(sc0.nemawashi!.cardFaces.c0_p_data_mine!.gist!);
     expect(first.reaction).toContain(hookOf(PDF).topic!);
     expect(first.reaction).toContain(hookOf(PDF).followUp!.slice(hookOf(PDF).followUp!.indexOf('ただ、')));
     expect(first.coaching).toBe(hookOf(PDF).followUpCoaching);

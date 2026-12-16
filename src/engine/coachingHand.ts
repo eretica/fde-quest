@@ -1,4 +1,4 @@
-import type { SkillCard } from '@/types';
+import type { CaseScenario, PanelRevealState, SkillCard } from '@/types';
 
 /**
  * コーチング文を手札（持ち込みデッキ）に合わせて言い換える（ADR-0012）。
@@ -102,4 +102,37 @@ export function adaptCoachingToHand(
   if (!result) return GENERIC_NOTE;
   if (dropped && !addedInspireNote) return `${result}${GENERIC_NOTE}`;
   return result;
+}
+
+/**
+ * 「「X」で確定させましょう」のような助言のうち、X で確かめられる論点（X が効くパネル）が
+ * すでに全部確定しているものを外す（別の言葉から先に確定させた場合に、済んだ確認を勧め続けない）。
+ * 文がすべて消える場合は元の文を返す。
+ */
+export function dropResolvedAdvice(
+  text: string,
+  scenario: Pick<CaseScenario, 'statements'>,
+  panelStates: Record<string, PanelRevealState>,
+  allCards: readonly SkillCard[]
+): string {
+  if (!text) return text;
+  const resolved = allCards.filter((c) => {
+    const panels = scenario.statements
+      .flatMap((st) => st.targets)
+      .filter((t) => t.effectiveCardIds.includes(c.id))
+      .map((t) => t.panelId);
+    return panels.length > 0 && panels.every((id) => panelStates[id] === 'unlocked');
+  });
+  if (resolved.length === 0) return text;
+  const labels = resolved.flatMap((c) => [c.name, c.shortName].filter(Boolean).map((n) => `「${n}」`));
+  const kept = splitSentences(text).filter(
+    (sentence) =>
+      !(
+        /確定|確かめ/.test(sentence) &&
+        /ましょう|よう(?:[。！!]|$)|次は/.test(sentence) &&
+        labels.some((l) => sentence.includes(l))
+      )
+  );
+  const out = kept.join('').trim();
+  return out ? out : text;
 }

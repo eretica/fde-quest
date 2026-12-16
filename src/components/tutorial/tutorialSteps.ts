@@ -14,6 +14,8 @@ export interface TutorialStep {
   placement?: CoachSide;
   /** true のとき、ステージ開始時に対象が無ければこのステップを飛ばす（条件つきで出る欄の説明） */
   optional?: boolean;
+  /** 説明カードで隠したくない要素（決裁者のセリフなど）。重ならない位置を優先する */
+  avoid?: string[];
 }
 
 export interface TutorialFlow {
@@ -193,6 +195,8 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
           '上のタブが決裁者の懸念です。1つずつ答えると「🏛️ 決裁承認メーター」が動きます。',
         anchors: [tut('boss-header')],
         placement: 'bottom',
+        // 懸念のセリフ（決裁者の発言）は隠さない
+        avoid: [tut('meeting-statement')],
       },
       {
         id: 'boss-allies',
@@ -200,6 +204,7 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
         body: '仲間集めで味方にした人です。根拠が刺さると、助け舟（裏付け）を出してくれることがあります。',
         anchors: [tut('boss-allies'), '[aria-label="助っ人"]'],
         placement: 'right',
+        avoid: [tut('meeting-statement')],
       },
       {
         id: 'boss-hand',
@@ -208,6 +213,7 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
           '手札の事実カードをクリックすると、その場で根拠として出せます。\nそのあと、味方の裏付けと出した根拠をふまえて、最後の決め手を3つから自分で選びます。危うい方針を選ぶと「⚠️ 本当に大丈夫か？」と念を押されることがあり、答えるまで「最終決裁を仰ぐ」は押せません。',
         anchors: [tut('boss-hand'), 'section[aria-label="手札"]'],
         placement: 'top',
+        avoid: [tut('meeting-statement')],
       },
       {
         id: 'boss-finish',
@@ -215,6 +221,7 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
         body: '懸念に答え終えたら「最終決裁を仰ぐ」。次はリザルトで、今回の進め方を振り返ります。',
         anchors: [tut('boss-finish')],
         placement: 'bottom',
+        avoid: [tut('meeting-statement')],
       },
     ],
   },
@@ -238,7 +245,7 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
       {
         id: 'result-axes',
         title: '4軸FDEスキル評価',
-        body: '「要件発掘力」「地雷回避力（味方づくり）」「提案構築力」「決裁者論破・信頼管理力」の4つの観点で、今回の進め方を評価します。',
+        body: '「要件発掘力」「地雷回避力（味方づくり）」「提案構築力」「決裁での説得力」の4つの観点で、今回の進め方を評価します。',
         anchors: [tut('result-axes'), '[aria-label="4軸FDEスキル評価"]'],
         placement: 'right',
       },

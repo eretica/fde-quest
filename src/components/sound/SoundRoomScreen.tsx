@@ -171,7 +171,7 @@ const SFX_LIST: SfxButtonMeta[] = [
   },
   {
     id: 'objection_ok',
-    label: '決裁者論破！',
+    label: '決裁者を説得！',
     tag: '反論',
     color: 'bg-sticky-mint',
     play: () => sfx.playObjectionSuccess(),

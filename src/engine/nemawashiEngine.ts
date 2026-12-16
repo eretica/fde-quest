@@ -2,7 +2,7 @@ import { shuffleOptionsDeterministic } from './proposalOrder';
 import { buildMeetingFeedback, meetingCardGist, meetingCardLabel } from './meetingFeedback';
 import { defaultBetterMove } from './resultNarrative';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
-import { deriveStakeholderEntries, getActiveStakeholderMeeting, startsAtChoice } from './nemawashiContinuity';
+import { deriveStakeholderEntries, getActiveStakeholderMeeting, getStakeholderEntry, startsAtChoice } from './nemawashiContinuity';
 import type {
   AcquiredEndorsement,
   BurnoutIf,
@@ -1201,8 +1201,14 @@ function withHitHook(
  * 味方化のコーチング。外した切り返しや再挑戦があったのに「一度で味方になった」とは書かない。
  * 「一度で」を外し、外した回数に応じた一言を添える（無ミス・初回はデータの文のまま）。
  */
-export function alliedCoaching(text: string, missCount: number, isRevisit: boolean): string {
-  if (missCount <= 0 && !isRevisit) return text;
+export function alliedCoaching(
+  text: string,
+  missCount: number,
+  isRevisit: boolean,
+  /** 軟化までに刺さった切り返しの数（下線2つの相手は2枚。2枚以上なら「一度で」とは書かない） */
+  cardsUsed = 1
+): string {
+  if (missCount <= 0 && !isRevisit) return cardsUsed > 1 ? text.replace(/一度で/g, '') : text;
   const base = text.replace(/一度で/g, '');
   if (missCount > 0) return `${base}（切り返しを${missCount}回外した分、遠回りにはなった）`;
   return `${base}（再挑戦で届いた）`;
@@ -1483,7 +1489,8 @@ export function resolveStakeholderChoice(
       coaching = alliedCoaching(
         approach.coachingOnAllied,
         (state.stakeholderMisses ?? []).filter((m) => m.stakeholderId === stakeholderId).length,
-        isRevisit
+        isRevisit,
+        (state.hitHookIds[stakeholderId] ?? []).length
       );
     } else {
       reached = 'conditional';
@@ -1550,6 +1557,32 @@ export function resolveStakeholderChoice(
     missingAllyIds: reached === 'conditional' ? missingAllyIds : [],
     newEndorsementId: committed.newEndorsementId,
   };
+}
+
+/**
+ * 横槍のコーチング。まだ話していない相手が冒頭「未判断／前向き」（ADR-0018）なら、
+ * 「反対のままだと」ではなく「協力を取り付けないままだと」と言う（画面の態度表示と食い違わせない）
+ */
+export function interjectionCoachingFor(
+  state: NemawashiSessionState,
+  stakeholderId: string,
+  text: string
+): string {
+  const status = state.stakeholderStates[stakeholderId] ?? 'unvisited';
+  const entry = getStakeholderEntry(state, stakeholderId);
+  if (status !== 'unvisited' || !entry || entry.initialAttitude === 'oppose') return text;
+  return text.replace(/が反対のままだと/g, 'の協力を取り付けないままだと').replace(/反対のままだと/g, '協力を取り付けないままだと');
+}
+
+/**
+ * 決裁者の追及（「〜は分かった。だが、…」）を、まだ答えていない論点が残るときは
+ * 「分かった」を言わない形にする（直前の返答「〜のほうは、まだ聞いていない」と矛盾させない）
+ */
+export function secondStrikeLine(challenge: string, allHooksAnswered: boolean): string {
+  if (allHooksAnswered) return challenge;
+  return challenge.replace(/「(待て。)?[^「」。]*?は分かった。だが、/, (_m, wait?: string) =>
+    wait ? `「${wait}` : '「それに、'
+  );
 }
 
 /**
@@ -1661,7 +1694,7 @@ export function playCardOnExecutive(
     played.length > 0 && fb.coaching
       ? fb.coaching
       : blocker
-        ? meeting.interjectionCoaching
+        ? interjectionCoachingFor(state, meeting.blockerStakeholderId, meeting.interjectionCoaching)
         : assisted
           ? ''
           : meeting.secondStrike.noAssistCoaching;
@@ -1699,7 +1732,12 @@ export function playCardOnExecutive(
     expression: fb.expression,
     interrupted: blocker,
     interjectorId: blocker ? meeting.blockerStakeholderId : undefined,
-    secondStrike: meeting.secondStrike.challenge,
+    secondStrike: secondStrikeLine(
+      meeting.secondStrike.challenge,
+      meeting.hooks.every(
+        (h) => h.id === hookId || h.fitCardIds.includes(cardId) || answeredIds.includes(h.id)
+      )
+    ),
     assist,
     noAssistCoaching: assisted ? undefined : meeting.secondStrike.noAssistCoaching,
   };
@@ -1784,7 +1822,11 @@ export function resolveExecutiveChoice(
       ...result,
       grade: 'conditional_pass',
       dialogue: policy.partialDialogue || result.dialogue,
-      coaching: `${policy.coaching} ${question.meeting.interjectionCoaching}`,
+      coaching: `${policy.coaching} ${interjectionCoachingFor(
+        state,
+        question.meeting.blockerStakeholderId,
+        question.meeting.interjectionCoaching
+      )}`,
       score: GRADE_POINTS.conditional_pass,
     };
   }

@@ -25,8 +25,8 @@ export const COMMON_CARDS: SkillCard[] = [
   },
   {
     id: 'card_why_now',
-    name: '目的とゴールは？',
-    shortName: '目的・ゴール',
+    name: '目的・成功条件を聞く',
+    shortName: '目的・成功条件',
     scope: 'common',
     category: 'probe',
     apCost: 1,

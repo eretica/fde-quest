@@ -97,6 +97,35 @@ function quotePanel(title: string): string {
   return title.includes('「') ? `『${title}』` : `「${title}」`;
 }
 
+/** ハイリスクカードの前に掘っておく言葉（必要な根拠パネルの入口） */
+function prerequisitePhrases(
+  scenario: CaseScenario,
+  cond: CaseScenario['statements'][number]['targets'][number]['highRiskSafeCondition']
+): string[] {
+  const need = [...(cond?.requiredUnlockedPanelIds ?? []), ...(cond?.requiredHintedPanelIds ?? [])];
+  return need
+    .map((pid) =>
+      scenario.statements.flatMap((st) => st.targets).find((t) => t.panelId === pid)?.phrase
+    )
+    .filter((x, i, arr): x is string => Boolean(x) && arr.indexOf(x) === i)
+    .slice(0, 2);
+}
+
+/** 効くカードを早すぎるタイミングで出したときの助言（先に押さえるべき根拠を、入口の言葉で示す） */
+function orderAdvice(
+  scenario: CaseScenario,
+  cond: CaseScenario['statements'][number]['targets'][number]['highRiskSafeCondition']
+): string {
+  const entries = prerequisitePhrases(scenario, cond);
+  if (entries.length > 0) {
+    return `根拠を握る前に切り込んだこと。先に${entries.map((e) => `『${e}』`).join('や')}を掘って業務の実態を押さえてから、同じカードで切り込む。`;
+  }
+  if (cond?.minTrust) {
+    return `信頼が足りないうちに切り込んだこと。先に相手の話を聞いて信頼を積んでから、同じカードで切り込む。`;
+  }
+  return '相手の話の裏付けがまだ無いうちに切り込んだこと。先に数字や業務の実態を押さえてから、同じカードで切り込む。';
+}
+
 export function buildDebriefReport(
   scenario: CaseScenario,
   hearing: HearingSessionState | null,
@@ -133,21 +162,27 @@ export function buildDebriefReport(
     if (log.feedbackTag === 'miss' || log.trustDelta < 0) {
       // 対象フレーズから本来有効だったカードを特定
       let betterMove = log.coachingFeedback;
+      // 実際に使ったカードか（ログは正式名、表示は略称のことがあるので両方で照合する）
+      const isUsedCard = (cid: string) =>
+        cid === log.actionLabel ||
+        cardsById[cid]?.name === log.actionLabel ||
+        getCardName(cid, cardsById) === log.actionLabel;
       if (log.targetPhrase) {
         for (const st of scenario.statements) {
           const t = st.targets.find((item) => item.phrase === log.targetPhrase);
           if (t && t.effectiveCardIds.length > 0) {
-            // 実際に使ったカードは再提案しない。使ったカード自体が有効だったなら、崩れた原因（聞き方の選び方）に触れる
-            const usedEffective = t.effectiveCardIds.some(
-              (cid) => getCardName(cid, cardsById) === log.actionLabel
-            );
-            const others = t.effectiveCardIds.filter(
-              (cid) => getCardName(cid, cardsById) !== log.actionLabel
-            );
-            if (usedEffective) {
+            // 実際に使ったカードは再提案しない。使ったカード自体が有効だったなら、崩れた原因（順序・聞き方の選び方）に触れる
+            const usedEffective = t.effectiveCardIds.some(isUsedCard);
+            const others = t.effectiveCardIds.filter((cid) => !isUsedCard(cid));
+            if (usedEffective && (log.questionChoiceGrade === 'ok' || log.questionChoiceGrade === 'bad')) {
               betterMove = `『${t.phrase}』に「${log.actionLabel}」を当てた切り口は合っていた。崩れたのは聞き方の選び方で、${
                 log.questionChoiceGrade === 'bad' ? '相手を問い詰める・決めつける言い回し' : '相手の言葉を拾いきれない言い回し'
               }を選んだこと。同じカードでも、相手の言葉を拾って事実と確認を組み合わせた聞き方を選ぶ。`;
+            } else if (usedEffective) {
+              betterMove = `『${t.phrase}』に「${log.actionLabel}」を当てた切り口は合っていた。崩れたのは出す順番で、${orderAdvice(
+                scenario,
+                t.highRiskSafeCondition
+              )}`;
             } else if (others.length > 0) {
               const effNames = others
                 .slice(0, 2)
@@ -158,6 +193,14 @@ export function buildDebriefReport(
             break;
           }
         }
+      }
+      // 直前の説明（whatHappened）と同じ文を「次の一手」に繰り返さない
+      if (betterMove === log.coachingFeedback) {
+        betterMove = /同じ質問の繰り返し|詰問/.test(log.coachingFeedback)
+          ? '同じ相手に同じ系統の確認を続けない。別の言葉を掘るか、整理・合意で一度まとめてから次を聞く。'
+          : log.targetPhrase
+            ? `『${log.targetPhrase}』で相手が気にしていることを先に確かめ、それに合う切り口（数字・業務の実態・目的など）を選び直す。`
+            : '盤面全体に使うカードは、相手の発言の輪郭が見えてから出す。先に黄色マーカーの言葉を掘って手がかりを集める。';
       }
       stumblePoints.push({
         kind: 'miss_turn',
@@ -230,6 +273,19 @@ export function buildDebriefReport(
         .map((cid) => cardsById[cid])
         .find((c) => Boolean(c?.inspireWhen));
 
+      // 今回この言葉に同じカードを出して崩れていたら、カードの再提案だけで終わらせず順序を添える
+      const failedEarly = (hearing?.logs ?? []).find(
+        (log) =>
+          log.targetPhrase === match.t.phrase &&
+          (log.feedbackTag === 'miss' || log.trustDelta < 0) &&
+          cardIds.some((cid) => cardsById[cid]?.name === log.actionLabel || getCardName(cid, cardsById) === log.actionLabel)
+      );
+      const before = failedEarly ? prerequisitePhrases(scenario, match.t.highRiskSafeCondition) : [];
+      const orderTip = failedEarly
+        ? before.length > 0
+          ? `⏱ 今回は「${failedEarly.actionLabel}」を出すのが早すぎました。先に${before.map((e) => `『${e}』`).join('や')}を掘って根拠を握ってから使いましょう`
+          : `⏱ 今回は「${failedEarly.actionLabel}」で崩れました。同じカードでも、相手の言葉を拾った聞き方を選び直しましょう`
+        : undefined;
       alternativeApproaches.push({
         panelCode: panel.code,
         panelFogTitle: panel.fogTitle,
@@ -240,9 +296,11 @@ export function buildDebriefReport(
           : `${match.st.topicLabel}（他発言の深掘りで出現）`,
         entryPhrase: match.t.phrase,
         suggestedCardNames,
-        inspireTip: inspiredCard?.inspireWhen
-          ? `💡「${inspiredCard.shortName}」は商談中のひらめき（${inspiredCard.inspireWhen.hintLabel}）で手札に加わります`
-          : undefined,
+        inspireTip:
+          orderTip ??
+          (inspiredCard?.inspireWhen
+            ? `💡「${inspiredCard.shortName}」は商談中のひらめき（${inspiredCard.inspireWhen.hintLabel}）で手札に加わります`
+            : undefined),
       });
     } else if (scenario.globalCardActions) {
       const gAction = scenario.globalCardActions.find((g) =>

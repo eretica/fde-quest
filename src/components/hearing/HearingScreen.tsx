@@ -992,6 +992,7 @@ export function HearingScreen() {
         outcome={resolutionModal.outcome}
         scenario={scenario}
         textSpeed={settings.textSpeed}
+        panelStates={hearing?.panelStates}
         previousTrust={resolutionModal.previousTrust}
         nextTrust={resolutionModal.nextTrust}
         onConfirm={handleConfirmResolution}

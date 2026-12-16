@@ -38,14 +38,14 @@ export function BossPortrait({ character, expression, aura, shakeKey, title }: B
     <div className="relative flex flex-1 flex-col items-center justify-center min-h-[240px]">
       <motion.div
         aria-hidden
-        className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full blur-2xl"
+        className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full blur-2xl"
         style={{ background: `radial-gradient(circle, ${c.glow} 0%, transparent 68%)` }}
         animate={{ scale: [1, 1.14, 1], opacity: aura === 'resolved' ? 0.9 : [0.7, 1, 0.7] }}
         transition={{ duration: aura === 'threat' ? 2.2 : 3.4, repeat: Infinity }}
       />
       <motion.div
         aria-hidden
-        className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full border-4"
+        className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] rounded-full border-4"
         style={{ borderColor: c.ring }}
         animate={{ scale: [0.92, 1.22], opacity: [0.8, 0] }}
         transition={{ duration: aura === 'threat' ? 1.7 : 2.6, repeat: Infinity, ease: 'easeOut' }}

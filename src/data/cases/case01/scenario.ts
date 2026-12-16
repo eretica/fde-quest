@@ -67,7 +67,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
     },
     {
       id: 'c1_president',
-      name: '高橋 剛',
+      name: '古川 剛',
       title: '代表取締役社長',
       role: 'executive',
       avatarSeed: 'takahashi-president',
@@ -954,7 +954,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：事業課題・KPIの話題に別の視点を当ててしまいました。「目的とゴールは？」や「数字・頻度を聞く」で失注原因と定量インパクトを引き出そう！',
+                'ズレた原因：事業課題・KPIの話題に別の視点を当ててしまいました。「目的・成功条件を聞く」や「数字・頻度を聞く」で失注原因と定量インパクトを引き出そう！',
             },
           },
         },
@@ -1374,7 +1374,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
           score: 35,
           persuasionStars: 5,
           evidenceBadge: '根拠: P-01 + LM-02',
-          targetObjectionSpeaker: '高橋社長の反論に特効！',
+          targetObjectionSpeaker: '古川社長の反論に特効！',
         },
       ],
     },
@@ -2053,11 +2053,13 @@ export const CASE_01_SCENARIO: CaseScenario = {
               id: 'c1_mh_eq1_auto',
               text: '見積が丸ごと自動になる',
               topic: '丸ごと自動にならない理由',
-              fitCardIds: ['c1_p_ai_mine', 'c1_p_root'],
+              fitCardIds: ['c1_p_ai_mine', 'c1_p_root', 'c1_p_data_mine'],
               missReaction: 'そこじゃない。自動にならない理由を教えてくれ。',
               acknowledgementByCardId: {
                 c1_p_ai_mine:
-                  '金額は単価表と係数で決まり、AIに計算させると赤字見積が出る、ということか。……丸ごと任せるのは危ないわけだな。',
+                  '計算までAIに任せると、赤字の見積が出かねんのか。……丸ごと任せるのは危ないわけだな。',
+                c1_p_data_mine:
+                  'AIに読ませる過去の見積が、ほとんど手書きのスキャンだと？……それでは丸ごと任せようがないな。',
               },
               missCoaching: '社長は、見積が丸ごと自動になると期待している。今のカードは、その期待が現実的かどうかに触れていない。',
             },
@@ -2089,11 +2091,11 @@ export const CASE_01_SCENARIO: CaseScenario = {
               '【助け舟アシスト】鈴木課長「現行Excelのまま検索支援を試す話なら、俺が現場をまとめる。」',
             comboAllyCharacterId: 'c1_veteran',
             passDialogue:
-              '高橋社長「時間が溶けている所に絞るのか。筋が通っている。そこに投資しよう。」',
+              '古川社長「時間が溶けている所に絞るのか。筋が通っている。そこに投資しよう。」',
             partialDialogue:
-              '高橋社長「方向は分かる。だが、全面投資と言い切るには、まだ足りないものがある。まず範囲を絞って確かめろ。」',
+              '古川社長「方向は分かる。だが、全面投資と言い切るには、まだ足りないものがある。まず範囲を絞って確かめろ。」',
             failDialogue:
-              '高橋社長「根拠がないまま全面投資とは言えん。出直してこい。」',
+              '古川社長「根拠がないまま全面投資とは言えん。出直してこい。」',
             coaching:
               '投資理由は、ヒアリングで確認した真因（検索と原価確認の週8時間）と現場のお墨付きで裏付ける。',
           },
@@ -2104,10 +2106,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'investigation',
             requiredPanelIds: ['c1_p_root'],
             passDialogue:
-              '高橋社長「内訳はもう見えているようだな。念のための2週間の調査は認める。次は投資を決める話を持ってこい。」',
+              '古川社長「内訳はもう見えているようだな。念のための2週間の調査は認める。次は投資を決める話を持ってこい。」',
             partialDialogue:
-              '高橋社長「分からない点を分からないと言うのは誠実だ。2週間で結果を持ってこい。」',
-            failDialogue: '高橋社長「調べるだけか。」',
+              '古川社長「分からない点を分からないと言うのは誠実だ。2週間で結果を持ってこい。」',
+            failDialogue: '古川社長「調べるだけか。」',
             coaching:
               '根拠が足りない時は、未確認の点と期限を示した調査合意が前進になる。',
           },
@@ -2122,7 +2124,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
-              '高橋社長「その案は、計算ミスの赤字見積が出た時に誰が責任を取るのか。」',
+              '古川社長「その案は、計算ミスの赤字見積が出た時に誰が責任を取るのか。」',
             coaching:
               '価格は固定ルールで決まる業務で、生成AIに丸ごと任せる案は赤字見積のリスクが高い。',
           },
@@ -2145,7 +2147,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               missReaction: 'そうじゃない。そのデータが本当に使えるのかを聞いているんだ。',
               acknowledgementByCardId: {
                 c1_p_data_mine:
-                  '10年分の大半は手書きメモ付きのスキャンPDFで、Excelは直近2年だけ、ということか。……全部がそのまま使えるわけではないのだな。',
+                  '……10年分といっても、すぐ使えるのは2年分だけか。全部がそのまま使えるわけではないのだな。',
               },
               missCoaching: '社長が知りたいのは、そのデータが本当に使えるのか。今のカードは、データの状態に触れていない。',
             },
@@ -2157,7 +2159,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               missReaction: 'それは別の話だ。現場が使い続ける理由を聞かせてくれ。',
               acknowledgementByCardId: {
                 c1_p_field_mine:
-                  '現場はノウハウを取られることと、入力が増えることを警戒している、ということか。……そこを外さないと、使われなくなるわけだな。',
+                  '……現場が警戒しているのは、そこか。そこを外さないと、使われなくなるわけだな。',
               },
               missCoaching: '社長が恐れているのは、作って終わりで使われなくなること。今のカードは、現場が使い続けるかどうかに触れていない。',
             },
@@ -2189,11 +2191,11 @@ export const CASE_01_SCENARIO: CaseScenario = {
               '【助け舟アシスト】田村さん「直近2年のExcelなら環境構築は私が引き受けます。」',
             comboAllyCharacterId: 'c1_it_staff',
             passDialogue:
-              '高橋社長「データの実態を見たうえで範囲を絞ったのか。実行できる計画だ。」',
+              '古川社長「データの実態を見たうえで範囲を絞ったのか。実行できる計画だ。」',
             partialDialogue:
-              '高橋社長「実行の筋は分かった。だが、全面で回すと言い切れる裏付けはまだない。まず小さく試す形にしろ。」',
+              '古川社長「実行の筋は分かった。だが、全面で回すと言い切れる裏付けはまだない。まず小さく試す形にしろ。」',
             failDialogue:
-              '高橋社長「データの実態を知らずに実行できるとは言わせんぞ。」',
+              '古川社長「データの実態を知らずに実行できるとは言わせんぞ。」',
             coaching:
               '実行の確からしさは、データの実態確認と情シスの協力で示す。範囲を絞る判断が使われ続ける条件になる。',
           },
@@ -2204,10 +2206,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'limited_pilot',
             requiredPanelIds: ['c1_p_data_mine'],
             passDialogue:
-              '高橋社長「実態が分かっていて小さく始めるなら、堅実だ。」',
+              '古川社長「実態が分かっていて小さく始めるなら、堅実だ。」',
             partialDialogue:
-              '高橋社長「分からない部分を限定して試すのは悪くない。結果を見て判断する。」',
-            failDialogue: '高橋社長「試すだけで何が変わるのだ。」',
+              '古川社長「分からない部分を限定して試すのは悪くない。結果を見て判断する。」',
+            failDialogue: '古川社長「試すだけで何が変わるのだ。」',
             coaching:
               '根拠が揃わない時は、範囲を限定した試行にして、学びを次の判断に使う。',
           },
@@ -2222,7 +2224,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
-              '高橋社長「中身を確かめもせず全部読ませるのか。何が入っているか言えるのか。現場も情シスも潰れるぞ。」',
+              '古川社長「中身を確かめもせず全部読ませるのか。何が入っているか言えるのか。現場も情シスも潰れるぞ。」',
             coaching:
               '乱雑な10年分を整備なしで投入する案は、精度も運用負荷も破綻しやすい。',
           },
@@ -2281,11 +2283,11 @@ export const CASE_01_SCENARIO: CaseScenario = {
               '【助け舟アシスト】佐藤部長「役員会までの検証枠は営業部で確保しました。止める基準も一緒に守ります。」',
             comboAllyCharacterId: 'c1_sales_mgr',
             passDialogue:
-              '高橋社長「期限・予算・止める基準が揃った。承認する。」',
+              '古川社長「期限・予算・止める基準が揃った。承認する。」',
             partialDialogue:
-              '高橋社長「上限と止める基準を、誰がどう守るのか。そこが固まりきっていないなら、全面とは言えん。範囲を絞って進めろ。」',
+              '古川社長「上限と止める基準を、誰がどう守るのか。そこが固まりきっていないなら、全面とは言えん。範囲を絞って進めろ。」',
             failDialogue:
-              '高橋社長「止める基準も上限もない案に、判子は押せん。」',
+              '古川社長「止める基準も上限もない案に、判子は押せん。」',
             coaching:
               '統治では、予算・期限の上限と、止める基準を先に決めておく。営業部の検証枠が裏付けになる。',
           },
@@ -2296,10 +2298,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
             scopeKind: 'investigation',
             requiredPanelIds: ['c1_p_budget'],
             passDialogue:
-              '高橋社長「上限はもう分かっているようだな。判定基準を詰める追加調査は認める。次回は決める話を持ってこい。」',
+              '古川社長「上限はもう分かっているようだな。判定基準を詰める追加調査は認める。次回は決める話を持ってこい。」',
             partialDialogue:
-              '高橋社長「決める材料が足りないと認めるのは誠実だ。次回までに揃えろ。」',
-            failDialogue: '高橋社長「また先送りか。」',
+              '古川社長「決める材料が足りないと認めるのは誠実だ。次回までに揃えろ。」',
+            failDialogue: '古川社長「また先送りか。」',
             coaching:
               '決裁の材料がそろわない時は、追加調査の合意で詰まらずに前へ進む。',
           },
@@ -2324,7 +2326,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
             passDialogue: '',
             partialDialogue: '',
             failDialogue:
-              '高橋社長「止め時のない投資は一番高くつく。却下だ。」',
+              '古川社長「止め時のない投資は一番高くつく。却下だ。」',
             coaching:
               '止める基準のない着手は、失敗した時に誰も撤退を決められない。',
           },
@@ -2519,7 +2521,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
                   questionId: 'c1_eq2',
                   maxGrade: 'good',
                   dialogue:
-                    '高橋社長「方向は良い。だが『千件くらい』では、役員会までに整えきれるか判断できん。件数は着手してすぐ確かめて報告しろ。」',
+                    '古川社長「方向は良い。だが『千件くらい』では、役員会までに整えきれるか判断できん。件数は着手してすぐ確かめて報告しろ。」',
                   coaching:
                     '聞き込みで件数を概数のままにしたため、実行の懸念で社長が満点を保留した。',
                 },

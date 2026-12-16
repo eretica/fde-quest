@@ -35,7 +35,7 @@ const AXIS_ITEMS: Array<{ key: keyof FourAxisScore; label: string; color: string
   { key: 'discovery', label: '要件発掘力', color: 'bg-sticky-sky' },
   { key: 'landmineAvoidance', label: '地雷回避力（味方づくり）', color: 'bg-sticky-coral' },
   { key: 'proposalQuality', label: '提案構築力', color: 'bg-sticky-mint' },
-  { key: 'persuasion', label: '決裁者論破・信頼管理力', color: 'bg-sticky-yellow' },
+  { key: 'persuasion', label: '決裁での説得力', color: 'bg-sticky-yellow' },
 ];
 
 /** 内部コード（[P-01] 等）は画面に出さない */
@@ -1128,6 +1128,7 @@ export function ExecutiveResultScreen() {
             initial={skipped ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: skipped ? 0 : 1.2 }}
+            data-tutorial-bottom-safe
             className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 px-1 pt-2 backdrop-blur-[2px]"
           >
             <div data-tutorial="result-actions" className="flex flex-wrap gap-2 justify-center items-center pb-3">
