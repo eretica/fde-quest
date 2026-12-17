@@ -275,14 +275,17 @@ export const SoundRoomScreen: React.FC<SoundRoomScreenProps> = ({
         </div>
       </section>
 
-      {/* マスターボリューム調整バー */}
+      {/* 個別ボリューム調整バー（ヘッダの全体音量と掛け合わせて鳴る） */}
       <section className="card-pop bg-board-surface p-4 sm:p-5">
+        <p className="mb-3 text-[11px] sm:text-xs font-bold text-ink-muted">
+          ここで決めた音量に、画面上部の「全体音量」が掛け合わされます。
+        </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs sm:text-sm font-black text-ink">
               <span className="inline-flex items-center gap-1.5">
                 <Music className="w-4 h-4 text-accent-primary" />
-                <span>BGM マスター音量</span>
+                <span>BGM 音量</span>
               </span>
               <span className="font-mono px-2 py-0.5 rounded bg-board-subtle border border-ink/20">
                 {bgmVolume}%
@@ -296,7 +299,7 @@ export const SoundRoomScreen: React.FC<SoundRoomScreenProps> = ({
               value={bgmVolume}
               onChange={(e) => handleBgmVolumeChange(Number(e.target.value))}
               className="w-full accent-ink cursor-pointer"
-              aria-label="BGM マスター音量"
+              aria-label="BGM 音量"
             />
           </div>
 
@@ -304,7 +307,7 @@ export const SoundRoomScreen: React.FC<SoundRoomScreenProps> = ({
             <div className="flex items-center justify-between text-xs sm:text-sm font-black text-ink">
               <span className="inline-flex items-center gap-1.5">
                 <Volume2 className="w-4 h-4 text-amber-500" />
-                <span>SE（効果音）マスター音量</span>
+                <span>SE（効果音）音量</span>
               </span>
               <span className="font-mono px-2 py-0.5 rounded bg-board-subtle border border-ink/20">
                 {sfxVolume}%
@@ -321,7 +324,7 @@ export const SoundRoomScreen: React.FC<SoundRoomScreenProps> = ({
                 if (!muted) sfx.playClick();
               }}
               className="w-full accent-ink cursor-pointer"
-              aria-label="SE マスター音量"
+              aria-label="SE 音量"
             />
           </div>
         </div>

@@ -4,6 +4,8 @@
  * Node / Vitest 等の非ブラウザ環境でも例外を投げない安全な実装にしている。
  */
 
+import { combineVolume, masterVolume, parseStoredVolume } from './volume';
+
 interface ToneOptions {
   type: OscillatorType;
   frequency: number;
@@ -29,10 +31,7 @@ const SFX_VOLUME_KEY = 'fde-quest-sfx-volume';
 function loadStoredSfxVolume(): number {
   if (typeof window === 'undefined') return 0.8;
   try {
-    const raw = window.localStorage.getItem(SFX_VOLUME_KEY);
-    if (raw === null) return 0.8;
-    const v = Number(raw);
-    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
+    return parseStoredVolume(window.localStorage.getItem(SFX_VOLUME_KEY), 0.8);
   } catch {
     return 0.8;
   }
@@ -43,6 +42,29 @@ class SfxEngine {
   private masterGain: GainNode | null = null;
   private muted = false;
   private volume = loadStoredSfxVolume();
+
+  public constructor() {
+    masterVolume.subscribe(() => this.applyGain());
+  }
+
+  /** マスター × SE個別音量 の最終ゲイン */
+  private getEffectiveGain(): number {
+    return combineVolume(masterVolume.get(), this.volume);
+  }
+
+  private applyGain(): void {
+    if (this.ctx && this.masterGain) {
+      try {
+        this.masterGain.gain.setTargetAtTime(
+          this.getEffectiveGain(),
+          this.ctx.currentTime,
+          0.03
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
@@ -66,13 +88,7 @@ class SfxEngine {
         // ignore
       }
     }
-    if (this.ctx && this.masterGain) {
-      try {
-        this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.03);
-      } catch {
-        // ignore
-      }
-    }
+    this.applyGain();
   }
 
   private getContext(): AudioContext | null {
@@ -98,7 +114,7 @@ class SfxEngine {
         ctx = new AudioCtx();
         this.ctx = ctx;
         const master = ctx.createGain();
-        master.gain.setValueAtTime(this.volume, ctx.currentTime);
+        master.gain.setValueAtTime(this.getEffectiveGain(), ctx.currentTime);
         master.connect(ctx.destination);
         this.masterGain = master;
       }

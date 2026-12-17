@@ -9,6 +9,8 @@
  * Node / Vitest 等の非ブラウザ環境セーフ実装。
  */
 
+import { combineVolume, masterVolume, parseStoredVolume } from './volume';
+
 export type BgmMood = 'normal' | 'good' | 'bad' | 'epic';
 
 type AudioContextConstructor = typeof AudioContext;
@@ -200,10 +202,7 @@ const BGM_BASE_GAIN = 0.085;
 function loadStoredBgmVolume(): number {
   if (typeof window === 'undefined') return 0.8;
   try {
-    const raw = window.localStorage.getItem(BGM_VOLUME_KEY);
-    if (raw === null) return 0.8;
-    const v = Number(raw);
-    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
+    return parseStoredVolume(window.localStorage.getItem(BGM_VOLUME_KEY), 0.8);
   } catch {
     return 0.8;
   }
@@ -221,9 +220,26 @@ class BgmEngine {
   private stepIndex = 0;
   private nextStepTime = 0;
 
+  public constructor() {
+    masterVolume.subscribe(() => this.applyGain());
+  }
+
   private getTargetGain(mood: BgmMood = this.mood): number {
     const scale = MOOD_PATTERNS[mood].masterScale;
-    return Math.max(0.0001, BGM_BASE_GAIN * this.volume * scale);
+    const effective = combineVolume(masterVolume.get(), this.volume);
+    return Math.max(0.0001, BGM_BASE_GAIN * effective * scale);
+  }
+
+  private applyGain(): void {
+    if (this.ctx && this.masterGain && this.running && this.enabled) {
+      try {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(this.getTargetGain(), now, 0.06);
+      } catch {
+        // ignore
+      }
+    }
   }
 
   public getVolume(): number {
@@ -240,15 +256,7 @@ class BgmEngine {
         // ignore storage errors
       }
     }
-    if (this.ctx && this.masterGain && this.running && this.enabled) {
-      try {
-        const now = this.ctx.currentTime;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setTargetAtTime(this.getTargetGain(), now, 0.06);
-      } catch {
-        // ignore
-      }
-    }
+    this.applyGain();
   }
 
   private ensureAudioGraph(): AudioContext | null {

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { BgmMood } from '@/audio/bgm';
 import { APP_META } from '@/config/appMeta';
+import { MasterVolumeControl } from './MasterVolumeControl';
 import type { PlayerSettings } from '@/types';
 
 export interface TopBarProps {
@@ -199,6 +200,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               </span>
             </button>
           )}
+
+          {/* 全体音量（マスター音量）ポップオーバー */}
+          <MasterVolumeControl muted={muted} onToggleMute={onToggleMute} />
 
           {/* ミュート切替 */}
           <button
