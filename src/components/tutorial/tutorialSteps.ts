@@ -213,7 +213,7 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
           '手札の事実カードをクリックすると、その場で根拠として出せます。\nそのあと、味方の裏付けと出した根拠をふまえて、最後の決め手を3つから自分で選びます。危うい方針を選ぶと「⚠️ 本当に大丈夫か？」と念を押されることがあり、答えるまで「最終決裁を仰ぐ」は押せません。',
         anchors: [tut('boss-hand'), 'section[aria-label="手札"]'],
         placement: 'top',
-        avoid: [tut('meeting-statement')],
+        avoid: [tut('meeting-statement'), tut('boss-progress')],
       },
       {
         id: 'boss-finish',
@@ -221,7 +221,8 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
         body: '懸念に答え終えたら「最終決裁を仰ぐ」。次はリザルトで、今回の進め方を振り返ります。',
         anchors: [tut('boss-finish')],
         placement: 'bottom',
-        avoid: [tut('meeting-statement')],
+        // 決着後に手札の位置へ出る進行帯（次の懸念へ／最終決裁）も隠さない
+        avoid: [tut('meeting-statement'), tut('boss-progress')],
       },
     ],
   },

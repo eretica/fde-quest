@@ -52,6 +52,7 @@ import {
   type FlightRect,
 } from './CardFlight';
 import { EvidenceWhiteboard } from './EvidenceWhiteboard';
+import { bossPreviewLine, computeBossProgress } from './bossProgress';
 import type {
   CharacterProfile,
   ExecutiveGrade,
@@ -592,6 +593,10 @@ interface NextPrompt {
 
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
+/** 決裁バトル: 返答のタイプ送りが終わってから、決裁者が次の問いを予告するまでの間（中央の案内は出さない） */
+const BOSS_PREVIEW_DELAY_MS = 300;
+/** 決裁バトル: 次の懸念へ切り替えるときの画面内フェード（全面カットインは使わない） */
+const BOSS_SWITCH_S = 0.2;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
 const SCENE_SETTLE_MS = 350;
 /** 凍結の上限（決裁者の追及→助け舟の最長連鎖より長く。演出タイマーが失われても最新へ追従する） */
@@ -806,6 +811,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [nextPrompt, setNextPrompt] = useState<NextPrompt | null>(null);
   /** 次の話題へ切り替わる瞬間の短いカットイン */
   const [stepCut, setStepCut] = useState<StepCut | null>(null);
+  /** 決裁バトルの進行帯で「別の懸念から答える」を開いている */
+  const [bossPickOpen, setBossPickOpen] = useState(false);
+  const lastSwitchAt = useRef(0);
 
   const seq = useRef(0);
   const timers = useRef<number[]>([]);
@@ -841,8 +849,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     toBottom();
     const ro = new ResizeObserver(toBottom);
     ro.observe(inner);
+    // 下段（進行帯・手札）の高さが変わって欄が縮んだときも、最新の発言を見える位置に戻す
+    ro.observe(scroller);
     return () => ro.disconnect();
-  }, [mode, pickerOpen]);
+    // 決裁バトルは懸念を切り替えるたびに対話欄を差し替える（短いフェード）ので、監視もつなぎ直す
+  }, [mode, pickerOpen, mode === 'boss' ? concernId : '']);
 
   // 決裁バトルのオープニング（短いタイトルコール）
   useEffect(() => {
@@ -940,10 +951,28 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       setGate(null);
       if (!state) return;
       if (boss && !state.executiveResults.some((r) => r.questionId === gate.key)) return;
+      if (boss) {
+        // 決裁バトル: 中央の案内は出さず、決裁者が会話の中で次の問いを予告する（進行帯は手札の位置に出る）
+        if (state.pendingRiskRecheckId === gate.key) return;
+        const progress = computeBossProgress(
+          config.executiveQuestions.map((q) => q.id),
+          state.executiveResults.map((r) => r.questionId),
+          state.pendingRiskRecheckId,
+          gate.key
+        );
+        const themeOf = (key: string) => {
+          const q = config.executiveQuestions.find((x) => x.id === key);
+          return q ? `${THEME_LABEL[q.theme]}の件` : '残りの件';
+        };
+        seq.current += 1;
+        const entry: Exchange = { id: seq.current, tone: 'target', text: quoteLine(bossPreviewLine(progress, themeOf)) };
+        setFeed((prev) => ({ ...prev, [gate.key]: [...(prev[gate.key] ?? []), entry].slice(-12) }));
+        return;
+      }
       seq.current += 1;
       setNextPrompt({ id: seq.current, fromKey: gate.key, reply: gate.reply, coaching: gate.coaching, hidden: false });
       sfx.playNewStatement();
-    }, NEXT_PROMPT_DELAY_MS);
+    }, boss ? BOSS_PREVIEW_DELAY_MS : NEXT_PROMPT_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [gate, cutin, intro, stepCut, meetingSnapshot, boss, config]);
 
@@ -1121,6 +1150,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const switchTo = (id: string) => {
     setArmedKey(null);
     setCardId(null);
+    setBossPickOpen(false);
     if (boss) setConcernId(id);
     else setActiveId(id);
   };
@@ -1145,6 +1175,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 次の話題へ: 短い切り替えカットインの裏で相手／懸念を差し替える */
   const runAdvance = (nextKey: string) => {
     if (stepCut) return;
+    if (boss) {
+      goToConcern(nextKey);
+      return;
+    }
     setNextPrompt(null);
     setGate(null);
     const nextStakeholder = boss ? undefined : config.stakeholders.find((s) => s.id === nextKey);
@@ -1164,6 +1198,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     });
     later(() => switchTo(nextKey), 520);
     later(() => setStepCut((cur) => (cur?.id === id ? null : cur)), 1500);
+  };
+
+  /** 決裁バトル: 進行帯から次の懸念へ（全面カットインは使わず、対話欄の短いフェードで切り替える） */
+  const goToConcern = (nextKey: string) => {
+    if (busy || stepCut) return;
+    const now = Date.now();
+    if (now - lastSwitchAt.current < BOSS_SWITCH_S * 1000 + 50) return; // 連打防止
+    lastSwitchAt.current = now;
+    sfx.playNewStatement();
+    cancelAuto();
+    setBossPickOpen(false);
+    switchTo(nextKey);
   };
 
   /** 案内を閉じて会話を見返す（再表示ボタンは残す） */
@@ -1616,8 +1662,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     !boss && Boolean(stakeholder) && alreadyVisited && !stakeholderAllied && !softened && !stageClosed;
   /** 決着済みを見返しているとき／再挑戦できるときに出す、手動の「次へ」 */
   const manualNextButton =
-    // 「次の一手」の案内（インライン／中央）が出ている間は、同じ行き先のボタンを重ねない
-    manualNextKey && !stepCut && !(nextPrompt && !nextPrompt.hidden) ? (
+    // 「次の一手」の案内（中央、または閉じたあとの下段バー）が出ている間は、同じ行き先のボタンを重ねない。
+    // 決裁バトルは手札の位置の進行帯に集約しているので出さない
+    !boss && manualNextKey && !stepCut && !nextPrompt ? (
       <button
         type="button"
         disabled={busy}
@@ -2151,7 +2198,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       aria-label="次のステップへ"
       initial={{ opacity: 0, y: 16, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      className="relative shrink-0 card-pop bg-gradient-to-r from-sticky-mint/60 via-board-surface to-sticky-yellow/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 overflow-hidden"
+      className="relative shrink-0 card-pop bg-sticky-mint px-4 py-3 flex flex-wrap items-center justify-between gap-3 overflow-hidden"
     >
       <div className="min-w-0 flex-1">
         <div className="text-xs font-black text-ink-muted">
@@ -2170,15 +2217,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         type="button"
         disabled={busy}
         onClick={boss ? handleFinish : handleProceed}
-        animate={{
-          scale: [1, 1.06, 1],
-          boxShadow: [
-            '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-            '4px 4px 0 #1F2430, 0 0 26px 10px rgba(251,191,36,0.85)',
-            '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-          ],
-        }}
-        transition={{ duration: 1.4, repeat: Infinity }}
         className="btn-pop shrink-0 px-6 py-3 rounded-xl bg-sticky-yellow text-ink text-lg sm:text-xl font-black inline-flex items-center gap-2"
       >
         {boss ? (
@@ -2317,15 +2355,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 type="button"
                 disabled={busy}
                 onClick={boss ? handleFinish : handleProceed}
-                animate={{
-                  scale: [1, 1.05, 1],
-                  boxShadow: [
-                    '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                    '4px 4px 0 #1F2430, 0 0 26px 10px rgba(251,191,36,0.85)',
-                    '4px 4px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                  ],
-                }}
-                transition={{ duration: 1.4, repeat: Infinity }}
                 className="btn-pop px-8 py-4 rounded-xl bg-sticky-yellow text-ink text-xl sm:text-2xl font-black inline-flex items-center gap-2"
               >
                 <Gavel className="w-7 h-7" aria-hidden /> {boss ? '最終決裁を仰ぐ' : '決裁バトルへ進む'}
@@ -2357,48 +2386,216 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     </AnimatePresence>
   );
 
-  /** 案内を閉じて見返している間の、再表示ボタン（手札トレイの位置に大きく出す） */
+  /** 案内を閉じて見返している間のバー（手札トレイの位置）。ここから直接次へ進める（案内の開き直しは副操作） */
+  const reopenTargets = promptNextKeys
+    .map((key) => {
+      const s = config.stakeholders.find((x) => x.id === key);
+      const ch = s ? characterOf(s.characterId) : undefined;
+      return s && ch ? { key, name: ch.name } : null;
+    })
+    .filter((x): x is { key: string; name: string } => x !== null);
   const reopenBar = (
     <motion.section
       key="reopen-next"
-      aria-label="次の一手の案内"
-      initial={{ opacity: 0, y: 12 }}
+      aria-label="次の一手"
+      data-tutorial="reopen-next"
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative shrink-0 card-pop bg-gradient-to-r from-sticky-sky/40 via-board-surface to-sticky-yellow/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+      className="relative shrink-0 rounded-xl border-[3px] border-ink bg-board-surface shadow-pop-sm px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
     >
-      <div className="jp-wrap min-w-0 flex-1 text-sm font-black text-ink">
-        {promptResultLine}
-        <span className="ml-2 text-xs font-bold text-ink-muted">
-          {/* 見返し中は手札は出ていない。押せるのは「案内を開く」と（予備の1手があれば）「再挑戦」だけ */}
-          {promptRetry
-            ? '見返したら案内を開いて次を選ぼう。「手札を開いて再挑戦」なら、予備の1手で同じ相手にもう一度切り返せます。'
-            : '会話を見返したら、案内をもう一度開いて次を選ぼう。'}
-        </span>
+      <div className="jp-wrap min-w-0 flex-1 basis-[260px]">
+        <div className="text-sm font-black text-ink leading-snug">{promptResultLine}</div>
+        <div className="text-[11px] font-bold text-ink-muted leading-snug">
+          {promptFinal
+            ? '全員と相談しました。会話を見返したら、そのまま決裁バトルへ進めます。'
+            : promptRetry
+              ? '会話を見返したら、ここから次の相手へ。予備の1手で同じ相手にもう一度切り返すこともできます。'
+              : '会話を見返したら、ここから次の相手へ進めます。'}
+        </div>
       </div>
-      {promptRetry && (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {promptRetry && (
+          <button
+            type="button"
+            onClick={retryHere}
+            className="btn-pop shrink-0 px-3 py-1.5 rounded-lg bg-sticky-mint text-ink text-sm font-black"
+          >
+            🔁 予備の1手で再挑戦
+          </button>
+        )}
+        {promptFinal ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleProceed}
+            className="btn-pop shrink-0 px-5 py-2 rounded-xl bg-sticky-yellow text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5 disabled:opacity-60"
+          >
+            <Gavel className="w-5 h-5" aria-hidden /> 決裁バトルへ進む
+            <ArrowRight className="w-5 h-5" aria-hidden />
+          </button>
+        ) : (
+          reopenTargets.map((t, i) => (
+            <button
+              key={t.key}
+              type="button"
+              disabled={busy || Boolean(stepCut)}
+              onClick={() => runAdvance(t.key)}
+              className={`btn-pop shrink-0 max-w-[260px] px-4 py-2 rounded-xl text-ink text-sm sm:text-base font-black inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                i === 0 ? 'bg-sticky-yellow' : 'bg-sticky-sky'
+              }`}
+            >
+              <span className="truncate">次へ：{t.name}に相談</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden />
+            </button>
+          ))
+        )}
         <button
           type="button"
-          onClick={retryHere}
-          className="btn-pop shrink-0 px-4 py-2 rounded-xl bg-sticky-mint text-ink text-sm font-black"
+          onClick={showNextPrompt}
+          className="shrink-0 px-1 text-xs font-black text-ink-muted underline underline-offset-4 hover:text-ink"
         >
-          🔁 手札を開いて再挑戦
+          案内を開く
         </button>
-      )}
-      <motion.button
-        type="button"
-        onClick={showNextPrompt}
-        animate={{ scale: [1, 1.04, 1] }}
-        transition={{ duration: 1.4, repeat: Infinity }}
-        className="btn-pop shrink-0 px-5 py-2 rounded-xl bg-sticky-yellow text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5"
-      >
-        {promptFinal ? '次のステップへ' : '次の一手の案内を開く'}
-        <ArrowRight className="w-5 h-5" aria-hidden />
-      </motion.button>
+      </div>
     </motion.section>
   );
 
-  const trayArea =
-    nextPrompt?.hidden && !handArmed
+  // ===== 決裁バトルの進行帯（手札トレイの位置に置き換えて出す。中央の案内は出さない） =====
+  /** いま表示中の懸念が決着している（念押し待ちは未決着） */
+  const settledHere = boss && Boolean(resolvedResult) && !riskPending;
+  const bossProgress = computeBossProgress(
+    config.executiveQuestions.map((q) => q.id),
+    results.map((r) => r.questionId),
+    nemawashi.pendingRiskRecheckId,
+    concernId
+  );
+  const bossBandVisible = settledHere && !gate && !stepCut && !intro;
+  /** ヘッダのタブに「次」を付ける懸念 */
+  const nextTabKey = settledHere ? bossProgress.primaryKey : undefined;
+  const totalConcerns = config.executiveQuestions.length;
+  const currentResultLine = (() => {
+    if (!resolvedResult) return '';
+    const label = labelOfKey(concernId);
+    if (resolvedResult.riskRecheck) {
+      return `${RISK_MARK[resolvedResult.riskRecheck.outcome]} ${label}は「${RISK_LABEL(resolvedResult.riskRecheck)}」で決着`;
+    }
+    return `${GRADE_MARK[resolvedResult.grade]} ${label}は「${GRADE_LABEL[resolvedResult.grade]}」で決着`;
+  })();
+  const bossPrimaryKey = bossProgress.primaryKey;
+  const bossProgressBar = (
+    <motion.section
+      key="boss-progress"
+      data-tutorial="boss-progress"
+      aria-label="決裁の進行"
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="relative shrink-0 rounded-xl border-[3px] border-ink bg-board-surface shadow-pop-sm px-3 py-2 flex flex-col gap-1.5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="jp-wrap text-[11px] font-black text-ink-muted leading-snug">
+            {currentResultLine}
+            <span className="ml-2">懸念 {resolvedCount}/{totalConcerns} 決着</span>
+          </div>
+          <div className="jp-wrap text-base sm:text-lg font-black text-ink leading-tight">
+            {bossProgress.kind === 'final'
+              ? `⚖️ 全${totalConcerns}件の回答が揃いました`
+              : bossProgress.kind === 'risk'
+                ? `⚠️ ${labelOfKey(bossPrimaryKey ?? '')}の念押しにまだ答えていません`
+                : `次は「${labelOfKey(bossPrimaryKey ?? '')}」`}
+          </div>
+          <div className="jp-wrap text-[11px] font-bold text-ink-muted leading-snug">
+            {bossProgress.kind === 'final'
+              ? '最終決裁は自分のタイミングで仰げます。会話は上で見返せます。'
+              : bossProgress.kind === 'risk'
+                ? '念押し（本当に大丈夫か？）に答えるまで、最終決裁は仰げません。'
+                : bossProgress.others.length > 0
+                  ? '答える順番は自由です。会話は上で見返せます。'
+                  : '残りはこの懸念だけです。会話は上で見返せます。'}
+            {bossProgress.kind === 'next' && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleFinish}
+                className="ml-2 font-black underline underline-offset-4 hover:text-ink"
+              >
+                未回答が残っています — このまま最終決裁を仰ぐ
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          {bossProgress.kind === 'next' && bossProgress.others.length > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-expanded={bossPickOpen}
+              onClick={() => {
+                sfx.playClick();
+                setBossPickOpen((v) => !v);
+              }}
+              className="btn-pop px-3 py-1.5 rounded-lg bg-board-surface text-ink text-sm font-black"
+            >
+              別の懸念から答える
+            </button>
+          )}
+          {bossProgress.kind === 'final' ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleFinish}
+              className="btn-pop px-5 py-2 rounded-xl bg-sticky-yellow text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5 disabled:opacity-60"
+            >
+              <Gavel className="w-5 h-5" aria-hidden /> 最終決裁を仰ぐ
+              <ArrowRight className="w-5 h-5" aria-hidden />
+            </button>
+          ) : (
+            bossPrimaryKey && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => goToConcern(bossPrimaryKey)}
+                className={`btn-pop px-5 py-2 rounded-xl text-ink text-base sm:text-lg font-black inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                  bossProgress.kind === 'risk' ? 'bg-sticky-coral' : 'bg-sticky-yellow'
+                }`}
+              >
+                {bossProgress.kind === 'risk'
+                  ? '念押しに答える'
+                  : bossProgress.others.length > 0
+                    ? `${labelOfKey(bossPrimaryKey)}に答える`
+                    : '続ける'}
+                <ArrowRight className="w-5 h-5" aria-hidden />
+              </button>
+            )
+          )}
+        </div>
+      </div>
+      {bossProgress.kind === 'next' && bossPickOpen && bossProgress.others.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-t-2 border-dashed border-ink/20 pt-1.5">
+          <span className="text-[11px] font-black text-ink-muted">ほかの懸念：</span>
+          {bossProgress.others.map((key) => (
+            <button
+              key={key}
+              type="button"
+              disabled={busy}
+              onClick={() => goToConcern(key)}
+              className="btn-pop px-3 py-1 rounded-lg bg-sticky-sky text-ink text-sm font-black inline-flex items-center gap-1"
+            >
+              {labelOfKey(key)}に答える
+              <ArrowRight className="w-4 h-4" aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
+    </motion.section>
+  );
+
+  const trayArea = boss
+    ? bossBandVisible
+      ? bossProgressBar
+      : handTray
+    : nextPrompt?.hidden && !handArmed
       ? reopenBar
       : ctaVisible
         ? finalCta
@@ -2418,7 +2615,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         >
           <motion.div
             aria-hidden
-            className="absolute -inset-x-8 h-[190px] -skew-y-2 bg-gradient-to-r from-sticky-sky via-sticky-mint to-sticky-yellow border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
+            className="absolute -inset-x-8 h-[190px] -skew-y-2 bg-sticky-sky border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
             initial={{ scaleX: 0, originX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
@@ -2534,26 +2731,42 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   const r = results.find((x) => x.questionId === q.id);
                   const open = nemawashi.softenedIds.includes(q.id);
                   const chosen = concernId === q.id;
+                  const pending = nemawashi.pendingRiskRecheckId === q.id;
+                  const settled = Boolean(r) && !pending;
+                  const isNext = !chosen && nextTabKey === q.id;
+                  const tag = chosen ? 'いま' : isNext ? '次' : settled ? '決着' : '';
                   return (
                     <button
                       key={q.id}
                       type="button"
                       onClick={() => selectTarget(q.id)}
                       aria-pressed={chosen}
-                      className={`btn-pop text-xs font-black rounded-lg px-2.5 py-1 ${
-                        chosen ? 'bg-sticky-yellow text-ink' : 'bg-board-surface text-ink hover:bg-board-subtle'
+                      aria-current={chosen ? 'step' : undefined}
+                      className={`btn-pop text-xs font-black rounded-lg px-2 py-0.5 inline-flex items-center gap-1 ${
+                        chosen
+                          ? '!border-[3px] bg-sticky-yellow text-ink'
+                          : isNext
+                            ? '!border-[3px] bg-sticky-sky text-ink'
+                            : settled
+                              ? 'bg-board-subtle text-ink-muted'
+                              : 'bg-board-surface text-ink hover:bg-board-subtle'
                       }`}
-                      title={`${THEME_LABEL[q.theme]}の懸念`}
+                      title={`${THEME_LABEL[q.theme]}の懸念${tag ? `（${tag}）` : ''}`}
                     >
+                      {tag && (
+                        <span className="rounded border border-ink bg-white px-1 text-[10px] leading-4 text-ink">
+                          {tag}
+                        </span>
+                      )}
                       {THEME_LABEL[q.theme]}{' '}
-                      {nemawashi.pendingRiskRecheckId === q.id
+                      {pending
                         ? '⚠️'
                         : r?.riskRecheck
                           ? RISK_MARK[r.riskRecheck.outcome]
                           : r
                             ? GRADE_MARK[r.grade]
                             : open
-                              ? '✨'
+                              ? '◐'
                               : '◯'}
                     </button>
                   );
@@ -2588,21 +2801,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 data-tutorial="boss-finish"
                 disabled={busy || Boolean(nemawashi.pendingRiskRecheckId)}
                 onClick={handleFinish}
-                animate={
-                  allResolved
-                    ? {
-                        scale: [1, 1.05, 1],
-                        boxShadow: [
-                          '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                          '3px 3px 0 #1F2430, 0 0 18px 6px rgba(251,191,36,0.85)',
-                          '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                        ],
-                      }
-                    : { scale: 1 }
-                }
-                transition={{ duration: 1.4, repeat: allResolved ? Infinity : 0 }}
+                title={allResolved ? undefined : '未回答の懸念が残っています'}
                 className={`btn-pop px-3.5 py-1 rounded-lg font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1 disabled:opacity-50 ${
-                  allResolved ? 'bg-sticky-yellow' : 'bg-board-surface'
+                  allResolved ? '!border-[3px] bg-sticky-yellow' : 'bg-board-surface'
                 }`}
               >
                 <Gavel className="w-4 h-4" aria-hidden /> 最終決裁を仰ぐ
@@ -2674,7 +2875,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 aria-label="対話ステージ"
                 className="flex-1 min-w-0 lg:min-h-0 lg:overflow-y-auto pr-1 pb-1 pt-1 pl-4 scroll-smooth"
               >
-                {dialoguePane}
+                {/* 懸念の切り替えは全面カットインを挟まず、対話欄だけ短くフェードさせる */}
+                <motion.div
+                  key={concernId}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: BOSS_SWITCH_S, ease: 'easeOut' }}
+                >
+                  {dialoguePane}
+                </motion.div>
               </div>
             </section>
           </div>
@@ -2778,21 +2987,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             data-tutorial="nemawashi-to-boss"
             disabled={busy || pickerOpen}
             onClick={handleProceed}
-            animate={
-              allTalked
-                ? {
-                    scale: [1, 1.05, 1],
-                    boxShadow: [
-                      '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                      '3px 3px 0 #1F2430, 0 0 18px 6px rgba(251,191,36,0.8)',
-                      '3px 3px 0 #1F2430, 0 0 0 0 rgba(251,191,36,0)',
-                    ],
-                  }
-                : { scale: 1 }
-            }
-            transition={{ duration: 1.4, repeat: allTalked ? Infinity : 0 }}
             className={`btn-pop px-3.5 py-1 rounded-lg font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1 disabled:opacity-50 ${
-              allTalked ? 'bg-sticky-yellow' : 'bg-board-surface'
+              allTalked ? '!border-[3px] bg-sticky-yellow' : 'bg-board-surface'
             }`}
           >
             <Gavel className="w-4 h-4" aria-hidden /> 決裁バトルへ
