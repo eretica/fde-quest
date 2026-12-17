@@ -22,6 +22,7 @@ import {
   getPendingHookHits,
   hasAnswerInHand,
   meetingAnswerAvailable,
+  meetingRetryOutlook,
   noEvidencePlayerLine,
   NO_EVIDENCE_CARD_SUB,
   NO_EVIDENCE_CARD_TITLE,
@@ -1299,8 +1300,21 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       meeting.hooks.filter((h) => !answeredHookIds.includes(h.id))
     );
   /** 手札トレイに1行で出す注記（ホバー中のプレビューで隠さない。全文は title で読める） */
+  /**
+   * 再挑戦中に答えが手札になく、追加確認に最後の予備の1手を使うと、再挑戦そのものができなくなる（両立しない）
+   */
+  const revisitOutlook =
+    noAnswerInHand && alreadyVisited && stakeholder ? meetingRetryOutlook(nemawashi, scenario, targetKey) : undefined;
+  const recoverEndsRetry = Boolean(
+    revisitOutlook &&
+      !revisitOutlook.blockedHookText &&
+      revisitOutlook.recoverBy.length > 0 &&
+      nemawashi.spareActionsLeft < revisitOutlook.recoverBy.length + 1
+  );
   const lockNoteShort = unanswerableHook
     ? `🔒 『${unanswerableHook.text}』に答える事実を前半で聞けていない。今回は説得しきれない（出しても減点なし）`
+    : recoverEndsRetry
+      ? `🔒 手元に答える事実がない。予備の1手は残り${nemawashi.spareActionsLeft}：取りに行くと、この再挑戦はできなくなる（取った事実は決裁で使える）。今回は右端の「🫥 ${NO_EVIDENCE_CARD_TITLE}」で引き下がれる（予備の1手は使わない）`
     : noAnswerInHand
       ? nemawashi.spareActionsLeft > 0 &&
         meeting.hooks.some(
@@ -1316,11 +1330,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
    * 事実カードを出す前（決裁は最初の根拠が刺さる前、仲間集めは軟化前）だけ出す。
    * 実際に選べる手札に答えがないときは、これを一番目立つ動線にする（外し続けて終わりが見えない状態を作らない）
    */
-  // 仲間集めの再挑戦（相談済みの相手）では出さない（一度伝えた／決着済みの相手に重ねて出さない。次の相手へは下の案内から）
-  const noEvidenceAvailable = !cardsLocked && !softened && !stageClosed && (isExecutive || !alreadyVisited);
   const answerAvailable = !cardsLocked && !stageClosed
     ? meetingAnswerAvailable(nemawashi, scenario, { kind: isExecutive ? 'executive' : 'stakeholder', id: targetKey })
     : true;
+  // 仲間集めの再挑戦（相談済みの相手）では、手札に答えがあるときは出さない（二重表示を避ける）。
+  // 答えがないときは出口として出す（前回の結論のまま引き下がる。予備の1手は使わない）
+  const noEvidenceAvailable =
+    !cardsLocked && !softened && !stageClosed && (isExecutive || !alreadyVisited || !answerAvailable);
   const noEvidenceEmphasis = noEvidenceAvailable && !answerAvailable;
   const faceOf = (id: string) => config.cardFaces[id];
   const endorsementInfo = (id: string) => {
@@ -2334,7 +2350,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {retryable && !busy && (
         <div className="rounded-xl border-2 border-ink bg-sticky-yellow/40 px-3 py-2 text-sm font-bold text-ink">
           <span className="jp-wrap">
-            🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{activeCharacter.name}に再挑戦できます。相手の言葉を聞いて、手札から事実カードを1枚選ぼう。
+            🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{activeCharacter.name}に再挑戦できます。
+            {answerAvailable
+              ? '相手の言葉を聞いて、手札から事実カードを1枚選ぼう。'
+              : `ただし、いまの手札にはこの懸念に答える事実がない。手札の右端「🫥 ${NO_EVIDENCE_CARD_TITLE}」で前回の結論のまま引き下がれる（予備の1手は使わない）。`}
           </span>
           {finalReady && !handArmed && (
             <button
@@ -2418,7 +2437,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 type="button"
                 disabled={busy}
                 onClick={() => handleRecover(recoverer.id)}
-                title={`予備の1手で今すぐ取りに行く（残り${nemawashi.spareActionsLeft}回）`}
+                title={
+                  recoverEndsRetry
+                    ? '予備の1手で今すぐ取りに行く（使うと予備の1手が足りず、この相手への再挑戦はできなくなる）'
+                    : `予備の1手で今すぐ取りに行く（残り${nemawashi.spareActionsLeft}回）`
+                }
                 className="btn-pop w-full px-2 py-0.5 rounded-lg bg-sticky-mint text-ink text-[11px] font-black inline-flex items-center justify-center gap-1"
               >
                 <Search className="w-3 h-3" aria-hidden /> 予備の1手で取りに行く
@@ -2542,7 +2565,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <span className="font-display text-sm font-black leading-snug text-ink">{NO_EVIDENCE_CARD_TITLE}</span>
           <span className="text-[11px] font-black leading-snug text-ink-muted">（{NO_EVIDENCE_CARD_SUB}）</span>
           <span className="jp-wrap mt-auto text-[11px] font-bold leading-snug text-ink">
-            {isExecutive ? '未確認を明示して決め手へ。' : '保留にして次の相手へ。'}
+            {isExecutive ? '未確認を明示して決め手へ。' : alreadyVisited ? '前回の結論のまま引き下がる。' : '保留にして次の相手へ。'}
             <span className="text-ink-muted">減点なし{tensionOn ? '・余裕も減らない' : ''}</span>
           </span>
         </span>
@@ -2736,6 +2759,28 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     Boolean(promptStakeholder) &&
     !isStakeholderFinished(nemawashi, promptFrom) &&
     !nemawashi.softenedIds.includes(promptFrom);
+  /**
+   * 再挑戦しても手札に答えがない相手への注記（再挑戦と追加確認が両立しない局面を先に伝える）。
+   * 答えがあるときは null（従来どおりボタンだけ）
+   */
+  const promptRetryHint = (() => {
+    if (!promptRetry || !promptCharacter) return null;
+    const o = meetingRetryOutlook(nemawashi, scenario, promptFrom);
+    if (o.answerable) return null;
+    const head = `いまの手札には${promptCharacter.name}の懸念に答える事実がない。`;
+    const fallback = `再挑戦しても今は「🫥 ${NO_EVIDENCE_CARD_TITLE}」で引き下がるだけ（予備の1手は使わない）。`;
+    if (o.blockedHookText) {
+      return `${head}『${o.blockedHookText}』に答える事実は前半で聞けておらず、今回は説得しきれない。${fallback}`;
+    }
+    const need = o.recoverBy.length;
+    if (need > 0 && !o.laterByEndorsement && nemawashi.spareActionsLeft >= need + 1) {
+      return `${head}再挑戦の中で「予備の1手で取りに行く」で根拠を取ってから出そう（追加確認${need}回＋再挑戦で、予備の1手を${need + 1}つ使う）。`;
+    }
+    if (need > 0 && nemawashi.spareActionsLeft < need + 1) {
+      return `${head}予備の1手が残り${nemawashi.spareActionsLeft}なので、追加確認で取りに行くと再挑戦はできなくなる。${fallback}`;
+    }
+    return `${head}${fallback}先に他の相手の協力を取り付けてから戻ろう。`;
+  })();
   const promptResultLine = (() => {
     if (!nextPrompt) return '';
     const label = labelOfKey(promptFrom);
@@ -2860,6 +2905,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   🔁 予備の1手（残り{nemawashi.spareActionsLeft}）で{promptCharacter.name}に再挑戦する
                 </button>
               )}
+              {promptRetryHint && (
+                <p
+                  data-testid="retry-hint"
+                  className="jp-wrap order-last basis-full text-center text-xs font-bold text-ink-muted"
+                >
+                  ⚠️ {promptRetryHint}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={hideNextPrompt}
@@ -2965,7 +3018,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {promptFinal
             ? '全員と相談しました。会話を見返したら、そのまま決裁バトルへ進めます。'
             : promptRetry
-              ? '会話を見返したら、ここから次の相手へ。予備の1手で同じ相手にもう一度切り返すこともできます。'
+              ? promptRetryHint
+                ? `会話を見返したら、ここから次の相手へ。⚠️ ${promptRetryHint}`
+                : '会話を見返したら、ここから次の相手へ。予備の1手で同じ相手にもう一度切り返すこともできます。'
               : '会話を見返したら、ここから次の相手へ進めます。'}
         </div>
       </div>

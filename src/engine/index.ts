@@ -139,6 +139,7 @@ export {
   countStakeholderMisses,
   hasAnswerInHand,
   meetingAnswerAvailable,
+  meetingRetryOutlook,
   speakWithoutEvidence,
   responseAccuracyPenalty,
   responseAccuracyRankCap,

@@ -2080,11 +2080,69 @@ export function meetingAnswerAvailable(
   return hasAnswerInHand(state, scenario, meeting.hooks.filter((h) => !pending.includes(h.id)));
 }
 
+/** 再挑戦の見通し（UI の注記用。採点・判定には使わない） */
+export interface MeetingRetryOutlook {
+  /** いまの手札で、まだ答えていない論点のどれかに答えられる（meetingAnswerAvailable と同じ） */
+  answerable: boolean;
+  /** 答える事実が前半で聞けておらず、追加確認でも取れない論点（語句2つ以上の相手は全論点が要るので、これがあると今回は説得しきれない） */
+  blockedHookText?: string;
+  /** 手札にない論点の答えを、追加確認で取りに行ける相手（重複なし）。この数だけ予備の1手を使う */
+  recoverBy: string[];
+  /** 手札にない論点のうち、お墨付き（他の相手の協力）で後から手に入りうるもの */
+  laterByEndorsement: boolean;
+}
+
+/**
+ * 仲間集めの相手に再挑戦したとき、手札に答えがあるか／追加確認で取りに行けるか／今回は取り戻せないか。
+ * 予備の1手の残数は見ない（UI が「取りに行くと再挑戦の分が残らない」等の注記に使う）
+ */
+export function meetingRetryOutlook(
+  state: NemawashiSessionState,
+  scenario: CaseScenario,
+  stakeholderId: string
+): MeetingRetryOutlook {
+  const config = requireConfig(scenario);
+  const meeting = getActiveStakeholderMeeting(findStakeholder(config, stakeholderId), state);
+  const pending = getPendingHookHits(state, stakeholderId);
+  const open = meeting.hooks.filter((h) => !pending.includes(h.id));
+  const hand = new Set(listMeetingCardIds(state, scenario));
+  const recoverBy = new Set<string>();
+  let blockedHookText: string | undefined;
+  let laterByEndorsement = false;
+  for (const h of open) {
+    if (h.fitCardIds.some((id) => hand.has(id))) continue;
+    const recoverer = config.stakeholders.find(
+      (s) =>
+        h.fitCardIds.includes(s.recovery.panelId) &&
+        state.panelStates[s.recovery.panelId] !== 'unlocked' &&
+        !isTopicClosed(state, s.id)
+    );
+    if (recoverer) {
+      recoverBy.add(recoverer.id);
+      continue;
+    }
+    if (h.fitCardIds.some((id) => !scenario.panels.some((p) => p.id === id))) {
+      laterByEndorsement = true;
+      continue;
+    }
+    blockedHookText ??= h.text;
+  }
+  return {
+    answerable: hasAnswerInHand(state, scenario, open),
+    ...(blockedHookText ? { blockedHookText } : {}),
+    recoverBy: [...recoverBy],
+    laterByEndorsement,
+  };
+}
+
 /**
  * 手札トレイの「🫥 根拠はまだない（正直に伝える）」。既存の「答えようがない外し」「未確認を明示して答える」と同じ意味づけで、
  * 応答精度の減点・外しの記録・話し合いの余裕の消費はしない（ADR-0017/0019）。
  * - 仲間集め: その相手は保留（既に条件付き合意があれば維持）・相談済みにして、次の相手へ進める。
- *   予備の1手は使わない（再挑戦するときは従来どおり予備の1手を使う）。再挑戦中に選んだ場合は状態を変えずに引き下がる
+ *   予備の1手は使わない（再挑戦するときは従来どおり予備の1手を使う）。
+ *   再挑戦中（相談済みの相手）に選んだ場合は、前回の結論（保留／条件付き）のまま引き下がる: 予備の1手・余裕・減点は使わず、
+ *   ログも足さない（振り返りの引用は前回の会話のまま）。再挑戦途中の部分的な切り返しは初回と同じく破棄する。
+ *   何度選んでも同じ結論に戻るだけなので、繰り返しても状態は進まず無限に得もしない
  * - 決裁: openExecutiveWithoutEvidence と同じく、根拠なしのまま勝負どころの3択へ進む
  */
 export function speakWithoutEvidence(
@@ -2148,15 +2206,34 @@ export function speakWithoutEvidence(
   const kept: StakeholderStatus = prev === 'conditional' ? 'conditional' : 'hold';
   const reaction = stakeholderNoEvidenceLine(stakeholderVoiceOf(meeting), kept === 'conditional');
   const topics = meeting.hooks.map(topicOf).join('と');
+  const pending = state.pendingHookHits;
+  const restPending = pending
+    ? Object.fromEntries(Object.entries(pending).filter(([k]) => k !== id))
+    : undefined;
+  if (isRevisit) {
+    // 再挑戦中: 前回の結論のまま引き下がる。予備の1手は「追加確認」と「再挑戦の決着」でだけ使う
+    const coaching = `根拠がまだないことを正直に伝え、${stakeholder.departmentLabel}との相談は前回の${
+      kept === 'conditional' ? '条件付き合意' : '保留'
+    }のまま引き下がった（予備の1手は使っていない・応答精度の減点なし${
+      isTensionEnabled(scenario.id) ? '・話し合いの余裕も減らない' : ''
+    }）。${stakeholder.departmentLabel}が判断したかったのは${
+      topics || 'その懸念'
+    }。答える事実が手札に入ったら、もう一度再挑戦できる。`;
+    return {
+      state: pending && pending[id] ? { ...state, pendingHookHits: restPending } : state,
+      ok: true,
+      playerLine,
+      reaction,
+      coaching,
+      expression: 'guarded',
+      status: kept,
+    };
+  }
   const coaching = `根拠がないことを正直に伝え、${stakeholder.departmentLabel}との相談は${
     kept === 'conditional' ? '前回の条件付き合意のまま' : '保留'
   }にした（応答精度の減点なし${isTensionEnabled(scenario.id) ? '・話し合いの余裕も減らない' : ''}）。${
     stakeholder.departmentLabel
   }が判断したかったのは${topics || 'その懸念'}。それに答える事実を聞き込みで押さえてから臨む。`;
-  const pending = state.pendingHookHits;
-  const restPending = pending
-    ? Object.fromEntries(Object.entries(pending).filter(([k]) => k !== id))
-    : undefined;
   const log: NemawashiTurnLog = {
     kind: 'visit',
     targetId: id,

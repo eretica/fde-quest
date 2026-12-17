@@ -13,8 +13,11 @@ import {
   concludeMeeting,
   createInitialNemawashiState,
   getMeetingHand,
+  getTensionSpent,
   isTopicClosed,
   MAX_EXECUTIVE_EVIDENCE,
+  meetingAnswerAvailable,
+  meetingRetryOutlook,
   playMeetingCardAuto,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
@@ -73,7 +76,8 @@ function stakeholderActs(sc: CaseScenario, st: NemawashiSessionState, id: string
   const out: Act[] = [];
   if (!stageClosed && !softened) {
     out.push(...cardActs(sc, st, 'stakeholder', id, []));
-    if (!visited) {
+    // 根拠なしカード: 初回は常に、再挑戦中は手札に答えがないときだけ出す（NemawashiScreen と同じ）
+    if (!visited || !meetingAnswerAvailable(st, sc, { kind: 'stakeholder', id })) {
       out.push({
         label: `noEvidence ${id}`,
         run: (s) => {
@@ -213,6 +217,58 @@ describe('詰み防止: 全案件の固定シードのランダム操作で最�
       }
       expect(n).toBe(36);
       expect(problems.slice(0, 10)).toEqual([]);
+    });
+  }
+});
+
+/**
+ * 再挑戦中に手札に答えがないと、カードを出しても状態が変わらない「それ違う」が続いた（revisit_noop）。
+ * 根拠なしカードを出口として出し、前回の結論のまま引き下がれること（予備の1手は使わない・何度選んでも同じ）。
+ */
+describe('再挑戦中に答えがない: 根拠なしカードで引き下がれる（revisit_noop の回帰）', () => {
+  for (const sc of SCENARIOS.filter((s) => s.nemawashi && s.id !== 'case00_tutorial')) {
+    it(`${sc.id}`, () => {
+      const panels = Object.fromEntries(sc.panels.map((p) => [p.id, 'locked' as PanelRevealState]));
+      let checked = 0;
+      for (const x of sc.nemawashi!.stakeholders) {
+        const t = { kind: 'stakeholder' as const, id: x.id };
+        const s0 = createInitialNemawashiState(sc, panels);
+        if (meetingAnswerAvailable(s0, sc, t)) continue;
+        // 聞き込みなしで根拠なし → 次の一手で再挑戦
+        const first = speakWithoutEvidence(s0, t, sc);
+        expect(first.ok).toBe(true);
+        const revisit = first.state;
+        expect(revisit.visitedStakeholderIds).toContain(x.id);
+        expect(meetingAnswerAvailable(revisit, sc, t)).toBe(false);
+        // 再挑戦中に出せる操作のうち、状態を変えない「カード」しかない状態にはならない（根拠なしが含まれる）
+        const acts = stakeholderActs(sc, revisit, x.id).filter((a) => !a.label.startsWith('recover'));
+        expect(acts.some((a) => a.label.startsWith('noEvidence'))).toBe(true);
+        const r1 = speakWithoutEvidence(revisit, t, sc);
+        expect(r1.ok).toBe(true);
+        expect(r1.status).toBe(revisit.stakeholderStates[x.id]);
+        expect(r1.state.spareActionsLeft).toBe(revisit.spareActionsLeft);
+        expect(r1.state.stakeholderStates).toEqual(revisit.stakeholderStates);
+        expect(r1.state.logs.length).toBe(revisit.logs.length);
+        expect(getTensionSpent(r1.state, x.id)).toBe(0);
+        expect(r1.coaching).toContain('予備の1手は使っていない');
+        // 繰り返しても同じ結論に戻るだけ（状態は進まない＝得もしない）
+        const r2 = speakWithoutEvidence(r1.state, t, sc);
+        expect(r2.ok).toBe(true);
+        expect(keyOf(r2.state)).toBe(keyOf(r1.state));
+        // 予備の1手が残り1で追加確認できる場合、取りに行くと再挑戦は拒否される（UI はこれを注記で先に伝える）
+        const outlook = meetingRetryOutlook(revisit, sc, x.id);
+        expect(outlook.answerable).toBe(false);
+        if (revisit.spareActionsLeft === 1) {
+          const by = outlook.recoverBy;
+          if (by.length > 0) {
+            const rec = recoverPanelInNemawashi(revisit, by[0]!, sc);
+            expect(rec.ok).toBe(true);
+            expect(speakWithoutEvidence(rec.state, t, sc).ok).toBe(false);
+          }
+        }
+        checked++;
+      }
+      expect(checked).toBeGreaterThan(0);
     });
   }
 });
