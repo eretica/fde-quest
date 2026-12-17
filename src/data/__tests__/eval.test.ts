@@ -43,6 +43,9 @@ describe('FDEクエスト 裏データ総合EVALスイート（実エンジン�
       'CASE-06',
       'CASE-07',
       'CASE-08',
+      'CASE-09',
+      'CASE-10',
+      'CASE-11',
     ]);
   });
 

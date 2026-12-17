@@ -299,6 +299,6 @@ describe('実データ（verify ゲート）', () => {
   });
   it('5検査すべての検査対象率を出す', () => {
     expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E']);
-    expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(23);
+    expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(32);
   });
 });

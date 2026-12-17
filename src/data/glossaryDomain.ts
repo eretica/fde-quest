@@ -1,4 +1,7 @@
 import type { GlossaryEntry } from '@/types';
+import { C08_GLOSSARY } from './cases/case08_realestate_migration/glossaryTerms';
+import { C09_GLOSSARY } from './cases/case09_telecom_billing/glossaryTerms';
+import { C10_GLOSSARY } from './cases/case10_agri_grading/glossaryTerms';
 
 /**
  * 案件の業界・ドメイン用語（一般の人には分かりにくい専門語・略語）
@@ -18,6 +21,7 @@ const C04 = 'case04_buzzword_corp';
 const C05 = 'case05_land_infra';
 const C06 = 'case06_factory_ops';
 const C07 = 'case07_maritime_logistics';
+const C08 = 'case08_realestate_migration';
 
 export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
   // ============================================
@@ -534,7 +538,7 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
     shortDef: '複数ある写しの中で、正式なものとして扱う原本・確定版。',
     fdeTip:
       'データを自動で集めるなら、「どれを正とするか」のルールが先に必要になる。',
-    caseIds: [C04],
+    caseIds: [C04, C08],
   },
 
   // ============================================
@@ -1002,4 +1006,7 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '通信手段が違えば、送れる量や費用、つながり方も変わる。システムの前提にする前に、実際の通信環境を聞こう。',
     caseIds: [C07],
   },
+  ...C08_GLOSSARY,
+  ...C09_GLOSSARY,
+  ...C10_GLOSSARY,
 ];

@@ -68,8 +68,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     );
   });
 
-  it('8ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-08は4章×3択の提案デッキ構成である', () => {
-    expect(SCENARIOS).toHaveLength(8);
+  it('11ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-11は4章×3択の提案デッキ構成である', () => {
+    expect(SCENARIOS).toHaveLength(11);
     const case00 = SCENARIOS_BY_ID.case00_tutorial;
     const case01 = SCENARIOS_BY_ID.case01;
     const case02 = SCENARIOS_BY_ID.case02;
@@ -261,8 +261,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     expect(offenders).toEqual([]);
   });
 
-  it('全8案件に勝負どころの聞き方3択が4箇所ずつ（CASE-01のみ会話ツリーで5箇所）あり、best/ok/bad が揃っている', () => {
-    expect(SCENARIOS).toHaveLength(8);
+  it('全11案件に勝負どころの聞き方3択が4箇所ずつ（CASE-01のみ会話ツリーで5箇所）あり、best/ok/bad が揃っている', () => {
+    expect(SCENARIOS).toHaveLength(11);
     for (const scenario of SCENARIOS) {
       let count = 0;
       for (const st of scenario.statements) {
