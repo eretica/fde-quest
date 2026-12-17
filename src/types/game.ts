@@ -242,6 +242,20 @@ export interface PlayerProgress {
    * 無い旧セーブは「未見」として扱う。
    */
   tutorial?: TutorialProgress;
+  /**
+   * AI実戦モード（ライブ商談）のステージ記録（ADR-0020）。任意フィールドで schemaVersion は上げない。
+   * カードの stageRecords とは混ぜない（「クリア n/8件」の集計を崩さないため）。無い旧セーブは未挑戦扱い。
+   */
+  liveMeetingRecords?: Record<string, LiveMeetingRecord>;
+}
+
+/** AI実戦モードのステージ記録（B以上でクリア） */
+export interface LiveMeetingRecord {
+  bestRank: ResultRank;
+  bestScore: number;
+  attempts: number;
+  cleared: boolean;
+  lastPlayedAt: string;
 }
 
 /** チュートリアルの既読状態（ステージ＝フェーズ単位で1回だけ出す） */

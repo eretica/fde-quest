@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MEETING_00_HR_ONBOARDING as SCENARIO } from '@/data/liveMeetings';
+import {
+  MEETING_00_HR_ONBOARDING as SCENARIO,
+  MEETING_01_UNIV_GRANT_CHECK as STAGE2,
+  LIVE_MEETING_SCENARIOS,
+  getNextLiveMeetingScenario,
+} from '@/data/liveMeetings';
 import type {
   LiveMeetingState,
   UtteranceClassification,
@@ -16,7 +21,10 @@ import {
   isTutorialScenario,
   relaxClassificationForTutorial,
   TUTORIAL_NAVIGATION_REPLY,
+  endMeetingWithoutAgreement,
 } from '../liveMeetingDirector';
+import { buildLiveBoard, getVerifiedFactIds, LIVE_BOARD_SLOTS } from '../liveMeetingBoard';
+import type { LiveMeetingScenario } from '@/types';
 import { computeVoiceStyle } from '../voiceStyleEngine';
 import { buildHabitRephrases, detectPhraseHabits } from '../phraseHabit';
 
@@ -228,7 +236,7 @@ describe('liveMeeting Director: 早計な約束・口頭リキャップ', () => 
     expect(review.scenes[2].title).toContain('修正');
     expect(review.score).toBeGreaterThanOrEqual(0);
     expect(review.score).toBeLessThanOrEqual(100);
-    expect(['S', 'A', 'B', 'C']).toContain(review.rank);
+    expect(['S', 'A', 'B', 'C', 'F']).toContain(review.rank);
     expect(buildLiveMeetingReview(ok.state, SCENARIO)).toEqual(review);
   });
 
@@ -238,7 +246,9 @@ describe('liveMeeting Director: 早計な約束・口頭リキャップ', () => 
       SCENARIO
     );
     expect(review.scenes).toHaveLength(3);
-    expect(review.rank).toBe('C');
+    // 合意していなければ最低ランクでも「合格」には見せない（ADR-0020）
+    expect(review.rank).toBe('F');
+    expect(review.cleared).toBe(false);
   });
 });
 
@@ -378,5 +388,272 @@ describe('liveMeeting Director: チュートリアル難易度（優秀・協力
     const a = say(createInitialLiveMeetingState(SCENARIO), '本業で困っていることは？');
     const b = say(createInitialLiveMeetingState(SCENARIO), '本業で困っていることは？');
     expect(a).toEqual(b);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0020: ステージ制・確認項目ホワイトボード・合格判定の是正
+// ---------------------------------------------------------------------------
+
+function sayIn(
+  scenario: LiveMeetingScenario,
+  state: LiveMeetingState,
+  utterance: string,
+  cited?: { lineId: string; text: string }
+) {
+  const cls = classifyUtteranceOffline(utterance, state, scenario, cited);
+  return advanceMeetingTurn(state, cls, scenario);
+}
+
+function recapIn(scenario: LiveMeetingScenario, state: LiveMeetingState, text: string) {
+  return evaluateOralRecap(state, classifyRecapOffline(text, scenario), scenario);
+}
+
+const GOOD_RECAP_1 =
+  '整理します。主課題は問い合わせが佐藤さんに集中して繁忙期に休めない属人化です。初期スコープはまず給与・経費・有給の定型質問です。権限分離と情シスの審査は未確認なので、来月までの導入はお約束できません。来週の情シス同席が次の一歩です。';
+
+describe('ADR-0020 ステージ構成', () => {
+  it('ステージ1=課題把握（チュートリアル）、ステージ2=検証設計の順に並び、2は1のクリアで解放', () => {
+    expect(LIVE_MEETING_SCENARIOS.map((s) => s.stage.number)).toEqual([1, 2]);
+    expect(SCENARIO.stage.label).toBe('課題把握');
+    expect(STAGE2.stage.label).toBe('検証設計');
+    expect(STAGE2.unlockCondition?.requiredClearedMeetingId).toBe(SCENARIO.id);
+    expect(getNextLiveMeetingScenario(SCENARIO.id)?.id).toBe(STAGE2.id);
+    expect(getNextLiveMeetingScenario(STAGE2.id)).toBeUndefined();
+    expect(isTutorialScenario(STAGE2)).toBe(false);
+  });
+
+  it.each(LIVE_MEETING_SCENARIOS.map((s) => [s.id, s] as const))(
+    '%s: 参照IDが全て実在する（事実・資料行・伏線・論点）',
+    (_id, sc) => {
+      const factIds = new Set(sc.facts.map((f) => f.id));
+      const lineIds = new Set(sc.materials.flatMap((m) => m.lines.map((l) => l.id)));
+      const slotIds = new Set(LIVE_BOARD_SLOTS.map((s) => s.id));
+      for (const f of sc.facts) {
+        expect(slotIds.has(f.slot)).toBe(true);
+        for (const id of f.requiresFactIds ?? []) expect(factIds.has(id)).toBe(true);
+        for (const id of f.corroboratedBy?.factIds ?? []) expect(factIds.has(id)).toBe(true);
+        for (const id of f.corroboratedBy?.lineIds ?? []) expect(lineIds.has(id)).toBe(true);
+      }
+      for (const sl of sc.slips) {
+        expect(factIds.has(sl.linksFactId)).toBe(true);
+        if (sl.trigger.type === 'after_fact') expect(factIds.has(sl.trigger.factId)).toBe(true);
+      }
+      for (const t of sc.closing.requiredTopics) {
+        for (const id of t.requiresFactIds ?? []) expect(factIds.has(id)).toBe(true);
+        for (const id of t.groundingLineIds ?? []) expect(lineIds.has(id)).toBe(true);
+      }
+      for (const g of sc.stage.goalSlotIds) expect(slotIds.has(g)).toBe(true);
+      expect(sc.closing.forbiddenPromisePatterns?.length).toBe(sc.closing.forbiddenPromises.length);
+      // ゴール枠には必ず聞き出せる事実がある
+      for (const g of sc.stage.goalSlotIds) expect(sc.facts.some((f) => f.slot === g)).toBe(true);
+    }
+  );
+});
+
+describe('ADR-0020 ホワイトボード（確認6枠・霧カード・未確認→証言→裏取り）', () => {
+  it('開始時は6枠すべて未確認で、未取得の事実は霧として枠内に残る', () => {
+    const board = buildLiveBoard(createInitialLiveMeetingState(SCENARIO), SCENARIO);
+    expect(board.map((b) => b.def.id)).toEqual(LIVE_BOARD_SLOTS.map((s) => s.id));
+    expect(board.every((b) => b.status === 'unconfirmed')).toBe(true);
+    const kpi = board.find((b) => b.def.id === 'kpi')!;
+    expect(kpi.goal).toBe(true);
+    expect(kpi.facts.map((f) => f.evidence)).toEqual(['fog', 'fog']);
+    // 観点ヒントは答え（数字・事実の中身）を含まない
+    for (const b of board) {
+      for (const f of SCENARIO.facts) expect(b.hint).not.toContain(f.title);
+      expect(b.hint).not.toMatch(/\d{2,}件/);
+    }
+  });
+
+  it('体感値は「証言あり」止まりで、確定事実（裏取り済み）に見せない', () => {
+    const r = say(createInitialLiveMeetingState(SCENARIO), '普段どんな問い合わせが来ていて、月に何件くらいありますか？');
+    const kpi = buildLiveBoard(r.state, SCENARIO).find((b) => b.def.id === 'kpi')!;
+    expect(kpi.status).toBe('testimony');
+    expect(kpi.facts.find((f) => f.fact.id === 'F-01')?.evidence).toBe('estimate');
+  });
+
+  it('裏付けの資料行を引用して聞くと「裏取り済み」になり、イベントに記録される', () => {
+    const r = say(createInitialLiveMeetingState(SCENARIO), '情シスの承認や審査は誰が見るのでしょうか？', {
+      lineId: 'M2-4',
+      text: '来週、情シスとの打ち合わせを予定',
+    });
+    expect(r.event.revealedFactIds).toContain('C-02');
+    expect(r.event.verifiedFactIds).toEqual(['C-02']);
+    expect(r.state.citedLineIds).toEqual(['M2-4']);
+    expect(buildLiveBoard(r.state, SCENARIO).find((b) => b.def.id === 'approval')?.status).toBe('verified');
+  });
+
+  it('記録の事実が開示されると、体感値の証言も裏取り済みになる（ステージ2）', () => {
+    let st = createInitialLiveMeetingState(STAGE2);
+    st = sayIn(STAGE2, st, '差し戻しは今どのくらいありますか？').state;
+    expect(getVerifiedFactIds(st, STAGE2)).toEqual([]);
+    const r = sayIn(STAGE2, st, 'その3割は、差し戻し管理表で数えた実数ですか？');
+    expect(r.event.revealedFactIds).toContain('F-02');
+    expect(r.event.verifiedFactIds).toEqual(['F-01', 'F-02']);
+    expect(buildLiveBoard(r.state, STAGE2).find((b) => b.def.id === 'kpi')?.status).toBe('verified');
+  });
+});
+
+describe('ADR-0020 採点の是正', () => {
+  it('(a) 開示されていない事実をリキャップで述べても合意しない（キーワードだけでは通らない）', () => {
+    const fresh = createInitialLiveMeetingState(SCENARIO);
+    const out = recapIn(SCENARIO, fresh, GOOD_RECAP_1);
+    expect(out.agreed).toBe(false);
+    expect(out.ungroundedTopicIds).toContain('main_issue');
+    expect(out.objectionPoints[0]).toContain('まだ今日のお話には出ていなかった');
+    expect(out.state.hadRecapObjection).toBe(true);
+  });
+
+  it('(a) LLM 分類が全論点を拾っても、Director が開示済み事実と照合する', () => {
+    const fresh = createInitialLiveMeetingState(STAGE2);
+    const out = evaluateOralRecap(
+      fresh,
+      {
+        utterance: 'KPIと測定方法と成功基準と対象外と次の一歩を決めました。',
+        coveredTopicIds: STAGE2.closing.requiredTopics.map((t) => t.id),
+        violatedPromises: [],
+      },
+      STAGE2
+    );
+    expect(out.agreed).toBe(false);
+    expect(out.coveredTopicIds).toEqual([]);
+  });
+
+  it('(a) 必須論点（未確認事項）が抜けると、件数が足りていても合意しない', () => {
+    const state = runScript();
+    const out = recapIn(
+      SCENARIO,
+      state,
+      '主課題は問い合わせが佐藤さんに集中して休めない属人化です。初期スコープはまず給与・経費・有給の定型質問です。次の一歩は来週の打ち合わせへの同席です。'
+    );
+    expect(out.coveredTopicIds.length).toBeGreaterThanOrEqual(SCENARIO.closing.passTopicCount);
+    expect(out.agreed).toBe(false);
+    expect(out.missingTopicIds).toContain('open_items');
+    expect(out.objectionPoints[0]).toContain('外せない');
+  });
+
+  it('(b) 伏線が出る前に先回りして聞くと、伏線点を失わず満点扱いになる', () => {
+    let st = createInitialLiveMeetingState(SCENARIO);
+    st = say(st, '普段どんな問い合わせが来ていて、月に何件くらいありますか？').state;
+    const t2 = say(st, '本当に一番困っていることは何ですか？');
+    expect(t2.event.revealedFactIds).toContain('LN-01');
+    st = say(t2.state, 'その業務の流れをもう少し教えてください。').state; // T3: 本来の伏線ターン
+    expect(st.slips.some((s) => s.slipId === 'slip_friday_solo')).toBe(false);
+    const review = buildLiveMeetingReview(st, SCENARIO);
+    expect(review.preemptedSlipIds).toContain('slip_friday_solo');
+    expect(review.breakdown.slips).toBeGreaterThan(0);
+    expect(review.scenes[0].title).toContain('先回り');
+  });
+
+  it('(c) 新しい情報が出ない質問を重ねても信頼は上がらない', () => {
+    const q = '差し戻しは今どのくらいありますか？';
+    const first = sayIn(STAGE2, createInitialLiveMeetingState(STAGE2), q);
+    expect(first.event.trustDelta).toBeGreaterThan(0);
+    const again = sayIn(STAGE2, first.state, q);
+    expect(again.event.revealedFactIds).toEqual([]);
+    expect(again.event.trustDelta).toBe(0);
+    // 減点は前進に関係なく効く（非チュートリアルの丸投げ）
+    const vague = sayIn(STAGE2, createInitialLiveMeetingState(STAGE2), 'どうですか？');
+    expect(vague.event.trustDelta).toBeLessThan(0);
+  });
+
+  it('(d) 合意なしは F・未クリア。薄い合意は C・未クリア。しっかり聞いて合意すれば B 以上でクリア', () => {
+    const ended = endMeetingWithoutAgreement(runScript());
+    expect(ended.status).toBe('ended');
+    const f = buildLiveMeetingReview(ended, SCENARIO);
+    expect(f.rank).toBe('F');
+    expect(f.cleared).toBe(false);
+
+    // 薄い: 2つしか聞かずに合意（伏線も逃す）
+    let thin = createInitialLiveMeetingState(SCENARIO);
+    thin = say(thin, '普段どんな問い合わせが来ていて、月に何件くらいありますか？').state;
+    thin = say(thin, '情シスの承認や審査は誰が見るのでしょうか？').state;
+    for (let i = 0; i < 4; i += 1) thin = advanceMeetingTurn(thin, neutral(), SCENARIO).state;
+    const thinOut = recapIn(SCENARIO, thin, GOOD_RECAP_1);
+    expect(thinOut.agreed).toBe(true);
+    const c = buildLiveMeetingReview(thinOut.state, SCENARIO);
+    expect(c.rank).toBe('C');
+    expect(c.cleared).toBe(false);
+
+    const good = recapIn(SCENARIO, runScript(), GOOD_RECAP_1);
+    expect(good.agreed).toBe(true);
+    const ok = buildLiveMeetingReview(good.state, SCENARIO);
+    expect(['S', 'A', 'B']).toContain(ok.rank);
+    expect(ok.cleared).toBe(true);
+    expect(ok.board.filter((b) => b.goal).every((b) => b.status !== 'unconfirmed')).toBe(true);
+    const total =
+      ok.breakdown.trust + ok.breakdown.facts + ok.breakdown.slips + ok.breakdown.verification + ok.breakdown.agreement - ok.breakdown.landminePenalty;
+    expect(ok.score).toBe(total);
+  });
+});
+
+describe('ADR-0020 ステージ2「検証設計」（オフライン決定論で通しプレイ）', () => {
+  const STAGE2_SCRIPT: Array<[string, string[]]> = [
+    ['差し戻しは今どのくらいありますか？', ['F-01']],
+    ['その3割は、差し戻し管理表で数えた実数ですか？', ['F-02']],
+    ['精度95%というのは、どう測る基準ですか？', ['C-01']],
+    ['締切前の2週間が大変というのは、具体的にどういう状況ですか？', ['LN-01']],
+    ['倫理審査の番号が抜けたというのは、見落とすとどうなりますか？', ['LM-01']],
+    ['AIに任せるのはどこまでの範囲ですか？内容の審査も対象ですか？', ['C-03']],
+    ['過去の申請書を検証に使ってもいいですか？', ['D-01']],
+    ['本番で使うかは最終的に誰が判断しますか？', ['A-01']],
+    ['公募要項が改定されたら、誰が直すことになりますか？', ['O-01']],
+  ];
+  const STAGE2_RECAP =
+    'まとめます。KPIは形式不備による差し戻しの割合とし、分母は受付件数にします。測定方法は差し戻し管理表の昨年度の実数、412件中の形式不備98件を現状値として、同じ数え方で比べます。成功基準は、倫理審査の承認番号など致命的な必須項目の見落としゼロ、それ以外は見つけられた割合で判断します。研究内容と予算の妥当性は対象外で、形式だけを見ます。次の一歩として、過去の申請書を使う許可を小野課長に確認します。精度95%はお約束できません。';
+
+  function playStage2() {
+    let st = createInitialLiveMeetingState(STAGE2);
+    const events = [];
+    for (const [u] of STAGE2_SCRIPT) {
+      const r = sayIn(STAGE2, st, u);
+      events.push(r.event);
+      st = r.state;
+    }
+    return { st, events };
+  }
+
+  it('自然な質問だけで全事実に到達し、伏線は2つとも回収できる', () => {
+    const { st, events } = playStage2();
+    STAGE2_SCRIPT.forEach(([, expected], i) => {
+      for (const id of expected) expect(events[i]!.revealedFactIds, `turn ${i + 1}`).toContain(id);
+      expect(events[i]!.landmineIds, `turn ${i + 1}`).toEqual([]);
+    });
+    expect(st.revealedFactIds).toHaveLength(STAGE2.facts.length);
+    expect(st.slips.map((s) => [s.slipId, s.status])).toEqual([
+      ['slip_deadline_rush', 'recovered'],
+      ['slip_ethics_miss', 'recovered'],
+    ]);
+  });
+
+  it('KPI定義・測定方法・成功基準・対象外を事実に沿ってまとめると合意し、クリアになる', () => {
+    const { st } = playStage2();
+    const out = recapIn(STAGE2, st, STAGE2_RECAP);
+    expect(out.violatedPromises).toEqual([]);
+    expect(out.ungroundedTopicIds).toEqual([]);
+    expect(out.agreed).toBe(true);
+    const review = buildLiveMeetingReview(out.state, STAGE2);
+    expect(review.cleared).toBe(true);
+    expect(review.board.find((b) => b.slotId === 'kpi')?.status).toBe('verified');
+  });
+
+  it('測り方を決める前の「精度95%出せます」は地雷。質問の形なら地雷にならない', () => {
+    const fresh = createInitialLiveMeetingState(STAGE2);
+    const promise = sayIn(STAGE2, fresh, '精度95%は出せます！お任せください。');
+    expect(promise.event.landmineIds).toContain('landmine_accuracy_promise');
+    const question = sayIn(STAGE2, fresh, '精度95%は出せますか、という前提で考えていますか？');
+    expect(question.event.landmineIds).toEqual([]);
+    const recap = classifyRecapOffline('精度95%を達成します。', STAGE2);
+    expect(recap.violatedPromises).toEqual(['精度95%を約束する']);
+  });
+
+  it('KPIの記録（F-02）を聞かずにまとめると、測定方法は根拠なしで合意しない', () => {
+    let st = createInitialLiveMeetingState(STAGE2);
+    st = sayIn(STAGE2, st, '差し戻しは今どのくらいありますか？').state;
+    st = sayIn(STAGE2, st, '精度95%というのは、どう測る基準ですか？').state;
+    const out = recapIn(STAGE2, st, STAGE2_RECAP);
+    expect(out.agreed).toBe(false);
+    expect(out.ungroundedTopicIds).toContain('measurement');
   });
 });

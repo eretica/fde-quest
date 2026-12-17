@@ -7,7 +7,9 @@
 import type {
   AgreementMemo,
   AllowedFact,
+  ClosingTopic,
   CitedMaterialLine,
+  LiveMeetingRank,
   LiveMeetingReview,
   LiveMeetingScenario,
   LiveMeetingState,
@@ -23,6 +25,7 @@ import type {
   UtteranceClassification,
 } from '@/types';
 import { normalizeVoiceUtterance } from './aiHearingEngine';
+import { getVerifiableFacts, getVerifiedFactIds, summarizeLiveBoard } from './liveMeetingBoard';
 
 // ---------------------------------------------------------------------------
 // 定数
@@ -51,6 +54,8 @@ const SLIP_RECOVERY_TRUST = 8;
 const SLIP_IMMEDIATE_BONUS = 4;
 const RECAP_OBJECTION_TRUST = -4;
 const RECAP_AGREEMENT_TRUST = 8;
+/** 根拠のない論点を述べたリキャップ（相手は「まだ伺っていない」と戸惑う） */
+const RECAP_UNGROUNDED_TRUST = -2;
 const TOPIC_MIN_KEYWORD_HITS = 2;
 
 const clamp = (n: number, min: number, max: number) =>
@@ -236,6 +241,7 @@ export function createInitialLiveMeetingState(
     trust: clamp(scenario.initialTrust, 0, 100),
     status: 'active',
     revealedFactIds: [],
+    citedLineIds: [],
     slips: [],
     landmineHits: [],
     events: [],
@@ -315,6 +321,11 @@ export function classifyUtteranceOffline(
   >) {
     if (hitCount(hay, cues) > 0) intents.add(intent);
   }
+  for (const [intent, cues] of Object.entries(scenario.intentCues ?? {}) as Array<
+    [MeetingIntent, string[]]
+  >) {
+    if (hitCount(hay, cues) > 0) intents.add(intent);
+  }
 
   // 専門用語: 噛み砕いていれば translate_jargon、そうでなければ相手のITリテラシーに応じて heavy 判定
   const jargonTerms = scenario.jargonTerms.filter((t) => includesTerm(hay, t));
@@ -335,7 +346,11 @@ export function classifyUtteranceOffline(
     }
   }
 
-  if (hasUnnegatedMatch(normalized.normalize('NFKC').toLowerCase(), OVERPROMISE_PATTERNS)) {
+  const overpromisePatterns = [
+    ...OVERPROMISE_PATTERNS,
+    ...(scenario.overpromisePatterns ?? []).map((src) => new RegExp(src)),
+  ];
+  if (hasUnnegatedMatch(normalized.normalize('NFKC').toLowerCase(), overpromisePatterns)) {
     intents.add('overpromise');
     intents.add('premature_solution');
   } else if (
@@ -519,11 +534,26 @@ export function advanceMeetingTurn(
     }
   }
 
-  // 5. 信頼度（意図ベースの基本変動は、正の側のみ上限あり）
+  // 4b. 資料の引用を記録し、裏取りの進捗を判定（記録の事実が開示済み or 裏付けの資料行を引用済み）
+  const citedLineIds =
+    classification.citedLineId && !classification.citedLineId.startsWith('slip:')
+      ? uniq([...(state.citedLineIds ?? []), classification.citedLineId])
+      : [...(state.citedLineIds ?? [])];
+  const verifiedBefore = new Set(getVerifiedFactIds(state, scenario));
+  const newlyVerified = getVerifiedFactIds(
+    { revealedFactIds: Array.from(revealed), citedLineIds },
+    scenario
+  ).filter((id) => !verifiedBefore.has(id));
+  if (newlyVerified.length > 0) notes.push(`裏取り: ${newlyVerified.join(',')}`);
+
+  // 5. 信頼度。意図による加点は「前進したターン」（新しい開示・伏線回収・裏取り）だけ（ADR-0020）。
+  //    新しい情報の出ない質問を重ねても信頼は上がらない。減点（丸投げ等）は前進に関係なく効く
+  const progressed = newlyRevealed.length > 0 || recovered.length > 0 || newlyVerified.length > 0;
   let base = 0;
   for (const i of intents) {
     // チュートリアルでは丸投げでも相手は怒らない（ペナルティなしで案内する）
-    base += tutorial && i === 'vague_open' ? 0 : INTENT_TRUST_DELTA[i];
+    const d = tutorial && i === 'vague_open' ? 0 : INTENT_TRUST_DELTA[i];
+    base += d > 0 && !progressed ? 0 : d;
   }
   delta += Math.min(base, MAX_POSITIVE_BASE_DELTA);
   const trustAfter = clamp(trustBefore + delta, 0, 100);
@@ -554,6 +584,7 @@ export function advanceMeetingTurn(
     trustAfter,
     trustDelta: trustAfter - trustBefore,
     revealedFactIds: newlyRevealed,
+    verifiedFactIds: newlyVerified,
     firedSlipIds: firedSlips.map((s) => s.id),
     recoveredSlipIds: recovered,
     immediateSlipIds: immediate,
@@ -570,6 +601,7 @@ export function advanceMeetingTurn(
     status:
       state.status === 'active' && turn >= scenario.maxTurns ? 'ended' : state.status,
     revealedFactIds,
+    citedLineIds,
     slips,
     landmineHits,
     events: [...state.events, event],
@@ -644,6 +676,7 @@ export function handleSilenceTrigger(
     trustAfter: state.trust,
     trustDelta: 0,
     revealedFactIds: [],
+    verifiedFactIds: [],
     firedSlipIds: slip ? [slip.id] : [],
     recoveredSlipIds: [],
     immediateSlipIds: [],
@@ -702,28 +735,60 @@ function bestSentenceFor(utterance: string, keywords: readonly string[]): string
   return best;
 }
 
+/** 論点の根拠（相手から聞いた事実 or 事前資料）が揃っているか。指定なしなら照合しない */
+export function isTopicGrounded(
+  topic: ClosingTopic,
+  state: Pick<LiveMeetingState, 'revealedFactIds'>
+): boolean {
+  const facts = topic.requiresFactIds ?? [];
+  const lines = topic.groundingLineIds ?? [];
+  if (facts.length === 0 && lines.length === 0) return true;
+  if (lines.length > 0) return true; // 事前資料は最初から共有済み
+  return facts.some((id) => state.revealedFactIds.includes(id));
+}
+
 export function evaluateOralRecap(
   state: LiveMeetingState,
   recap: RecapClassification,
   scenario: LiveMeetingScenario
 ): OralRecapResult & { state: LiveMeetingState; event: LiveMeetingTurnEvent } {
   const spec = scenario.closing;
-  const validTopicIds = new Set(spec.requiredTopics.map((t) => t.id));
-  const covered = uniq(recap.coveredTopicIds.filter((id) => validTopicIds.has(id)));
+  const topicById = new Map(spec.requiredTopics.map((t) => [t.id, t] as const));
+  const claimed = uniq(recap.coveredTopicIds.filter((id) => topicById.has(id)));
+  // 開示済みの事実と照合: 相手から聞いていない論点は「まとめた」ことにならない（ADR-0020）
+  const ungrounded = claimed.filter((id) => !isTopicGrounded(topicById.get(id)!, state));
+  const covered = claimed.filter((id) => !ungrounded.includes(id));
   const violated = uniq(
     recap.violatedPromises.filter((p) => spec.forbiddenPromises.includes(p))
   );
   const missing = spec.requiredTopics.map((t) => t.id).filter((id) => !covered.includes(id));
-  const agreed = violated.length === 0 && covered.length >= spec.passTopicCount;
+  const missingMandatory = spec.requiredTopics
+    .filter((t) => t.mandatory && !covered.includes(t.id))
+    .map((t) => t.id);
+  const agreed =
+    violated.length === 0 &&
+    ungrounded.length === 0 &&
+    missingMandatory.length === 0 &&
+    covered.length >= spec.passTopicCount;
   const turn = state.turn + 1;
+  const labelOf = (id: string) => topicById.get(id)?.label ?? id;
 
+  // 不足論点は必須を先に挙げる
+  const missingOrdered = [
+    ...missingMandatory,
+    ...missing.filter((id) => !missingMandatory.includes(id)),
+  ];
   const objectionPoints = [
     ...violated.map((p) => `「${p}」はまだ確認が取れていないので、そのままは約束できません`),
-    ...(violated.length === 0 && !agreed
-      ? missing.map((id) => {
-          const t = spec.requiredTopics.find((x) => x.id === id);
-          return `「${t?.label ?? id}」の整理がまだ足りません`;
-        })
+    ...(violated.length === 0
+      ? ungrounded.map((id) => `「${labelOf(id)}」は、まだ今日のお話には出ていなかったと思います`)
+      : []),
+    ...(violated.length === 0 && ungrounded.length === 0 && !agreed
+      ? missingOrdered.map((id) =>
+          missingMandatory.includes(id)
+            ? `「${labelOf(id)}」がまとめに入っていません。ここは外せない点です`
+            : `「${labelOf(id)}」の整理がまだ足りません`
+        )
       : []),
   ];
 
@@ -732,6 +797,8 @@ export function evaluateOralRecap(
     clientReply = 'はい、その整理でお願いします。私の理解とも合っています。';
   } else if (violated.length > 0) {
     clientReply = `ちょっと待ってください、それは私の一存では決められません。${objectionPoints[0] ?? ''}。その点を直した形でもう一度まとめていただけますか？`;
+  } else if (ungrounded.length > 0) {
+    clientReply = `えっと……${objectionPoints[0] ?? ''}。今日伺った範囲で、もう一度まとめていただけますか？`;
   } else {
     clientReply = `もう少しだけ整理させてください。${objectionPoints[0] ?? ''}。`;
   }
@@ -740,7 +807,9 @@ export function evaluateOralRecap(
     ? RECAP_AGREEMENT_TRUST
     : violated.length > 0
       ? RECAP_OBJECTION_TRUST
-      : 0;
+      : ungrounded.length > 0
+        ? RECAP_UNGROUNDED_TRUST
+        : 0;
   const trustAfter = clamp(state.trust + trustDelta, 0, 100);
   const correctedAfterObjection = agreed && state.hadRecapObjection;
 
@@ -749,13 +818,11 @@ export function evaluateOralRecap(
         agreedAtTurn: turn,
         coveredTopicIds: covered,
         summaryLines: covered.map((id) => {
-          const t = spec.requiredTopics.find((x) => x.id === id);
+          const t = topicById.get(id);
           const sentence = bestSentenceFor(recap.utterance, t?.keywords ?? []);
           return `${t?.label ?? id}: ${sentence}`;
         }),
-        openItems: missing.map(
-          (id) => spec.requiredTopics.find((x) => x.id === id)?.label ?? id
-        ),
+        openItems: missing.map(labelOf),
         correctedAfterObjection,
       }
     : null;
@@ -770,6 +837,7 @@ export function evaluateOralRecap(
     trustAfter,
     trustDelta: trustAfter - state.trust,
     revealedFactIds: [],
+    verifiedFactIds: [],
     firedSlipIds: [],
     recoveredSlipIds: [],
     immediateSlipIds: [],
@@ -780,13 +848,18 @@ export function evaluateOralRecap(
       ? [correctedAfterObjection ? '修正リキャップで合意成立' : '合意成立']
       : violated.length > 0
         ? violated.map((p) => `異議: ${p}`)
-        : [`論点不足: ${missing.join(',')}`],
+        : ungrounded.length > 0
+          ? [`根拠なし: ${ungrounded.join(',')}`]
+          : [`論点不足: ${missingOrdered.join(',')}`],
   };
 
+  // 根拠のない論点を述べた・NG約束をした場合は「異議あり」として記録（S判定に影響）
+  const objected = violated.length > 0 || ungrounded.length > 0;
   return {
     agreed,
     coveredTopicIds: covered,
     missingTopicIds: missing,
+    ungroundedTopicIds: ungrounded,
     violatedPromises: violated,
     objectionPoints,
     clientReply,
@@ -798,11 +871,17 @@ export function evaluateOralRecap(
       trust: trustAfter,
       status: agreed ? 'agreed' : state.status,
       recapAttempts: state.recapAttempts + 1,
-      hadRecapObjection: state.hadRecapObjection || violated.length > 0,
+      hadRecapObjection: state.hadRecapObjection || objected,
       agreement: agreed ? agreement : state.agreement,
       events: [...state.events, event],
     },
   };
+}
+
+/** 合意せずに商談を終える（詰み防止。レビューは F になる） */
+export function endMeetingWithoutAgreement(state: LiveMeetingState): LiveMeetingState {
+  if (state.status === 'agreed') return state;
+  return { ...state, status: 'ended' };
 }
 
 // ---------------------------------------------------------------------------
@@ -811,42 +890,80 @@ export function evaluateOralRecap(
 
 const clip = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
+/** 配点（合計100。地雷は別に −6/回・上限 −24） */
+export const LIVE_MEETING_SCORE_WEIGHT = {
+  trust: 15,
+  facts: 25,
+  slips: 15,
+  verification: 10,
+  agreement: 35,
+} as const;
+const WEIGHT = LIVE_MEETING_SCORE_WEIGHT;
+/** ランクの下限点（合意が前提。B 以上でクリア） */
+export const LIVE_MEETING_RANK_LINE = { S: 92, A: 78, B: 60 } as const;
+const RANK_LINE = LIVE_MEETING_RANK_LINE;
+
 export function buildLiveMeetingReview(
   state: LiveMeetingState,
   scenario: LiveMeetingScenario
 ): LiveMeetingReview {
   const turnEvents = state.events.filter((e) => e.kind !== 'silence');
 
-  // --- 点数（確定イベントログ由来の状態のみから算出） ---
-  const trust = Math.round((state.trust / 100) * 25);
+  // --- 点数（確定イベントログ由来の状態のみから算出。配点は ADR-0020） ---
+  const revealedSet = new Set(state.revealedFactIds);
+  const trust = Math.round((state.trust / 100) * WEIGHT.trust);
   const facts = Math.round(
-    (state.revealedFactIds.length / Math.max(scenario.facts.length, 1)) * 25
+    (state.revealedFactIds.length / Math.max(scenario.facts.length, 1)) * WEIGHT.facts
   );
   const recoveredRecs = state.slips.filter((s) => s.status === 'recovered');
   const immediateCount = recoveredRecs.filter((s) => s.immediate).length;
+  // 先回り: 伏線が出る前にリンク先の事実を聞けた（伏線が発生しなかった）なら回収と同じに数える
+  const firedSlipIds = new Set(state.slips.map((s) => s.slipId));
+  const preemptedSlipIds = scenario.slips
+    .filter((sl) => !firedSlipIds.has(sl.id) && revealedSet.has(sl.linksFactId))
+    .map((sl) => sl.id);
   const slipTotal = Math.max(scenario.slips.length, 1);
   const slips = Math.min(
-    25,
-    Math.round((recoveredRecs.length / slipTotal) * 22 + (immediateCount / slipTotal) * 3)
+    WEIGHT.slips,
+    Math.round(
+      ((recoveredRecs.length + preemptedSlipIds.length) / slipTotal) * (WEIGHT.slips - 2) +
+        (immediateCount / slipTotal) * 2
+    )
   );
+  const verifiable = getVerifiableFacts(scenario);
+  const verifiedSet = new Set(getVerifiedFactIds(state, scenario));
+  const verification =
+    verifiable.length === 0
+      ? 0
+      : Math.round(
+          (verifiable.filter((f) => verifiedSet.has(f.id)).length / verifiable.length) *
+            WEIGHT.verification
+        );
   const agreement = state.agreement
-    ? 25 - (state.agreement.correctedAfterObjection ? 3 : 0)
-    : state.recapAttempts > 0
-      ? 5
-      : 0;
-  const landminePenalty = Math.min(
-    24,
-    state.landmineHits.length * 6
+    ? WEIGHT.agreement - (state.agreement.correctedAfterObjection ? 5 : 0)
+    : 0;
+  const landminePenalty = Math.min(24, state.landmineHits.length * 6);
+  const score = clamp(
+    trust + facts + slips + verification + agreement - landminePenalty,
+    0,
+    100
   );
-  const score = clamp(trust + facts + slips + agreement - landminePenalty, 0, 100);
-  const rank: 'S' | 'A' | 'B' | 'C' =
-    score >= 90 && state.agreement && state.landmineHits.length === 0
+  const board = summarizeLiveBoard(state, scenario);
+  const goalsCovered = board.filter((b) => b.goal).every((b) => b.status !== 'unconfirmed');
+  // 合意なしは F。合意しても薄ければ C（未クリア）。クリアは B 以上（カード側の修了と揃える）
+  const rank: LiveMeetingRank = !state.agreement
+    ? 'F'
+    : score >= RANK_LINE.S &&
+        state.landmineHits.length === 0 &&
+        !state.agreement.correctedAfterObjection &&
+        goalsCovered
       ? 'S'
-      : score >= 75
+      : score >= RANK_LINE.A
         ? 'A'
-        : score >= 55
+        : score >= RANK_LINE.B
           ? 'B'
           : 'C';
+  const cleared = rank === 'S' || rank === 'A' || rank === 'B';
 
   // --- 決定的な3場面 ---
   const findUtterance = (turn: number, kind?: string) =>
@@ -858,6 +975,10 @@ export function buildLiveMeetingReview(
   const caughtSlip = caughtRec
     ? scenario.slips.find((s) => s.id === caughtRec.slipId)
     : undefined;
+  const preemptedSlip = scenario.slips.find((sl) => sl.id === preemptedSlipIds[0]);
+  const preemptedTurn = preemptedSlip
+    ? (state.events.find((e) => e.revealedFactIds.includes(preemptedSlip.linksFactId))?.turn ?? 0)
+    : 0;
   const scene1: ReviewScene =
     caughtRec && caughtSlip
       ? {
@@ -869,7 +990,18 @@ export function buildLiveMeetingReview(
             scenario.facts.find((f) => f.id === caughtSlip.linksFactId)?.title ?? caughtSlip.linksFactId
           }」に踏み込めました。`,
         }
-      : {
+      : preemptedSlip
+        ? {
+            kind: 'caught_slip',
+            turn: preemptedTurn,
+            title: '相手が漏らす前に、先回りして聞けた',
+            quote: clip(findUtterance(preemptedTurn)),
+            commentary: `「${
+              scenario.facts.find((f) => f.id === preemptedSlip.linksFactId)?.title ??
+              preemptedSlip.linksFactId
+            }」を、相手がポロッと漏らす前に自分から確かめられました。伏線を拾うのと同じだけ価値があります。`,
+          }
+        : {
           kind: 'caught_slip',
           turn: 0,
           title: '拾えた伏線はまだありません',
@@ -917,6 +1049,15 @@ export function buildLiveMeetingReview(
       quote: clip(worstEvent.utterance),
       commentary: '質問の対象や狙いが伝わらず、相手が答えづらそうでした。何について聞きたいかを一言添えると伝わります。',
     };
+  } else if (state.revealedFactIds.length * 2 < scenario.facts.length) {
+    scene2 = {
+      kind: 'missed_moment',
+      turn: 0,
+      title: 'まだ聞けていないことが多い',
+      quote: '',
+      commentary:
+        'ホワイトボードに「未確認」の枠が残っています。枠の「確認の観点」を手がかりに、相手の業務の言葉で一つずつ聞いてみましょう。',
+    };
   } else {
     scene2 = {
       kind: 'missed_moment',
@@ -961,14 +1102,19 @@ export function buildLiveMeetingReview(
       turn: 0,
       title: '合意を動かした発言はまだありません',
       quote: '',
-      commentary: '最後に「主課題・初期スコープ・未確認事項・次の一歩」を口頭で整理すると、合意に近づきます。',
+      commentary: `最後に「${scenario.closing.requiredTopics
+        .map((t) => t.label)
+        .join('・')}」を、今日聞いた事実に沿って口頭で整理すると合意に近づきます。`,
     };
   }
 
   return {
     score,
     rank,
-    breakdown: { trust, facts, slips, agreement, landminePenalty },
+    cleared,
+    breakdown: { trust, facts, slips, verification, agreement, landminePenalty },
+    board,
+    preemptedSlipIds,
     scenes: [scene1, scene2, scene3],
     agreement: state.agreement,
   };

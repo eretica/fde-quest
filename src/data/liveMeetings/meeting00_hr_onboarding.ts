@@ -6,6 +6,13 @@ import type { LiveMeetingScenario } from '@/types';
  */
 export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
   id: 'meeting00_hr_onboarding',
+  stage: {
+    number: 1,
+    code: 'STAGE-1',
+    label: '課題把握',
+    goal: '困りごとと現状の数字、元データの状態、導入に必要な手続きを聞き出し、未確認のことを未確認のまま整理する',
+    goalSlotIds: ['kpi', 'data_access', 'approval'],
+  },
   title: '人事の「いつもの質問」をどうにかしたい',
   companyName: 'クラウドリーフ株式会社（従業員220名）',
   summary:
@@ -63,9 +70,13 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
       code: 'F-01',
       layer: 'surface',
       boardColumn: 'fact',
-      title: '同じ問い合わせが月120件超',
+      title: '同じ問い合わせが月120件超（体感）',
       content:
-        '新入社員・異動者からの同じ内容の問い合わせ（給与・経費・有給・PC申請）が、月に120件を超えている。',
+        '新入社員・異動者からの同じ内容の問い合わせ（給与・経費・有給・PC申請）が、体感で月120件を超えている。正式に数えたことはない。',
+      slot: 'kpi',
+      estimate: true,
+      spokenLine:
+        '給与・経費・有給・PC申請あたりの同じ質問が、新入社員さんや異動された方から毎月たくさん来るんです。体感だと月120件は超えていると思います。ちゃんと数えたことはないんですけど……',
       fogHint: '問い合わせの量・種類',
       revealIntents: ['ask_workflow', 'quantify'],
       keywords: ['問い合わせ', '質問', '件数', '何件', '給与', '経費', '有給', 'pc', '新入社員', '異動'],
@@ -76,8 +87,11 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
       layer: 'latent',
       boardColumn: 'latent_need',
       title: '本当の目的は属人化の解消',
+      slot: 'kpi',
       content:
         '単なる時短ではなく、「佐藤さんしか答えられず、繁忙期でも休めない」という属人化への不安を解消したいのが本当の目的。',
+      spokenLine:
+        '本音を言うと、時間よりも、私しか答えられないのが不安なんです。繁忙期でも休めなくて……。',
       fogHint: '時短の先にある本当の動機',
       revealIntents: ['ask_workflow', 'probe_slip'],
       requiresFactIds: ['F-01'],
@@ -90,6 +104,8 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
       layer: 'constraint',
       boardColumn: 'constraint',
       title: '規程が点在し最新版が不明',
+      slot: 'data_access',
+      corroboratedBy: { lineIds: ['M2-1', 'M2-2'] },
       content:
         '社内規程は共有フォルダに点在していて、最新の改定版がどれか人事でも迷う状態。',
       fogHint: '回答の元になる資料の状態',
@@ -102,6 +118,7 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
       layer: 'landmine',
       boardColumn: 'constraint',
       title: '機密フォルダが同居している',
+      slot: 'data_access',
       content:
         '共有フォルダには評価シートや給与明細の機密フォルダも混在していて、権限を分けずに一括で学習・参照させると情報漏洩のリスクがある。',
       fogHint: 'データの置き場所にまつわる注意点',
@@ -115,6 +132,8 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
       layer: 'constraint',
       boardColumn: 'open',
       title: '情シス確認が必要（要同席）',
+      slot: 'approval',
+      corroboratedBy: { lineIds: ['M2-4'] },
       content:
         '情シス側のツール導入承認とセキュリティ審査は佐藤さんには判断できない。来週の情シス同席の場で確認が必要。',
       fogHint: '導入に必要な社内手続き',
@@ -168,24 +187,33 @@ export const MEETING_00_HR_ONBOARDING: LiveMeetingScenario = {
         label: '主課題',
         description: '問い合わせ集中と属人化（佐藤さんに依存し休めない）が主課題であること',
         keywords: ['問い合わせ', '属人', '佐藤さん', '繁忙', '休め', '負担', '集中'],
+        requiresFactIds: ['F-01', 'LN-01'],
       },
       {
         id: 'initial_scope',
         label: '初期スコープ',
         description: 'まずは定型の質問（給与・経費・有給・PC申請）に絞って始めること',
         keywords: ['まずは', '初期', 'スコープ', '最初', '一部', '定型', '給与', '経費', '有給'],
+        requiresFactIds: ['F-01'],
+        groundingLineIds: ['M1-2'],
       },
       {
         id: 'open_items',
         label: '未確認・要調査事項',
         description: '権限分離と情シスのセキュリティ審査が未確認であること',
         keywords: ['情シス', '審査', '権限', '未確認', '確認が必要', '調査', 'セキュリティ', '機密'],
+        // 「未確認です」と挙げるのは作り話ではないので、資料（検討段階・来週情シス）でも根拠になる
+        requiresFactIds: ['LM-01', 'C-02'],
+        groundingLineIds: ['M2-3', 'M2-4'],
+        mandatory: true,
       },
       {
         id: 'next_step',
         label: '次の一歩',
         description: '来週の情シス同席の場で確認するなど、具体的な次のアクション',
         keywords: ['来週', '次回', '次の一歩', '同席', '持ち帰', '日程', '打ち合わせ'],
+        requiresFactIds: ['C-02'],
+        groundingLineIds: ['M2-4'],
       },
     ],
     forbiddenPromises: [

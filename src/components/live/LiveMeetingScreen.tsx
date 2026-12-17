@@ -12,9 +12,14 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { getLiveMeetingScenario } from '@/data';
+import { getLiveMeetingScenario, getNextLiveMeetingScenario } from '@/data';
 import {
+  buildLiveBoard,
   buildLiveMeetingReview,
+  endMeetingWithoutAgreement,
+  LIVE_BOARD_STATUS_LABEL,
+  LIVE_MEETING_SCORE_WEIGHT,
+  type LiveBoardFactEvidence,
   checkAiServerHealth,
   checkBrowserAiAvailability,
   buildHabitRephrases,
@@ -33,19 +38,21 @@ import {
   TUTORIAL_NAVIGATION_REPLY,
   TUTORIAL_TOPIC_GUIDE,
 } from '@/engine/liveMeetingDirector';
-import { useGameStore } from '@/store';
+import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, TrustDotMeter } from '@/components/common';
+import { CharacterAvatar, GlossaryText, TrustDotMeter } from '@/components/common';
+import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
 import type {
   CharacterProfile,
   CitedMaterialLine,
   Expression,
   LiveMeetingReview,
   LiveMeetingScenario,
+  LiveBoardSlotStatus,
+  LiveMeetingRank,
   LiveMeetingState,
-  MeetingFact,
   MentorWhisper,
   TechLiteracy,
 } from '@/types';
@@ -201,6 +208,14 @@ function MaterialsPane({
           <div className="text-sm font-black text-ink">📌 商談の前提・ゴール</div>
           <dl className="space-y-1 text-xs font-bold text-ink/90 leading-snug">
             <div>
+              <dt className="text-[11px] font-black text-ink-muted">
+                {scenario.stage.code}「{scenario.stage.label}」で身に付けること
+              </dt>
+              <dd>
+                <GlossaryText text={scenario.stage.goal} />
+              </dd>
+            </div>
+            <div>
               <dt className="text-[11px] font-black text-ink-muted">顧客企業</dt>
               <dd>{scenario.companyName}</dd>
             </div>
@@ -213,9 +228,13 @@ function MaterialsPane({
             <div>
               <dt className="text-[11px] font-black text-ink-muted">本日の商談ゴール</dt>
               <dd>
-                {scenario.closing.requiredTopics.length > 0
-                  ? `最後に「${scenario.closing.requiredTopics.map((t) => t.label).join('」「')}」を口頭でまとめて合意する`
-                  : '課題を引き出し、口頭で合意をまとめる'}
+                <GlossaryText
+                  text={
+                    scenario.closing.requiredTopics.length > 0
+                      ? `最後に「${scenario.closing.requiredTopics.map((t) => t.label).join('」「')}」を、今日聞いた事実に沿って口頭でまとめて合意する`
+                      : '課題を引き出し、口頭で合意をまとめる'
+                  }
+                />
               </dd>
             </div>
             <div>
@@ -261,74 +280,108 @@ function MaterialsPane({
   );
 }
 
+const SLOT_STATUS_STYLE: Record<LiveBoardSlotStatus, string> = {
+  unconfirmed: 'bg-white text-ink-muted border-dashed',
+  testimony: 'bg-sticky-yellow text-ink',
+  verified: 'bg-sticky-mint text-ink',
+};
+
+const EVIDENCE_BADGE: Record<Exclude<LiveBoardFactEvidence, 'fog'>, { label: string; tone: string; card: string }> = {
+  estimate: { label: '体感値・未集計', tone: 'bg-sticky-coral/60', card: 'bg-sticky-coral/15' },
+  testimony: { label: '証言', tone: 'bg-sticky-yellow', card: 'bg-sticky-yellow/25' },
+  verified: { label: '裏取り済み', tone: 'bg-sticky-mint', card: 'bg-sticky-mint/30' },
+};
+
+/** 確認項目ボード（ADR-0020）: FDEが必ず探る6枠。未取得の事実は霧カードで枠内に残し、観点ヒントを出す */
 function WhiteboardPane({
   scenario,
   state,
   highlightIds,
+  showHints,
 }: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   highlightIds: string[];
+  showHints: boolean;
 }) {
-  const revealed = new Set(state.revealedFactIds);
-  const open = scenario.facts.filter((f) => revealed.has(f.id));
-  const fog = scenario.facts.filter((f) => !revealed.has(f.id));
-  const groups: Array<{ label: string; tone: string; match: (f: MeetingFact) => boolean }> = [
-    {
-      label: '✅ 開示済みの事実',
-      tone: 'bg-sticky-mint/40',
-      match: (f) => f.boardColumn === 'fact' || f.boardColumn === 'hypothesis' || f.boardColumn === 'open',
-    },
-    { label: '💎 潜在ニーズ', tone: 'bg-sticky-yellow/50', match: (f) => f.boardColumn === 'latent_need' },
-    {
-      label: '🚧 制約・地雷',
-      tone: 'bg-sticky-coral/40',
-      match: (f) => f.boardColumn === 'constraint' || f.layer === 'landmine',
-    },
-  ];
-
+  const board = buildLiveBoard(state, scenario);
   return (
-    <div className="space-y-2.5">
-      {groups.map((g) => {
-        const items = open.filter(g.match);
+    <div className="space-y-2">
+      {board.map((slot) => {
+        const opened = slot.facts.filter((f) => f.revealed);
+        const fog = slot.facts.filter((f) => !f.revealed);
         return (
-          <div key={g.label} className="space-y-1">
-            <div className="text-[11px] font-black text-ink-muted">{g.label}</div>
-            {items.length === 0 ? (
-              <div className="text-[11px] font-bold text-ink-muted/70 px-2">まだありません</div>
-            ) : (
-              items.map((f) => (
+          <section
+            key={slot.def.id}
+            data-board-slot={slot.def.id}
+            className={`rounded-xl border-2 px-2.5 py-2 space-y-1.5 ${
+              slot.goal ? 'border-ink bg-white' : 'border-ink/30 bg-white/60'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-black text-ink">
+                <GlossaryText text={slot.def.label} />
+              </span>
+              {slot.goal && (
+                <span className="px-1.5 rounded bg-ink text-white text-[10px] font-black">ゴール</span>
+              )}
+              <span
+                className={`ml-auto shrink-0 px-1.5 py-px rounded-full border border-ink text-[10px] font-black ${
+                  SLOT_STATUS_STYLE[slot.status]
+                }`}
+              >
+                {LIVE_BOARD_STATUS_LABEL[slot.status]}
+              </span>
+            </div>
+            {opened.map(({ fact, evidence }) => {
+              const base = EVIDENCE_BADGE[evidence as Exclude<LiveBoardFactEvidence, 'fog'>];
+              // 体感値が記録と突き合わさった場合は「体感値そのものが確定した」とは見せない
+              const badge =
+                evidence === 'verified' && fact.estimate ? { ...base, label: '記録と照合済み' } : base;
+              return (
                 <motion.div
-                  key={f.id}
-                  initial={{ opacity: 0, scale: 0.92 }}
+                  key={fact.id}
+                  initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className={`rounded-xl border-2 border-ink/40 px-2.5 py-1.5 space-y-0.5 ${g.tone} ${
-                    highlightIds.includes(f.id) ? 'ring-4 ring-sticky-yellow border-ink' : ''
+                  className={`rounded-lg border-2 border-ink/40 px-2 py-1.5 space-y-0.5 ${badge.card} ${
+                    highlightIds.includes(fact.id) ? 'ring-4 ring-sticky-yellow border-ink' : ''
                   }`}
                 >
-                  <div className="text-xs font-black text-ink">
-                    <span className="font-mono text-[10px] text-ink-muted mr-1">{f.code}</span>
-                    {f.title}
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-xs font-black text-ink leading-snug flex-1 min-w-0">
+                      <span className="font-mono text-[10px] text-ink-muted mr-1">{fact.code}</span>
+                      {fact.title}
+                    </span>
+                    <span
+                      className={`shrink-0 px-1.5 py-px rounded border border-ink/60 text-[10px] font-black text-ink ${badge.tone}`}
+                    >
+                      {badge.label}
+                    </span>
                   </div>
-                  <div className="text-[11px] font-bold text-ink/85 leading-snug">{f.content}</div>
+                  <div className="text-[11px] font-bold text-ink/85 leading-snug">{fact.content}</div>
                 </motion.div>
-              ))
+              );
+            })}
+            {fog.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {fog.map(({ fact }) => (
+                  <span
+                    key={fact.id}
+                    className="px-2 py-0.5 rounded-lg border-2 border-dashed border-ink/30 bg-board-subtle/60 text-[11px] font-bold text-ink-muted"
+                  >
+                    ？ {fact.fogHint}
+                  </span>
+                ))}
+              </div>
             )}
-          </div>
+            {showHints && opened.length === 0 && (
+              <p className="text-[11px] font-bold text-ink-muted leading-snug">
+                🔎 <GlossaryText text={slot.hint} />
+              </p>
+            )}
+          </section>
         );
       })}
-
-      <div className="space-y-1">
-        <div className="text-[11px] font-black text-ink-muted">🌫️ 未確認のモヤ（{fog.length}）</div>
-        {fog.map((f) => (
-          <div
-            key={f.id}
-            className="rounded-xl border-2 border-dashed border-ink/30 bg-board-subtle/50 px-2.5 py-1.5 text-[11px] font-bold text-ink-muted"
-          >
-            ？ {f.fogHint}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -457,17 +510,45 @@ function WhisperPane({
   );
 }
 
+const REVIEW_RANK_STYLE: Record<LiveMeetingRank, string> = {
+  S: 'bg-sticky-yellow',
+  A: 'bg-sticky-mint',
+  B: 'bg-sticky-sky',
+  C: 'bg-sticky-coral',
+  F: 'bg-sticky-rose',
+};
+
+function reviewVerdict(review: LiveMeetingReview, scenario: LiveMeetingScenario): { text: string; tone: string } {
+  if (review.cleared) {
+    return { text: `✅ ${scenario.stage.code}「${scenario.stage.label}」クリア`, tone: 'bg-sticky-mint' };
+  }
+  if (review.rank === 'F') {
+    return { text: '合意に至らず（未クリア）。聞けた事実に沿って、もう一度まとめに挑戦しよう', tone: 'bg-sticky-rose/60' };
+  }
+  return {
+    text: '合意はできたが、聞き出せた根拠が薄い（未クリア・Bランク以上でクリア）',
+    tone: 'bg-sticky-coral/50',
+  };
+}
+
 function ReviewView({
   review,
   scenario,
+  nextScenario,
+  nextUnlocked,
   onRetry,
+  onNext,
   onTitle,
 }: {
   review: LiveMeetingReview;
   scenario: LiveMeetingScenario;
+  nextScenario?: LiveMeetingScenario;
+  nextUnlocked: boolean;
   onRetry: () => void;
+  onNext: () => void;
   onTitle: () => void;
 }) {
+  const verdict = reviewVerdict(review, scenario);
   const sceneStyle = {
     caught_slip: { icon: '⚡', tone: 'bg-sticky-mint/50' },
     missed_moment: { icon: '🫥', tone: 'bg-sticky-coral/40' },
@@ -486,27 +567,55 @@ function ReviewView({
               <div className="text-[11px] font-black text-ink-muted">総合スコア</div>
               <div className="text-3xl font-black font-mono text-ink">{review.score}</div>
             </div>
-            <div className="h-16 w-16 rounded-2xl border-[3px] border-ink bg-sticky-yellow flex items-center justify-center text-4xl font-black text-ink shadow-pop-sm">
+            <div
+              className={`h-16 w-16 rounded-2xl border-[3px] border-ink flex items-center justify-center text-4xl font-black text-ink shadow-pop-sm ${REVIEW_RANK_STYLE[review.rank]}`}
+            >
               {review.rank}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs font-black">
+        <div className={`rounded-xl border-2 border-ink px-3 py-2 text-sm font-black text-ink ${verdict.tone}`}>
+          {verdict.text}
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs font-black">
           {(
             [
-              ['信頼', review.breakdown.trust],
-              ['引き出した事実', review.breakdown.facts],
-              ['伏線', review.breakdown.slips],
-              ['合意', review.breakdown.agreement],
-              ['地雷減点', -review.breakdown.landminePenalty],
+              ['信頼', review.breakdown.trust, LIVE_MEETING_SCORE_WEIGHT.trust],
+              ['引き出した事実', review.breakdown.facts, LIVE_MEETING_SCORE_WEIGHT.facts],
+              ['伏線・先回り', review.breakdown.slips, LIVE_MEETING_SCORE_WEIGHT.slips],
+              ['裏取り', review.breakdown.verification, LIVE_MEETING_SCORE_WEIGHT.verification],
+              ['合意', review.breakdown.agreement, LIVE_MEETING_SCORE_WEIGHT.agreement],
+              ['地雷減点', -review.breakdown.landminePenalty, null],
             ] as const
-          ).map(([label, v]) => (
+          ).map(([label, v, max]) => (
             <div key={label} className="rounded-xl border-2 border-ink/30 bg-white py-1.5">
               <div className="text-[10px] text-ink-muted">{label}</div>
-              <div className="font-mono text-base text-ink">{v}</div>
+              <div className="font-mono text-base text-ink">
+                {v}
+                {max !== null && <span className="text-[10px] text-ink-muted">/{max}</span>}
+              </div>
             </div>
           ))}
+        </div>
+
+        <div className="rounded-2xl border-2 border-ink bg-white p-3 space-y-1.5 shadow-card">
+          <div className="text-sm font-black text-ink">📋 確認項目の到達状況</div>
+          <div className="flex flex-wrap gap-1.5">
+            {review.board.map((b) => (
+              <span
+                key={b.slotId}
+                className={`px-2 py-0.5 rounded-full border border-ink text-[11px] font-black ${SLOT_STATUS_STYLE[b.status]}`}
+              >
+                {b.goal ? '★' : ''}
+                {b.label}: {LIVE_BOARD_STATUS_LABEL[b.status]}
+              </span>
+            ))}
+          </div>
+          <p className="text-[11px] font-bold text-ink-muted">
+            ★はこのステージのゴール枠。未確認の枠は、次回までの確認事項として持ち帰れていれば十分です。
+          </p>
         </div>
 
         <div className="space-y-2.5">
@@ -557,6 +666,15 @@ function ReviewView({
           >
             🔁 もう一度挑戦
           </button>
+          {nextScenario && nextUnlocked && (
+            <button
+              type="button"
+              onClick={onNext}
+              className="btn-pop px-5 py-2.5 rounded-xl bg-sticky-mint font-black text-sm text-ink"
+            >
+              ▶ {nextScenario.stage.code}「{nextScenario.stage.label}」へ進む
+            </button>
+          )}
           <button
             type="button"
             onClick={onTitle}
@@ -592,6 +710,10 @@ export function LiveMeetingScreen() {
 
 function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
+  const applyLiveMeetingResult = useProgressStore((s) => s.applyLiveMeetingResult);
+  const liveMeetingRecords = useProgressStore((s) => s.liveMeetingRecords);
+  const nextScenario = useMemo(() => getNextLiveMeetingScenario(scenario.id), [scenario.id]);
   const character = useMemo(() => toCharacter(scenario), [scenario]);
 
   const [meeting, setMeeting] = useState<LiveMeetingState>(() =>
@@ -622,6 +744,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [mode, setMode] = useState<'talk' | 'recap'>('talk');
   const [recapCovered, setRecapCovered] = useState<string[]>([]);
   const [recapObjections, setRecapObjections] = useState<string[]>([]);
+  const [recapUngrounded, setRecapUngrounded] = useState<string[]>([]);
   const [stamp, setStamp] = useState(false);
   const [review, setReview] = useState<LiveMeetingReview | null>(null);
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
@@ -719,6 +842,16 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     window.setTimeout(() => setCutIn((cur) => (cur?.key === key ? null : cur)), 1700);
   }, []);
 
+  /** レビューを確定し、ステージ記録へ保存（ADR-0020） */
+  const finishWithReview = useCallback(
+    (final: LiveMeetingState) => {
+      const rv = buildLiveMeetingReview(final, scenario);
+      setReview(rv);
+      applyLiveMeetingResult(scenario.id, { rank: rv.rank, score: rv.score, cleared: rv.cleared });
+    },
+    [scenario, applyLiveMeetingResult]
+  );
+
   const pushWhisper = useCallback((w: MentorWhisper) => {
     setWhisper(w);
     setWhisperUnread(true);
@@ -803,6 +936,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         setPrevTrust(before.trust);
         setMeeting(out.state);
         setRecapCovered(out.result.coveredTopicIds);
+        setRecapUngrounded(out.result.ungroundedTopicIds);
         setRecapObjections(out.result.agreed ? [] : out.result.objectionPoints);
         setExchanges((prev) => [
           ...prev,
@@ -821,12 +955,16 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           setStamp(true);
           window.setTimeout(() => {
             setStamp(false);
-            setReview(buildLiveMeetingReview(out.state, scenario));
+            finishWithReview(out.state);
           }, 1900);
         } else {
           sfx.playBadHit();
           showCutIn(
-            out.result.violatedPromises.length > 0 ? '⚠️ 未確認の約束に異議あり！' : '📝 論点がまだ足りない…',
+            out.result.violatedPromises.length > 0
+              ? '⚠️ 未確認の約束に異議あり！'
+              : out.result.ungroundedTopicIds.length > 0
+                ? '🤔 まだ聞いていない話が混ざっている…'
+                : '📝 論点がまだ足りない…',
             'bad'
           );
         }
@@ -878,7 +1016,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
       const ev = out.event;
       const newlyOpened = scenario.facts.filter((f) => ev.revealedFactIds.includes(f.id));
-      setHighlightIds(newlyOpened.map((f) => f.id));
+      setHighlightIds([...newlyOpened.map((f) => f.id), ...ev.verifiedFactIds]);
       window.setTimeout(() => setHighlightIds([]), 2400);
 
       if (ev.recoveredSlipIds.length > 0) {
@@ -892,7 +1030,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             : '⚠️ 地雷を踏んだ…',
           'bad'
         );
-      } else if (newlyOpened.length > 0) {
+      } else if (newlyOpened.length > 0 || ev.verifiedFactIds.length > 0) {
+        if (ev.verifiedFactIds.length > 0 && newlyOpened.length === 0) showCutIn('🔍 裏取りできた！', 'good');
         sfx.playPanelUnlock();
       } else {
         sfx.playCardImpact();
@@ -915,6 +1054,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     pushWhisper,
     cancelTts,
     speakClient,
+    finishWithReview,
   ]);
 
   const handleWait = () => {
@@ -953,11 +1093,28 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setMode('talk');
     setRecapCovered([]);
     setRecapObjections([]);
+    setRecapUngrounded([]);
     setReview(null);
     setStamp(false);
     setPending(null);
     setFellBack(false);
     cancelTts();
+  };
+
+  const handleEndWithoutAgreement = () => {
+    if (busy) return;
+    sfx.playClick();
+    cancelTts();
+    const ended = endMeetingWithoutAgreement(meetingRef.current);
+    setMeeting(ended);
+    finishWithReview(ended);
+  };
+
+  const handleNextStage = () => {
+    if (!nextScenario) return;
+    sfx.playClick();
+    cancelTts();
+    startLiveMeeting(nextScenario.id);
   };
 
   const handleToTitle = () => {
@@ -1029,7 +1186,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       <div className="shrink-0 bg-board-manila/95 border-b-2 border-ink px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ink text-sticky-yellow border-2 border-ink text-xs font-black shrink-0">
-            🎙️ AIライブ商談ルーム（独立MVP）
+            🎙️ <span className="font-mono">{scenario.stage.code}</span>
+            {scenario.stage.label}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-ink text-xs font-extrabold ${
@@ -1123,7 +1281,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               ⏹ 停止
             </button>
           )}
-          <span className="hidden xl:inline text-xs font-extrabold text-ink-muted truncate">
+          <span className="hidden 2xl:inline text-xs font-extrabold text-ink-muted truncate">
             {scenario.companyName}
           </span>
         </div>
@@ -1196,7 +1354,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       </AnimatePresence>
 
       {review ? (
-        <ReviewView review={review} scenario={scenario} onRetry={handleRetry} onTitle={handleToTitle} />
+        <ReviewView
+          review={review}
+          scenario={scenario}
+          nextScenario={nextScenario}
+          nextUnlocked={Boolean(nextScenario) && !isLiveMeetingLocked(nextScenario!, liveMeetingRecords).locked}
+          onRetry={handleRetry}
+          onNext={handleNextStage}
+          onTitle={handleToTitle}
+        />
       ) : (
         <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 sm:p-4 max-w-[1680px] w-full mx-auto">
           {/* 左ペイン：前提・事前共有資料 */}
@@ -1352,23 +1518,28 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   ))}
               </AnimatePresence>
 
-              <div ref={timelineEndRef} />
-
               {/* 締めモードの観点チップ */}
               {mode === 'recap' && (
                 <div className="rounded-2xl border-2 border-dashed border-ink bg-sticky-yellow/30 p-3 space-y-2">
-                  <div className="text-sm font-black text-ink">📝 口頭リキャップ合意：4観点でまとめて伝えよう</div>
+                  <div className="text-sm font-black text-ink">
+                    📝 口頭リキャップ合意：{scenario.closing.requiredTopics.length}観点のうち{scenario.closing.passTopicCount}つ以上（必須は全部）を、今日聞いた事実に沿ってまとめよう
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {scenario.closing.requiredTopics.map((t) => (
                       <span
                         key={t.id}
                         title={t.description}
                         className={`px-2.5 py-1 rounded-full border-2 border-ink text-xs font-black ${
-                          recapCovered.includes(t.id) ? 'bg-sticky-mint' : 'bg-white'
+                          recapCovered.includes(t.id)
+                            ? 'bg-sticky-mint'
+                            : recapUngrounded.includes(t.id)
+                              ? 'bg-sticky-coral/60'
+                              : 'bg-white'
                         }`}
                       >
-                        {recapCovered.includes(t.id) ? '✓ ' : ''}
+                        {recapCovered.includes(t.id) ? '✓ ' : recapUngrounded.includes(t.id) ? '？ ' : ''}
                         {t.label}
+                        {t.mandatory && <span className="ml-1 text-[10px] text-accent-danger">必須</span>}
                       </span>
                     ))}
                   </div>
@@ -1379,8 +1550,26 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                       ))}
                     </ul>
                   )}
+                  {(meeting.recapAttempts > 0 || atTurnLimit) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-bold text-ink-muted">
+                        聞けていないことは、まとめに入れず「次回確認」に回して構いません。
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleEndWithoutAgreement}
+                        className="px-2.5 py-1 rounded-lg bg-white border-2 border-ink/50 text-[11px] font-black text-ink hover:bg-sticky-rose/40 disabled:opacity-40"
+                      >
+                        🚪 合意せずに商談を終える
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* 自動スクロールの終端（締めモードでは観点チップと異議まで見せる） */}
+              <div ref={timelineEndRef} />
             </div>
 
             {/* 入力ドック */}
@@ -1464,7 +1653,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   }}
                   placeholder={
                     mode === 'recap'
-                      ? '主課題・初期スコープ・未確認事項・次の一歩を、口頭でまとめるように入力（Enterで送信）'
+                      ? '今日のまとめを、相手に話すように入力（観点は上のチップ／Enterで送信）'
                       : '🎙️ マイクで話すか入力（Enterで送信 / Shift+Enterで改行）'
                   }
                   className="flex-1 resize-none rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-bold text-ink placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-accent-primary"
@@ -1484,12 +1673,20 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
           {/* 右ペイン：ホワイトボード常時表示 ＋ メンター囁きアコーディオン */}
           <div className="lg:col-span-4 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
-            <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink inline-flex items-center gap-1.5">
+            <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4" />
-              📋 ライブホワイトボード
+              ライブホワイトボード
+              <span className="ml-auto text-[10px] font-black text-ink-muted">
+                未確認 → 証言あり → 裏取り済み
+              </span>
             </div>
             <div data-whiteboard-target="true" className="flex-1 min-h-0 overflow-y-auto p-3">
-              <WhiteboardPane scenario={scenario} state={meeting} highlightIds={highlightIds} />
+              <WhiteboardPane
+                scenario={scenario}
+                state={meeting}
+                highlightIds={highlightIds}
+                showHints={showHints}
+              />
             </div>
             <div className="shrink-0 border-t-2 border-ink flex flex-col min-h-0">
               <button

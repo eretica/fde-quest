@@ -26,6 +26,7 @@ import {
   type PlayerSettings,
   type ResultRank,
   type StageRecord,
+  type LiveMeetingRecord,
 } from '@/types';
 
 const RANK_PRIORITY: Record<ResultRank, number> = {
@@ -113,6 +114,7 @@ function createInitialProgress(): PlayerProgress {
       textSpeed: 'normal',
     },
     tutorial: createEmptyTutorialProgress(),
+    liveMeetingRecords: {},
   };
 }
 
@@ -139,6 +141,8 @@ export interface ProgressStoreActions {
   skipAllTutorials: () => void;
   /** チュートリアル: 既読を消して最初（案件ボードの CASE-01 誘導）から見直す */
   replayTutorial: () => void;
+  /** AI実戦モード: ステージの結果を記録（ADR-0020。EXP は付けない） */
+  applyLiveMeetingResult: (meetingId: string, result: { rank: ResultRank; score: number; cleared: boolean }) => void;
 }
 
 export interface ProgressStoreTransient {
@@ -240,6 +244,25 @@ export const useProgressStore = create<ProgressStore>()(
       replayTutorial: () => {
         set({ tutorial: createEmptyTutorialProgress(), tutorialReplayRequested: true });
       },
+
+      applyLiveMeetingResult: (meetingId, result) => {
+        set((state) => {
+          const records = state.liveMeetingRecords ?? {};
+          const prev = records[meetingId];
+          const bestRank: ResultRank =
+            prev && RANK_PRIORITY[prev.bestRank] > RANK_PRIORITY[result.rank]
+              ? prev.bestRank
+              : result.rank;
+          const next: LiveMeetingRecord = {
+            bestRank,
+            bestScore: Math.max(prev?.bestScore ?? 0, result.score),
+            attempts: (prev?.attempts ?? 0) + 1,
+            cleared: Boolean(prev?.cleared || result.cleared),
+            lastPlayedAt: new Date().toISOString(),
+          };
+          return { liveMeetingRecords: { ...records, [meetingId]: next } };
+        });
+      },
     }),
     {
       name: APP_META.storageKey,
@@ -255,6 +278,7 @@ export const useProgressStore = create<ProgressStore>()(
         stageRecords: state.stageRecords,
         settings: state.settings,
         tutorial: state.tutorial,
+        liveMeetingRecords: state.liveMeetingRecords,
       }),
       merge: (persistedState, currentState) => {
         if (!isValidPersistedProgress(persistedState)) {
@@ -276,6 +300,11 @@ export const useProgressStore = create<ProgressStore>()(
           stageDecks: {},
           // 任意フィールド。無い旧セーブは未見扱い（schemaVersion は据え置き）
           tutorial: normalizeTutorialProgress(persistedState.tutorial),
+          // 任意フィールド（ADR-0020）。無い・壊れている旧セーブは未挑戦扱い
+          liveMeetingRecords:
+            persistedState.liveMeetingRecords && typeof persistedState.liveMeetingRecords === 'object'
+              ? persistedState.liveMeetingRecords
+              : {},
         };
       },
     }

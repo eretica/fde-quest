@@ -23,6 +23,7 @@ import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { GlossaryText } from '@/components/common';
 import { TutorialReplayButton } from '@/components/tutorial/TutorialHost';
+import { LiveMeetingStagePicker } from '@/components/live/LiveMeetingStagePicker';
 import type { CaseScenario, ResultRank } from '@/types';
 
 const RANK_STYLE: Record<ResultRank, string> = {
@@ -68,7 +69,6 @@ export function TitleBoardScreen() {
     resetProgress,
   } = useProgressStore();
   const selectScenario = useGameStore((s) => s.selectScenario);
-  const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
 
   const [showGuide, setShowGuide] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -132,27 +132,8 @@ export function TitleBoardScreen() {
             いま選んでいる基本の遊び方。下の案件ボードから案件を選び、カードでヒアリング・提案を組み立てます。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            startLiveMeeting('meeting00_hr_onboarding');
-          }}
-          className="btn-pop text-left rounded-2xl border-2 border-ink bg-ink text-white px-5 py-4 shadow-pop space-y-1"
-        >
-          <div className="text-base sm:text-lg font-black text-sticky-yellow">
-            🎙️ AI実戦モード（ライブ商談ルーム）
-          </div>
-          <p className="text-xs sm:text-sm font-bold text-white/85">
-            カードなし。クライアントの「ポロッと一言」を拾い、資料を指差しながら話し、最後は口頭で合意をまとめる。
-          </p>
-          <p className="text-[11px] sm:text-xs font-bold text-sticky-mint">
-            GitHub Pages 公開時は 🌐 ブラウザ内蔵AI（Chrome・無料）、ローカル実行時は ⚡ AIサーバー連携 に対応
-          </p>
-          <span className="inline-block mt-1 px-3 py-1 rounded-xl bg-sticky-yellow text-ink font-black text-xs border-2 border-ink">
-            商談ルームへ入る →
-          </span>
-        </button>
+        {/* AI実戦モード: ステージ（案件の段階）を選ぶ（ADR-0020） */}
+        <LiveMeetingStagePicker />
       </section>
 
       {/* ヒーロー＆FDEステータスボード */}

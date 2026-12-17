@@ -114,7 +114,7 @@ export function buildOfflineClientDialogue(
     expression = heavy ? 'sweating' : 'guarded';
   } else if (event.revealedFactIds.length > 0) {
     const facts = scenario.facts.filter((f) => event.revealedFactIds.includes(f.id));
-    parts.push(...facts.map((f) => f.content));
+    parts.push(...facts.map((f) => f.spokenLine ?? f.content));
     expression = event.recoveredSlipIds.length > 0 ? 'impressed' : 'neutral';
   } else if (classification.intents.includes('vague_open')) {
     parts.push('えっと、具体的にはどのあたりのお話でしょうか？もう少し絞っていただけると答えやすいです。');
@@ -351,6 +351,7 @@ export async function runLiveMeetingRecap(params: {
   const forceOffline = (params.connectionMode ?? 'server') !== 'server';
 
   interface ServerRecapResult {
+    agreed?: boolean;
     coveredTopicIds?: string[];
     violatedPromises?: string[];
     clientReply?: string;
@@ -380,8 +381,13 @@ export async function runLiveMeetingRecap(params: {
   const { state: nextState, event: _event, ...result } = evaluated;
   void _event;
   const serverReply = server?.clientReply?.trim();
-  const finalResult: OralRecapResult = serverReply
-    ? { ...result, clientReply: serverReply }
+  // サーバーは開示済み事実との照合・必須論点を知らない（ADR-0020）。合否が食い違う返答は採用しない
+  const serverReplyUsable =
+    Boolean(serverReply) &&
+    server?.agreed === result.agreed &&
+    result.ungroundedTopicIds.length === 0;
+  const finalResult: OralRecapResult = serverReplyUsable
+    ? { ...result, clientReply: serverReply! }
     : result;
   return {
     state: nextState,

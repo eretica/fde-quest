@@ -39,7 +39,9 @@ export {
 export {
   LIVE_MEETING_SCENARIOS,
   MEETING_00_HR_ONBOARDING,
+  MEETING_01_UNIV_GRANT_CHECK,
   getLiveMeetingScenario,
+  getNextLiveMeetingScenario,
 } from './liveMeetings';
 export { validateGameData, type DataValidationResult } from './validate';
 

@@ -48,6 +48,27 @@ export type MeetingBoardColumn =
   | 'constraint'
   | 'open';
 
+/**
+ * ライブホワイトボードの確認枠（FDEが必ず探る6項目。ADR-0020）
+ * カード側ジャンルとの対応: KPI・数字→kpi、制約・期限→scope_budget、関係者→approval
+ */
+export type LiveBoardSlotId =
+  | 'kpi'
+  | 'success_criteria'
+  | 'scope_budget'
+  | 'data_access'
+  | 'approval'
+  | 'operation';
+
+/** 枠の状態: 未確認 → 証言あり → 裏取り済み */
+export type LiveBoardSlotStatus = 'unconfirmed' | 'testimony' | 'verified';
+
+/** 事実の裏付け（記録の事実が開示済み、または資料行の引用で「裏取り済み」になる） */
+export interface MeetingFactCorroboration {
+  factIds?: string[];
+  lineIds?: string[];
+}
+
 export interface MeetingFact {
   id: string;
   /** 例: F-01 / LN-01 / C-01 / LM-01 */
@@ -57,6 +78,8 @@ export interface MeetingFact {
   title: string;
   /** 開示後にのみ演技LLMへ渡す */
   content: string;
+  /** デモ応答（オフライン）で相手が話す一人称の台詞。無ければ content をそのまま話す */
+  spokenLine?: string;
   /** 未確認時にボードへ出す抽象ラベル（ネタバレ禁止） */
   fogHint: string;
   revealIntents: MeetingIntent[];
@@ -64,6 +87,14 @@ export interface MeetingFact {
   minTrust?: number;
   /** オフライン分類／サーバー側の事実マッチ補助 */
   keywords?: string[];
+  /** ホワイトボードの確認枠 */
+  slot: LiveBoardSlotId;
+  /** 根拠の種類（既定 testimony=証言のみ。record=記録・資料で裏付けのある事実で、開示時点で裏取り済み） */
+  basis?: 'testimony' | 'record';
+  /** 体感値・推測（確定事実のように見せない） */
+  estimate?: boolean;
+  /** これが揃うと裏取り済みになる */
+  corroboratedBy?: MeetingFactCorroboration;
 }
 
 export type MeetingSlipTrigger =
@@ -100,6 +131,15 @@ export interface ClosingTopic {
   label: string;
   description: string;
   keywords: string[];
+  /**
+   * 根拠になる事実（いずれか開示済みなら根拠あり）。groundingLineIds と両方未指定なら照合しない。
+   * 根拠のない論点をリキャップで述べると、相手は「まだ伺っていない」と異議を出す（ADR-0020）
+   */
+  requiresFactIds?: string[];
+  /** 根拠になる事前共有資料の行（資料は最初から共有済みなので、これがあれば常に根拠あり） */
+  groundingLineIds?: string[];
+  /** 欠けると合意しない必須論点 */
+  mandatory?: boolean;
 }
 
 export interface ClosingAgreementSpec {
@@ -141,8 +181,30 @@ export interface CitedMaterialLine {
   text: string;
 }
 
+/** 案件の段階（カード側 CASE-01〜08 の段階と同じ意味） */
+export interface LiveMeetingStage {
+  number: number;
+  /** 例: STAGE-1 */
+  code: string;
+  /** 例: 課題把握 */
+  label: string;
+  /** このステージで身に付けること（1文） */
+  goal: string;
+  /** このステージのゴール枠（合格の目安。S判定で全て証言以上が必要） */
+  goalSlotIds: LiveBoardSlotId[];
+}
+
 export interface LiveMeetingScenario {
   id: string;
+  stage: LiveMeetingStage;
+  /** 解放条件（カード側 unlockCondition に倣う） */
+  unlockCondition?: { requiredClearedMeetingId: string };
+  /** 枠ごとの確認観点ヒントの上書き（答えは書かない） */
+  boardHints?: Partial<Record<LiveBoardSlotId, string>>;
+  /** オフライン分類の意図手がかり（案件固有の語。共通の手がかりに追加される） */
+  intentCues?: Partial<Record<MeetingIntent, string[]>>;
+  /** オフライン分類の早計な約束パターン（正規表現ソース。共通パターンに追加される） */
+  overpromisePatterns?: string[];
   title: string;
   companyName: string;
   summary: string;
@@ -205,6 +267,8 @@ export interface LiveMeetingTurnEvent {
   trustAfter: number;
   trustDelta: number;
   revealedFactIds: string[];
+  /** このイベントで新たに裏取り済みになった事実 */
+  verifiedFactIds: string[];
   firedSlipIds: string[];
   recoveredSlipIds: string[];
   immediateSlipIds: string[];
@@ -221,6 +285,8 @@ export interface LiveMeetingState {
   trust: number;
   status: 'active' | 'agreed' | 'ended';
   revealedFactIds: string[];
+  /** プレイヤーが会話で引用した資料行（裏取りの判定に使う） */
+  citedLineIds: string[];
   slips: SlipRecord[];
   landmineHits: LandmineHit[];
   events: LiveMeetingTurnEvent[];
@@ -259,6 +325,8 @@ export interface OralRecapResult {
   agreed: boolean;
   coveredTopicIds: string[];
   missingTopicIds: string[];
+  /** 述べたが、まだ相手から聞いていない（根拠のない）論点 */
+  ungroundedTopicIds: string[];
   violatedPromises: string[];
   objectionPoints: string[];
   clientReply: string;
@@ -284,16 +352,34 @@ export interface ReviewScene {
   commentary: string;
 }
 
+export type LiveMeetingRank = 'S' | 'A' | 'B' | 'C' | 'F';
+
+export interface LiveBoardSlotSummary {
+  slotId: LiveBoardSlotId;
+  label: string;
+  status: LiveBoardSlotStatus;
+  goal: boolean;
+}
+
 export interface LiveMeetingReview {
   score: number;
-  rank: 'S' | 'A' | 'B' | 'C';
+  /** F=合意なし、C=合意したが中身が薄い（未クリア）、B以上でクリア */
+  rank: LiveMeetingRank;
+  cleared: boolean;
   breakdown: {
     trust: number;
     facts: number;
+    /** 伏線の回収＋先回り */
     slips: number;
+    /** 裏取り */
+    verification: number;
     agreement: number;
     landminePenalty: number;
   };
+  /** 確認枠ごとの到達状況 */
+  board: LiveBoardSlotSummary[];
+  /** 先回りで伏線より先に聞けた事実 */
+  preemptedSlipIds: string[];
   /** 常に3場面（拾えた伏線／逃した一言や躓き／合意を動かした発言） */
   scenes: [ReviewScene, ReviewScene, ReviewScene];
   agreement: AgreementMemo | null;
