@@ -772,6 +772,8 @@ interface NextPrompt {
 const NEXT_PROMPT_DELAY_MS = 900;
 /** 決裁バトル: 返答のタイプ送りが終わってから、決裁者が次の問いを予告するまでの間（中央の案内は出さない） */
 const BOSS_PREVIEW_DELAY_MS = 300;
+/** 決裁者の予告を読ませてから、次の話題のカットインへ入るまでの間 */
+const BOSS_AUTO_ADVANCE_MS = 1500;
 /** 決裁バトル: 次の懸念へ切り替えるときの画面内フェード（全面カットインは使わない） */
 const BOSS_SWITCH_S = 0.2;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
@@ -993,6 +995,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 話し合いの余裕が残り1回のとき、送信前に取り消せる確認（ADR-0019。どのカード・進め方にも同じ確認を出す） */
   const [confirmPending, setConfirmPending] = useState<{ kind: 'card' | 'choice'; id: string; key: string } | null>(null);
   const lastSwitchAt = useRef(0);
+  /** 決裁バトルの自動送り：手動で切り替えたら無効化するトークンと、待機中フラグ */
+  const bossAutoTok = useRef(0);
+  const bossAutoRun = useRef<(key: string) => void>(() => undefined);
+  const [bossAuto, setBossAuto] = useState(false);
 
   const seq = useRef(0);
   const timers = useRef<number[]>([]);
@@ -1146,6 +1152,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         seq.current += 1;
         const entry: Exchange = { id: seq.current, tone: 'target', text: quoteLine(bossPreviewLine(progress, themeOf)) };
         setFeed((prev) => ({ ...prev, [gate.key]: [...(prev[gate.key] ?? []), entry].slice(-12) }));
+        // 全件決着以外は、選ばせずに同じ会話のまま次の話題へ進める（カットインで切り替え）
+        if (progress.kind !== 'final' && progress.primaryKey) {
+          const nextKey = progress.primaryKey;
+          bossAutoTok.current += 1;
+          const tok = bossAutoTok.current;
+          setBossAuto(true);
+          later(() => {
+            if (bossAutoTok.current !== tok) return;
+            bossAutoRun.current(nextKey);
+          }, BOSS_AUTO_ADVANCE_MS);
+        }
         return;
       }
       seq.current += 1;
@@ -1387,6 +1404,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
   /** 手動で相手・懸念を切り替えたら、決着後の案内は取り消す */
   const cancelAuto = () => {
+    bossAutoTok.current += 1;
+    setBossAuto(false);
     setGate(null);
     setNextPrompt(null);
   };
@@ -1421,7 +1440,22 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const runAdvance = (nextKey: string) => {
     if (stepCut) return;
     if (boss) {
-      goToConcern(nextKey);
+      // 決裁バトル: 短いカットインで「次の話題」を見せ、同じ会話の中で懸念を差し替える
+      bossAutoTok.current += 1;
+      setBossAuto(false);
+      setGate(null);
+      seq.current += 1;
+      const bid = seq.current;
+      sfx.playNewStatement();
+      setStepCut({
+        id: bid,
+        eyebrow: 'NEXT TOPIC',
+        title: `次の話題：${labelOfKey(nextKey)}`,
+        sub: `${executive?.name ?? '決裁者'}が、次の懸念を切り出す…！`,
+        character: executive,
+      });
+      later(() => switchTo(nextKey), 300);
+      later(() => setStepCut((cur) => (cur?.id === bid ? null : cur)), 1000);
       return;
     }
     setNextPrompt(null);
@@ -1444,6 +1478,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     later(() => switchTo(nextKey), 520);
     later(() => setStepCut((cur) => (cur?.id === id ? null : cur)), 1500);
   };
+
+  bossAutoRun.current = runAdvance;
 
   /** 決裁バトル: 進行帯から次の懸念へ（全面カットインは使わず、対話欄の短いフェードで切り替える） */
   const goToConcern = (nextKey: string) => {
@@ -2888,7 +2924,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     nemawashi.pendingRiskRecheckId,
     concernId
   );
-  const bossBandVisible = settledHere && !gate && !stepCut && !intro;
+  // 次の話題は自動で進むので、進行帯は「全件決着→最終決裁」のときと、手動で見返したときだけ出す
+  const bossBandVisible = settledHere && !gate && !stepCut && !intro && !bossAuto;
   /** ヘッダのタブに「次」を付ける懸念 */
   const nextTabKey = settledHere ? bossProgress.primaryKey : undefined;
   const totalConcerns = config.executiveQuestions.length;
@@ -3024,6 +3061,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {stepCut && (
         <motion.div
           key={stepCut.id}
+          // カットイン中はチュートリアルのコーチを一時停止する（自動で次の話題へ進むとき、吹き出しが帯に重ならない）
+          data-tutorial-pause
           className="fixed inset-0 z-[55] flex items-center justify-center bg-board-bg/80"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
