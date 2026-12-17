@@ -188,6 +188,8 @@ export function computeCoachPlacement(
     return centerPlacement(card, viewport);
   }
   const t = target;
+  // 画面外（スクロールで見えていない）の領域は避ける意味がない。残すと「その下」に置こうとして画面外に出る
+  avoid = avoid.filter((r) => isRectVisible(r, viewport));
   const maxLeft = Math.max(MARGIN, viewport.width - card.width - MARGIN);
   const maxTop = Math.max(TOP_SAFE, viewport.height - card.height - MARGIN);
   const centerX = clamp(Math.round(t.left + t.width / 2 - card.width / 2), MARGIN, maxLeft);
@@ -232,7 +234,12 @@ export function computeCoachPlacement(
       left: clamp(Math.round(r.left + r.width - card.width), MARGIN, maxLeft),
     };
     const box = { ...pos, width: card.width, height: card.height };
-    if (pos.top + card.height <= viewport.height - MARGIN && overlapArea(box, t) === 0 && !hidesAvoid(pos)) {
+    if (
+      pos.top >= TOP_SAFE &&
+      pos.top + card.height <= viewport.height - MARGIN &&
+      overlapArea(box, t) === 0 &&
+      !hidesAvoid(pos)
+    ) {
       return { mode: 'corner', ...pos };
     }
   }

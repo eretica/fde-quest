@@ -211,7 +211,8 @@ export const TUTORIAL_FLOWS: Record<TutorialFlowId, TutorialFlow> = {
         title: '根拠をぶつけて、決め手を選ぶ',
         body:
           '手札の事実カードをクリックすると、その場で根拠として出せます。\nそのあと、味方の裏付けと出した根拠をふまえて、最後の決め手を3つから自分で選びます。危うい方針を選ぶと「⚠️ 本当に大丈夫か？」と念を押されることがあり、答えるまで「最終決裁を仰ぐ」は押せません。',
-        anchors: [tut('boss-hand'), 'section[aria-label="手札"]'],
+        // 決着すると手札は進行帯に置き換わる。対象を見失うと中央に出て総評を隠すので、進行帯を代わりの対象にする
+        anchors: [tut('boss-hand'), 'section[aria-label="手札"]', tut('boss-progress')],
         placement: 'top',
         avoid: [tut('meeting-statement'), tut('boss-progress'), tut('boss-review')],
       },

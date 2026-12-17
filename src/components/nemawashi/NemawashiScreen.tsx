@@ -58,6 +58,7 @@ import {
 import { EvidenceWhiteboard } from './EvidenceWhiteboard';
 import { bossPreviewLine, computeBossProgress } from './bossProgress';
 import { buildBossReview, verdictBandLine, type BossReview, type VerdictTone } from './bossVerdict';
+import { buildAllyReview, type AllyChoiceQuality } from './allyVerdict';
 import type {
   CharacterProfile,
   ExecutiveAnswerResult,
@@ -218,6 +219,10 @@ interface Exchange {
   ok?: boolean;
   /** 打ち切り・決着後の振り返り（tone: 'reflect'。ADR-0019） */
   reflection?: TalkReflection;
+  /** 打ち切りを直前の手応え（総評の見出し）で告げ済み。振り返りの見出しで同じ文を繰り返さない */
+  closureAnnounced?: boolean;
+  /** 総評の出どころ（決裁バトル／仲間集めの3択）。チュートリアルの回避対象を分けるためだけに使う */
+  reviewScope?: 'boss' | 'ally';
 }
 
 /**
@@ -253,7 +258,7 @@ function TensionGauge({ spent, limit, closed }: { spent: number; limit: number; 
 }
 
 /** 打ち切り・決着後の振り返り（相手の関心／出した根拠／噛み合わなかった点）を一度だけ会話欄に置く */
-function ReflectionCard({ reflection }: { reflection: TalkReflection }) {
+function ReflectionCard({ reflection, closureAnnounced = false }: { reflection: TalkReflection; closureAnnounced?: boolean }) {
   const rows: Array<{ label: string; text: string }> = [
     { label: '相手の関心', text: reflection.interest },
     {
@@ -273,7 +278,11 @@ function ReflectionCard({ reflection }: { reflection: TalkReflection }) {
       <div className={`flex items-center gap-2 border-b-2 border-ink px-3 py-1 ${reflection.closed ? 'bg-sticky-coral/40' : 'bg-sticky-yellow/60'}`}>
         <span className="shrink-0 rounded-md border-2 border-ink bg-white px-1.5 text-[11px] font-black leading-5">振り返り</span>
         <span className="jp-wrap min-w-0 text-xs sm:text-sm font-black leading-snug">
-          {reflection.closed ? '論点のずれが3回続き、話し合いは打ち切りになった' : 'ずれた切り返しを、ここで一度だけ振り返る'}
+          {reflection.closed
+            ? closureAnnounced
+              ? 'どこで噛み合わなかったかを、ここで一度だけ振り返る'
+              : '論点のずれが3回続き、話し合いは打ち切りになった'
+            : 'ずれた切り返しを、ここで一度だけ振り返る'}
         </span>
       </div>
       <div className="px-3 py-1.5 flex flex-col gap-0.5">
@@ -479,7 +488,7 @@ function FeedBubble({
     );
   }
   if (entry.tone === 'reflect' && entry.reflection) {
-    return <ReflectionCard reflection={entry.reflection} />;
+    return <ReflectionCard reflection={entry.reflection} closureAnnounced={entry.closureAnnounced} />;
   }
   if (entry.tone === 'review' && entry.review) {
     const { verdict, lines } = entry.review;
@@ -487,7 +496,7 @@ function FeedBubble({
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        data-tutorial="boss-review"
+        data-tutorial={entry.reviewScope === 'ally' ? 'ally-review' : 'boss-review'}
         data-verdict={verdict.tone}
         role="status"
         className="rounded-xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden text-ink"
@@ -1343,6 +1352,28 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       return { ...prev, [key]: [...list, entry].slice(-12) };
     });
   };
+  /**
+   * 仲間集めの3択の手応え＋総評を会話欄に積む（判定は変えない）。コーチングは総評の「次に活かす」に入れ、
+   * 別の吹き出しには出さない。打ち切りは見出しで一度だけ告げる
+   */
+  const pushAllyReview = (
+    key: string,
+    quality: AllyChoiceQuality,
+    action: { status?: StakeholderStatus; coaching?: string; missingPanelIds: string[]; tension?: { closed: boolean } }
+  ) => {
+    seq.current += 1;
+    const id = seq.current;
+    setFeed((prev) => {
+      const list = prev[key] ?? [];
+      const shownTexts = list.filter((e) => e.tone === 'coach').map((e) => e.text.replace(/^🧭\s*/, ''));
+      const review = buildAllyReview(
+        { quality, status: action.status, closed: Boolean(action.tension?.closed) },
+        { coaching: action.coaching ?? '', missingLabels: action.missingPanelIds.map(panelLabelOf), shownTexts }
+      );
+      const entry: Exchange = { id, tone: 'review', text: review.verdict.headline, review, reviewScope: 'ally' };
+      return { ...prev, [key]: [...list, entry].slice(-12) };
+    });
+  };
   const react = (key: string, expression: Expression, shake = true) => {
     setExprOverride((prev) => ({ ...prev, [key]: expression }));
     if (shake) setShakeKey((n) => n + 1);
@@ -1445,9 +1476,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
 
   /** 打ち切り・決着後の振り返りを会話欄に一度だけ置く（ADR-0019） */
-  const pushReflection = (key: string, reflection: TalkReflection) => {
+  const pushReflection = (key: string, reflection: TalkReflection, closureAnnounced = false) => {
     seq.current += 1;
-    const entry: Exchange = { id: seq.current, tone: 'reflect', text: '', reflection };
+    const entry: Exchange = {
+      id: seq.current,
+      tone: 'reflect',
+      text: '',
+      reflection,
+      ...(closureAnnounced ? { closureAnnounced } : {}),
+    };
     setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
   };
   /** 残り1回のときだけ、送信前に確認する（採点は確認後。正誤を漏らさないよう全カード・全進め方で同じ） */
@@ -1664,10 +1701,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setBusy(true);
     later(() => {
       const entryId = push(key, 'target', quoteLine(action.dialogue));
-      if (action.coaching) push(key, 'coach', `🧭 ${action.coaching}`);
+      // 手応え＋総評（コーチングは「次に活かす」に含める。打ち切りはここで一度だけ告げる）
+      pushAllyReview(key, choice.quality, action);
       const t = action.tension;
       if (t?.consumed && !t.closed) push(key, 'penalty', tensionNotice(t.limit - t.spent, true));
-      if (action.talkReflection) pushReflection(key, action.talkReflection);
+      if (action.talkReflection) pushReflection(key, action.talkReflection, Boolean(t?.closed));
       setGate({ key, entryId, typed: false, reply: action.dialogue, coaching: action.coaching ?? '' });
       setFdeExpr(
         action.status === 'allied' ? 'excited' : action.status === 'conditional' ? 'confident' : 'sweating'

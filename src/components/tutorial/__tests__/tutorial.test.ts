@@ -130,6 +130,21 @@ describe('チュートリアル: コーチの配置', () => {
     expect(p.left).toBeGreaterThanOrEqual(900);
   });
 
+  it('避けたい領域が画面外（上にスクロール済み）でも、カードを画面外に置かない', () => {
+    // 決裁の進行帯（画面下）を対象に、上に流れた過去のセリフ・総評を避ける場面
+    const band = { top: 636, left: 16, width: 1248, height: 78 };
+    const offscreen = { top: -600, left: 463, width: 785, height: 120 };
+    const review = { top: 366, left: 463, width: 785, height: 176 };
+    const p = computeCoachPlacement(band, CARD, VP, 'top', [offscreen, band, review]);
+    expect(p.top).toBeGreaterThanOrEqual(0);
+    expect(p.top + CARD.height).toBeLessThanOrEqual(VP.height);
+    // 見えている総評には重ならない
+    const box = { ...p, width: CARD.width, height: CARD.height };
+    const ix = Math.min(box.left + box.width, review.left + review.width) - Math.max(box.left, review.left);
+    const iy = Math.min(box.top + box.height, review.top + review.height) - Math.max(box.top, review.top);
+    expect(ix > 0 && iy > 0).toBe(false);
+  });
+
   it('対象が見つからない・画面外・小さい画面では中央', () => {
     expect(computeCoachPlacement(null, CARD, VP).mode).toBe('center');
     expect(computeCoachPlacement({ top: 2000, left: 10, width: 100, height: 40 }, CARD, VP).mode).toBe('center');
