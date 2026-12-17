@@ -380,7 +380,7 @@ export function ObjectionBattleScreen() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-ink/25 backdrop-blur-[1px]"
+            className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-ink/25"
           >
             <motion.div
               initial={{ y: 240, scale: 0.72, rotate: -10, opacity: 0.2 }}
@@ -898,7 +898,7 @@ export function ObjectionBattleScreen() {
                           ? 'bg-accent-success text-white'
                           : currentResult.outcome === 'partial'
                             ? 'bg-sticky-yellow text-ink'
-                            : 'bg-gradient-to-r from-accent-danger to-orange-500 text-white'
+                            : 'bg-accent-danger text-white'
                       }`}
                     >
                       {currentResult.outcome === 'perfect'

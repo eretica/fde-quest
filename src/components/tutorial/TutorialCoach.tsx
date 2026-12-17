@@ -288,10 +288,11 @@ export function TutorialCoach({ flow, onShown, onDone, onSkipAll }: TutorialCoac
           initial={{ opacity: 0 }}
           animate={{
             opacity: 1,
+            // 発光させず、単色の黄色リングの太さだけを脈動させる（フォーカス枠）
             boxShadow: [
-              '0 0 0 3px #1F2430, 0 0 0 6px rgba(253,224,71,0.95), 0 0 0 0 rgba(253,224,71,0.0)',
-              '0 0 0 3px #1F2430, 0 0 0 6px rgba(253,224,71,0.95), 0 0 18px 10px rgba(253,224,71,0.55)',
-              '0 0 0 3px #1F2430, 0 0 0 6px rgba(253,224,71,0.95), 0 0 0 0 rgba(253,224,71,0.0)',
+              '0 0 0 3px #1F2430, 0 0 0 6px #FDE047',
+              '0 0 0 3px #1F2430, 0 0 0 9px #FDE047',
+              '0 0 0 3px #1F2430, 0 0 0 6px #FDE047',
             ],
           }}
           transition={{ opacity: { duration: 0.2 }, boxShadow: { duration: 1.8, repeat: Infinity } }}

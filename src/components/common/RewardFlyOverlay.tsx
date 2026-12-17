@@ -344,9 +344,7 @@ export const RewardFlyOverlay: React.FC<RewardFlyOverlayProps> = ({
               hinted ? 'bg-sticky-sky' : 'bg-sticky-yellow'
             }`}
             style={{
-              boxShadow: hinted
-                ? '0 0 12px 3px rgba(56,189,248,0.8)'
-                : '0 0 12px 3px rgba(250,204,21,0.9)',
+              boxShadow: '2px 2px 0 #1F2430',
             }}
           >
             {hinted ? (

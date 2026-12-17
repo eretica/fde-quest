@@ -240,7 +240,7 @@ export function ResultScreen() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/75 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/75"
           >
             <motion.div
               key={epilogueStage}
@@ -969,7 +969,7 @@ export function ResultScreen() {
       )}
 
       {/* フッターアクション（画面下に固定。長い振り返りを最後までスクロールしなくても再挑戦・ボードへ戻れる） */}
-      <section data-tutorial-bottom-safe className="sticky bottom-0 z-20 -mx-2 px-2 pt-2 pb-3 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 backdrop-blur-[2px] flex flex-wrap items-center justify-between gap-3">
+      <section data-tutorial-bottom-safe className="sticky bottom-0 z-20 -mx-2 px-2 pt-2 pb-3 rounded-t-xl border-t-2 border-ink/15 bg-board-bg flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => void handleCopyShare()}

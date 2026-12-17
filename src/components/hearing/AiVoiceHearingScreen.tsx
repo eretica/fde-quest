@@ -629,7 +629,7 @@ export function AiVoiceHearingScreen() {
                       }}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 text-xs font-extrabold transition ${
                         selected
-                          ? 'bg-sticky-yellow border-ink text-ink shadow-sm'
+                          ? 'bg-sticky-yellow border-ink text-ink shadow-pop-sm'
                           : 'bg-board-surface border-ink/30 text-ink-muted hover:border-ink'
                       }`}
                     >

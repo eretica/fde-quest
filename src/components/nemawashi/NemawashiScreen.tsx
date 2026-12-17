@@ -633,33 +633,33 @@ const CUTIN_STYLE: Record<
   { overlay: string; band: string; title: string; face: Expression }
 > = {
   breakthrough: {
-    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-yellow via-sticky-yellow to-sticky-yellow',
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-yellow',
     title: 'text-ink',
     face: 'impressed',
   },
   ally: {
-    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-mint via-sticky-mint to-sticky-mint',
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-mint',
     title: 'text-ink',
     face: 'impressed',
   },
   assist: {
-    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-sky via-sticky-sky to-sticky-sky',
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-sky',
     title: 'text-ink',
     face: 'impressed',
   },
   interject: {
-    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-coral via-sticky-coral to-sticky-coral',
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-coral',
     title: 'text-ink',
     face: 'angry',
   },
   strike: {
     // 追及は失敗の通知ではなく「決裁者のターン」。赤系ではなく局面転換の色にする
-    overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-lavender via-sticky-lavender to-sticky-lavender',
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-lavender',
     title: 'text-ink',
     face: 'angry',
   },
@@ -2593,7 +2593,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           role="dialog"
           aria-modal="true"
           aria-label="次の一手を選ぶ"
-          className="fixed inset-0 z-[45] flex items-center justify-center bg-board-bg/80 backdrop-blur-[3px] p-3 sm:p-6"
+          className="fixed inset-0 z-[45] flex items-center justify-center bg-board-bg/85 p-3 sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.2 } }}
@@ -2986,7 +2986,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {stepCut && (
         <motion.div
           key={stepCut.id}
-          className="fixed inset-0 z-[55] flex items-center justify-center bg-board-bg/70 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[55] flex items-center justify-center bg-board-bg/80"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -3036,7 +3036,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className={`absolute -inset-x-8 h-[230px] -skew-y-2 bg-gradient-to-r border-y-4 border-ink shadow-[0_6px_0_#1F2430] ${CUTIN_STYLE[cutin.kind].band}`}
+            className={`absolute -inset-x-8 h-[230px] -skew-y-2 border-y-4 border-ink shadow-[0_6px_0_#1F2430] ${CUTIN_STYLE[cutin.kind].band}`}
             initial={{ scaleY: 0 }}
             animate={{ scaleY: 1 }}
             transition={{ duration: 0.18 }}
@@ -3274,7 +3274,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {intro && (
             <motion.div
               key="boss-intro"
-              className="fixed inset-0 z-[60] flex items-center justify-center bg-board-bg/90 backdrop-blur-[2px]"
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-board-bg/90"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -3282,7 +3282,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             >
               <motion.div
                 aria-hidden
-                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-gradient-to-r from-sticky-coral via-sticky-yellow to-sticky-coral border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
+                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-sticky-coral border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ duration: 0.22 }}
@@ -3513,7 +3513,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <motion.div
             key="picker-backdrop"
             aria-hidden
-            className="absolute inset-0 z-40 bg-board-bg/85 backdrop-blur-[3px]"
+            className="absolute inset-0 z-40 bg-board-bg/90"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.35 } }}

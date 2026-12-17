@@ -587,7 +587,7 @@ export function ExecutiveResultScreen() {
               <div className="relative w-full max-w-2xl flex justify-center py-1">
                 <motion.div
                   aria-hidden
-                  className="absolute inset-x-0 top-0 bottom-0 -skew-y-1 bg-gradient-to-r from-sticky-yellow via-sticky-mint to-sticky-sky border-y-4 border-ink"
+                  className="absolute inset-x-0 top-0 bottom-0 -skew-y-1 bg-sticky-yellow border-y-4 border-ink"
                   initial={skipped || reduceMotion ? false : { scaleX: 0, originX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.28, delay: 0.25, ease: 'easeOut' }}
@@ -1129,7 +1129,7 @@ export function ExecutiveResultScreen() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: skipped ? 0 : 1.2 }}
             data-tutorial-bottom-safe
-            className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg/90 px-1 pt-2 backdrop-blur-[2px]"
+            className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg px-1 pt-2"
           >
             <div data-tutorial="result-actions" className="flex flex-wrap gap-2 justify-center items-center pb-3">
               <button

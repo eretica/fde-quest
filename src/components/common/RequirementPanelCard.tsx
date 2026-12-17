@@ -200,15 +200,6 @@ export const RequirementPanelCard: React.FC<RequirementPanelCardProps> = ({
       {/* === LOCKED STATE === */}
       {state === 'locked' && (
         <div className="relative">
-          {/* 漂う霧のオーバーレイ */}
-          <div
-            className="pointer-events-none absolute -inset-2 opacity-60 animate-fog-drift"
-            aria-hidden="true"
-          >
-            <div className="w-20 h-10 rounded-full bg-white/70 blur-md absolute top-0 left-2" />
-            <div className="w-24 h-12 rounded-full bg-white/60 blur-md absolute bottom-0 right-1" />
-          </div>
-
           <div className="relative z-[1]">
             <div className={`flex items-center gap-1.5 ${compact ? 'mb-1' : 'mb-1.5'}`}>
               <span className="inline-flex items-center gap-1 rounded-md border border-ink/30 bg-white/80 px-1.5 py-0.5 font-mono text-xs font-bold text-ink-muted leading-none">

@@ -59,7 +59,7 @@ export const LevelUpCutin: React.FC<LevelUpCutinProps> = ({
         >
           <motion.div
             aria-hidden
-            className="absolute -inset-x-8 h-[200px] -skew-y-2 bg-gradient-to-r from-sticky-yellow via-sticky-mint to-sticky-sky border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
+            className="absolute -inset-x-8 h-[200px] -skew-y-2 bg-sticky-yellow border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
             initial={reduceMotion ? false : { scaleX: 0, originX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}

@@ -84,9 +84,7 @@
   /* 付箋風パネル */
   .sticky-note {
     border: 2px solid var(--color-ink);
-    box-shadow:
-      0 4px 10px -2px rgba(31, 36, 48, 0.14),
-      3px 3px 0px var(--color-ink);
+    box-shadow: 3px 3px 0px var(--color-ink);
     border-radius: 6px 14px 10px 10px;
   }
 }
@@ -126,14 +124,8 @@
 
   /* 付箋の上部マスキングテープ風装飾 */
   .sticky-tape {
-    background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.35),
-      rgba(255, 255, 255, 0.72),
-      rgba(255, 255, 255, 0.35)
-    );
+    background-color: rgba(255, 255, 255, 0.6);
     border: 1px solid rgba(31, 36, 48, 0.14);
-    box-shadow: 0 1px 2px rgba(31, 36, 48, 0.08);
   }
 
   /* ハザードストライプ（地雷・ハイリスク演出） */
@@ -156,12 +148,9 @@
     background-size: 10px 10px;
   }
 
-  /* 霧・モヤ質感（lockedパネル用） */
+  /* lockedパネル用のフラットな地色（グラデーション・霧の装飾は置かない） */
   .bg-fog-pattern {
-    background-image:
-      radial-gradient(circle at 22% 30%, rgba(255, 255, 255, 0.85) 0%, transparent 55%),
-      radial-gradient(circle at 78% 65%, rgba(227, 222, 209, 0.75) 0%, transparent 52%),
-      linear-gradient(135deg, #f3f1ea 0%, #e7e3d8 100%);
+    background-color: #ece8de;
   }
 
   /* ハンコ風二重枠テクスチャ */

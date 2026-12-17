@@ -59,7 +59,7 @@ export default {
         'pop-sm': '2px 2px 0px var(--color-ink)',
         pop: '4px 4px 0px var(--color-ink)',
         'pop-lg': '6px 6px 0px var(--color-ink)',
-        sticky: '0 4px 10px -2px rgba(31, 36, 48, 0.14), 2px 2px 0px rgba(31, 36, 48, 0.9)',
+        sticky: '2px 2px 0px rgba(31, 36, 48, 0.9)',
       },
       borderRadius: {
         file: '14px',

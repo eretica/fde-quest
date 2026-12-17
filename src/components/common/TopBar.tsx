@@ -94,7 +94,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const moodInfo = BGM_MOOD_STYLE[bgmMood];
 
   return (
-    <header className="sticky top-0 z-30 h-12 border-b-2 border-ink bg-board-surface/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 h-12 border-b-2 border-ink bg-board-surface">
       <div className="mx-auto flex h-full max-w-[1680px] w-full items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
         {/* 左：ロゴ＋案件ボードへ戻る */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">

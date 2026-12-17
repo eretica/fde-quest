@@ -340,9 +340,9 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
 
         {/* 使用不可オーバーレイ */}
         {disabled && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/80 backdrop-blur-[0.5px] p-1.5 text-center">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/85 p-1.5 text-center">
             {disabledReason ? (
-              <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2 py-0.5 text-xs font-extrabold text-accent-danger leading-snug shadow-sm">
+              <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2 py-0.5 text-xs font-extrabold text-accent-danger leading-snug">
                 {disabledReason}
               </span>
             ) : (
@@ -458,9 +458,9 @@ export const SkillCardView: React.FC<SkillCardViewProps> = ({
 
         {/* 使用不可オーバーレイ（高さを崩さず理由を明示） */}
         {disabled && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/75 backdrop-blur-[0.5px] p-2 text-center">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-board-bg/85 p-2 text-center">
             {disabledReason ? (
-              <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2.5 py-1 text-xs font-extrabold text-accent-danger leading-snug shadow-sm line-clamp-2">
+              <span className="rounded-lg border-2 border-accent-danger bg-rose-50/95 px-2.5 py-1 text-xs font-extrabold text-accent-danger leading-snug line-clamp-2">
                 {disabledReason}
               </span>
             ) : (

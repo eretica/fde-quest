@@ -39,35 +39,35 @@ export const EXPRESSION_VISUALS: Record<Expression, ExpressionVisual> = {
     emoji: '😌',
     label: '様子見',
     pillClass: 'bg-board-subtle text-ink border-ink',
-    auraBg: 'from-[#F7F6F1] via-[#FFFFFF] to-[#EFF6FF]',
+    auraBg: 'bg-board-surface',
     ringClass: 'ring-ink/15',
   },
   guarded: {
     emoji: '🤨',
     label: '警戒中',
     pillClass: 'bg-sticky-coral/60 text-ink border-ink',
-    auraBg: 'from-[#FFF7ED] via-[#FFFFFF] to-[#F3F1EC]',
+    auraBg: 'bg-[#FFF7ED]',
     ringClass: 'ring-accent-warning/35',
   },
   sweating: {
     emoji: '💦',
     label: '図星・冷や汗！',
     pillClass: 'bg-sticky-sky text-ink border-ink',
-    auraBg: 'from-[#E0F2FE] via-[#FFFFFF] to-[#FEF9C3]',
+    auraBg: 'bg-[#E0F2FE]',
     ringClass: 'ring-sticky-sky-deep/40',
   },
   impressed: {
     emoji: '✨',
     label: '納得・乗り気！',
     pillClass: 'bg-sticky-yellow text-ink border-ink',
-    auraBg: 'from-[#FEF9C3] via-[#FFFFFF] to-[#DCFCE7]',
+    auraBg: 'bg-[#FEF9C3]',
     ringClass: 'ring-accent-success/40',
   },
   angry: {
     emoji: '💢',
     label: '硬化・不信感！',
     pillClass: 'bg-accent-danger text-white border-ink',
-    auraBg: 'from-[#FFE4E6] via-[#FFFFFF] to-[#FFF1F2]',
+    auraBg: 'bg-[#FFE4E6]',
     ringClass: 'ring-accent-danger/45',
   },
 };
@@ -213,17 +213,9 @@ export const ClientEmotionStage: React.FC<ClientEmotionStageProps> = ({
 
   return (
     <div
-      className={`card-pop-sm relative overflow-hidden bg-gradient-to-r px-3 ${compact ? 'py-1' : 'py-2'} ${exprVisual.auraBg}`}
+      className={`card-pop-sm relative overflow-hidden px-3 ${compact ? 'py-1' : 'py-2'} ${exprVisual.auraBg}`}
     >
-      {/* 表情に応じた淡いオーラ装飾（好反応は背景の付箋パステルだけで表し、発光ブロブは置かない） */}
-      {activeExpression === 'angry' && (
-        <motion.div
-          animate={{ opacity: [0.25, 0.55, 0.25] }}
-          transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -top-6 -left-6 w-28 h-28 rounded-full bg-accent-danger/25 blur-xl"
-          aria-hidden="true"
-        />
-      )}
+      {/* 表情は背景の単色付箋パステルだけで表す（グラデーション・発光ブロブは置かない） */}
 
       {/* === 上段：商談相手の顔アップ ＋ 名前・感情ピル・3本ゲージ === */}
       <div className="relative z-[1] flex items-center gap-3">

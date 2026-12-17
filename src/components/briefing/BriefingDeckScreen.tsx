@@ -345,7 +345,7 @@ export function BriefingDeckScreen() {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5 ${
                     hearingAdapterMode === 'card'
-                      ? 'bg-sticky-yellow text-ink border border-ink shadow-sm'
+                      ? 'bg-sticky-yellow text-ink border border-ink'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -360,7 +360,7 @@ export function BriefingDeckScreen() {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-black transition inline-flex items-center gap-1.5 ${
                     hearingAdapterMode === 'ai_voice'
-                      ? 'bg-ink text-sticky-yellow border border-ink shadow-sm'
+                      ? 'bg-ink text-sticky-yellow border border-ink'
                       : 'text-ink-muted hover:text-ink'
                   }`}
                 >

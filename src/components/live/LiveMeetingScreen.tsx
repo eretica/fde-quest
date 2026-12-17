@@ -1326,7 +1326,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                       key={slip.id}
                       type="button"
                       initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0, boxShadow: ['0 0 0px #facc15', '0 0 18px #facc15', '0 0 0px #facc15'] }}
+                      animate={{ opacity: 1, y: 0, boxShadow: ['0 0 0 0px #facc15', '0 0 0 4px #facc15', '0 0 0 0px #facc15'] }}
                       transition={{ boxShadow: { repeat: Infinity, duration: 1.8 } }}
                       exit={{ opacity: 0 }}
                       onClick={() => {

@@ -228,7 +228,7 @@ export function QuestionChoiceModal({ pending, turn, onChoose, onCancel }: Quest
                 initial={{ opacity: 0, scale: 0.6 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 18 }}
-                className={`absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] backdrop-blur-[1px] ${
+                className={`absolute inset-0 z-20 flex items-center justify-center rounded-[inherit] ${
                   recoverResult === 'success' ? 'bg-sticky-yellow/80' : 'bg-rose-100/85'
                 }`}
               >
