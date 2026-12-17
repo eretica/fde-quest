@@ -27,7 +27,6 @@ import {
   RISK_RECHECK_OPTIONS,
   RISK_RECHECK_PROMPT,
   shuffleOptionsDeterministic,
-  riskRecheckLabel,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -53,8 +52,10 @@ import {
 } from './CardFlight';
 import { EvidenceWhiteboard } from './EvidenceWhiteboard';
 import { bossPreviewLine, computeBossProgress } from './bossProgress';
+import { buildBossReview, verdictBandLine, type BossReview, type VerdictTone } from './bossVerdict';
 import type {
   CharacterProfile,
+  ExecutiveAnswerResult,
   ExecutiveGrade,
   ExecutiveQuestion as ExecutiveQuestionConfig,
   ExecutiveTheme,
@@ -152,15 +153,6 @@ const RISK_MARK: Record<RiskRecheckOutcome, string> = {
   mitigated: '🟡',
   burned: '⚠️',
 };
-/** 決着ラベルは選んだ答え方にも合わせる（立ち止まって気づけなかったのに「押し通した」とは言わない） */
-const RISK_LABEL = riskRecheckLabel;
-
-const GRADE_LABEL: Record<ExecutiveGrade, string> = {
-  perfect: '完全突破',
-  good: '突破',
-  conditional_pass: '条件付きで通過',
-  fail: '押し切られた',
-};
 
 const STATUS_RESULT: Record<StakeholderStatus, string> = {
   unvisited: '・',
@@ -180,7 +172,7 @@ const STEP_HEADING = {
   plan: '② 進め方を提案する',
 } as const;
 
-type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach' | 'penalty';
+type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach' | 'penalty' | 'review' | 'verdict';
 
 /** 仲間集めの miss 直後の通知（ADR-0017）。上限到達後は点数を出さない */
 function accuracyNotice(delta: number | undefined): string {
@@ -196,7 +188,21 @@ interface Exchange {
   text: string;
   /** 発言者（助け舟は助っ人本人のアバターで出す） */
   speaker?: CharacterProfile;
+  /** 決裁バトルで懸念が決着したときの手応え＋総評（tone: 'review'）。会話欄に残り、見返せる */
+  review?: BossReview;
+  /** 手札を出した直後の当たり外れ（tone: 'verdict'）。true=刺さった／false=的外れ */
+  ok?: boolean;
 }
+
+/** 手応えの色（フラットな付箋色＋ink縁。発光・グラデーションは使わない） */
+const VERDICT_STYLE: Record<VerdictTone, string> = {
+  great: 'bg-sticky-mint',
+  good: 'bg-sticky-mint/70',
+  fair: 'bg-sticky-yellow',
+  risky: 'bg-sticky-coral/60',
+  bad: 'bg-sticky-coral',
+};
+const REVIEW_LINE_MARK: Record<'good' | 'bad' | 'next', string> = { good: '◎', bad: '△', next: '→' };
 
 interface Cutin {
   id: number;
@@ -360,6 +366,59 @@ function FeedBubble({
   // 相談画面の商談タイムラインと同じ「アバター付き吹き出し」で並べる（決裁バトルも同じ明るい語彙）
   const big = variant === 'boss';
   const textSize = big ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+  if (entry.tone === 'verdict') {
+    // 自分の手の当たり外れを、相手の返答や追及より先に出す（追及＝失敗、と誤解させない）
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        role="status"
+        data-play-verdict={entry.ok ? 'hit' : 'miss'}
+        className={`self-end rounded-lg border-2 border-ink px-2.5 py-0.5 text-xs sm:text-sm font-black leading-snug text-ink shadow-pop-sm ${
+          entry.ok ? 'bg-sticky-mint' : 'bg-sticky-coral'
+        }`}
+      >
+        <span className="jp-wrap">{entry.text}</span>
+      </motion.div>
+    );
+  }
+  if (entry.tone === 'review' && entry.review) {
+    const { verdict, lines } = entry.review;
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        data-tutorial="boss-review"
+        data-verdict={verdict.tone}
+        role="status"
+        className="rounded-xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden text-ink"
+      >
+        <div
+          className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b-2 border-ink px-3 py-1.5 ${VERDICT_STYLE[verdict.tone]}`}
+        >
+          <span className="shrink-0 rounded-md border-2 border-ink bg-white px-1.5 text-[11px] font-black leading-5">
+            手応え
+          </span>
+          <span className="jp-wrap min-w-0 text-sm sm:text-base font-black leading-snug">
+            {verdict.mark} {verdict.headline}
+          </span>
+        </div>
+        <div className="px-3 py-1.5 flex flex-col gap-0.5">
+          <div className="text-[11px] font-black text-ink-muted">📝 総評</div>
+          {lines.map((l) => (
+            <div key={l.kind + l.label} className="flex items-start gap-1.5 text-xs sm:text-sm font-bold leading-snug">
+              <span className="shrink-0 font-black">
+                {REVIEW_LINE_MARK[l.kind]} {l.label}：
+              </span>
+              <span className="jp-wrap min-w-0">
+                <GlossaryText text={l.text} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </motion.div>
+    );
+  }
   if (entry.tone === 'coach') {
     return (
       <motion.div
@@ -440,17 +499,24 @@ function FeedBubble({
     >
       {speaker && (
         <div className="shrink-0 flex flex-col items-center gap-0.5">
-          <CharacterAvatar character={speaker} expression={strike ? 'angry' : 'neutral'} size="sm" />
+          <CharacterAvatar character={speaker} expression={strike ? 'guarded' : 'neutral'} size="sm" />
           <span className="text-xs font-black text-ink max-w-[64px] truncate">{speaker.name}</span>
         </div>
       )}
       <div
         className={`min-w-0 max-w-[88%] border-2 rounded-2xl rounded-tl-sm px-3 py-2 text-ink leading-relaxed ${textSize} ${
           strike
-            ? 'bg-sticky-rose/40 border-accent-danger font-black shadow-[3px_3px_0_#e11d48]'
+            ? 'bg-sticky-lavender/30 border-ink font-black shadow-pop-sm'
             : 'bg-board-bg border-ink font-bold'
         }`}
       >
+        {strike && (
+          // 追及は「次の局面」。失敗の通知ではないことをラベルで示す
+          <div className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-black leading-snug">
+            <span className="rounded-md border-2 border-ink bg-sticky-lavender px-1.5">🏛️ 決裁者のターン</span>
+            <span className="text-ink-muted">手は効いている。さらに突っ込んでくる</span>
+          </div>
+        )}
         <span className="jp-wrap whitespace-pre-line">{done ? <GlossaryText text={entry.text} /> : shown}</span>
       </div>
     </motion.div>
@@ -492,8 +558,9 @@ const CUTIN_STYLE: Record<
     face: 'angry',
   },
   strike: {
+    // 追及は失敗の通知ではなく「決裁者のターン」。赤系ではなく局面転換の色にする
     overlay: 'bg-board-bg/70 backdrop-blur-[2px]',
-    band: 'from-sticky-rose via-sticky-rose to-sticky-rose',
+    band: 'from-sticky-lavender via-sticky-lavender to-sticky-lavender',
     title: 'text-ink',
     face: 'angry',
   },
@@ -1130,6 +1197,44 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
     return entry.id;
   };
+  const pushVerdict = (key: string, ok: boolean, text: string) => {
+    seq.current += 1;
+    const entry: Exchange = { id: seq.current, tone: 'verdict', text, ok };
+    setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
+  };
+  /** 見出し: 取得済みは表向きの見出し、未取得は霧の見出し（未取得の中身は明かさない） */
+  const panelLabelOf = (id: string) => {
+    const panel = scenario.panels.find((p) => p.id === id);
+    if (panel && nemawashi.panelStates[id] !== 'unlocked') return panel.fogTitle || panel.title;
+    return config.cardFaces[id]?.headline ?? panel?.title ?? '';
+  };
+  /** 決着した懸念の手応え＋総評を会話欄に積む（判定は変えない。結果を言い換えるだけ） */
+  const pushReview = (key: string, r: ExecutiveAnswerResult) => {
+    const panelIds = new Set(scenario.panels.map((p) => p.id));
+    const held = r.riskRecheck?.heldEvidencePanelIds ?? [];
+    const ctx = {
+      evidenceLabels: r.evidenceIds.filter((id) => panelIds.has(id)).map(panelLabelOf),
+      assistName: r.comboTriggered
+        ? (r.comboAllyCharacterId ? characterOf(r.comboAllyCharacterId)?.name : undefined) ?? '味方'
+        : undefined,
+      missingLabels: r.missingPanelIds.map(panelLabelOf),
+      heldLabels: held.map(panelLabelOf),
+      safeguardMissingLabels: (r.riskRecheck?.safeguardPanelIds ?? [])
+        .filter((id) => !held.includes(id))
+        .map(panelLabelOf),
+      coaching: r.coaching,
+    };
+    seq.current += 1;
+    const id = seq.current;
+    setFeed((prev) => {
+      const list = prev[key] ?? [];
+      // すでに会話に出たコーチング（横槍の説明など）と同じ文は「次に活かす」で繰り返さない
+      const shownTexts = list.filter((e) => e.tone === 'coach').map((e) => e.text.replace(/^🧭\s*/, ''));
+      const review = buildBossReview(r, { ...ctx, shownTexts });
+      const entry: Exchange = { id, tone: 'review', text: review.verdict.headline, review };
+      return { ...prev, [key]: [...list, entry].slice(-12) };
+    });
+  };
   const react = (key: string, expression: Expression, shake = true) => {
     setExprOverride((prev) => ({ ...prev, [key]: expression }));
     if (shake) setShakeKey((n) => n + 1);
@@ -1257,6 +1362,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (play.outcome === 'miss') {
         sfx.playBadHit();
         setFdeExpr('sweating');
+        pushVerdict(key, false, '❌ 的外れだった — この懸念には刺さらなかった');
         // 返答と表情は engine/meetingFeedback の生成結果（ログと同じ文）
         react(key, play.expression);
         push(key, 'target', quoteLine(play.reaction));
@@ -1275,6 +1381,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       const halfway = play.feedbackKind === 'acknowledge_with_concern' || play.feedbackKind === 'reinforce';
       setFdeExpr(halfway ? 'thinking' : 'excited');
       react(key, play.expression);
+      pushVerdict(
+        key,
+        true,
+        isExecutive
+          ? softened
+            ? '✅ 根拠を重ねられた'
+            : '✅ 刺さった！ 懸念に根拠をぶつけられた'
+          : play.partial
+            ? '✅ 刺さった！ ただ、相手にはまだ別の懸念がある'
+            : '✅ 刺さった！ 懸念に答えられた'
+      );
       push(key, 'target', quoteLine(play.reaction));
       if (!isExecutive && play.partial) {
         // 語句が2つ以上ある相手: 1つ目が刺さっただけではまだ軟化しない。相手が残りの懸念を切り出し、手札が入れ替わる
@@ -1329,12 +1446,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {
             kind: 'strike',
             character: executive,
-            title: '⚡ 決裁者の追及！',
+            title: '🏛️ 決裁者のターン！',
             text: play.secondStrike ?? '',
           },
           2300
         );
-        push(key, 'strike', `⚡ 決裁者の追及！ ${quoteLine(play.secondStrike ?? '')}`);
+        push(key, 'strike', quoteLine(play.secondStrike ?? ''));
       }, strikeAt);
       const followAt = strikeAt + Math.max(typeMs(play.secondStrike), 1500) + 800;
       later(() => {
@@ -1454,7 +1571,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     }
     later(() => {
       const entryId = push(key, 'target', quoteLine(result.dialogue));
-      push(key, 'coach', `🧭 ${result.coaching}`);
+      // コーチングは総評の「次に活かす」に入れる（同じ文を2回出さない）
+      pushReview(key, result);
       setGate({ key, entryId, typed: false, reply: result.dialogue, coaching: result.coaching });
       react(key, GRADE_EXPRESSION[result.grade]);
       if (result.grade === 'fail') sfx.playBadHit();
@@ -1479,7 +1597,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setBusy(true);
     later(() => {
       const entryId = push(key, 'target', quoteLine(out.reaction));
-      push(key, 'coach', `🧭 ${out.coaching}`);
+      pushReview(key, out.result);
       setGate({ key, entryId, typed: false, reply: out.reaction, coaching: out.coaching });
       react(key, outcome === 'avoided' ? 'impressed' : outcome === 'mitigated' ? 'guarded' : 'neutral');
       setFdeExpr(outcome === 'avoided' ? 'confident' : outcome === 'mitigated' ? 'thinking' : 'confident');
@@ -1760,7 +1878,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
       {log.length > 0 && (
         <div className="flex flex-col gap-2" aria-live="polite">
-          {log.map((e) => (
+          {log
+            // 総評は、決裁者の返答を送り終えてから出す（読み終える前に結果を見せない）
+            .filter((e) => !(e.tone === 'review' && gate && !gate.typed && gate.key === targetKey && e.id > gate.entryId))
+            .map((e) => (
             <FeedBubble
               key={e.id}
               entry={e}
@@ -1941,16 +2062,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {manualNextButton}
         </div>
       )}
-      {stageClosed && isExecutive && resolvedResult && !riskPending && (
-        <div className="rounded-xl border-2 border-ink bg-sticky-yellow/50 px-3 py-2 text-sm font-black text-ink">
-          {resolvedResult.riskRecheck
-            ? `${RISK_MARK[resolvedResult.riskRecheck.outcome]} この懸念は決着しました（${RISK_LABEL(resolvedResult.riskRecheck)}${
-                resolvedResult.riskRecheck.outcome === 'avoided' ? '' : '。数ヶ月後の結末はリザルトで'
-              }）。`
-            : `${GRADE_MARK[resolvedResult.grade]} この懸念は決着しました。`}
-          {manualNextButton}
-        </div>
-      )}
+      {/* 決裁: 決着の手応えと総評は会話欄（review）と進行帯の1行目に出す（ここでは重ねない） */}
     </div>
   );
 
@@ -2249,10 +2361,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const label = labelOfKey(promptFrom);
     if (boss) {
       const r = results.find((x) => x.questionId === promptFrom);
-      if (r?.riskRecheck) {
-        return `${RISK_MARK[r.riskRecheck.outcome]} ${label}は「${RISK_LABEL(r.riskRecheck)}」で決着`;
-      }
-      return r ? `${GRADE_MARK[r.grade]} ${label}は「${GRADE_LABEL[r.grade]}」で決着` : `${label}は決着`;
+      return r ? verdictBandLine(r, label) : `${label}は決着`;
     }
     const st = nemawashi.stakeholderStates[promptFrom] ?? 'unvisited';
     return `${STATUS_RESULT[st]} — ${label}`;
@@ -2475,11 +2584,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const totalConcerns = config.executiveQuestions.length;
   const currentResultLine = (() => {
     if (!resolvedResult) return '';
-    const label = labelOfKey(concernId);
-    if (resolvedResult.riskRecheck) {
-      return `${RISK_MARK[resolvedResult.riskRecheck.outcome]} ${label}は「${RISK_LABEL(resolvedResult.riskRecheck)}」で決着`;
-    }
-    return `${GRADE_MARK[resolvedResult.grade]} ${label}は「${GRADE_LABEL[resolvedResult.grade]}」で決着`;
+    // 手応え語（高感触／いまいち…）で1行にまとめる。詳しい理由は会話欄の総評へ
+    return verdictBandLine(resolvedResult, labelOfKey(concernId));
   })();
   const bossPrimaryKey = bossProgress.primaryKey;
   const bossProgressBar = (
