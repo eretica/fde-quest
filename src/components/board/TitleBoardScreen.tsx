@@ -127,7 +127,7 @@ export function TitleBoardScreen() {
           className="text-left rounded-2xl border-l-[6px] border-ink bg-sticky-yellow/40 text-ink px-5 py-4 space-y-1"
           aria-current="page"
         >
-          <h2 className="text-base sm:text-lg font-black">🃏 カードモード（全8案件・基礎＆戦略）</h2>
+          <h2 className="text-base sm:text-lg font-black">🃏 カードモード（全{SCENARIOS.length}案件・基礎＆戦略）</h2>
           <p className="text-xs sm:text-sm font-bold text-ink/80">
             いま選んでいる基本の遊び方。下の案件ボードから案件を選び、カードでヒアリング・提案を組み立てます。
           </p>
