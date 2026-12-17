@@ -13,6 +13,8 @@ FDE（Forward Deployed Engineer）は顧客の現場に入り、曖昧な依頼�
   <img src="docs/assets/demo-hearing.gif" alt="聞き込みで質問カードを出し、3択で聞き方を選び、返答と発掘した地雷が表示される。続いて仲間集めで事実カードを出して突破口を開き、相手が味方に寝返るまでのプレイ映像" width="800">
 </p>
 
+**▶ [ブラウザで遊ぶ（GitHub Pages）](https://eretica.github.io/fde-quest/)**
+
 ## 演出
 
 演出にはかなり力を入れています。
@@ -130,3 +132,7 @@ scripts/        verify・qa・eval などの検証スクリプト
 evals/          LLM審査の校正データ
 docs/           設計判断（ADR）、制作ルール、開発ワークフロー
 ```
+
+## ライセンス
+
+[MIT License](LICENSE)。無保証・無責任での提供です（利用は自己責任でお願いします）。
