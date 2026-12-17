@@ -27,6 +27,11 @@ import {
   RISK_RECHECK_OPTIONS,
   RISK_RECHECK_PROMPT,
   shuffleOptionsDeterministic,
+  buildTalkReflection,
+  getTensionSpent,
+  isTensionEnabled,
+  isTopicClosed,
+  TENSION_LIMIT,
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -70,6 +75,7 @@ import type {
   RiskRecheckChoiceId,
   RiskRecheckOutcome,
   StakeholderStatus,
+  TalkReflection,
 } from '@/types';
 
 // ===== 表示定義 =====
@@ -95,6 +101,9 @@ const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
   ally: { label: '🤝 味方', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
 };
 
+/** 話し合いを打ち切った相手のバッジ（ADR-0019。色だけに頼らず文言で示す） */
+const CLOSED_BADGE = { label: '🛑 打ち切り', cls: 'bg-board-subtle text-ink border-ink' };
+
 /**
  * 仲間集めの冒頭（未訪問のあいだ）の態度バッジ（ADR-0018）。聞き込みからの引き継ぎで決まる表示だけで、
  * 正式な協力（味方数・助け舟・横槍）には数えない。訪問後は STANCE_BADGE（正式な協力）に切り替わる。
@@ -113,6 +122,8 @@ const ENTRY_EXPRESSION: Record<InitialMeetingAttitude, Expression> = {
 
 /** 相手の立場バッジ（未訪問で引き継ぎがあれば冒頭の態度、それ以外は正式な協力） */
 function stanceBadgeOf(state: NemawashiSessionState, id: string): { label: string; cls: string } {
+  // ADR-0019: 話し合いを打ち切った相手（条件付き合意を維持した相手は、協力の表示のまま）
+  if (isTopicClosed(state, id) && state.stakeholderStates[id] === 'hold') return CLOSED_BADGE;
   const entry = getStakeholderEntry(state, id);
   if (entry && !state.visitedStakeholderIds.includes(id)) return ENTRY_BADGE[entry.initialAttitude];
   return STANCE_BADGE[getMeetingStance(state, id)];
@@ -172,13 +183,26 @@ const STEP_HEADING = {
   plan: '② 進め方を提案する',
 } as const;
 
-type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach' | 'penalty' | 'review' | 'verdict';
+type Tone = 'player' | 'target' | 'strike' | 'assist' | 'coach' | 'penalty' | 'review' | 'verdict' | 'reflect';
 
 /** 仲間集めの miss 直後の通知（ADR-0017）。上限到達後は点数を出さない */
-function accuracyNotice(delta: number | undefined): string {
+function accuracyNotice(delta: number | undefined, tensionLeft?: number, closed = false): string {
+  const tension = tensionLeft === undefined ? '' : `／話し合いの余裕 −1（残り${tensionLeft}回）`;
+  // 打ち切り後は選び直せないので「選び直そう」は付けない（ADR-0019）
+  const tail = closed ? '' : '。返答を踏まえて選び直そう';
   return delta && delta > 0
-    ? `懸念への応答精度 −${delta}。返答を踏まえて選び直そう`
-    : '懸念への応答精度（減点は上限に達しています）。返答を踏まえて選び直そう';
+    ? `懸念への応答精度 −${delta}${tension}${tail}`
+    : `懸念への応答精度（減点は上限に達しています）${tension}${tail}`;
+}
+
+/**
+ * 話し合いの余裕だけが減ったときの通知（決裁の外し・3択の bad。ADR-0019）。
+ * 外しのコーチングにはすでに予告が入るので、予告を添えるのは3択の bad（withWarning）のときだけ
+ */
+function tensionNotice(left: number, withWarning = false): string {
+  return withWarning && left <= 1
+    ? '話し合いの余裕 −1（残り1回）。次もずれたら、この話し合いは終了します'
+    : `話し合いの余裕 −1（残り${left}回）`;
 }
 type Variant = 'light' | 'boss';
 
@@ -192,6 +216,78 @@ interface Exchange {
   review?: BossReview;
   /** 手札を出した直後の当たり外れ（tone: 'verdict'）。true=刺さった／false=的外れ */
   ok?: boolean;
+  /** 打ち切り・決着後の振り返り（tone: 'reflect'。ADR-0019） */
+  reflection?: TalkReflection;
+}
+
+/**
+ * 話し合いの余裕（ADR-0019）。単色の3区画＋「残りN回」の文言で示す（色だけに頼らない）。
+ * 塗りつぶし＝残っている余裕。打ち切り後は「打ち切り」と書く
+ */
+function TensionGauge({ spent, limit, closed }: { spent: number; limit: number; closed: boolean }) {
+  const left = Math.max(0, limit - spent);
+  const label = closed ? '打ち切り' : `残り${left}回`;
+  return (
+    <span
+      data-testid="tension-gauge"
+      data-tension-left={closed ? 0 : left}
+      role="status"
+      aria-label={`話し合いの余裕：${label}`}
+      title="答えられるカードがあるのに論点を外すと1つ減ります。0になるとこの話し合いは打ち切りです"
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-ink px-2 py-0.5 text-ink ${
+        !closed && left === 1 ? 'bg-sticky-coral/30' : 'bg-board-surface'
+      }`}
+    >
+      <span>話し合いの余裕</span>
+      <span aria-hidden className="inline-flex items-center gap-[3px]">
+        {Array.from({ length: limit }, (_, i) => (
+          <span
+            key={i}
+            className={`inline-block h-2.5 w-2.5 rounded-[2px] border border-ink ${i < left && !closed ? 'bg-ink' : 'bg-white'}`}
+          />
+        ))}
+      </span>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/** 打ち切り・決着後の振り返り（相手の関心／出した根拠／噛み合わなかった点）を一度だけ会話欄に置く */
+function ReflectionCard({ reflection }: { reflection: TalkReflection }) {
+  const rows: Array<{ label: string; text: string }> = [
+    { label: '相手の関心', text: reflection.interest },
+    {
+      label: '出した根拠',
+      text: reflection.evidence.length > 0 ? reflection.evidence.map((e) => `「${e}」`).join('') : '（外したのは進め方の選択）',
+    },
+    { label: '噛み合わなかった点', text: reflection.mismatch },
+  ];
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      data-testid="talk-reflection"
+      role="status"
+      className="rounded-xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden text-ink"
+    >
+      <div className={`flex items-center gap-2 border-b-2 border-ink px-3 py-1 ${reflection.closed ? 'bg-sticky-coral/40' : 'bg-sticky-yellow/60'}`}>
+        <span className="shrink-0 rounded-md border-2 border-ink bg-white px-1.5 text-[11px] font-black leading-5">振り返り</span>
+        <span className="jp-wrap min-w-0 text-xs sm:text-sm font-black leading-snug">
+          {reflection.closed ? '論点のずれが3回続き、話し合いは打ち切りになった' : 'ずれた切り返しを、ここで一度だけ振り返る'}
+        </span>
+      </div>
+      <div className="px-3 py-1.5 flex flex-col gap-0.5">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-start gap-1.5 text-xs sm:text-sm font-bold leading-snug">
+            <span className="shrink-0 font-black">{r.label}：</span>
+            <span className="jp-wrap min-w-0">
+              <GlossaryText text={r.text} />
+            </span>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
 }
 
 /** 手応えの色（フラットな付箋色＋ink縁。発光・グラデーションは使わない） */
@@ -381,6 +477,9 @@ function FeedBubble({
         <span className="jp-wrap">{entry.text}</span>
       </motion.div>
     );
+  }
+  if (entry.tone === 'reflect' && entry.reflection) {
+    return <ReflectionCard reflection={entry.reflection} />;
   }
   if (entry.tone === 'review' && entry.review) {
     const { verdict, lines } = entry.review;
@@ -578,6 +677,8 @@ const SPARKS = Array.from({ length: 6 }, (_, i) => ({
 /** その部長に、もう操作（3択・再挑戦）が残っていないか。engine の拒否条件と同じ基準で判定する */
 function isStakeholderFinished(state: NemawashiSessionState, id: string): boolean {
   if ((state.stakeholderStates[id] ?? 'unvisited') === 'allied') return true;
+  // ADR-0019: 話し合いを打ち切った相手は決着扱い（再訪不可）
+  if (isTopicClosed(state, id)) return true;
   if (state.softenedIds.includes(id)) return false;
   return state.visitedStakeholderIds.includes(id) && state.spareActionsLeft < 1;
 }
@@ -880,6 +981,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [stepCut, setStepCut] = useState<StepCut | null>(null);
   /** 決裁バトルの進行帯で「別の懸念から答える」を開いている */
   const [bossPickOpen, setBossPickOpen] = useState(false);
+  /** 話し合いの余裕が残り1回のとき、送信前に取り消せる確認（ADR-0019。どのカード・進め方にも同じ確認を出す） */
+  const [confirmPending, setConfirmPending] = useState<{ kind: 'card' | 'choice'; id: string; key: string } | null>(null);
   const lastSwitchAt = useRef(0);
 
   const seq = useRef(0);
@@ -1093,9 +1196,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     ? nemawashi.visitedStakeholderIds.includes(stakeholder.id)
     : false;
   const outOfRetries = alreadyVisited && nemawashi.spareActionsLeft < 1;
+  // ADR-0019: 話し合いの余裕（チュートリアルは使わない）。打ち切った相手／懸念は決着扱い
+  const tensionOn = isTensionEnabled(scenario.id);
+  const tensionSpent = getTensionSpent(nemawashi, targetKey);
+  const tensionLeft = Math.max(0, TENSION_LIMIT - tensionSpent);
+  const topicClosed = isTopicClosed(nemawashi, targetKey);
   const stageClosed = isExecutive
     ? Boolean(resolvedResult)
-    : stakeholderAllied || (outOfRetries && !softened);
+    : stakeholderAllied || topicClosed || (outOfRetries && !softened);
   const playedIds = isExecutive ? nemawashi.executivePlays[concernId] ?? [] : [];
   // 決裁者には、最初に刺さった根拠のあとも、手札から事実カードを重ねられる（最大枚数まで）
   const canAddEvidence =
@@ -1255,6 +1363,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const switchTo = (id: string) => {
     setArmedKey(null);
     setCardId(null);
+    setConfirmPending(null);
     setBossPickOpen(false);
     if (boss) setConcernId(id);
     else setActiveId(id);
@@ -1335,9 +1444,28 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setArmedKey(targetKey);
   };
 
+  /** 打ち切り・決着後の振り返りを会話欄に一度だけ置く（ADR-0019） */
+  const pushReflection = (key: string, reflection: TalkReflection) => {
+    seq.current += 1;
+    const entry: Exchange = { id: seq.current, tone: 'reflect', text: '', reflection };
+    setFeed((prev) => ({ ...prev, [key]: [...(prev[key] ?? []), entry].slice(-12) }));
+  };
+  /** 残り1回のときだけ、送信前に確認する（採点は確認後。正誤を漏らさないよう全カード・全進め方で同じ） */
+  const tensionAtEdge = tensionOn && !topicClosed && !stageClosed && tensionLeft === 1;
+  const openConfirm = (kind: 'card' | 'choice', id: string) => {
+    sfx.playClick();
+    setCardId(null);
+    setConfirmPending({ kind, id, key: targetKey });
+  };
+
   /** 手札をクリックした瞬間に出す（確認用の「ぶつける！」ボタンは廃止）。連打・出し済み・手札終了は無効 */
-  const handlePlay = (playId: string) => {
+  const handlePlay = (playId: string, confirmed = false) => {
     if (busy || cardsLocked || playedIds.includes(playId)) return;
+    // 答えられる事実が手札にない相手は外しても余裕が減らない（画面にも明示済み）ので確認しない
+    if (!confirmed && tensionAtEdge && (isExecutive || !noAnswerInHand)) {
+      openConfirm('card', playId);
+      return;
+    }
     const key = targetKey;
     sfx.playCardPlay();
     freezeScene();
@@ -1362,18 +1490,37 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (play.outcome === 'miss') {
         sfx.playBadHit();
         setFdeExpr('sweating');
-        pushVerdict(key, false, '❌ 的外れだった — この懸念には刺さらなかった');
+        const t = play.tension;
+        const closedNow = Boolean(t?.closed);
+        pushVerdict(
+          key,
+          false,
+          closedNow ? '❌ 的外れが3回続いた — 話し合いは打ち切り' : '❌ 的外れだった — この懸念には刺さらなかった'
+        );
         // 返答と表情は engine/meetingFeedback の生成結果（ログと同じ文）
         react(key, play.expression);
-        push(key, 'target', quoteLine(play.reaction));
-        push(key, 'coach', `🧭 ${play.coaching}`);
+        const entryId = push(key, 'target', quoteLine(play.reaction));
+        // 打ち切りの説明は振り返り（会話欄）に一度だけ出すので、ここでは重ねない
+        if (!closedNow) push(key, 'coach', `🧭 ${play.coaching}`);
+        const left = t ? t.limit - t.spent : undefined;
         if (!isExecutive && play.unanswerable) {
           push(
             key,
             'coach',
-            '🧭 この懸念に答えられる事実は、いま手札にない（応答精度の減点はなし）。答える根拠は聞き込みで取るもの。予備の1手で取りに行けるなら取りに行き、無理なら今回は次の相手へ進もう。'
+            `🧭 この懸念に答えられる事実は、いま手札にない（応答精度の減点はなし${tensionOn ? '・話し合いの余裕も減らない' : ''}）。答える根拠は聞き込みで取るもの。予備の1手で取りに行けるなら取りに行き、無理なら今回は次の相手へ進もう。`
           );
-        } else if (!isExecutive) push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta));
+        } else if (!isExecutive) {
+          push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta, t?.consumed && !closedNow ? left : undefined, closedNow));
+        } else if (play.unanswerable && tensionOn) {
+          push(key, 'coach', '🧭 いま選べる手札には、この懸念に答える事実がない（話し合いの余裕は減らない）。「未確認を明示して答える」で進めよう。');
+        } else if (t?.consumed && !closedNow && left !== undefined) {
+          push(key, 'penalty', tensionNotice(left));
+        }
+        if (closedNow) {
+          // 打ち切り: 振り返りを一度だけ置き、返答を送り終えたら次の相手／懸念へ進める（決着と同じ導線）
+          if (play.talkReflection) pushReflection(key, play.talkReflection);
+          setGate({ key, entryId, typed: false, reply: play.reaction, coaching: '' });
+        }
         setBusy(false);
         return;
       }
@@ -1493,8 +1640,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     }, 520);
   };
 
-  const handleStakeholderChoice = (choiceId: string) => {
+  const handleStakeholderChoice = (choiceId: string, confirmed = false) => {
     if (!stakeholder || busy) return;
+    if (!confirmed && tensionAtEdge) {
+      openConfirm('choice', choiceId);
+      return;
+    }
     const choice = stakeholder.meeting.choices.find((c) => c.id === choiceId);
     const key = stakeholder.id;
     const character = characterOf(stakeholder.characterId);
@@ -1514,6 +1665,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     later(() => {
       const entryId = push(key, 'target', quoteLine(action.dialogue));
       if (action.coaching) push(key, 'coach', `🧭 ${action.coaching}`);
+      const t = action.tension;
+      if (t?.consumed && !t.closed) push(key, 'penalty', tensionNotice(t.limit - t.spent, true));
+      if (action.talkReflection) pushReflection(key, action.talkReflection);
       setGate({ key, entryId, typed: false, reply: action.dialogue, coaching: action.coaching ?? '' });
       setFdeExpr(
         action.status === 'allied' ? 'excited' : action.status === 'conditional' ? 'confident' : 'sweating'
@@ -1573,6 +1727,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       const entryId = push(key, 'target', quoteLine(result.dialogue));
       // コーチングは総評の「次に活かす」に入れる（同じ文を2回出さない）
       pushReview(key, result);
+      const after = useGameStore.getState().nemawashi;
+      const reflection = after ? buildTalkReflection(after, scenario, { kind: 'executive', id: key }) : undefined;
+      if (reflection) pushReflection(key, reflection);
       setGate({ key, entryId, typed: false, reply: result.dialogue, coaching: result.coaching });
       react(key, GRADE_EXPRESSION[result.grade]);
       if (result.grade === 'fail') sfx.playBadHit();
@@ -1598,6 +1755,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     later(() => {
       const entryId = push(key, 'target', quoteLine(out.reaction));
       pushReview(key, out.result);
+      const after = useGameStore.getState().nemawashi;
+      const reflection = after ? buildTalkReflection(after, scenario, { kind: 'executive', id: key }) : undefined;
+      if (reflection) pushReflection(key, reflection);
       setGate({ key, entryId, typed: false, reply: out.reaction, coaching: out.coaching });
       react(key, outcome === 'avoided' ? 'impressed' : outcome === 'mitigated' ? 'guarded' : 'neutral');
       setFdeExpr(outcome === 'avoided' ? 'confident' : outcome === 'mitigated' ? 'thinking' : 'confident');
@@ -1645,7 +1805,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const selectedFace = cardId ? faceOf(cardId) : undefined;
   const log = feed[targetKey] ?? [];
   const recoverables = config.stakeholders.filter(
-    (s) => nemawashi.panelStates[s.recovery.panelId] !== 'unlocked'
+    (s) => nemawashi.panelStates[s.recovery.panelId] !== 'unlocked' && !isTopicClosed(nemawashi, s.id)
   );
   const choiceList = (shuffledChoices[targetKey] ?? []) as Array<{
     id: string;
@@ -1880,7 +2040,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <div className="flex flex-col gap-2" aria-live="polite">
           {log
             // 総評は、決裁者の返答を送り終えてから出す（読み終える前に結果を見せない）
-            .filter((e) => !(e.tone === 'review' && gate && !gate.typed && gate.key === targetKey && e.id > gate.entryId))
+            .filter(
+              (e) =>
+                !(
+                  (e.tone === 'review' || e.tone === 'reflect') &&
+                  gate &&
+                  !gate.typed &&
+                  gate.key === targetKey &&
+                  e.id > gate.entryId
+                )
+            )
             .map((e) => (
             <FeedBubble
               key={e.id}
@@ -2036,7 +2205,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {manualNextButton}
         </div>
       )}
-      {stageClosed && !isExecutive && !stakeholderAllied && (
+      {stageClosed && !isExecutive && !stakeholderAllied && topicClosed && (
+        <div data-testid="talk-closed-note" className="jp-wrap rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
+          🛑 {activeCharacter.name}との相談は打ち切りです。
+          {stakeholderStatus === 'conditional' ? '前回の条件付き合意はそのまま残ります。' : '今回は再訪できません。'}
+          {manualNextButton}
+        </div>
+      )}
+      {stageClosed && !isExecutive && !stakeholderAllied && !topicClosed && (
         <div className="rounded-xl border-2 border-ink bg-board-subtle px-3 py-2 text-sm font-bold">
           予備の1手を使い切っているため、{activeCharacter.name}への再挑戦はできません。
           {manualNextButton}
@@ -2113,9 +2289,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     const used = playedIds.includes(id);
     let body: ReactNode;
     if (cand.locked) {
-      const recoverer = cand.recoveryStakeholderId
-        ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
-        : undefined;
+      // 話し合いを打ち切った相手には追加確認もできない（ADR-0019）
+      const recoverer =
+        cand.recoveryStakeholderId && !isTopicClosed(nemawashi, cand.recoveryStakeholderId)
+          ? config.stakeholders.find((s) => s.id === cand.recoveryStakeholderId)
+          : undefined;
       body = (
         <HandHintSlot
           code={face.code}
@@ -2236,6 +2414,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-black shrink-0">
+          {tensionOn && (
+            <TensionGauge spent={tensionSpent} limit={TENSION_LIMIT} closed={topicClosed} />
+          )}
           {isExecutive && (
             <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">
               根拠 {playedIds.length}/{MAX_EXECUTIVE_EVIDENCE}
@@ -2267,6 +2448,30 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             ))}
         </div>
       </div>
+
+      {tensionAtEdge && (
+        <div
+          data-testid="tension-warning"
+          role="status"
+          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border-2 border-ink bg-sticky-coral/25 px-2 py-0.5 text-[11px] sm:text-xs font-black text-ink"
+        >
+          <span className="jp-wrap min-w-0">
+            ⚠️ 話し合いの余裕は残り1回。次もずれたら、この{isExecutive ? '懸念の話し合い' : '相談'}は終了します。
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              stageRef.current
+                ?.querySelector('[data-tutorial="meeting-statement"]')
+                ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+            }}
+            className="shrink-0 underline underline-offset-2 hover:text-ink-muted"
+          >
+            相手の懸念を読み返す
+          </button>
+        </div>
+      )}
 
       {lockNoteShort && !cardsLocked && (
         <div
@@ -2364,6 +2569,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       return r ? verdictBandLine(r, label) : `${label}は決着`;
     }
     const st = nemawashi.stakeholderStates[promptFrom] ?? 'unvisited';
+    if (isTopicClosed(nemawashi, promptFrom)) {
+      return st === 'conditional' ? `🟡 条件付き合意のまま（再交渉は打ち切り） — ${label}` : `🛑 打ち切り — ${label}`;
+    }
     return `${STATUS_RESULT[st]} — ${label}`;
   })();
   const promptFinal = Boolean(nextPrompt) && promptNextKeys.length === 0;
@@ -2396,7 +2604,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             transition={{ type: 'spring', stiffness: 260, damping: 22 }}
             className="relative w-full max-w-[1040px] max-h-full overflow-y-auto card-pop bg-board-surface px-4 py-3 sm:px-6 sm:py-4 flex flex-col items-center gap-3"
           >
-            {/* 直前の相手の返答とコーチング（読み落とし防止） */}
+            {/* 直前の相手の返答（読み落とし防止） */}
             <div className="w-full flex flex-col gap-1.5">
               <div className="text-xs sm:text-sm font-black text-ink">{promptResultLine}</div>
               <div className="flex items-start gap-2.5">
@@ -2414,11 +2622,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   </p>
                 </div>
               </div>
-              {nextPrompt.coaching && (
-                <div className="jp-wrap rounded-lg border-2 border-accent-primary/50 bg-sticky-sky/20 px-3 py-1.5 text-xs sm:text-sm font-bold text-ink leading-relaxed">
-                  🧭 <GlossaryText text={nextPrompt.coaching} />
-                </div>
-              )}
+              {/* 解説（コーチング・振り返り）は会話欄に出したので、ここでは重ねない */}
             </div>
 
             <div className="w-full border-t-2 border-dashed border-ink/20" />
@@ -2487,6 +2691,74 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 className="btn-pop px-4 py-2 rounded-lg bg-board-surface text-ink text-sm font-black inline-flex items-center gap-1"
               >
                 <MessagesSquare className="w-4 h-4" aria-hidden /> 会話を見返す
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  // ===== 話し合いの余裕が残り1回のときの送信前確認（ADR-0019） =====
+  const confirmOpen = Boolean(confirmPending && confirmPending.key === targetKey && tensionAtEdge && !busy);
+  const cancelConfirm = () => {
+    sfx.playClick();
+    setConfirmPending(null);
+  };
+  const acceptConfirm = () => {
+    const c = confirmPending;
+    setConfirmPending(null);
+    if (!c) return;
+    if (c.kind === 'card') handlePlay(c.id, true);
+    else handleStakeholderChoice(c.id, true);
+  };
+  const confirmOverlay = (
+    <AnimatePresence>
+      {confirmOpen && confirmPending && (
+        <motion.div
+          key="tension-confirm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="tension-confirm-title"
+          data-testid="tension-confirm"
+          className="fixed inset-0 z-[46] flex items-center justify-center bg-board-bg/70 p-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') cancelConfirm();
+          }}
+        >
+          <motion.div
+            initial={{ y: 16, scale: 0.97 }}
+            animate={{ y: 0, scale: 1 }}
+            className="card-pop bg-board-surface w-full max-w-[480px] px-5 py-4 flex flex-col gap-2.5"
+          >
+            <div className="text-xs font-black">
+              <TensionGauge spent={tensionSpent} limit={TENSION_LIMIT} closed={false} />
+            </div>
+            <h2 id="tension-confirm-title" className="jp-wrap text-lg font-black text-ink leading-snug">
+              話し合いの余裕は残り1回です
+            </h2>
+            <p className="jp-wrap text-sm font-bold text-ink leading-relaxed">
+              論点がずれると、この{isExecutive ? '懸念の話し合い' : '相談'}は終了します。
+              {confirmPending.kind === 'card' ? 'このカードで切り返しますか？' : 'この進め方で提案しますか？'}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                autoFocus
+                onClick={cancelConfirm}
+                className="btn-pop px-4 py-2 rounded-lg bg-board-surface text-ink text-sm font-black"
+              >
+                やめて選び直す
+              </button>
+              <button
+                type="button"
+                onClick={acceptConfirm}
+                className="btn-pop px-4 py-2 rounded-lg bg-sticky-yellow text-ink text-sm font-black"
+              >
+                {confirmPending.kind === 'card' ? 'このまま出す' : 'このまま提案する'}
               </button>
             </div>
           </motion.div>
@@ -3036,6 +3308,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         {stepCutOverlay}
         {cutinOverlay}
         {nextPromptOverlay}
+        {confirmOverlay}
       </BossRoom>
     );
   }
@@ -3301,6 +3574,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {stepCutOverlay}
       {cutinOverlay}
       {nextPromptOverlay}
+      {confirmOverlay}
     </div>
   );
 }

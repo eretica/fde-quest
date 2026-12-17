@@ -126,6 +126,13 @@ export {
   responseAccuracyRankCap,
   applyResponseAccuracy,
   alliedCoaching,
+  TENSION_LIMIT,
+  TALK_CLOSED_POLICY_ID,
+  isTensionEnabled,
+  getTensionSpent,
+  isTopicClosed,
+  getTopicClosure,
+  buildTalkReflection,
   type RiskRecheckOutput,
 } from './nemawashiEngine';
 export {
@@ -154,6 +161,11 @@ export {
   meetingCardGist,
   meetingCardLabel,
   MEETING_FEEDBACK_FORBIDDEN_PHRASES,
+  TENSION_WARNING,
+  TENSION_CLOSED_COACHING,
+  EXECUTIVE_CLOSING_LINE,
+  stakeholderClosingLine,
+  type TensionStage,
   type MeetingFeedback,
   type MeetingFeedbackInput,
 } from './meetingFeedback';

@@ -9,12 +9,15 @@ import {
   concludeMeeting,
   createInitialNemawashiState,
   keyPanelCoverage,
+  getMeetingHand,
   getMeetingStance,
   getRecommendedMeetingCards,
   listMeetingCardIds,
   MAX_MEETING_CANDIDATES,
   MIN_MEETING_CANDIDATES,
   openExecutiveWithoutEvidence,
+  playMeetingCardAuto,
+  resolveMeetingHookForCard,
   playCardOnExecutive,
   playCardOnStakeholder,
   previewApprovalPercent,
@@ -429,11 +432,13 @@ describe('最終決裁会議 (case01)', () => {
     expect(miss.outcome).toBe('miss');
     expect(miss.reaction).toContain('入力が増えるのか');
     expect(miss.coaching.length).toBeGreaterThan(10);
-    // ADR-0017: 状態はミス履歴が1件増えるだけ（軟化・予備手・ログは変わらない）
+    // ADR-0017: 状態はミス履歴が1件増える。ADR-0019: 話し合いの余裕を1つ使う（軟化・予備手・ログは変わらない）
     expect(miss.state).toEqual({
       ...state,
       stakeholderMisses: [{ stakeholderId: VETERAN, hookId: HOOK.vetInput, cardId: 'c1_p_metric' }],
+      tensionSpent: { [VETERAN]: 1 },
     });
+    expect(miss.tension).toEqual({ spent: 1, limit: 3, consumed: true, closed: false });
     expect(miss.accuracyPenaltyDelta).toBe(3);
     expect(miss.state.softenedIds).toEqual([]);
     // 続けて正しいカードで切り返せる
@@ -559,13 +564,23 @@ describe('最終決裁会議 (case01)', () => {
 });
 
 describe('懸念への応答精度（ADR-0017: 仲間集めの miss の記録・減点・ランク上限）', () => {
-  /** ベテランに外れカードを n 回出してから、全員を味方にして3懸念とも完全突破する（無ミスならS・100点の経路） */
+  /**
+   * 外れカードを n 回出してから、全員を味方にして3懸念とも完全突破する（無ミスならS・100点の経路）。
+   * ADR-0019: 同じ相手に3回外すと打ち切りになるので、1人あたり2回までにして3人へ散らす
+   */
   function sRouteWithMisses(n: number) {
     let state = createInitialNemawashiState(scenario, panelStates());
+    const order = [VETERAN, VETERAN, SALES, SALES, IT, IT];
     for (let i = 0; i < n; i++) {
-      const miss = playCardOnStakeholder(state, VETERAN, HOOK.vetInput, 'c1_p_metric', scenario);
+      const id = order[i]!;
+      const target = { kind: 'stakeholder' as const, id };
+      const off = getMeetingHand(scenario, state, target).find(
+        (c) => !c.locked && !resolveMeetingHookForCard(scenario, state, target, c.cardId).fit
+      )!;
+      const miss = playMeetingCardAuto(state, target, off.cardId, scenario);
       expect(miss.outcome).toBe('miss');
       expect(miss.accuracyPenaltyDelta).toBe(i < 4 ? 3 : 0);
+      expect(miss.tension?.closed).toBe(false);
       state = miss.state;
     }
     state = allyEveryone(state);

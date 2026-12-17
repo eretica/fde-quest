@@ -30,6 +30,9 @@ import {
   cardHearingEngine,
   responseAccuracyPenalty,
   responseAccuracyRankCap,
+  applyResponseAccuracy,
+  isTensionEnabled,
+  TENSION_LIMIT,
   createInitialHearingState,
   createInitialNemawashiState,
   buildHearingCarryover,
@@ -158,10 +161,10 @@ interface PathReport {
   mistakeInjected?: boolean;
   recoveredAfterMistake?: boolean;
   /** 根回し案件のみ: 実画面と同じ操作APIで再生したときのランク・決裁（従来の評価との照合用） */
-  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
+  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount' | 'tensionSpent'> & { closedCount: number };
   /** 危険案経路のみ: 再確認（ADR-0009 追補）の答え方・掘り下げ別に実画面操作で再生した結果 */
   riskVariants?: RiskVariant[];
-  /** 根回し案件・危険案以外: 同じ聞き込み結果で仲間集めの miss を0/1/3回だけ挿入した比較（ADR-0017） */
+  /** 根回し案件・危険案以外: 同じ聞き込み結果で仲間集めの miss を0/1/2回、同じ相手へ閾値回だけ挿入した比較（ADR-0017/0019） */
   missProbe?: MissProbe[];
   actions: string[];
   violations: Violation[];
@@ -409,7 +412,7 @@ interface EndingResult {
   events: TranscriptEvent[];
   violations: Violation[];
   /** 根回し案件のみ: 実画面と同じ操作APIで再生した結果（record 時のみ） */
-  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount'>;
+  meetingReplay?: Pick<MeetingReplay, 'rank' | 'score' | 'decision' | 'alliedCount' | 'tensionSpent'> & { closedCount: number };
   riskVariants?: RiskVariant[];
   missProbe?: MissProbe[];
 }
@@ -866,6 +869,8 @@ function runNemawashiEnding(
       score: replay.score,
       decision: replay.decision,
       alliedCount: replay.alliedCount,
+      tensionSpent: replay.tensionSpent,
+      closedCount: replay.closedIds.length,
     };
     if (dangerous) {
       // 再確認の答え方 × 掘り下げ（根拠パネルの有無）で、回避できる経路・できない経路の両方を再生する
@@ -904,7 +909,24 @@ function runNemawashiEnding(
           score: rp.score,
           baseRank: rp.baseRank,
           baseScore: rp.baseScore,
+          closedIds: rp.closedIds,
+          tensionSpent: rp.tensionSpent,
         };
+      });
+      // ADR-0019: 同じ相手へ閾値まで外す打ち切りプローブ
+      const th = runMeetingReplay(scenario, hearing, level, false, order, DEFAULT_RISK_CHOICE, TENSION_LIMIT, true);
+      missProbe.push({
+        requested: TENSION_LIMIT,
+        injected: th.missCount,
+        missCount: th.missCount,
+        rank: th.rank,
+        score: th.score,
+        baseRank: th.baseRank,
+        baseScore: th.baseScore,
+        threshold: true,
+        closedIds: th.closedIds,
+        closedStatuses: th.closedIds.map((id) => th.stakeholderStates[id]).filter((x): x is StakeholderStatus => Boolean(x)),
+        tensionSpent: th.tensionSpent,
       });
       events.push({ phase: 'result', kind: 'stakeholder_miss_probe', probes: missProbe });
     }
@@ -1060,6 +1082,10 @@ interface MeetingReplay {
   missCount: number;
   baseScore: number;
   baseRank: ResultRank;
+  /** 話し合いの余裕（ADR-0019）: 消費の合計と、打ち切った相手／懸念 */
+  tensionSpent: number;
+  closedIds: string[];
+  stakeholderStates: Record<string, StakeholderStatus>;
 }
 
 /** 仲間集めの miss を requested 回挿入して再生した結果（ADR-0017） */
@@ -1071,17 +1097,38 @@ interface MissProbe {
   score: number;
   baseRank: ResultRank;
   baseScore: number;
+  /** ADR-0019: 同じ相手へ閾値まで外す打ち切りプローブか */
+  threshold?: boolean;
+  closedIds?: string[];
+  /** 打ち切った相手の到達点（保留 or 維持した条件付き） */
+  closedStatuses?: StakeholderStatus[];
+  tensionSpent?: number;
 }
 
-const MISS_PROBE_COUNTS = [0, 1, 3] as const;
+/**
+ * 閾値未満の miss（同じ相手へ1〜2回）: 打ち切らず、ADR-0017 の減点・上限だけが掛かることを確かめる。
+ * 閾値到達（同じ相手へ TENSION_LIMIT 回）は別プローブ（打ち切りの確認。チュートリアルは打ち切らない）
+ */
+const MISS_PROBE_COUNTS = [0, 1, 2] as const;
 
-/** 未訪問の部長に、刺さらない（fit でない）手札を n 回出して miss を挿入する。出せる外れ札がなければ打ち切る */
+/**
+ * 未訪問の部長に、刺さらない（fit でない）手札を n 回出して miss を挿入する。出せる外れ札がなければ打ち切る。
+ * sameTarget なら、n 回すべてを同じ相手に入れられる最初の相手だけに入れる（打ち切りプローブ用）
+ */
 function injectStakeholderMisses(
   scenario: CaseScenario,
   stateIn: NemawashiSessionState,
   order: string[],
-  n: number
+  n: number,
+  sameTarget = false
 ): { state: NemawashiSessionState; injected: number } {
+  if (sameTarget) {
+    for (const id of order) {
+      const one = injectStakeholderMisses(scenario, stateIn, [id], n);
+      if (one.injected >= n) return one;
+    }
+    return { state: stateIn, injected: 0 };
+  }
   let state = stateIn;
   let injected = 0;
   for (const id of order) {
@@ -1192,6 +1239,9 @@ function replayAlly(
   if (!best) return stateIn;
   const r = resolveStakeholderChoice(soft.state, stakeholderId, best.id, scenario);
   if (!r.ok) return stateIn;
+  // 実画面と同じ操作列（最適経路の不変検証で、変更前後に同じ列を再生するために残す）
+  for (const cardId of plays) record?.push({ phase: 'nemawashi', kind: 'meeting_op', op: 'play', targetKind: 'stakeholder', targetId: stakeholderId, cardId });
+  record?.push({ phase: 'nemawashi', kind: 'meeting_op', op: 'stakeholder_choice', targetId: stakeholderId, choiceId: best.id });
   record?.push({
     phase: 'nemawashi',
     kind: 'meeting_replay_visit',
@@ -1257,10 +1307,14 @@ function replayExecutive(
       }
     }
     if (!best) continue;
+    for (const cardId of s.executivePlays[q.id] ?? []) record?.push({ phase: 'executive', kind: 'meeting_op', op: 'play', targetKind: 'executive', targetId: q.id, cardId });
+    if ((s.executivePlays[q.id] ?? []).length === 0) record?.push({ phase: 'executive', kind: 'meeting_op', op: 'open_without_evidence', targetId: q.id });
+    record?.push({ phase: 'executive', kind: 'meeting_op', op: 'executive_choice', targetId: q.id, policyId: best.result.policyId });
     state = best.state;
     let answered = best.result;
     // 危険な方針を選ぶと決裁者が念を押す。実画面と同じく再確認3択に答える（ADR-0009 追補）
     if (state.pendingRiskRecheckId === q.id) {
+      record?.push({ phase: 'executive', kind: 'meeting_op', op: 'risk_recheck', targetId: q.id, choiceId: riskChoice });
       const rr = resolveRiskRecheck(state, q.id, riskChoice, scenario);
       state = rr.state;
       answered = rr.result;
@@ -1291,7 +1345,8 @@ function runMeetingReplay(
   dangerous: boolean,
   order: string[],
   riskChoice: RiskRecheckChoiceId = DEFAULT_RISK_CHOICE,
-  missInject = 0
+  missInject = 0,
+  missSameTarget = false
 ): MeetingReplay {
   const config = scenario.nemawashi!;
   const allyUnvisited = (s0: NemawashiSessionState, rec?: TranscriptEvent[]): NemawashiSessionState => {
@@ -1302,12 +1357,9 @@ function runMeetingReplay(
     return s;
   };
   const events: TranscriptEvent[] = [];
-  const injected = injectStakeholderMisses(
-    scenario,
-    createInitialNemawashiState(scenario, hearing.panelStates, undefined, buildHearingCarryover(hearing)),
-    order,
-    missInject
-  );
+  const initial = createInitialNemawashiState(scenario, hearing.panelStates, undefined, buildHearingCarryover(hearing));
+  if (missInject === 0) events.push({ phase: 'nemawashi', kind: 'meeting_initial_state', state: initial });
+  const injected = injectStakeholderMisses(scenario, initial, order, missInject, missSameTarget);
   if (injected.injected > 0) {
     events.push({ phase: 'nemawashi', kind: 'meeting_replay_miss_injected', count: injected.injected });
   }
@@ -1321,6 +1373,7 @@ function runMeetingReplay(
       label: `追加確認: ${sh.departmentLabel}`,
       apply: (s, rec) => {
         const r = recoverPanelInNemawashi(s, sh.id, scenario);
+        if (r.ok) rec?.push({ phase: 'nemawashi', kind: 'meeting_op', op: 'recover', targetId: sh.id });
         return r.ok ? allyUnvisited(r.state, rec) : null;
       },
     });
@@ -1367,6 +1420,9 @@ function runMeetingReplay(
     missCount: exec.summary.responseAccuracy.missCount,
     baseScore: exec.summary.responseAccuracy.baseScore,
     baseRank: exec.summary.responseAccuracy.baseRank,
+    tensionSpent: Object.values(exec.state.tensionSpent ?? {}).reduce((a, b) => a + b, 0),
+    closedIds: Object.keys(exec.state.closedTopics ?? {}),
+    stakeholderStates: exec.state.stakeholderStates,
   };
 }
 
@@ -1733,7 +1789,7 @@ async function buildSelector(
 
 // ---------- 判定 ----------
 
-function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): void {
+function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined, caseId: string): void {
   const warn = (m: string): void => {
     r.warnings.push(m);
   };
@@ -1786,6 +1842,14 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
     }
   }
 
+  // ADR-0019: 外しのない再生（刺さる札と最善の3択だけ）では、話し合いの余裕を一度も使わず、打ち切りも起きない
+  if (r.meetingReplay && (r.meetingReplay.tensionSpent > 0 || r.meetingReplay.closedCount > 0)) {
+    add(
+      'tension_on_clean_route',
+      `外しのない操作で話し合いの余裕を${r.meetingReplay.tensionSpent}消費・打ち切り${r.meetingReplay.closedCount}件`
+    );
+  }
+
   // ADR-0017: 仲間集めの miss 挿入比較。無ミスは不変、miss は規則どおりの減点・上限で、元ランクを引き上げない
   if (r.missProbe && r.meetingReplay) {
     const base = r.missProbe.find((p) => p.requested === 0);
@@ -1797,7 +1861,40 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
       if (base.rank !== r.meetingReplay.rank || base.score !== r.meetingReplay.score) {
         add('miss_probe_inconsistent', `無ミスの比較経路が実画面再生とずれる（${base.rank}/${base.score} ≠ ${r.meetingReplay.rank}/${r.meetingReplay.score}）`);
       }
-      for (const p of r.missProbe.filter((x) => x.requested > 0)) {
+      // ADR-0019: 同じ相手へ閾値まで外したら、その相手だけ打ち切る（チュートリアルは打ち切らない）
+      const th = r.missProbe.find((x) => x.threshold);
+      if (th && th.missCount > 0) {
+        const enabled = isTensionEnabled(caseId);
+        const closed = th.closedIds ?? [];
+        if (enabled) {
+          if (closed.length !== 1) {
+            add('tension_threshold_inconsistent', `同じ相手へ${th.missCount}回外して打ち切りが${closed.length}件（期待 1件）`);
+          }
+          if ((th.closedStatuses ?? []).some((st) => st !== 'hold' && st !== 'conditional')) {
+            add('tension_threshold_inconsistent', `打ち切った相手の到達点が ${th.closedStatuses?.join(',')}（保留か維持した条件付きのはず）`);
+          }
+          if (RANK_ORDER[th.baseRank] > RANK_ORDER[base.rank] || th.baseScore > base.score) {
+            add('tension_threshold_inconsistent', `打ち切りで減点前の評価が上がった（${th.baseRank}/${th.baseScore} > ${base.rank}/${base.score}）`);
+          }
+          const want = applyResponseAccuracy(th.baseScore, th.baseRank, th.missCount);
+          if (th.rank !== want.rank || th.score !== want.score) {
+            add('tension_threshold_inconsistent', `打ち切り後の評価 ${th.rank}/${th.score}（ゲージ独自の減点はなく、期待 ${want.rank}/${want.score}）`);
+          }
+        } else {
+          if (closed.length > 0 || (th.tensionSpent ?? 0) > 0) {
+            add('tension_threshold_inconsistent', `打ち切り対象外の案件で余裕を消費・打ち切りした（${closed.length}件）`);
+          }
+          if (th.baseRank !== base.rank || th.baseScore !== base.score) {
+            add('miss_probe_inconsistent', `miss ${th.missCount}回で減点前の評価が無ミスとずれる（${th.baseRank}/${th.baseScore} ≠ ${base.rank}/${base.score}）`);
+          }
+        }
+      } else if (th && r.meetingReplay.alliedCount > 0) {
+        warn(`同じ相手へ${TENSION_LIMIT}回外せる外れ札がなく、打ち切りを検証できていない`);
+      }
+      for (const p of r.missProbe.filter((x) => x.requested > 0 && !x.threshold)) {
+        if ((p.closedIds ?? []).length > 0) {
+          add('tension_threshold_inconsistent', `閾値未満の miss ${p.missCount}回で打ち切りが起きた`);
+        }
         if (p.missCount === 0) {
           // 仲間ゼロ（手札が出せない）経路では挿入できないのが正常。仲間を得た経路で挿入できないときだけ警告
           if (r.meetingReplay.alliedCount > 0) {
@@ -1823,8 +1920,12 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined): 
 
   switch (pathId) {
     case 'optimal_s':
+      // ADR-0019: 最適経路は S のまま（打ち切りの導入で最適経路を損なっていないことの確認を兼ねる）
       if (!CLEARED_RANKS.includes(r.rank)) add('optimal_failed', `順当高評価ルートがクリア未満（ランク${r.rank}）`);
-      else if (r.rank !== 'S') warn(`順当ルートがランク${r.rank}止まり（Sに届かない）`);
+      else if (r.rank !== 'S') add('optimal_not_s', `順当ルートがランク${r.rank}止まり（Sに届かない）`);
+      if (r.meetingReplay && r.meetingReplay.rank !== 'S') {
+        add('optimal_not_s', `順当ルートを実画面と同じ操作で再生するとランク${r.meetingReplay.rank}（Sに届かない）`);
+      }
       break;
     case 'reverse_or_detour':
       if (!r.cleared) warn(`遠回り/逆順でクリア未達（ランク${r.rank}）。順序依存が強すぎる恐れ`);
@@ -1886,7 +1987,7 @@ async function runCase(scenario: CaseScenario, levelOverride?: number): Promise<
   }
   const optimal = runs.find((r) => r.report.pathId === 'optimal_s')?.report;
   for (const run of runs) {
-    judge(run.report.pathId, run.report, optimal);
+    judge(run.report.pathId, run.report, optimal, scenario.id);
     const mi = run.report;
     if (mi.pathId === 'one_mistake_recovery' && mi.mistakeInjected) mi.recoveredAfterMistake = mi.cleared;
   }
@@ -1996,7 +2097,7 @@ function printCase(s: CaseSummary): void {
   if (probes.length > 0) {
     console.log(
       `  仲間集めmiss挿入: ${probes
-        .map((p) => `${p.pathId} ${p.missProbe!.map((x) => `${x.missCount}:${x.rank}/${x.score}`).join('→')}`)
+        .map((p) => `${p.pathId} ${p.missProbe!.map((x) => `${x.threshold ? '同一相手' : ''}${x.missCount}:${x.rank}/${x.score}${x.closedIds?.length ? `[打切${x.closedIds.length}]` : ''}`).join('→')}`)
         .join(' · ')}`
     );
   }

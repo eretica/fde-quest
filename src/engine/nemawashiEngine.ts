@@ -1,5 +1,14 @@
 import { shuffleOptionsDeterministic } from './proposalOrder';
-import { buildMeetingFeedback, meetingCardGist, meetingCardLabel } from './meetingFeedback';
+import {
+  buildMeetingFeedback,
+  meetingCardGist,
+  meetingCardLabel,
+  stakeholderClosingLine,
+  stakeholderVoiceOf,
+  TENSION_CLOSED_COACHING,
+  topicOf,
+} from './meetingFeedback';
+import type { TensionStage } from './meetingFeedback';
 import { defaultBetterMove } from './resultNarrative';
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
 import { deriveStakeholderEntries, getActiveStakeholderMeeting, getStakeholderEntry, startsAtChoice } from './nemawashiContinuity';
@@ -42,6 +51,9 @@ import type {
   StakeholderMeeting,
   StakeholderMissRecord,
   StakeholderStatus,
+  TalkReflection,
+  TensionUpdate,
+  TopicClosure,
 } from '@/types';
 
 /** 社長への根拠提示は、解放済みパネルとお墨付きを合わせて最大この枚数 */
@@ -199,6 +211,9 @@ export function visitStakeholder(
   if (isRevisit && previous === 'allied') {
     return rejected(state, `${stakeholder.departmentLabel}はすでに味方です。再訪の必要はありません。`, previous);
   }
+  if (isTopicClosed(state, stakeholderId)) {
+    return rejected(state, `${stakeholder.departmentLabel}との相談は打ち切りになりました。今回は再訪できません。`, previous);
+  }
   if (isRevisit && state.spareActionsLeft < 1) {
     return rejected(state, '予備の1手を使い切っています。再訪はできません。', previous);
   }
@@ -333,6 +348,9 @@ export function recoverPanelInNemawashi(
 
   if (state.spareActionsLeft < 1) {
     return rejected(state, '予備の1手を使い切っています。追加確認はできません。');
+  }
+  if (isTopicClosed(state, stakeholderId)) {
+    return rejected(state, `${stakeholder.departmentLabel}との相談は打ち切りになりました。追加確認もできません。`);
   }
   if (state.panelStates[recovery.panelId] === 'unlocked') {
     return rejected(state, 'その事実はすでに確認済みです。予備の1手は消費しません。');
@@ -572,6 +590,202 @@ function recordStakeholderMiss(
   };
 }
 
+// --- 話し合いの余裕（ADR-0019）: 相手ID／決裁の質問IDごとに3回まで。使い切るとその話題を打ち切る ---
+export const TENSION_LIMIT = 3;
+/** 打ち切りを使わない案件（CASE-01 のチュートリアル。最初の外れから具体的に説明する） */
+const TENSION_EXEMPT_SCENARIO_IDS: ReadonlySet<string> = new Set(['case00_tutorial']);
+
+/** この案件で「話し合いの余裕」を使うか（チュートリアルは使わない。ガイド表示の有無とは無関係） */
+export function isTensionEnabled(scenarioId: string): boolean {
+  return !TENSION_EXEMPT_SCENARIO_IDS.has(scenarioId);
+}
+
+/** 相手／懸念ごとの余裕の消費数（未設定は0） */
+export function getTensionSpent(state: NemawashiSessionState, key: string): number {
+  return state.tensionSpent?.[key] ?? 0;
+}
+
+/** 余裕を使い切って打ち切った相手／懸念か */
+export function isTopicClosed(state: NemawashiSessionState, key: string): boolean {
+  return Boolean(state.closedTopics?.[key]);
+}
+
+/** 打ち切った話題の一覧（UI の進行判定用） */
+export function getTopicClosure(state: NemawashiSessionState, key: string): TopicClosure | undefined {
+  return state.closedTopics?.[key];
+}
+
+/** 余裕を1つ使う。打ち切り対象外の案件では何もしない。上限に達したら closed=true（打ち切り処理は呼び出し側） */
+function spendTension(
+  state: NemawashiSessionState,
+  key: string
+): { state: NemawashiSessionState; update?: TensionUpdate } {
+  if (!isTensionEnabled(state.scenarioId)) return { state };
+  const spent = Math.min(TENSION_LIMIT, getTensionSpent(state, key) + 1);
+  return {
+    state: { ...state, tensionSpent: { ...(state.tensionSpent ?? {}), [key]: spent } },
+    update: { spent, limit: TENSION_LIMIT, consumed: true, closed: spent >= TENSION_LIMIT },
+  };
+}
+
+/** 余裕を使わなかった操作の現在値（UI の表示更新用。対象外の案件では未設定） */
+function tensionSnapshot(state: NemawashiSessionState, key: string): TensionUpdate | undefined {
+  if (!isTensionEnabled(state.scenarioId)) return undefined;
+  return { spent: getTensionSpent(state, key), limit: TENSION_LIMIT, consumed: false, closed: false };
+}
+
+function tensionStageOf(update: TensionUpdate | undefined): TensionStage | undefined {
+  if (!update?.consumed) return undefined;
+  if (update.closed) return 'closed';
+  return update.spent >= update.limit - 1 ? 'warn' : 'first';
+}
+
+/**
+ * 仲間集めの打ち切り: 未合意なら保留（その会議では再訪不可）、既に条件付き合意があればそれを維持して再交渉だけ終える。
+ * 途中の刺さり・3択待ちは消し、訪問済みにする（「次の一手」・全員決着の判定で決着扱いになる）。
+ */
+function closeStakeholderTalk(
+  state: NemawashiSessionState,
+  stakeholder: NemawashiStakeholder,
+  dialogue: string,
+  coaching: string
+): NemawashiSessionState {
+  const id = stakeholder.id;
+  const prev = state.stakeholderStates[id] ?? 'unvisited';
+  const kept: StakeholderStatus = prev === 'conditional' || prev === 'allied' ? prev : 'hold';
+  const pending = state.pendingHookHits;
+  const restPending = pending
+    ? Object.fromEntries(Object.entries(pending).filter(([k]) => k !== id))
+    : undefined;
+  return {
+    ...state,
+    stakeholderStates: { ...state.stakeholderStates, [id]: kept },
+    visitedStakeholderIds: state.visitedStakeholderIds.includes(id)
+      ? state.visitedStakeholderIds
+      : [...state.visitedStakeholderIds, id],
+    softenedIds: state.softenedIds.filter((x) => x !== id),
+    ...(pending ? { pendingHookHits: restPending } : {}),
+    closedTopics: {
+      ...(state.closedTopics ?? {}),
+      [id]: { kind: 'stakeholder', reason: 'tension_exhausted', keptStatus: kept },
+    },
+    logs: [
+      ...state.logs,
+      {
+        kind: 'visit',
+        targetId: id,
+        summary: `${stakeholder.departmentLabel}: 打ち切り（${kept}）`,
+        dialogue,
+        coaching,
+        usedSpareAction: false,
+      },
+    ],
+  };
+}
+
+/** 決裁の打ち切り: その懸念を fail・0点で決着させ、残りの懸念へ進める（最終決裁は既存の失敗規則） */
+function closeExecutiveTalk(
+  state: NemawashiSessionState,
+  question: ExecutiveQuestion,
+  dialogue: string,
+  coaching: string
+): NemawashiSessionState {
+  const assistedBy = { ...state.assistedBy };
+  delete assistedBy[question.id];
+  const result: ExecutiveAnswerResult = {
+    questionId: question.id,
+    policyId: TALK_CLOSED_POLICY_ID,
+    scopeKind: 'investigation',
+    grade: 'fail',
+    comboTriggered: false,
+    dialogue,
+    coaching,
+    isDangerous: false,
+    missingPanelIds: [],
+    evidenceIds: state.executivePlays[question.id] ?? [],
+    score: 0,
+  };
+  return {
+    ...state,
+    executiveResults: [...state.executiveResults, result],
+    softenedIds: state.softenedIds.filter((x) => x !== question.id),
+    assistedBy,
+    closedTopics: {
+      ...(state.closedTopics ?? {}),
+      [question.id]: { kind: 'executive', reason: 'tension_exhausted' },
+    },
+    logs: [
+      ...state.logs,
+      {
+        kind: 'executive',
+        targetId: question.id,
+        summary: `${question.order}問目: 打ち切り（fail）`,
+        dialogue,
+        coaching,
+        usedSpareAction: false,
+      },
+    ],
+  };
+}
+
+/** 打ち切りで決着した決裁の懸念の policyId */
+export const TALK_CLOSED_POLICY_ID = 'talk_closed';
+
+/**
+ * 打ち切り・決着後に一度だけ出す振り返り（相手の関心／出した根拠／噛み合わなかった点）。
+ * 余裕を一度も使っていない話題・打ち切り対象外の案件では undefined（外しの時点で具体的に説明済み）。
+ */
+export function buildTalkReflection(
+  state: NemawashiSessionState,
+  scenario: CaseScenario,
+  target: MeetingTarget
+): TalkReflection | undefined {
+  if (!isTensionEnabled(scenario.id) || getTensionSpent(state, target.id) === 0) return undefined;
+  const config = requireConfig(scenario);
+  const meeting = meetingOf(config, target, state);
+  const misses =
+    target.kind === 'stakeholder'
+      ? (state.stakeholderMisses ?? []).filter((m) => m.stakeholderId === target.id)
+      : (state.executiveMisses ?? []).filter((m) => m.questionId === target.id);
+  const evidence = [...new Set(misses.map((m) => meetingCardLabel(config, scenario, m.cardId)))];
+  const missedHooks = [...new Set(misses.map((m) => m.hookId))]
+    .map((id) => meeting.hooks.find((h) => h.id === id))
+    .filter((h): h is MeetingHook => Boolean(h));
+  const focus = missedHooks.length > 0 ? missedHooks : meeting.hooks;
+  const mismatch = focus
+    .map((h) => h.missCoaching || `相手が判断したいのは${topicOf(h)}。`)
+    .join(' ');
+  return {
+    interest: meeting.hooks.map(topicOf).join('・'),
+    evidence,
+    mismatch:
+      mismatch ||
+      `相手が判断したいのは${meeting.hooks.map(topicOf).join('と')}。手札の事実がそれに答えるかを確かめてから出す。`,
+    closed: isTopicClosed(state, target.id),
+  };
+}
+
+/** 決裁: 残っている論点に答えられる事実が、いま実際に選べる手札（出し済み・お墨付きを除く）にあるか */
+function executiveHasAnswerInHand(
+  state: NemawashiSessionState,
+  scenario: CaseScenario,
+  question: ExecutiveQuestion,
+  answeredIds: string[]
+): boolean {
+  const config = requireConfig(scenario);
+  const played = state.executivePlays[question.id] ?? [];
+  const endorsements = endorsementIdSet(config);
+  const selectable = new Set(
+    getMeetingHand(scenario, state, { kind: 'executive', id: question.id })
+      .filter((c) => !c.locked && !endorsements.has(c.cardId) && !played.includes(c.cardId))
+      .map((c) => c.cardId)
+  );
+  const open = question.meeting.hooks.filter((h) => !answeredIds.includes(h.id));
+  return (open.length > 0 ? open : question.meeting.hooks).some((h) =>
+    h.fitCardIds.some((id) => selectable.has(id))
+  );
+}
+
 /** 残っている懸念のいずれかに答えられる事実（カード）が、いま手札にあるか */
 export function hasAnswerInHand(
   state: NemawashiSessionState,
@@ -746,6 +960,18 @@ function buildReflection(
           whatWorked: workedBase,
         },
       });
+    } else if (r.policyId === TALK_CLOSED_POLICY_ID) {
+      // ADR-0019: 論点のずれが続いて打ち切った懸念は、方針の誤りではなく「懸念を読み直さなかった」ことを振り返る
+      const topics = q ? q.meeting.hooks.map(topicOf).join('と') : '';
+      candidates.push({
+        weight: 101 - (q?.order ?? 0),
+        reflection: {
+          headline: `${label}は論点のずれが続き、話し合いが打ち切られた`,
+          whatHappened: r.dialogue,
+          betterMove: `${exec}が判断したかったのは${topics || 'その懸念'}。的外れな根拠を重ねず、懸念の言葉を読み直してから、それに答える事実を出す。`,
+          whatWorked: workedBase,
+        },
+      });
     } else if (r.grade === 'fail') {
       candidates.push({
         weight: 100 - (q?.order ?? 0),
@@ -775,6 +1001,21 @@ function buildReflection(
   for (const s of config.stakeholders) {
     const status = state.stakeholderStates[s.id];
     const approach = s.approaches[0];
+    const closure = state.closedTopics?.[s.id];
+    if (closure && status === 'hold') {
+      // ADR-0019: 余裕を使い切って打ち切った相手。保留の一般論ではなく、論点のずれが原因だったと振り返る
+      const topics = getActiveStakeholderMeeting(s, state).hooks.map(topicOf).join('と');
+      candidates.push({
+        weight: 66,
+        reflection: {
+          headline: `${s.departmentLabel}との相談は、論点のずれが続いて打ち切られた`,
+          whatHappened: `${s.departmentLabel}の懸念に合わない根拠や進め方を重ね、今日は協力を約束してもらえなかった。`,
+          betterMove: `${s.departmentLabel}が判断したかったのは${topics || 'その懸念'}。手札の事実がそれに答えるかを一枚ずつ確かめてから出す。`,
+          whatWorked: workedBase,
+        },
+      });
+      continue;
+    }
     if (status === 'conditional') {
       const priorNames = (approach?.preferredPriorAllyIds ?? []).map((id) =>
         departmentLabel(config, id)
@@ -1290,6 +1531,9 @@ export function playCardOnStakeholder(
 
   const status = state.stakeholderStates[stakeholderId] ?? 'unvisited';
   const isRevisit = state.visitedStakeholderIds.includes(stakeholderId);
+  if (isTopicClosed(state, stakeholderId)) {
+    return rejectedPlay(state, `${stakeholder.departmentLabel}との相談は打ち切りになりました。今回は再訪できません。`, playerLine);
+  }
   if (!listMeetingCardIds(state, scenario).includes(cardId)) {
     return rejectedPlay(state, 'そのカードは手札にありません。', playerLine);
   }
@@ -1315,7 +1559,8 @@ export function playCardOnStakeholder(
     judgement: 'hit' | 'partial' | 'miss',
     target: MeetingHook,
     answered: string[],
-    remaining: string[]
+    remaining: string[],
+    tensionStage?: TensionStage
   ) =>
     buildMeetingFeedback({
       scene: 'stakeholder',
@@ -1332,53 +1577,53 @@ export function playCardOnStakeholder(
       closingLine: meeting.hitReaction,
       priorMissCount,
       revisit,
+      tensionStage,
     });
   const openIds = meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id);
-  if (pending.includes(hookId)) {
-    // 今回すでに刺さった語句へ重ねても前に進まない。残りの懸念に向けた返しで miss 扱い
-    const open = meeting.hooks.find((h) => !pending.includes(h.id)) ?? hook;
+  /**
+   * 外しの共通処理。残りの懸念のどれにも答えられる事実が手札にない（答えようがない）ときは、
+   * 選び方の誤りではないので減点も余裕の消費もしない。答えられたのに外したら余裕を1つ使い、3回目で打ち切る（ADR-0019）
+   */
+  const missWith = (missHook: MeetingHook, withRemaining: boolean): MeetingPlayResult => {
     const unanswerable = !hasAnswerInHand(state, scenario, meeting.hooks.filter((h) => !pending.includes(h.id)));
     const recorded = unanswerable
       ? { state, delta: 0 }
-      : recordStakeholderMiss(state, { stakeholderId, hookId: open.id, cardId });
-    const fb = feedbackOf('miss', open, pending, openIds);
+      : recordStakeholderMiss(state, { stakeholderId, hookId: missHook.id, cardId });
+    const spent = unanswerable
+      ? { state: recorded.state, update: tensionSnapshot(recorded.state, stakeholderId) }
+      : spendTension(recorded.state, stakeholderId);
+    const fb = feedbackOf('miss', missHook, pending, openIds, tensionStageOf(spent.update));
+    const coaching = fb.coaching ?? missHook.missCoaching;
+    const closed = Boolean(spent.update?.closed);
+    const next = closed ? closeStakeholderTalk(spent.state, stakeholder, fb.line, coaching) : spent.state;
+    const reflection = closed
+      ? buildTalkReflection(next, scenario, { kind: 'stakeholder', id: stakeholderId })
+      : undefined;
     return {
-      state: recorded.state,
+      state: next,
       outcome: 'miss',
       playerLine,
       reaction: fb.line,
-      coaching: fb.coaching ?? open.missCoaching,
+      coaching,
       feedbackKind: fb.kind,
       expression: fb.expression,
       interrupted: false,
-      remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id),
       accuracyPenaltyDelta: recorded.delta,
       ...(unanswerable ? { unanswerable: true } : {}),
+      ...(withRemaining
+        ? { remainingHookIds: closed ? [] : meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id) }
+        : {}),
+      ...(spent.update ? { tension: spent.update } : {}),
+      ...(reflection ? { talkReflection: reflection } : {}),
     };
+  };
+  if (pending.includes(hookId)) {
+    // 今回すでに刺さった語句へ重ねても前に進まない。残りの懸念に向けた返しで miss 扱い
+    return missWith(meeting.hooks.find((h) => !pending.includes(h.id)) ?? hook, true);
   }
 
   if (!hook.fitCardIds.includes(cardId)) {
-    // 残りの懸念のどれにも答えられる事実が手札にない（答えようがない）ときは、選び方の誤りではないので減点しない
-    const unanswerable = !hasAnswerInHand(state, scenario, meeting.hooks.filter((h) => !pending.includes(h.id)));
-    const recorded = unanswerable
-      ? { state, delta: 0 }
-      : recordStakeholderMiss(state, { stakeholderId, hookId, cardId });
-    const fb = feedbackOf('miss', hook, pending, openIds);
-    return {
-      state: recorded.state,
-      outcome: 'miss',
-      playerLine,
-      reaction: fb.line,
-      coaching: fb.coaching ?? hook.missCoaching,
-      feedbackKind: fb.kind,
-      expression: fb.expression,
-      interrupted: false,
-      accuracyPenaltyDelta: recorded.delta,
-      ...(unanswerable ? { unanswerable: true } : {}),
-      ...(multi
-        ? { remainingHookIds: meeting.hooks.filter((h) => !pending.includes(h.id)).map((h) => h.id) }
-        : {}),
-    };
+    return missWith(hook, multi);
   }
 
   const nextPending = [...pending, hookId];
@@ -1414,6 +1659,7 @@ export function playCardOnStakeholder(
       interrupted: false,
       partial: true,
       remainingHookIds,
+      ...(tensionSnapshot(state, stakeholderId) ? { tension: tensionSnapshot(state, stakeholderId) } : {}),
     };
   }
 
@@ -1444,6 +1690,7 @@ export function playCardOnStakeholder(
     expression: fb.expression,
     interrupted: false,
     ...(multi ? { remainingHookIds: [] } : {}),
+    ...(tensionSnapshot(state, stakeholderId) ? { tension: tensionSnapshot(state, stakeholderId) } : {}),
   };
 }
 
@@ -1465,6 +1712,9 @@ export function resolveStakeholderChoice(
   if (!approach) throw new Error(`アプローチ未定義: ${stakeholderId}`);
 
   const previous = state.stakeholderStates[stakeholderId] ?? 'unvisited';
+  if (isTopicClosed(state, stakeholderId)) {
+    return rejected(state, `${stakeholder.departmentLabel}との相談は打ち切りになりました。今回は再訪できません。`, previous);
+  }
   if (!state.softenedIds.includes(stakeholderId)) {
     return rejected(state, '先に反論語句へカードをぶつけてください。', previous);
   }
@@ -1541,14 +1791,36 @@ export function resolveStakeholderChoice(
   // 協力条件の3択から始めた相手（ADR-0018）は語句が無いので、全面協力に届かなければ再挑戦も3択から（予備の1手が要る）
   const keepAtChoice =
     committed.status !== 'allied' && startsAtChoice(state, stakeholderId) && committed.state.spareActionsLeft >= 1;
+  let nextState: NemawashiSessionState = {
+    ...committed.state,
+    agreements,
+    softenedIds: keepAtChoice
+      ? committed.state.softenedIds
+      : committed.state.softenedIds.filter((id) => id !== stakeholderId),
+  };
+  // ADR-0019: 却下された案（bad）は話し合いの余裕を1つ使う。3回目で打ち切り（既にある合意は維持）
+  const spent =
+    choice.quality === 'bad'
+      ? spendTension(nextState, stakeholderId)
+      : { state: nextState, update: tensionSnapshot(nextState, stakeholderId) };
+  nextState = spent.state;
+  const closed = Boolean(spent.update?.closed);
+  if (closed) {
+    dialogue = `${dialogue}${stakeholderClosingLine(
+      stakeholderVoiceOf(getActiveStakeholderMeeting(stakeholder, state)),
+      committed.status === 'conditional'
+    )}`;
+    coaching = `${coaching} ${TENSION_CLOSED_COACHING}`.trim();
+    nextState = closeStakeholderTalk(nextState, stakeholder, dialogue, coaching);
+  }
+  // 振り返りは、その相手との話がもう続かない（味方化・打ち切り・再挑戦の手が尽きた）ときに一度だけ
+  const settled =
+    closed || committed.status === 'allied' || (nextState.spareActionsLeft < 1 && !nextState.softenedIds.includes(stakeholderId));
+  const reflection = settled
+    ? buildTalkReflection(nextState, scenario, { kind: 'stakeholder', id: stakeholderId })
+    : undefined;
   return {
-    state: {
-      ...committed.state,
-      agreements,
-      softenedIds: keepAtChoice
-        ? committed.state.softenedIds
-        : committed.state.softenedIds.filter((id) => id !== stakeholderId),
-    },
+    state: nextState,
     ok: true,
     status: committed.status,
     dialogue,
@@ -1556,6 +1828,8 @@ export function resolveStakeholderChoice(
     missingPanelIds: reached === 'conditional' ? missingPanelIds : [],
     missingAllyIds: reached === 'conditional' ? missingAllyIds : [],
     newEndorsementId: committed.newEndorsementId,
+    ...(spent.update ? { tension: spent.update } : {}),
+    ...(reflection ? { talkReflection: reflection } : {}),
   };
 }
 
@@ -1605,6 +1879,9 @@ export function playCardOnExecutive(
   const playerLine = cardPitch(config, cardId);
   const played = state.executivePlays[questionId] ?? [];
 
+  if (isTopicClosed(state, questionId)) {
+    return rejectedPlay(state, 'この懸念の話し合いは打ち切りになりました。残りの懸念へ進みましょう。', playerLine);
+  }
   if (state.executiveResults.some((r) => r.questionId === questionId)) {
     return rejectedPlay(state, 'この懸念はすでに決着しています。', playerLine);
   }
@@ -1637,7 +1914,7 @@ export function playCardOnExecutive(
     !hook.fitCardIds.includes(cardId) &&
     played.length > 0 &&
     meeting.hooks.every((h) => answeredIds.includes(h.id));
-  const exFeedback = (judgement: 'hit' | 'miss') => {
+  const exFeedback = (judgement: 'hit' | 'miss', tensionStage?: TensionStage) => {
     const answeredAfter = judgement === 'hit' ? [...answeredIds, hookId] : answeredIds;
     return buildMeetingFeedback({
       scene: 'executive',
@@ -1653,24 +1930,39 @@ export function playCardOnExecutive(
       hasPriorEvidence: played.length > 0,
       surplus,
       priorMissCount: priorMisses.filter((m) => m.questionId === questionId).length,
+      tensionStage,
     });
   };
   if (!hook.fitCardIds.includes(cardId) && !surplus) {
-    // 決裁の miss は減点しない（ADR-0017 は仲間集めのみ）。返答で態度が曇るだけ。
-    // 外した回数は返答の言い回しを変えるためだけに残す
-    const fb = exFeedback('miss');
+    // 決裁の miss は減点しない（ADR-0017 は仲間集めのみ）。外した回数は返答の言い回しにも使う。
+    // ADR-0019: 実際に選べる手札に答えがあったのに外したら話し合いの余裕を1つ使い、3回目でこの懸念を打ち切る
+    const unanswerable = !executiveHasAnswerInHand(state, scenario, question, answeredIds);
+    const missed: NemawashiSessionState = {
+      ...state,
+      executiveMisses: [...priorMisses, { questionId, hookId, cardId }],
+    };
+    const spent = unanswerable
+      ? { state: missed, update: tensionSnapshot(missed, questionId) }
+      : spendTension(missed, questionId);
+    const fb = exFeedback('miss', tensionStageOf(spent.update));
+    const coaching = fb.coaching ?? hook.missCoaching;
+    const closed = Boolean(spent.update?.closed);
+    const next = closed ? closeExecutiveTalk(spent.state, question, fb.line, coaching) : spent.state;
+    const reflection = closed
+      ? buildTalkReflection(next, scenario, { kind: 'executive', id: questionId })
+      : undefined;
     return {
-      state: {
-        ...state,
-        executiveMisses: [...priorMisses, { questionId, hookId, cardId }],
-      },
+      state: next,
       outcome: 'miss',
       playerLine,
       reaction: fb.line,
-      coaching: fb.coaching ?? hook.missCoaching,
+      coaching,
       feedbackKind: fb.kind,
       expression: fb.expression,
       interrupted: false,
+      ...(unanswerable ? { unanswerable: true } : {}),
+      ...(spent.update ? { tension: spent.update } : {}),
+      ...(reflection ? { talkReflection: reflection } : {}),
     };
   }
   const fb = exFeedback('hit');
@@ -1740,6 +2032,7 @@ export function playCardOnExecutive(
     ),
     assist,
     noAssistCoaching: assisted ? undefined : meeting.secondStrike.noAssistCoaching,
+    ...(tensionSnapshot(state, questionId) ? { tension: tensionSnapshot(state, questionId) } : {}),
   };
 }
 
@@ -1776,6 +2069,9 @@ export function resolveExecutiveChoice(
   const config = requireConfig(scenario);
   const question = config.executiveQuestions.find((q) => q.id === questionId);
   if (!question) throw new Error(`未定義の質問です: ${questionId}`);
+  if (isTopicClosed(state, questionId)) {
+    throw new Error('この懸念の話し合いは打ち切りになりました');
+  }
   if (!state.softenedIds.includes(questionId)) {
     throw new Error('先に反論語句へカードをぶつけてください');
   }

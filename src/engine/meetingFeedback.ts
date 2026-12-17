@@ -56,7 +56,20 @@ export interface MeetingFeedbackInput {
   closingLine?: string;
   /** rejected の理由（操作案内） */
   rejectedReason?: string;
+  /**
+   * 「話し合いの余裕」の段階（ADR-0019。外しで余裕を使ったときだけ）。
+   * first=ズレだけ示し核心の解説は後回し / warn=次で打ち切りと明示 / closed=打ち切りの返答。
+   * 未設定（打ち切り対象外の案件・答えようがない外し）は従来どおり最初から具体的に説明する
+   */
+  tensionStage?: TensionStage;
 }
+
+export type TensionStage = "first" | "warn" | "closed";
+
+/** 2回目のズレで出す予告（UI・テストで同じ文を使う） */
+export const TENSION_WARNING = "次もずれたら、この話し合いは終了する。相手の懸念を読み返そう。";
+/** 打ち切り時のコーチング */
+export const TENSION_CLOSED_COACHING = "論点のずれが3回続き、この話し合いは打ち切りになった。";
 
 export interface MeetingFeedback {
   kind: MeetingFeedbackKind;
@@ -134,7 +147,7 @@ export function meetingCardGist(
 }
 
 /** 論点の中立な呼び名。topic が無ければ相手の言葉を「」なしで（引用調にしない） */
-function topicOf(hook: MeetingHook): string {
+export function topicOf(hook: MeetingHook): string {
   return hook.topic ?? `${hook.text.replace(/[「」『』]/g, "")}という点`;
 }
 
@@ -142,6 +155,25 @@ function voiceOf(input: MeetingFeedbackInput): MeetingVoice {
   if (input.scene === "executive") return "plain";
   if (input.voice) return input.voice;
   return isPolite(`${input.statement}${input.closingLine ?? ""}`) ? "polite" : "plain";
+}
+
+/** 仲間集めの相手の口調（返答生成と同じ判定。打ち切りの返答など、カードを伴わない台詞に使う） */
+export function stakeholderVoiceOf(meeting: {
+  voice?: MeetingVoice;
+  statement: string;
+  hitReaction?: string;
+}): MeetingVoice {
+  return voiceOf({
+    scene: "stakeholder",
+    judgement: "miss",
+    cardId: "",
+    cardLabel: "",
+    statement: meeting.statement,
+    voice: meeting.voice,
+    closingLine: meeting.hitReaction,
+    answeredHooks: [],
+    remainingHooks: [],
+  });
 }
 
 function joinTopics(hooks: MeetingHook[]): string {
@@ -227,7 +259,47 @@ function executiveMissAgain(topic: string, count: number): string {
     : `まだずれている。${topic}に答えてくれ。`;
 }
 
+/** 仲間集め: 余裕を使い切ったときの相手の返答（その日の協力は約束しない。既にある約束は維持） */
+export function stakeholderClosingLine(voice: MeetingVoice, keepsPromise: boolean): string {
+  if (voice === "polite") {
+    return keepsPromise
+      ? "前回お約束した分は、そのままで結構です。ただ、今日はこれ以上お話を進めるのは難しいです。"
+      : "申し訳ありませんが、今日は協力をお約束できません。";
+  }
+  if (voice === "soft") {
+    return keepsPromise
+      ? "この前約束した分は、そのままでいいわ。でも、今日はこれ以上は話せないわね。"
+      : "ごめんなさい。今日は、協力を約束できないわ。";
+  }
+  return keepsPromise
+    ? "前に約束した分は、そのままでいい。だが、今日はこれ以上話しても進まない。"
+    : "悪いが、今日は協力を約束できない。";
+}
+
+/** 決裁: 余裕を使い切ったときの決裁者の返答（その懸念は解消できていないまま次へ） */
+export const EXECUTIVE_CLOSING_LINE =
+  "……この件は、これ以上聞いても噛み合わない。解消できていない懸念として、次に進む。";
+
+/** 余裕の段階に合わせて外しのコーチングを絞る（核心の解説は打ち切り・決着後の振り返りで一度だけ出す） */
+function stagedMissCoaching(input: MeetingFeedbackInput, hook: MeetingHook, full: string): string {
+  const label = q(input.cardLabel);
+  switch (input.tensionStage) {
+    case "first":
+      return `${label}は、${q(hook.text)}への答えになっていない。`;
+    case "warn":
+      return `${label}も、${q(hook.text)}からずれている。${TENSION_WARNING}`;
+    case "closed":
+      return TENSION_CLOSED_COACHING;
+    default:
+      return full;
+  }
+}
+
 function missCoaching(input: MeetingFeedbackInput, hook: MeetingHook): string {
+  return stagedMissCoaching(input, hook, fullMissCoaching(input, hook));
+}
+
+function fullMissCoaching(input: MeetingFeedbackInput, hook: MeetingHook): string {
   const label = q(input.cardLabel);
   const count = input.priorMissCount ?? 0;
   if (count === 0) return `${label}は、${q(hook.text)}への答えになっていない。${hook.missCoaching}`;
@@ -253,11 +325,20 @@ function stakeholderFeedback(input: MeetingFeedbackInput): MeetingFeedback {
           : voice === "soft"
             ? `その話は、${rt}のところで聞いたわ。`
             : `その話は、${rt}のところで聞いた。`;
+      if (input.tensionStage === "closed") {
+        return { kind: "mismatch", line: stakeholderClosingLine(voice, false), expression: "angry", coaching: TENSION_CLOSED_COACHING };
+      }
+      const repeatNote = `${q(input.cardLabel)}は、もう答えた${q(repeated.text)}と同じ論点。残っているのは${q(hook.text)}のほう。`;
       return {
         kind: "repeat",
         line: `${lead}${count === 0 ? hook.missReaction : stakeholderMissAgain(voice, topicOf(hook), count)}`,
         expression: "guarded",
-        coaching: `${q(input.cardLabel)}は、もう答えた${q(repeated.text)}と同じ論点。残っているのは${q(hook.text)}のほう。${hook.missCoaching}`,
+        coaching:
+          input.tensionStage === "first"
+            ? repeatNote
+            : input.tensionStage === "warn"
+              ? `${repeatNote}${TENSION_WARNING}`
+              : `${repeatNote}${hook.missCoaching}`,
       };
     }
     const lead =
@@ -266,6 +347,15 @@ function stakeholderFeedback(input: MeetingFeedbackInput): MeetingFeedback {
         : voice === "soft"
           ? "話は分かるわ。"
           : "……ふむ。";
+    if (input.tensionStage === "closed") {
+      // 打ち切りの返答。既に約束済み（条件付き）なら、その約束は維持すると添える
+      return {
+        kind: "mismatch",
+        line: stakeholderClosingLine(voice, input.revisit === "conditional"),
+        expression: "angry",
+        coaching: TENSION_CLOSED_COACHING,
+      };
+    }
     return {
       kind: "mismatch",
       line: count === 0 ? `${lead}${hook.missReaction}` : stakeholderMissAgain(voice, topicOf(hook), count),
@@ -326,6 +416,9 @@ function executiveFeedback(input: MeetingFeedbackInput): MeetingFeedback {
 
   if (input.judgement === "miss") {
     const count = input.priorMissCount ?? 0;
+    if (input.tensionStage === "closed") {
+      return { kind: "mismatch", line: EXECUTIVE_CLOSING_LINE, expression: "angry", coaching: TENSION_CLOSED_COACHING };
+    }
     return {
       kind: "mismatch",
       line: count === 0 ? `……ふむ。${hook.missReaction}` : executiveMissAgain(t, count),

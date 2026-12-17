@@ -260,6 +260,16 @@ export function buildMeetingStumbles(
       }
       continue;
     }
+    if (r.policyId === 'talk_closed') {
+      // ADR-0019: 論点のずれが続いて打ち切った懸念
+      out.push({
+        kind: 'choice_suboptimal',
+        headline: `${label}：論点のずれが続き、話し合いが打ち切られた`,
+        whatHappened: r.dialogue,
+        betterMove: '懸念の言葉を読み直し、それに答える事実カードを選んでから出す。',
+      });
+      continue;
+    }
     if (r.policyId === 'unanswered') {
       out.push({
         kind: 'choice_suboptimal',

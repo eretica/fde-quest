@@ -408,6 +408,45 @@ export interface NemawashiSessionState {
    * 訪問済み・お墨付き・正式な合意・味方数・横槍／助け舟の判定には使わない。未設定（旧状態）は従来どおり。
    */
   stakeholderEntries?: Record<string, StakeholderEntryState>;
+  /**
+   * 「話し合いの余裕」の消費数（ADR-0019）。キーは仲間集めの相手ID／決裁の質問ID。
+   * 答えられるカードがあるのに外した切り返しと、仲間集めの3択の bad で1ずつ増える。画面切替・再訪・途中の正答では戻らない。
+   * 採点（ADR-0017 の減点）は stakeholderMisses のまま。未設定（旧状態）は全員0扱い。
+   */
+  tensionSpent?: Record<string, number>;
+  /** 余裕を使い切って打ち切った相手／懸念（ADR-0019）。打ち切り後はエンジンも操作を受け付けない */
+  closedTopics?: Record<string, TopicClosure>;
+}
+
+/** 話し合いの打ち切り（ADR-0019） */
+export interface TopicClosure {
+  kind: 'stakeholder' | 'executive';
+  /** 打ち切った理由（いまは「論点のずれが続いた」だけ） */
+  reason: 'tension_exhausted';
+  /** 仲間集め: 打ち切り時点の到達点（既に条件付き合意があれば conditional のまま維持） */
+  keptStatus?: StakeholderStatus;
+}
+
+/** 1回の操作での「話し合いの余裕」の変化（ADR-0019）。案件が打ち切り対象外（チュートリアル）なら未設定 */
+export interface TensionUpdate {
+  /** この操作のあとの消費数（0〜limit） */
+  spent: number;
+  limit: number;
+  /** この操作で余裕を1つ使った */
+  consumed: boolean;
+  /** この操作で話し合いが打ち切られた */
+  closed: boolean;
+}
+
+/** 話題の決着・打ち切りのあとに一度だけ出す振り返り（ADR-0019） */
+export interface TalkReflection {
+  /** 相手の関心（中立な論点名） */
+  interest: string;
+  /** 自分が出した根拠（外した札の見出し。なければ空） */
+  evidence: string[];
+  /** 噛み合わなかった点（論点ごとの解説。正解カード名・未取得の数値は含まない） */
+  mismatch: string;
+  closed: boolean;
 }
 
 /** 仲間集めで懸念に合わないカードを出した1回分（ADR-0017） */
@@ -528,6 +567,10 @@ export interface MeetingPlayResult {
    * 選び方の誤りではないので応答精度の減点・記録はしない
    */
   unanswerable?: boolean;
+  /** 「話し合いの余裕」の変化（ADR-0019）。打ち切り対象外の案件・rejected では未設定 */
+  tension?: TensionUpdate;
+  /** 打ち切り・決着後の振り返り（ADR-0019。外しがあった話題で一度だけ） */
+  talkReflection?: TalkReflection;
 }
 
 /** visit / recover の結果（state は新しいオブジェクト） */
@@ -544,6 +587,10 @@ export interface NemawashiActionResult {
   newEndorsementId?: string;
   /** 失敗理由（予備手切れ等） */
   rejectedReason?: string;
+  /** 「話し合いの余裕」の変化（ADR-0019。仲間集めの3択のみ） */
+  tension?: TensionUpdate;
+  /** 打ち切り・決着後の振り返り（ADR-0019） */
+  talkReflection?: TalkReflection;
 }
 
 export type ExecutiveGrade = 'perfect' | 'good' | 'conditional_pass' | 'fail';

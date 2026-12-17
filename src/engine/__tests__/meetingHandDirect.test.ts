@@ -69,7 +69,9 @@ describe.each(CASES.map((sc) => [sc.id, sc] as const))('語句選択なしの手
           // ズレたときは、そのカードを候補に出していた語句の返しとコーチングを使う
           const hook = meeting.hooks.find((h) => h.id === hookId)!;
           expect(auto.reaction).toContain(hook.missReaction);
-          expect(auto.coaching).toContain(hook.missCoaching);
+          // ADR-0019: 余裕を使った1回目はズレだけ示し、核心の解説（missCoaching）は決着後の振り返りに回す
+          if (auto.tension?.consumed) expect(auto.coaching).toContain(hook.text.replace(/「/g, '『').replace(/」/g, '』'));
+          else expect(auto.coaching).toContain(hook.missCoaching);
           expect(auto.feedbackKind).toBe('mismatch');
           expect(
             getRecommendedMeetingCards(sc, state, target, hookId).some((c) => c.cardId === cand.cardId)

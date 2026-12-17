@@ -27,6 +27,8 @@ export interface VerdictSource {
   comboTriggered: boolean;
   isDangerous: boolean;
   riskRecheck?: { choiceId: RiskRecheckChoiceId; outcome: RiskRecheckOutcome };
+  /** 打ち切りで決着した懸念は 'talk_closed'（ADR-0019） */
+  policyId?: string;
 }
 
 /** 危険案で、念押しの結果が出ていないもの（決着前）。決着扱いにするなら「押し通した」と同じに読む */
@@ -36,6 +38,14 @@ function riskOutcomeOf(src: VerdictSource): RiskRecheckOutcome | undefined {
 }
 
 export function bossVerdict(src: VerdictSource): BossVerdict {
+  if (src.policyId === 'talk_closed') {
+    return {
+      tone: 'bad',
+      mark: '🔴',
+      word: '打ち切り',
+      headline: '話し合いは打ち切り。この懸念は解消できないまま',
+    };
+  }
   const risk = riskOutcomeOf(src);
   if (risk === 'avoided') {
     return {
