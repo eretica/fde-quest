@@ -60,6 +60,7 @@ import {
   type FlightRect,
 } from './CardFlight';
 import { EvidenceWhiteboard } from './EvidenceWhiteboard';
+import { RecoverMenu } from './RecoverMenu';
 import { bossPreviewLine, computeBossProgress } from './bossProgress';
 import { buildBossReview, verdictBandLine, type BossReview, type VerdictTone } from './bossVerdict';
 import { buildAllyReview, type AllyChoiceQuality } from './allyVerdict';
@@ -2555,8 +2556,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       className="relative shrink-0 card-pop-sm bg-board-manila px-2 py-1.5 flex flex-col gap-1.5"
     >
       {/* 行動プレビュー帯（相談画面の手札上部の白い帯と同じ）: 切り返す台詞を全文で出す */}
-      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 bg-board-surface border-2 border-ink rounded-xl px-3 py-1 min-h-[40px]">
-        <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-sm font-bold text-ink">
+      {/* 右のバッジ群は縮んで折り返せる（追加確認は1ボタンにまとめる）。文章欄は下限幅を持ち、縦書き状態にしない */}
+      <div
+        data-testid="action-preview-band"
+        className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 gap-y-1 bg-board-surface border-2 border-ink rounded-xl px-3 py-1 min-h-[40px]"
+      >
+        <div className="flex items-start gap-2 min-w-[min(18rem,100%)] flex-1 text-xs sm:text-sm font-bold text-ink">
           {!cardsLocked ? (
             <h3 className="shrink-0 rounded-md border-2 border-ink bg-sticky-sky px-2 py-0.5 text-xs sm:text-sm font-black text-ink whitespace-nowrap">
               {STEP_HEADING.fact}
@@ -2590,39 +2595,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-black shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-black min-w-0 shrink">
           {tensionOn && (
             <TensionGauge spent={tensionSpent} limit={TENSION_LIMIT} closed={topicClosed} />
           )}
           {isExecutive && (
-            <span className="px-2 py-0.5 rounded-full border border-ink bg-board-surface">
+            <span className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-board-surface">
               根拠 {playedIds.length}/{MAX_EXECUTIVE_EVIDENCE}
             </span>
           )}
           <span
-            className="px-2 py-0.5 rounded-full border border-ink bg-board-surface"
+            className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-board-surface"
             title="候補＝いま手札に並んでいる事実カード／全＝持っている事実カードの総数"
           >
             🃏 候補 {candidates.filter((c) => !c.locked).length}／全 {cardIds.length}枚
           </span>
-          <span className="px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
+          <span className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
             予備の1手 {nemawashi.spareActionsLeft}
           </span>
-          {showHand &&
-            nemawashi.spareActionsLeft > 0 &&
-            otherRecoverables.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                disabled={busy}
-                onClick={() => handleRecover(s.id)}
-                title={s.recovery.promptLabel}
-                className="btn-pop max-w-[220px] px-2.5 py-0.5 rounded-full bg-sticky-mint text-ink text-xs font-black inline-flex items-center gap-1"
-              >
-                <Search className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                <span className="truncate">追加確認：{s.recovery.promptLabel}</span>
-              </button>
-            ))}
+          {showHand && nemawashi.spareActionsLeft > 0 && (
+            <RecoverMenu
+              options={otherRecoverables.map((s) => ({ id: s.id, label: s.recovery.promptLabel }))}
+              disabled={busy}
+              onRecover={handleRecover}
+            />
+          )}
         </div>
       </div>
 
