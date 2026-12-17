@@ -2,12 +2,12 @@
  * 音量の合成ロジック（純関数）とマスター音量ストア。
  * - 最終音量 = マスター音量 × 個別音量（SE / BGM）。いずれも 0〜1 にクランプする。
  * - 個別音量の保存キー（fde-quest-sfx-volume / fde-quest-bgm-volume）はそのまま維持し、
- *   マスター音量だけを別キー fde-quest-master-volume に保存する（既定 1.0 = 100%）。
+ *   マスター音量だけを別キー fde-quest-master-volume に保存する（既定 0.5 = 50%）。
  * - 非ブラウザ環境（Node / Vitest）でも例外を投げない。
  */
 
 export const MASTER_VOLUME_KEY = 'fde-quest-master-volume';
-export const DEFAULT_MASTER_VOLUME = 1;
+export const DEFAULT_MASTER_VOLUME = 0.5;
 
 /** 0〜1 にクランプする。NaN / 非有限値は fallback を返す。 */
 export function clampVolume(value: number, fallback = 0): number {

@@ -32,7 +32,7 @@ describe('combineVolume（マスター × 個別）', () => {
   });
   it('マスター100%なら個別音量をそのまま維持（既存挙動と互換）', () => {
     for (const v of [0, 0.25, 0.8, 1]) {
-      expect(combineVolume(DEFAULT_MASTER_VOLUME, v)).toBeCloseTo(v);
+      expect(combineVolume(1, v)).toBeCloseTo(v);
     }
   });
   it('範囲外の入力はクランプしてから合成', () => {
@@ -77,7 +77,7 @@ describe('shouldPlayPreview（確認SEの間引き）', () => {
 });
 
 describe('masterVolume ストア', () => {
-  it('既定は100%で、set はクランプして購読者へ通知する', () => {
+  it('既定は50%で、set はクランプして購読者へ通知する', () => {
     expect(masterVolume.get()).toBe(DEFAULT_MASTER_VOLUME);
     const listener = vi.fn();
     const unsubscribe = masterVolume.subscribe(listener);
