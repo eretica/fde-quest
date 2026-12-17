@@ -959,4 +959,47 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '代理店ごとにやり方や書式が違うことがある。やりとりの手段と頻度を聞いてみよう。',
     caseIds: [C07],
   },
+  {
+    id: 'dom_c07_unko',
+    term: '運航',
+    reading: 'うんこう',
+    category: 'business',
+    shortDef:
+      '船（や航空機）を決まった航路・スケジュールで動かすこと。海運会社では、船の動きや寄港予定を管理する部門を指すことも多い。',
+    fdeTip:
+      '「運航」と「営業」「通関」では見ている情報も判断の権限も違う。誰が何を決める部門かを分けて聞こう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_gaikosen',
+    term: '外航船',
+    reading: 'がいこうせん',
+    category: 'business',
+    shortDef: '国と国のあいだを行き来する、国際航路に就く船のこと。国内だけを走る船は内航船と呼ぶ。',
+    fdeTip:
+      '外洋を長く走る船は、陸上の職場とは前提が違う。船上で何ができて何ができないかは、思い込まずに確認しよう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_zeikan',
+    term: '税関',
+    reading: 'ぜいかん',
+    category: 'governance',
+    shortDef:
+      '輸出入される貨物を検査し、関税の徴収や輸出入の許可を行う国の機関。日本では財務省の管轄。',
+    fdeTip:
+      '税関とのやりとりは法令に基づくため、誤りの扱いや責任の所在が重い。誰が最終確認する決まりかを確かめよう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_satellite',
+    term: '衛星回線',
+    reading: 'えいせいかいせん',
+    category: 'system',
+    shortDef:
+      '通信衛星を経由してデータをやりとりする回線。地上の回線が届かない海上や山間部などで使われる。',
+    fdeTip:
+      '通信手段が違えば、送れる量や費用、つながり方も変わる。システムの前提にする前に、実際の通信環境を聞こう。',
+    caseIds: [C07],
+  },
 ];

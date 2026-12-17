@@ -601,7 +601,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
                   'アジャイルで進める場合でも、ゴールの置き方は大事かと思いますが、いかがでしょうか？',
                 grade: 'ok',
                 dialogueOverride:
-                  'ゴール、ですね。おっしゃる通り大事だとは思います。来月末にデモを見せる、という点は決まっているんですが、それ以上はこの場では何とも…。',
+                  'ゴール、ですね。開発側としても、そこは大事だと思っています。ただ、私が聞いているのは「来月末にデモを見せる」ということだけで、それ以上は、この場では何とも…。',
                 expressionOverride: 'sweating',
                 trustDeltaOverride: -2,
                 revealOverride: 'hinted',
@@ -614,7 +614,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
                   'アジャイルを理由に仕様を決めないのは丸投げですよね？ 完了条件を先に決めてください。',
                 grade: 'bad',
                 dialogueOverride:
-                  '丸投げとまでは…。私も決めたい気持ちはあるんですが、この場でそう断定されると、答えにくいです。進め方の話は、いったん持ち帰らせてください。',
+                  '丸投げかどうかを、この場で私が言い切るのは…。開発側にも言いたいことはありますが、同席者の前でそう断定されると、立場上答えにくいです。進め方の話は、いったん持ち帰らせてください。',
                 expressionOverride: 'guarded',
                 trustDeltaOverride: -12,
                 coachingFeedback:
@@ -1566,7 +1566,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           score: 10,
           persuasionStars: 1,
           riskNote:
-            '完了条件がないまま要望が増え続け、6週間で終わらないスコープ肥大化の炎上リスク大！',
+            '完了条件がないまま要望が増え続け、来月末までに終わらないスコープ肥大化の炎上リスク大！',
         },
         {
           id: 'c4_opt_scp_acc',
@@ -1689,7 +1689,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           merit:
             '大きなビジョンを共有でき、経営会議での見栄えが良い。',
           assumption:
-            '初期は6週間・250万円で検証し、段階ごとの承認と追加予算を得て全社展開へ進める前提を、関係者が共通認識として持てること。',
+            '初期の検証範囲と完了条件を後から詰めても、段階ごとの承認と追加予算を得て全社展開へ進める前提を、関係者が共通認識として持てること。',
           tradeoff: { speed: 1, impact: 3, safety: 1 },
           score: 10,
           persuasionStars: 1,
