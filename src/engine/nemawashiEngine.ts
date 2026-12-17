@@ -1,9 +1,12 @@
 import { shuffleOptionsDeterministic } from './proposalOrder';
 import {
   buildMeetingFeedback,
+  EXECUTIVE_NO_EVIDENCE_LINE,
   meetingCardGist,
   meetingCardLabel,
+  noEvidencePlayerLine,
   stakeholderClosingLine,
+  stakeholderNoEvidenceLine,
   stakeholderVoiceOf,
   TENSION_CLOSED_COACHING,
   topicOf,
@@ -40,6 +43,7 @@ import type {
   NemawashiStakeholder,
   NemawashiTurnLog,
   NemawashiWorkloadEffects,
+  NoEvidenceResult,
   PanelRevealState,
   RiskAftermathView,
   RiskRecheckChoiceId,
@@ -2053,6 +2057,129 @@ export function openExecutiveWithoutEvidence(
     return state;
   }
   return { ...state, softenedIds: [...state.softenedIds, questionId] };
+}
+
+/**
+ * いまの相手／懸念の、まだ答えていない論点に答えられる事実が「実際に選べる手札」にあるか（UI の強調・案内用）。
+ * 判定は外しの免除（unanswerable）と同じ基準: 仲間集め=hasAnswerInHand、決裁=executiveHasAnswerInHand
+ */
+export function meetingAnswerAvailable(
+  state: NemawashiSessionState,
+  scenario: CaseScenario,
+  target: MeetingTarget
+): boolean {
+  const config = requireConfig(scenario);
+  if (target.kind === 'executive') {
+    const question = config.executiveQuestions.find((q) => q.id === target.id);
+    if (!question) return false;
+    const answered = answeredHookIdsOf(question.meeting, state, target);
+    return executiveHasAnswerInHand(state, scenario, question, answered);
+  }
+  const meeting = getActiveStakeholderMeeting(findStakeholder(config, target.id), state);
+  const pending = getPendingHookHits(state, target.id);
+  return hasAnswerInHand(state, scenario, meeting.hooks.filter((h) => !pending.includes(h.id)));
+}
+
+/**
+ * 手札トレイの「🫥 根拠はまだない（正直に伝える）」。既存の「答えようがない外し」「未確認を明示して答える」と同じ意味づけで、
+ * 応答精度の減点・外しの記録・話し合いの余裕の消費はしない（ADR-0017/0019）。
+ * - 仲間集め: その相手は保留（既に条件付き合意があれば維持）・相談済みにして、次の相手へ進める。
+ *   予備の1手は使わない（再挑戦するときは従来どおり予備の1手を使う）。再挑戦中に選んだ場合は状態を変えずに引き下がる
+ * - 決裁: openExecutiveWithoutEvidence と同じく、根拠なしのまま勝負どころの3択へ進む
+ */
+export function speakWithoutEvidence(
+  state: NemawashiSessionState,
+  target: MeetingTarget,
+  scenario: CaseScenario
+): NoEvidenceResult {
+  const config = requireConfig(scenario);
+  const scene = target.kind === 'executive' ? 'executive' : 'stakeholder';
+  const playerLine = noEvidencePlayerLine(scene);
+  const reject = (reason: string): NoEvidenceResult => ({
+    state,
+    ok: false,
+    playerLine,
+    reaction: '',
+    coaching: reason,
+    expression: 'neutral',
+    rejectedReason: reason,
+  });
+
+  if (target.kind === 'executive') {
+    const question = config.executiveQuestions.find((q) => q.id === target.id);
+    if (!question) throw new Error(`未定義の質問です: ${target.id}`);
+    if (isTopicClosed(state, target.id)) {
+      return reject('この懸念の話し合いは打ち切りになりました。残りの懸念へ進みましょう。');
+    }
+    if (state.executiveResults.some((r) => r.questionId === target.id)) {
+      return reject('この懸念はすでに決着しています。');
+    }
+    if (state.softenedIds.includes(target.id)) {
+      return reject('もう決め手を選ぶ場面です。勝負どころの3択から選びましょう。');
+    }
+    return {
+      state: openExecutiveWithoutEvidence(state, target.id, scenario),
+      ok: true,
+      playerLine,
+      reaction: EXECUTIVE_NO_EVIDENCE_LINE,
+      coaching:
+        `根拠がないことを正直に伝え、未確認の点を明示して答える場面に入った${
+          isTensionEnabled(scenario.id) ? '（話し合いの余裕は減らない）' : ''
+        }。決め手は、根拠がまだない前提で選ぼう。`,
+      expression: 'guarded',
+    };
+  }
+
+  const stakeholder = findStakeholder(config, target.id);
+  const id = stakeholder.id;
+  const prev = state.stakeholderStates[id] ?? 'unvisited';
+  const isRevisit = state.visitedStakeholderIds.includes(id);
+  if (isTopicClosed(state, id)) {
+    return reject(`${stakeholder.departmentLabel}との相談は打ち切りになりました。今回は再訪できません。`);
+  }
+  if (prev === 'allied') return reject(`${stakeholder.departmentLabel}はすでに味方です。`);
+  if (state.softenedIds.includes(id)) {
+    return reject('相手は話を聞いてくれています。勝負どころの3択に進みましょう。');
+  }
+  if (isRevisit && state.spareActionsLeft < 1) {
+    return reject('予備の1手を使い切っています。再挑戦はできません。');
+  }
+  const meeting = getActiveStakeholderMeeting(stakeholder, state);
+  const kept: StakeholderStatus = prev === 'conditional' ? 'conditional' : 'hold';
+  const reaction = stakeholderNoEvidenceLine(stakeholderVoiceOf(meeting), kept === 'conditional');
+  const topics = meeting.hooks.map(topicOf).join('と');
+  const coaching = `根拠がないことを正直に伝え、${stakeholder.departmentLabel}との相談は${
+    kept === 'conditional' ? '前回の条件付き合意のまま' : '保留'
+  }にした（応答精度の減点なし${isTensionEnabled(scenario.id) ? '・話し合いの余裕も減らない' : ''}）。${
+    stakeholder.departmentLabel
+  }が判断したかったのは${topics || 'その懸念'}。それに答える事実を聞き込みで押さえてから臨む。`;
+  const pending = state.pendingHookHits;
+  const restPending = pending
+    ? Object.fromEntries(Object.entries(pending).filter(([k]) => k !== id))
+    : undefined;
+  const log: NemawashiTurnLog = {
+    kind: 'visit',
+    targetId: id,
+    summary: `${stakeholder.departmentLabel}: 根拠なしと正直に伝えた（${kept}）`,
+    dialogue: reaction,
+    coaching,
+    usedSpareAction: false,
+  };
+  return {
+    state: {
+      ...state,
+      stakeholderStates: { ...state.stakeholderStates, [id]: kept },
+      visitedStakeholderIds: isRevisit ? state.visitedStakeholderIds : [...state.visitedStakeholderIds, id],
+      ...(pending ? { pendingHookHits: restPending } : {}),
+      logs: [...state.logs, log],
+    },
+    ok: true,
+    playerLine,
+    reaction,
+    coaching,
+    expression: 'guarded',
+    status: kept,
+  };
 }
 
 /**

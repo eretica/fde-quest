@@ -22,6 +22,7 @@ import {
   evaluateProposal,
   getLevelInfo,
   openExecutiveWithoutEvidence,
+  speakWithoutEvidence,
   playCardOnExecutive,
   playCardOnStakeholder,
   playMeetingCardAuto,
@@ -48,6 +49,7 @@ import type {
   HearingTurnOutcome,
   InterruptResult,
   MeetingPlayResult,
+  NoEvidenceResult,
   NemawashiActionResult,
   NemawashiFinalSummary,
   NemawashiRank,
@@ -149,6 +151,11 @@ export interface GameStoreActions {
   ) => ExecutiveAnswerResult | null;
   /** 刺さるカードがなくても、未確認を明示して社長の3択へ進む */
   openExecutiveFloor: (questionId: string) => void;
+  /** 手札トレイの「🫥 根拠はまだない（正直に伝える）」（仲間集め=保留で次へ／決裁=未確認を明示して3択へ） */
+  speakMeetingWithoutEvidence: (
+    targetKind: 'stakeholder' | 'executive',
+    targetId: string
+  ) => NoEvidenceResult | null;
   /** 危険な方針を選んだ直後の「本当に大丈夫か？」3択（ADR-0009 追補） */
   answerRiskRecheck: (questionId: string, choiceId: RiskRecheckChoiceId) => RiskRecheckOutput | null;
   /** Phase 2（仲間集め）→ Phase 3（決裁バトル）へ進む */
@@ -503,6 +510,16 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const scenario = SCENARIOS_BY_ID[selectedScenarioId];
     if (!scenario?.nemawashi) return;
     set({ nemawashi: openExecutiveWithoutEvidence(nemawashi, questionId, scenario) });
+  },
+
+  speakMeetingWithoutEvidence: (targetKind, targetId) => {
+    const { selectedScenarioId, nemawashi } = get();
+    if (!selectedScenarioId || !nemawashi) return null;
+    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    if (!scenario?.nemawashi) return null;
+    const result = speakWithoutEvidence(nemawashi, { kind: targetKind, id: targetId }, scenario);
+    if (result.ok) set({ nemawashi: result.state });
+    return result;
   },
 
   startExecutiveBattle: () => {

@@ -276,6 +276,40 @@ export function stakeholderClosingLine(voice: MeetingVoice, keepsPromise: boolea
     : "悪いが、今日は協力を約束できない。";
 }
 
+// ===== 「🫥 根拠はまだない（正直に伝える）」カード（手札トレイの常設カード） =====
+
+/** 手札トレイに常設する「根拠なしで正直に伝える」カードの見出し（UI・テストで同じ文を使う） */
+export const NO_EVIDENCE_CARD_TITLE = "根拠はまだない";
+export const NO_EVIDENCE_CARD_SUB = "正直に伝える";
+
+/** FDE の発言（仲間集め=確認してから出直す／決裁=未確認を前提に判断を仰ぐ） */
+export function noEvidencePlayerLine(scene: MeetingFeedbackScene): string {
+  return scene === "stakeholder"
+    ? "正直に申し上げます。その点に答えられる根拠は、まだ手元にありません。確かめてから、改めてご相談させてください。"
+    : "正直に申し上げます。この点の根拠は、まだ確認できていません。未確認であることを前提に、進め方をご判断いただけますか。";
+}
+
+/** 仲間集め: 根拠がないと正直に伝えられたときの相手の返答（今日は保留。既にある約束は維持） */
+export function stakeholderNoEvidenceLine(voice: MeetingVoice, keepsPromise: boolean): string {
+  if (voice === "polite") {
+    return keepsPromise
+      ? "正直に言っていただけて助かります。前回お約束した分は、そのままで結構です。この先の話は、根拠がそろってからにしましょう。"
+      : "正直に言っていただけて助かります。では、根拠がそろうまで、この件は保留にさせてください。";
+  }
+  if (voice === "soft") {
+    return keepsPromise
+      ? "正直に言ってくれてありがとう。この前約束した分は、そのままでいいわ。続きは、根拠がそろってからね。"
+      : "正直に言ってくれてありがとう。じゃあ、根拠がそろうまでは保留にしておくわね。";
+  }
+  return keepsPromise
+    ? "……根拠はまだない、か。正直なのはいい。前に約束した分はそのままでいいが、続きは根拠がそろってからだ。"
+    : "……根拠はまだない、か。正直なのはいい。だが、それなら今日は保留だ。";
+}
+
+/** 決裁: 根拠がないと正直に伝えられたときの決裁者の返答（未確認の前提で決め手を聞く） */
+export const EXECUTIVE_NO_EVIDENCE_LINE =
+  "……根拠はまだない、か。分かったふりをされるよりはいい。未確認だという前提で、どう進めるのかを聞こう。";
+
 /** 決裁: 余裕を使い切ったときの決裁者の返答（その懸念は解消できていないまま次へ） */
 export const EXECUTIVE_CLOSING_LINE =
   "……この件は、これ以上聞いても噛み合わない。解消できていない懸念として、次に進む。";

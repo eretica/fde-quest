@@ -21,6 +21,10 @@ import {
   startsAtChoice,
   getPendingHookHits,
   hasAnswerInHand,
+  meetingAnswerAvailable,
+  noEvidencePlayerLine,
+  NO_EVIDENCE_CARD_SUB,
+  NO_EVIDENCE_CARD_TITLE,
   listMeetingCardIds,
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
@@ -323,6 +327,9 @@ function proposalLine(label: string): string {
 }
 
 /** 台詞が話者つき（「」入り）ならそのまま、平文なら鉤括弧で包む（二重カギを避ける） */
+/** 手札トレイの「🫥 根拠はまだない」カードをホバーしているときの cardId（実在のカードIDと衝突しない値） */
+const NO_EVIDENCE_KEY = '__no_evidence__';
+
 function quoteLine(text: string): string {
   return text.includes('「') ? text : `「${text}」`;
 }
@@ -935,7 +942,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const playMeetingCardDirect = useGameStore((s) => s.playMeetingCardDirect);
   const chooseStakeholderPolicy = useGameStore((s) => s.chooseStakeholderPolicy);
   const chooseExecutivePolicy = useGameStore((s) => s.chooseExecutivePolicy);
-  const openExecutiveFloor = useGameStore((s) => s.openExecutiveFloor);
+  const speakMeetingWithoutEvidence = useGameStore((s) => s.speakMeetingWithoutEvidence);
   const answerRiskRecheck = useGameStore((s) => s.answerRiskRecheck);
   const recover = useGameStore((s) => s.recoverNemawashiPanel);
   const finishMeeting = useGameStore((s) => s.finishMeeting);
@@ -1303,6 +1310,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         ? '🔒 手元にこの懸念に答える事実がない。「予備の1手で取りに行く」で根拠を取ろう（出しても減点なし）'
         : '🔒 手元にこの懸念に答える事実がない。先に他の相手の協力を取り付けてから戻ろう（出しても減点なし）'
       : null;
+  /**
+   * 手札トレイの「🫥 根拠はまだない（正直に伝える）」を出すか／強調するか。
+   * 事実カードを出す前（決裁は最初の根拠が刺さる前、仲間集めは軟化前）だけ出す。
+   * 実際に選べる手札に答えがないときは、これを一番目立つ動線にする（外し続けて終わりが見えない状態を作らない）
+   */
+  // 仲間集めの再挑戦（相談済みの相手）では出さない（一度伝えた／決着済みの相手に重ねて出さない。次の相手へは下の案内から）
+  const noEvidenceAvailable = !cardsLocked && !softened && !stageClosed && (isExecutive || !alreadyVisited);
+  const answerAvailable = !cardsLocked && !stageClosed
+    ? meetingAnswerAvailable(nemawashi, scenario, { kind: isExecutive ? 'executive' : 'stakeholder', id: targetKey })
+    : true;
+  const noEvidenceEmphasis = noEvidenceAvailable && !answerAvailable;
   const faceOf = (id: string) => config.cardFaces[id];
   const endorsementInfo = (id: string) => {
     const owner = config.stakeholders.find((s) =>
@@ -1531,11 +1549,44 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setConfirmPending({ kind, id, key: targetKey });
   };
 
+  /**
+   * 手札トレイの「🫥 根拠はまだない（正直に伝える）」。答えようがない外しと同じ扱い（減点なし・余裕も減らない）。
+   * 仲間集め=保留にして「次の一手」へ／決裁=未確認を明示して決め手の3択へ
+   */
+  const handleNoEvidence = () => {
+    if (busy || cardsLocked) return;
+    const key = targetKey;
+    sfx.playPlayerSpeak();
+    setCardId(null);
+    setNextPrompt(null);
+    setArmedKey(null);
+    if (!isExecutive) freezeScene();
+    const res = speakMeetingWithoutEvidence(isExecutive ? 'executive' : 'stakeholder', key);
+    if (!res || !res.ok) {
+      dropScene();
+      if (res?.rejectedReason) push(key, 'coach', `🧭 ${res.rejectedReason}`);
+      return;
+    }
+    push(key, 'player', quoteLine(res.playerLine));
+    setBusy(true);
+    later(() => {
+      setFdeExpr('thinking');
+      react(key, res.expression, false);
+      const entryId = push(key, 'target', quoteLine(res.reaction));
+      push(key, 'coach', `🧭 ${res.coaching}`);
+      if (!isExecutive) {
+        // 返答を送り終えたら、決着と同じ導線で「次の一手」を出す
+        setGate({ key, entryId, typed: false, reply: res.reaction, coaching: res.coaching });
+      }
+      setBusy(false);
+    }, 520);
+  };
+
   /** 手札をクリックした瞬間に出す（確認用の「ぶつける！」ボタンは廃止）。連打・出し済み・手札終了は無効 */
   const handlePlay = (playId: string, confirmed = false) => {
     if (busy || cardsLocked || playedIds.includes(playId)) return;
     // 答えられる事実が手札にない相手は外しても余裕が減らない（画面にも明示済み）ので確認しない
-    if (!confirmed && tensionAtEdge && (isExecutive || !noAnswerInHand)) {
+    if (!confirmed && tensionAtEdge && answerAvailable) {
       openConfirm('card', playId);
       return;
     }
@@ -1580,12 +1631,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           push(
             key,
             'coach',
-            `🧭 この懸念に答えられる事実は、いま手札にない（応答精度の減点はなし${tensionOn ? '・話し合いの余裕も減らない' : ''}）。答える根拠は聞き込みで取るもの。予備の1手で取りに行けるなら取りに行き、無理なら今回は次の相手へ進もう。`
+            `🧭 この懸念に答えられる事実は、いま手札にない（応答精度の減点はなし${tensionOn ? '・話し合いの余裕も減らない' : ''}）。カードを出し続けても前には進まない。予備の1手で取りに行けるなら取りに行き、無理なら手札の右端「🫥 ${NO_EVIDENCE_CARD_TITLE}」で正直に伝えて、次の相手へ進もう。`
           );
         } else if (!isExecutive) {
           push(key, 'penalty', accuracyNotice(play.accuracyPenaltyDelta, t?.consumed && !closedNow ? left : undefined, closedNow));
-        } else if (play.unanswerable && tensionOn) {
-          push(key, 'coach', '🧭 いま選べる手札には、この懸念に答える事実がない（話し合いの余裕は減らない）。「未確認を明示して答える」で進めよう。');
+        } else if (play.unanswerable) {
+          push(
+            key,
+            'coach',
+            `🧭 いま選べる手札には、この懸念に答える事実がない${tensionOn ? '（話し合いの余裕は減らない）' : ''}。カードを出し続けても前には進まない。手札の右端「🫥 ${NO_EVIDENCE_CARD_TITLE}」で、未確認の点を正直に伝えて答えよう。`
+          );
         } else if (t?.consumed && !closedNow && left !== undefined) {
           push(key, 'penalty', tensionNotice(left));
         }
@@ -2253,23 +2308,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         </div>
       )}
 
-      {isExecutive && !softened && !stageClosed && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            sfx.playClick();
-            openExecutiveFloor(concernId);
-            push(concernId, 'coach', '🧭 手持ちの根拠なしで、未確認の点を明示して答える場面に入った。');
-          }}
-          className={`self-start text-xs font-black underline underline-offset-4 ${
-            'text-ink-muted hover:text-ink'
-          }`}
-        >
-          🙇 刺さるカードがない…未確認を明示して答える
-        </button>
-      )}
-
       {stageClosed && !isExecutive && stakeholderAllied && (
         <div className="rounded-xl border-2 border-ink bg-sticky-mint/30 px-3 py-2 text-sm font-black shadow-pop-sm">
           🤝 {activeCharacter.name}は味方になりました。
@@ -2438,7 +2476,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           layout: { type: 'spring', stiffness: 380, damping: 32 },
           default: { type: 'spring', stiffness: 420, damping: 22, delay: isNew ? order * 0.07 : 0 },
         }}
-        className={`relative h-[136px] [@media(min-height:860px)]:h-[164px] flex-1 basis-0 min-w-[190px] max-w-[340px] rounded-xl ${
+        className={`relative h-[136px] [@media(min-height:860px)]:h-[164px] flex-1 basis-0 min-w-[140px] max-w-[340px] rounded-xl ${
           hidden ? 'bg-ink/10' : ''
         }`}
       >
@@ -2454,6 +2492,62 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       </motion.div>
     );
   };
+
+  /**
+   * 手札トレイの常設カード「🫥 根拠はまだない（正直に伝える）」。事実カードの後ろに置き、
+   * 実際に選べる手札に答えがないときは付箋色＋「いまはこれ」で一番目立つ動線にする（フラット・発光なし）
+   */
+  const noEvidenceCard = (
+    <motion.div
+      key="no-evidence"
+      layout
+      data-testid="no-evidence-card"
+      data-emphasis={noEvidenceEmphasis ? 'true' : 'false'}
+      initial={{ opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+      className="relative h-[136px] [@media(min-height:860px)]:h-[164px] flex-none w-[156px] [@media(min-height:860px)]:w-[184px] rounded-xl"
+    >
+      <motion.button
+        type="button"
+        disabled={busy || cardsLocked}
+        onClick={handleNoEvidence}
+        onMouseEnter={() => setCardId(NO_EVIDENCE_KEY)}
+        onFocus={() => setCardId(NO_EVIDENCE_KEY)}
+        onMouseLeave={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
+        onBlur={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
+        whileHover={{ y: -4, scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        aria-label={`${NO_EVIDENCE_CARD_TITLE}（${NO_EVIDENCE_CARD_SUB}）：${noEvidencePlayerLine(isExecutive ? 'executive' : 'stakeholder')}`}
+        className={`flex h-full w-full flex-col overflow-hidden rounded-xl text-left select-none disabled:cursor-not-allowed ${
+          noEvidenceEmphasis
+            ? 'border-[3px] border-ink bg-sticky-yellow shadow-pop-sm'
+            : 'border-2 border-dashed border-ink/60 bg-board-surface'
+        }`}
+      >
+        <span
+          className={`flex items-center justify-between gap-1 px-2 py-0.5 min-h-[1.75rem] border-b-2 ${
+            noEvidenceEmphasis ? 'border-ink bg-white' : 'border-dashed border-ink/40 bg-board-subtle'
+          }`}
+        >
+          <span className="font-display text-xs font-black text-ink leading-tight whitespace-nowrap">🫥 根拠なし</span>
+          {noEvidenceEmphasis && (
+            <span className="shrink-0 rounded-full border-[1.5px] border-ink bg-sticky-coral px-1.5 py-0.5 text-[10px] font-black leading-none text-ink">
+              いまはこれ
+            </span>
+          )}
+        </span>
+        <span className="flex flex-1 flex-col gap-0.5 px-2 py-1 min-h-0">
+          <span className="font-display text-sm font-black leading-snug text-ink">{NO_EVIDENCE_CARD_TITLE}</span>
+          <span className="text-[11px] font-black leading-snug text-ink-muted">（{NO_EVIDENCE_CARD_SUB}）</span>
+          <span className="jp-wrap mt-auto text-[11px] font-bold leading-snug text-ink">
+            {isExecutive ? '未確認を明示して決め手へ。' : '保留にして次の相手へ。'}
+            <span className="text-ink-muted">減点なし{tensionOn ? '・余裕も減らない' : ''}</span>
+          </span>
+        </span>
+      </motion.button>
+    </motion.div>
+  );
 
   const handTray = (
     <section
@@ -2475,6 +2569,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <span className="text-ink-muted">
                 {stageClosed ? '手札の出番は終わりました。' : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
               </span>
+            ) : cardId === NO_EVIDENCE_KEY ? (
+              <>
+                <span className="font-black text-accent-primary">🫥 クリックでこう伝える：</span>
+                <span className="font-extrabold">『{noEvidencePlayerLine(isExecutive ? 'executive' : 'stakeholder')}』</span>
+              </>
             ) : selectedFace ? (
               <>
                 <span className="font-black text-accent-primary">💬 クリックでこう切り返す：</span>
@@ -2482,6 +2581,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               </>
             ) : partialProgress ? (
               <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
+            ) : noEvidenceEmphasis && !lockNoteShort ? (
+              <span className="font-black text-ink">
+                手札にこの懸念へ答える事実がない。右端の「🫥 {NO_EVIDENCE_CARD_TITLE}」で正直に伝えよう。
+              </span>
             ) : (
               <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（クリックですぐ出す）。</span>
             )}
@@ -2566,6 +2669,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <AnimatePresence mode="popLayout">
           {showHand && candidates.map((cand, i) => renderHandCard(cand, i))}
         </AnimatePresence>
+        {showHand && noEvidenceAvailable && noEvidenceCard}
         <AnimatePresence>
           {!showHand && (
             <motion.span

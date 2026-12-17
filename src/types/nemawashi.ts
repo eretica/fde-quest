@@ -573,6 +573,25 @@ export interface MeetingPlayResult {
   talkReflection?: TalkReflection;
 }
 
+/**
+ * 手札トレイの「🫥 根拠はまだない（正直に伝える）」を選んだ結果（state は新しいオブジェクト）。
+ * 既存の「答えようがない外し」と同じ扱いで、応答精度の減点も話し合いの余裕の消費もしない。
+ * 仲間集め=その相手は保留（既にある条件付き合意は維持）で次の相手へ。決裁=未確認を明示して3択へ（openExecutiveWithoutEvidence）
+ */
+export interface NoEvidenceResult {
+  state: NemawashiSessionState;
+  ok: boolean;
+  /** FDE の発言 */
+  playerLine: string;
+  /** 相手の返答（仲間集め=口調に合わせた保留の返答／決裁=決裁者が未確認の前提で受ける） */
+  reaction: string;
+  coaching: string;
+  expression: Expression;
+  /** 仲間集め: 伝えたあとの相手の状態 */
+  status?: StakeholderStatus;
+  rejectedReason?: string;
+}
+
 /** visit / recover の結果（state は新しいオブジェクト） */
 export interface NemawashiActionResult {
   state: NemawashiSessionState;
