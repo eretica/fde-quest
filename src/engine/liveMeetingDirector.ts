@@ -212,6 +212,47 @@ export function relaxClassificationForTutorial(
   return { ...classification, intents: Array.from(intents), matchedFactIds: Array.from(matched) };
 }
 
+/** 相手（プレイヤー）が迷い・困り・曖昧さを見せた発話か（チュートリアルで担当者から主導するきっかけ） */
+export const TUTORIAL_CONFUSED_PATTERN =
+  /(どうしよ|どうすれば|何から|なにから|どこから|分から|わから|わかん|迷|困っ|悩|難し|むずか|自信な|うーん|えっと|えーと|ちょっと.{0,4}(不安|まよ))/;
+
+export function isTutorialConfusedUtterance(utterance: string): boolean {
+  return TUTORIAL_CONFUSED_PATTERN.test(utterance.normalize('NFKC'));
+}
+
+/** 事実ごとの「担当者から話題を決めて主導する」一言（未開示事実の中身は含めず、入口だけ示す） */
+const TUTORIAL_LEAD_BY_FACT: Record<string, string> = {
+  'F-01': 'もしよければ、まず毎月どんな問い合わせが来ているか、そこからお話ししますね。',
+  'LN-01': '少し本音も混じるのですが、私自身の働き方で気になっていることからお話ししますね。',
+  'C-01': 'それなら、回答のもとになるマニュアルや規程の置き場所からお話ししますね。',
+  'LM-01': 'そのフォルダの中身について、気をつけたい点を先にお話ししますね。',
+  'C-02': '導入の進め方は、来週の情シスとの打ち合わせも絡むので、その手続きの話から整理しませんか？',
+};
+
+/** 話題が出尽くしたときの、まとめ・次の一歩への誘い */
+export const TUTORIAL_WRAP_UP_LEAD =
+  'ここまでで大枠は見えてきた気がします。そろそろ今日のまとめをして、次の一歩を決めませんか？';
+
+/**
+ * 相手が迷っているとき、担当者の側から「〇〇からお話しします」「決めませんか」と主導する一言。
+ * チュートリアル以外・迷いの兆候なしなら null
+ */
+export function buildTutorialLead(
+  state: LiveMeetingState,
+  scenario: LiveMeetingScenario,
+  utterance: string
+): string | null {
+  if (!isTutorialScenario(scenario)) return null;
+  if (!isTutorialConfusedUtterance(utterance)) return null;
+  const revealed = new Set(state.revealedFactIds);
+  // いま話してもらえる（信頼度・前提を満たした）話題だけを予告する。話せない話題は予告しない
+  const next = scenario.facts.find((f) => isFactEligible(f, revealed, state.trust));
+  if (!next) {
+    return scenario.facts.every((f) => revealed.has(f.id)) ? TUTORIAL_WRAP_UP_LEAD : null;
+  }
+  return TUTORIAL_LEAD_BY_FACT[next.id] ?? `もしよければ、${next.fogHint}のあたりからお話ししますね。`;
+}
+
 /** 会話が止まりそうなときに添える「次の話題フック」。添える話題が無ければ null */
 export function buildTutorialHook(
   state: LiveMeetingState,

@@ -8,6 +8,7 @@ import type {
 } from '@/types';
 import {
   buildTutorialHook,
+  buildTutorialLead,
   isTutorialScenario,
   relaxClassificationForTutorial,
   TUTORIAL_NAVIGATION_REPLY,
@@ -115,6 +116,8 @@ function buildSystemPrompt(scenario: LiveMeetingScenario): string {
       ? [
           '【チュートリアル設定】あなたは整理上手で優秀、とても協力的な担当者。聞かれたことには要点よく数字・背景を添えて答える。',
           '- 「話題フック」が指定されていれば、返答の最後に自然な一言としてそのまま添える（開示許可のない内容は足さない）。',
+          '- 相手が迷い・困り・曖昧さを見せているときは、あなたから話題を決めて主導する。「担当者からの主導」が指定されていれば、返答の最後でそのまま添える（「〇〇からお話ししますね」「決めませんか」のように、優しく背中を押す）。',
+          '- とにかく話しやすく、助かる、と相手が感じる優しい口調にする。',
         ]
       : []),
     '- 出力は JSON のみ: {"clientDialogue":"...","expression":"neutral|guarded|sweating|impressed|angry"}',
@@ -130,6 +133,7 @@ function buildUserPrompt(params: {
 }): string {
   const { scenario, state, classification, utterance, allowedFacts } = params;
   const hook = buildTutorialHook(state, scenario);
+  const lead = buildTutorialLead(state, scenario, utterance);
   const facts =
     allowedFacts.length > 0
       ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n')
@@ -139,7 +143,11 @@ function buildUserPrompt(params: {
     `相手（コンサル）の意図: ${classification.intents.join(', ') || 'なし'}`,
     '開示してよい事実:',
     facts,
-    ...(hook ? ['', `話題フック（返答の最後に自然に添える）: 「${hook}」`] : []),
+    ...(lead
+      ? ['', `担当者からの主導（相手が迷っているので、返答の最後に添える）: 「${lead}」`]
+      : hook
+        ? ['', `話題フック（返答の最後に自然に添える）: 「${hook}」`]
+        : []),
     '',
     `コンサルの発言: 「${utterance}」`,
     '',

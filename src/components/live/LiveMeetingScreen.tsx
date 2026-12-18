@@ -34,6 +34,7 @@ import {
 } from '@/engine';
 import {
   buildTutorialHook,
+  buildTutorialLead,
   isTutorialScenario,
   TUTORIAL_NAVIGATION_REPLY,
   TUTORIAL_TOPIC_GUIDE,
@@ -990,7 +991,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           clientText = TUTORIAL_NAVIGATION_REPLY;
           clientExpression = 'neutral';
         } else {
-          const hook = buildTutorialHook(out.state, scenario);
+          // 迷い・困りを見せたときは、担当者から話題を決めて主導する（なければ通常の話題フック）
+          const hook =
+            buildTutorialLead(out.state, scenario, text) ?? buildTutorialHook(out.state, scenario);
           if (hook && out.event.landmineIds.length === 0 && out.event.firedSlipIds.length === 0) {
             clientText = `${clientText}\n${hook}`;
           }

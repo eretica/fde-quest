@@ -577,6 +577,34 @@ function lmTutorialHook(scenario, allowedFactIds) {
   return LM_TUTORIAL_HOOKS[next.id] || `そういえば、${next.fogHint}のお話もしたいと思っていました。`;
 }
 
+const LM_TUTORIAL_CONFUSED =
+  /(どうしよ|どうすれば|何から|なにから|どこから|分から|わから|わかん|迷|困っ|悩|難し|むずか|自信な|うーん|えっと|えーと|ちょっと.{0,4}(不安|まよ))/;
+const LM_TUTORIAL_LEADS = {
+  'F-01': 'もしよければ、まず毎月どんな問い合わせが来ているか、そこからお話ししますね。',
+  'LN-01': '少し本音も混じるのですが、私自身の働き方で気になっていることからお話ししますね。',
+  'C-01': 'それなら、回答のもとになるマニュアルや規程の置き場所からお話ししますね。',
+  'LM-01': 'そのフォルダの中身について、気をつけたい点を先にお話ししますね。',
+  'C-02': '導入の進め方は、来週の情シスとの打ち合わせも絡むので、その手続きの話から整理しませんか？',
+};
+const LM_TUTORIAL_WRAP_UP =
+  'ここまでで大枠は見えてきた気がします。そろそろ今日のまとめをして、次の一歩を決めませんか？';
+
+/** 相手が迷っているとき、担当者側から話題を決めて主導する一言（Director.buildTutorialLead のミラー） */
+function lmTutorialLead(scenario, allowedFactIds, utterance, trust) {
+  if (!lmIsTutorial(scenario)) return null;
+  if (!LM_TUTORIAL_CONFUSED.test(String(utterance || '').normalize('NFKC'))) return null;
+  const revealed = new Set(allowedFactIds);
+  // いま話してもらえる（信頼度・前提を満たした）話題だけを予告する
+  const next = scenario.facts.find(
+    (f) =>
+      !revealed.has(f.id) &&
+      (f.requiresFactIds || []).every((id) => revealed.has(id)) &&
+      trust >= (f.minTrust || 0)
+  );
+  if (!next) return scenario.facts.every((f) => revealed.has(f.id)) ? LM_TUTORIAL_WRAP_UP : null;
+  return LM_TUTORIAL_LEADS[next.id] || `もしよければ、${next.fogHint}のあたりからお話ししますね。`;
+}
+
 function lmSanitizeClassification(raw, scenario, utterance) {
   const factIds = new Set(scenario.facts.map((f) => f.id));
   const slipIds = new Set(scenario.slips.map((s) => s.id));
@@ -723,6 +751,7 @@ function lmBuildActingPrompt(body, scenario, utterance, classification, resolved
         .join('\n')
     : '';
   const tutorialHook = lmTutorialHook(scenario, resolved.allowedFactIds);
+  const tutorialLead = lmTutorialLead(scenario, resolved.allowedFactIds, utterance, Number(resolved.trust ?? body?.state?.trust ?? 50));
   const materials = (scenario.materials || [])
     .map((m) => `■${m.title}\n${m.lines.map((l) => `  - ${l.text}`).join('\n')}`)
     .join('\n');
@@ -744,7 +773,9 @@ ${lmIsTutorial(scenario) ? `# チュートリアル設定（優秀・協力的�
 - あなたは整理上手で優秀な担当者。聞かれたことには要点よく、許可された事実の範囲で数字・背景を添えて答える。
 - 少し大枠・素直な質問（「どんな問い合わせが多い？」「本業で困っていることは？」「予算や期限は？」）にも、許可された事実の範囲で前向きに答える。
 - 「全部教えて」「要件をまとめて」のような丸投げでも怒らない。優しく「${LM_TUTORIAL_NAV_REPLY}」と案内する。
-${tutorialHook ? `- 会話が止まらないよう、返答の最後に次の話題フックを自然に1つ添える（ほぼそのまま）: 「${tutorialHook}」` : '- 話題フックは今回は不要。'}
+- とにかく話しやすく、助かる、と相手が感じる優しい口調にする。相手が迷い・困り・曖昧さを見せたら、あなたから話題を決めて主導する（「〇〇からお話ししますね」「決めませんか」と優しく背中を押す）。
+${tutorialLead ? `- 【担当者からの主導】今回、相手は迷っている。返答の最後にこの一言を自然に添える（ほぼそのまま）: 「${tutorialLead}」` : ''}
+${tutorialHook && !tutorialLead ? `- 会話が止まらないよう、返答の最後に次の話題フックを自然に1つ添える（ほぼそのまま）: 「${tutorialHook}」` : tutorialLead ? '' : '- 話題フックは今回は不要。'}
 
 ` : ''}# 絶対ルール（情報の境界）
 1. 返答で語ってよい事実は、下の「開示許可済みの事実」だけです。ここに無い内容（数字・制約・本音・機密の存在など）を推測・示唆・先回りして話してはいけません。
