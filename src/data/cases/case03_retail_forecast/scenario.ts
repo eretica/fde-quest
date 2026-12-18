@@ -2537,7 +2537,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       },
       c3_p_data_mine: {
         headline: 'POSに売り切れが残らない',
-        purpose: 'POSは売れた数だけで、売り切れを補正して学習すると示す',
+        purpose: 'POSには販売数しか残らず、売り切れ時刻と買えなかった需要は未記録',
         gist: 'POSには売れた数しか残らず、売り切れた時刻も記録されていない',
         negative: true,
         pitch:
@@ -2575,7 +2575,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       },
       c3_en_saeki: {
         headline: '本部が廃棄の扱いを引き受ける',
-        purpose: '試行中の廃棄は本部持ちとする扱いを、佐伯さんが専務に通す',
+        purpose: '試行中のAI起因の廃棄は本部負担・店長査定外とする扱いを佐伯さんが専務に通す',
         gist: '本部が、試行中にAIの数字で出た廃棄を持ち、査定に響かせない',
         pitch:
           '佐伯さんが、試行中にAIの数字で出た廃棄は本部で持ち、査定には響かせない扱いを、専務に通すと言ってくれています。',

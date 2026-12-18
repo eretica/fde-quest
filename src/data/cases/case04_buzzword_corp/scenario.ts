@@ -2728,7 +2728,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       },
       c4_p_rag_mine: {
         headline: '資料が散在、確定版が未定',
-        purpose: 'AIに読ませる前・自動で写す前に確定版を決めると示す',
+        purpose: '資料は3か所に散在し、訂正や二重投稿が多い報告にも確定版のルールがない',
         gist: '資料が散らばっていて、どれが確定版かが決まっていない',
         negative: true,
         pitch:
@@ -2736,7 +2736,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       },
       c4_p_agile_mine: {
         headline: 'アジャイルなのに完了条件が未定',
-        purpose: '依頼はデモの要望のまま、完了を書面で決めると示す',
+        purpose: '来月末のデモを求められたまま、仕様・ゴール・完了条件はどれも未定',
         gist: 'アジャイルと言いながら、完了条件も仕様も決まっていない',
         negative: true,
         pitch:
@@ -2744,7 +2744,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       },
       c4_p_roi_mine: {
         headline: 'ROIの計算式も測り方もない',
-        purpose: '削減時間×人件費で効果額を出す測り方を先に決める',
+        purpose: '算出式も測定基準もなく、本部長が見ているのは導入した実績だけ',
         gist: 'ROIの計算式も測り方も、まだ決まっていない',
         negative: true,
         pitch:

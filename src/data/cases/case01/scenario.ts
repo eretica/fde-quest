@@ -2358,7 +2358,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_p_ai_mine: {
         headline: '金額計算をAI任せにすると赤字',
-        purpose: '金額は単価表で計算し、AIは類似検索に絞ると示す',
+        purpose: '金額は単価表と係数の掛け算で、AIに生成させると桁ズレの赤字が出る',
         gist: '金額は単価表と係数で決まり、AIに計算させると赤字見積が出る',
         negative: true,
         pitch:
@@ -2366,7 +2366,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_p_field_mine: {
         headline: 'ベテランは勘所を奪われると警戒',
-        purpose: 'ノウハウは取らず入力も増やさず、判断は現場に残す',
+        purpose: 'ベテランはノウハウの吸い上げと、本社の入力画面の追加を警戒',
         gist: '現場はノウハウを取られることと、入力が増えることを警戒している',
         negative: true,
         pitch:
@@ -2389,14 +2389,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_en_veteran: {
         headline: '現場をまとめる',
-        purpose: '今のExcelのまま試すなら、鈴木課長が現場をまとめる',
+        purpose: '今のExcelで過去案件の検索支援だけ試すなら、鈴木課長が現場をまとめる',
         gist: '鈴木課長が、今のExcelのまま検索支援を試すなら現場をまとめてくれる',
         pitch:
           '鈴木課長が、現行Excelのまま検索支援を試す件は、現場をまとめると言ってくれています。',
       },
       c1_en_it: {
         headline: '直近2年の環境構築を担当',
-        purpose: '直近2年のExcelに限り、田村さんが環境を構築する',
+        purpose: '現場の運用合意があれば、田村さんが直近2年のExcelで検索環境を構築',
         gist: '田村さんが、直近2年のExcelに限った検索環境の構築を引き受けてくれる',
         pitch:
           '田村さんが、直近2年分のExcelに限った検索環境の構築を引き受けてくれています。',
