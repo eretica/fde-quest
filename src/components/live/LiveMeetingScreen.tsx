@@ -32,13 +32,7 @@ import {
   type AiServerHealth,
   type BrowserAiAvailability,
 } from '@/engine';
-import {
-  buildTutorialHook,
-  buildTutorialLead,
-  isTutorialScenario,
-  TUTORIAL_NAVIGATION_REPLY,
-  TUTORIAL_TOPIC_GUIDE,
-} from '@/engine/liveMeetingDirector';
+import { getTopicGuide } from '@/engine/liveMeetingDirector';
 import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
@@ -193,16 +187,16 @@ function MaterialsPane({
   onCite: (line: CitedMaterialLine) => void;
 }) {
   const p = scenario.persona;
-  const tutorial = isTutorialScenario(scenario);
+  const topicGuide = getTopicGuide(scenario);
   return (
     <div className="flex flex-col lg:h-full lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
       <div className="flex-1 lg:min-h-0 overflow-y-auto p-3 space-y-3">
-        {tutorial && (
+        {topicGuide && (
           <details open className="rounded-xl border-2 border-dashed border-ink/40 bg-white/70 px-2.5 py-1.5">
             <summary className="cursor-pointer text-xs font-black text-ink-muted select-none">
               🌱 話し始めのヒント（折りたたみ可）
             </summary>
-            <p className="mt-1 text-[11px] font-bold text-ink/80 leading-snug">{TUTORIAL_TOPIC_GUIDE}</p>
+            <p className="mt-1 text-[11px] font-bold text-ink/80 leading-snug">{topicGuide}</p>
           </details>
         )}
         <section className="rounded-xl border-2 border-ink bg-sticky-yellow/40 p-2.5 space-y-1.5">
@@ -981,24 +975,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         connectionMode: connectionModeRef.current,
       });
       setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
-      // チュートリアルのデモ応答: 丸投げは優しくナビゲート、通常は次の話題フックを1つ添える
-      // （LLM応答はプロンプト側で同じ指示を出しているため、オフライン応答のみ補う）
-      let clientText = out.clientDialogue;
-      let clientExpression = out.expression;
-      if (out.source === 'offline' && isTutorialScenario(scenario)) {
-        const onlyVague = out.event.intents.length === 1 && out.event.intents[0] === 'vague_open';
-        if (onlyVague) {
-          clientText = TUTORIAL_NAVIGATION_REPLY;
-          clientExpression = 'neutral';
-        } else {
-          // 迷い・困りを見せたときは、担当者から話題を決めて主導する（なければ通常の話題フック）
-          const hook =
-            buildTutorialLead(out.state, scenario, text) ?? buildTutorialHook(out.state, scenario);
-          if (hook && out.event.landmineIds.length === 0 && out.event.firedSlipIds.length === 0) {
-            clientText = `${clientText}\n${hook}`;
-          }
-        }
-      }
+      // 人格の誘導（案内・主導・話題フック）は liveMeetingClient 側で台詞に反映済み（ADR-0021）
+      const clientText = out.clientDialogue;
+      const clientExpression = out.expression;
       speakClient(clientText, clientExpression, out.state.trust);
       setPrevTrust(before.trust);
       setMeeting(out.state);
@@ -1397,9 +1376,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   <span className="text-xs font-bold text-ink-muted">{scenario.persona.title}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {isTutorialScenario(scenario) && (
+                  {scenario.guidance?.badge && (
                     <span className="px-2 py-0.5 rounded-full bg-sticky-mint/60 border border-ink/40 text-[11px] font-black text-ink">
-                      🌱 チュートリアル（優秀・協力的な担当者）
+                      {scenario.guidance.badge}
                     </span>
                   )}
                   <span className="px-2 py-0.5 rounded-full bg-sticky-sky/60 border border-ink/40 text-[11px] font-black text-ink">

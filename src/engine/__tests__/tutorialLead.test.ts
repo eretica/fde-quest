@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { MEETING_00_HR_ONBOARDING as S1 } from '@/data/liveMeetings/meeting00_hr_onboarding';
 import { MEETING_01_UNIV_GRANT_CHECK as S2 } from '@/data/liveMeetings/meeting01_univ_grant_check';
 import {
-  buildTutorialLead,
+  buildLeadWhenLost as buildTutorialLead,
   createInitialLiveMeetingState,
-  isTutorialConfusedUtterance,
-  TUTORIAL_WRAP_UP_LEAD,
+  getWrapUpLead,
+  isConfusedUtterance as isTutorialConfusedUtterance,
 } from '../liveMeetingDirector';
+
+const TUTORIAL_WRAP_UP_LEAD = getWrapUpLead(S1);
 
 describe('チュートリアルの担当者主導（ステージ1のみ）', () => {
   it('迷い・困りの発話では、担当者から話題を決めて主導する', () => {

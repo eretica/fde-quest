@@ -95,6 +95,11 @@ export {
   type BrowserAiAvailability,
 } from './browserAiClient';
 export {
+  resolvePersonaBehavior,
+  resolveLearningPolicy,
+  listPolicyProblems,
+} from './liveMeetingPolicy';
+export {
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,

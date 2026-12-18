@@ -26,6 +26,15 @@ import type {
 } from '@/types';
 import { normalizeVoiceUtterance } from './aiHearingEngine';
 import { getVerifiableFacts, getVerifiedFactIds, summarizeLiveBoard } from './liveMeetingBoard';
+import {
+  BROAD_BLOCKING_INTENTS,
+  CONFUSED_UTTERANCE_PATTERN,
+  fillFogHint,
+  POLICY_FALLBACK_TEXT,
+  resolveLearningPolicy,
+  resolvePersonaBehavior,
+  WHOLESALE_UTTERANCE_PATTERN,
+} from './liveMeetingPolicy';
 
 // ---------------------------------------------------------------------------
 // 定数
@@ -47,6 +56,7 @@ const INTENT_TRUST_DELTA: Record<MeetingIntent, number> = {
   confirm_understanding: 2,
   ask_stakeholder: 3,
   cite_material: 2,
+  /** 実際の減点は learning.vagueQuestionPenalty（標準3）で決める */
   vague_open: -3,
 };
 const MAX_POSITIVE_BASE_DELTA = 8;
@@ -84,65 +94,11 @@ const hitCount = (haystack: string, terms: readonly string[]) =>
   terms.filter((t) => includesTerm(haystack, t)).length;
 
 // ---------------------------------------------------------------------------
-// チュートリアル難易度（優秀・協力的な担当者）
+// ペルソナの振る舞い／学習支援（データ駆動。ADR-0021）
+//   判定の寛容さ・信頼度 = learning（resolveLearningPolicy）
+//   迷ったときの主導・話題フック・丸投げへの案内 = persona.behavior（resolvePersonaBehavior）
+//   案件固有の文面 = scenario.guidance（無ければ presets.json の汎用文）
 // ---------------------------------------------------------------------------
-
-/** チュートリアル扱いにする案件ID（独立版ライブ商談の入門シナリオを含む） */
-const TUTORIAL_SCENARIO_IDS: readonly string[] = ['case00_tutorial', 'meeting00_hr_onboarding'];
-
-/** チュートリアル難易度か（case00_tutorial / 入門シナリオ / difficulty === 1） */
-export function isTutorialScenario(scenario: LiveMeetingScenario): boolean {
-  const difficulty = (scenario as { difficulty?: number }).difficulty;
-  return TUTORIAL_SCENARIO_IDS.includes(scenario.id) || difficulty === 1;
-}
-
-/** 丸投げ（「全部教えて」「要件をまとめて」等）への、優しいナビゲート返答 */
-export const TUTORIAL_NAVIGATION_REPLY =
-  'そうですね、順番に整理していきましょう。まずは問い合わせの中身か、導入時期のどちらから整理しましょうか？';
-
-/** 初心者向けの話題ガイド（左ペイン用） */
-export const TUTORIAL_TOPIC_GUIDE =
-  '💡 まずはこんな話題から聞いてみるとスムーズです（例：問い合わせの中身／本業への影響／マニュアルの置き場所／予算と期限）';
-
-/** 事実ごとの「次の話題フック」（未開示事実の中身は含めず、話題の入口だけ示す） */
-const TUTORIAL_HOOK_BY_FACT: Record<string, string> = {
-  'F-01': 'そういえば、毎月どんな問い合わせが来ているのかも、一度見ていただきたいです。',
-  'LN-01': 'あと、私自身の働き方の面でも、少し気になっていることがあるんです。',
-  'C-01': 'そういえば、マニュアルの共有フォルダの方も一度見ていただきたいんです。',
-  'LM-01': 'あと、そのフォルダの中身についても、念のため一緒に確認させてください。',
-  'C-02': '導入の進め方については、来週の情シスとの打ち合わせでも相談したいと思っています。',
-};
-
-const WHOLESALE_PATTERN =
-  /(全部|ぜんぶ|すべて|全て|丸ごと|一通り).{0,8}(教え|話し|聞かせ|出し)|要件.{0,6}(まとめ|整理|出し|教え)|(まとめて|ざっと).{0,6}(教え|ください)/;
-
-/** 大枠・素直な質問を拾う手がかり（intents と、開示対象にしたい事実キーワード） */
-const TUTORIAL_BROAD_CUES: Array<{
-  cues: string[];
-  intents: MeetingIntent[];
-  factTerms?: string[];
-}> = [
-  {
-    cues: ['問い合わせ', '質問', '困って', '困りごと', '悩み', '本業', '課題', '影響', '忙し'],
-    intents: ['ask_workflow'],
-  },
-  {
-    cues: ['フォルダ', '中身', 'マニュアル', '置き場', '規程', '規定', 'ドキュメント', '資料の場所'],
-    intents: ['check_constraint'],
-    factTerms: ['フォルダ', '規程', '資料', 'ドキュメント'],
-  },
-  {
-    cues: ['予算', '期限', '納期', '時期', 'スケジュール', 'いつまで', 'いつ頃', 'いつごろ'],
-    intents: ['check_constraint', 'ask_stakeholder'],
-    factTerms: ['導入', '承認', '情シス', '同席', '審査'],
-  },
-];
-
-const TUTORIAL_BLOCKING_INTENTS: readonly MeetingIntent[] = [
-  'use_heavy_jargon',
-  'overpromise',
-  'premature_solution',
-];
 
 function isFactEligible(
   fact: MeetingFact,
@@ -155,23 +111,24 @@ function isFactEligible(
 }
 
 /**
- * チュートリアル用の判定緩和。素直な大枠の質問でも intents / matchedFactIds を補い、
- * 完全な丸投げだけは vague_open（信頼度ペナルティなし）に寄せる。
+ * 学習支援の判定緩和（learning.classification === 'broad' のときのみ）。
+ * 素直な大枠の質問でも intents / matchedFactIds を補い（手がかりは scenario.guidance.broadCues）、
+ * 完全な丸投げだけは vague_open に寄せる（減点は learning.vagueQuestionPenalty）。
  * 専門用語の連発・早計な約束がある発話は緩和しない（地雷の判定を壊さない）。
  */
-export function relaxClassificationForTutorial(
+export function relaxClassificationForLearning(
   classification: UtteranceClassification,
   state: LiveMeetingState,
   scenario: LiveMeetingScenario
 ): UtteranceClassification {
-  if (!isTutorialScenario(scenario)) return classification;
-  if (classification.intents.some((i) => TUTORIAL_BLOCKING_INTENTS.includes(i))) {
+  if (resolveLearningPolicy(scenario).classification !== 'broad') return classification;
+  if (classification.intents.some((i) => BROAD_BLOCKING_INTENTS.includes(i))) {
     return classification;
   }
   const hay = normalizeForMatch(classification.utterance);
 
   if (
-    WHOLESALE_PATTERN.test(classification.utterance.normalize('NFKC')) &&
+    WHOLESALE_UTTERANCE_PATTERN.test(classification.utterance.normalize('NFKC')) &&
     classification.matchedFactIds.length === 0 &&
     !classification.probedSlipId
   ) {
@@ -182,7 +139,7 @@ export function relaxClassificationForTutorial(
   const matched = new Set(classification.matchedFactIds);
   const revealed = new Set(state.revealedFactIds);
   let broadHit = false;
-  for (const group of TUTORIAL_BROAD_CUES) {
+  for (const group of scenario.guidance?.broadCues ?? []) {
     if (hitCount(hay, group.cues) === 0) continue;
     broadHit = true;
     group.intents.forEach((i) => intents.add(i));
@@ -212,53 +169,53 @@ export function relaxClassificationForTutorial(
   return { ...classification, intents: Array.from(intents), matchedFactIds: Array.from(matched) };
 }
 
-/** 相手（プレイヤー）が迷い・困り・曖昧さを見せた発話か（チュートリアルで担当者から主導するきっかけ） */
-export const TUTORIAL_CONFUSED_PATTERN =
-  /(どうしよ|どうすれば|何から|なにから|どこから|分から|わから|わかん|迷|困っ|悩|難し|むずか|自信な|うーん|えっと|えーと|ちょっと.{0,4}(不安|まよ))/;
-
-export function isTutorialConfusedUtterance(utterance: string): boolean {
-  return TUTORIAL_CONFUSED_PATTERN.test(utterance.normalize('NFKC'));
+/** プレイヤーが迷い・困り・曖昧さを見せた発話か（leadsWhenLost の主導のきっかけ） */
+export function isConfusedUtterance(utterance: string): boolean {
+  return CONFUSED_UTTERANCE_PATTERN.test(utterance.normalize('NFKC'));
 }
 
-/** 事実ごとの「担当者から話題を決めて主導する」一言（未開示事実の中身は含めず、入口だけ示す） */
-const TUTORIAL_LEAD_BY_FACT: Record<string, string> = {
-  'F-01': 'もしよければ、まず毎月どんな問い合わせが来ているか、そこからお話ししますね。',
-  'LN-01': '少し本音も混じるのですが、私自身の働き方で気になっていることからお話ししますね。',
-  'C-01': 'それなら、回答のもとになるマニュアルや規程の置き場所からお話ししますね。',
-  'LM-01': 'そのフォルダの中身について、気をつけたい点を先にお話ししますね。',
-  'C-02': '導入の進め方は、来週の情シスとの打ち合わせも絡むので、その手続きの話から整理しませんか？',
-};
+/** 丸投げへの案内（leadsWhenLost の人格のみ。それ以外は null） */
+export function buildNavigationReply(scenario: LiveMeetingScenario): string | null {
+  if (!resolvePersonaBehavior(scenario).leadsWhenLost) return null;
+  return scenario.guidance?.navigationReply ?? POLICY_FALLBACK_TEXT.navigationReply;
+}
+
+/** 左ペインの「話し始めのヒント」（案件が持つときだけ） */
+export function getTopicGuide(scenario: LiveMeetingScenario): string | null {
+  return scenario.guidance?.topicGuide ?? null;
+}
 
 /** 話題が出尽くしたときの、まとめ・次の一歩への誘い */
-export const TUTORIAL_WRAP_UP_LEAD =
-  'ここまでで大枠は見えてきた気がします。そろそろ今日のまとめをして、次の一歩を決めませんか？';
+export function getWrapUpLead(scenario: LiveMeetingScenario): string {
+  return scenario.guidance?.wrapUpLead ?? POLICY_FALLBACK_TEXT.wrapUpLead;
+}
 
 /**
  * 相手が迷っているとき、担当者の側から「〇〇からお話しします」「決めませんか」と主導する一言。
- * チュートリアル以外・迷いの兆候なしなら null
+ * leadsWhenLost でない人格・迷いの兆候なしなら null
  */
-export function buildTutorialLead(
+export function buildLeadWhenLost(
   state: LiveMeetingState,
   scenario: LiveMeetingScenario,
   utterance: string
 ): string | null {
-  if (!isTutorialScenario(scenario)) return null;
-  if (!isTutorialConfusedUtterance(utterance)) return null;
+  if (!resolvePersonaBehavior(scenario).leadsWhenLost) return null;
+  if (!isConfusedUtterance(utterance)) return null;
   const revealed = new Set(state.revealedFactIds);
   // いま話してもらえる（信頼度・前提を満たした）話題だけを予告する。話せない話題は予告しない
   const next = scenario.facts.find((f) => isFactEligible(f, revealed, state.trust));
   if (!next) {
-    return scenario.facts.every((f) => revealed.has(f.id)) ? TUTORIAL_WRAP_UP_LEAD : null;
+    return scenario.facts.every((f) => revealed.has(f.id)) ? getWrapUpLead(scenario) : null;
   }
-  return TUTORIAL_LEAD_BY_FACT[next.id] ?? `もしよければ、${next.fogHint}のあたりからお話ししますね。`;
+  return scenario.guidance?.leads?.[next.id] ?? fillFogHint(POLICY_FALLBACK_TEXT.leadTemplate, next.fogHint);
 }
 
-/** 会話が止まりそうなときに添える「次の話題フック」。添える話題が無ければ null */
-export function buildTutorialHook(
+/** 会話が止まりそうなときに添える「次の話題フック」。hookStyle=none の人格・添える話題が無ければ null */
+export function buildTopicHook(
   state: LiveMeetingState,
   scenario: LiveMeetingScenario
 ): string | null {
-  if (!isTutorialScenario(scenario)) return null;
+  if (resolvePersonaBehavior(scenario).hookStyle === 'none') return null;
   const revealed = new Set(state.revealedFactIds);
   const next = scenario.facts.find(
     (f) =>
@@ -266,7 +223,7 @@ export function buildTutorialHook(
       (f.requiresFactIds ?? []).every((id) => revealed.has(id))
   );
   if (!next) return null;
-  return TUTORIAL_HOOK_BY_FACT[next.id] ?? `そういえば、${next.fogHint}のお話もしたいと思っていました。`;
+  return scenario.guidance?.hooks?.[next.id] ?? fillFogHint(POLICY_FALLBACK_TEXT.hookTemplate, next.fogHint);
 }
 
 // ---------------------------------------------------------------------------
@@ -492,8 +449,8 @@ export function advanceMeetingTurn(
   rawClassification: UtteranceClassification,
   scenario: LiveMeetingScenario
 ): AdvanceTurnResult {
-  const tutorial = isTutorialScenario(scenario);
-  const classification = relaxClassificationForTutorial(rawClassification, state, scenario);
+  const learning = resolveLearningPolicy(scenario);
+  const classification = relaxClassificationForLearning(rawClassification, state, scenario);
   const turn = state.turn + 1;
   const trustBefore = state.trust;
   const intents = uniq(classification.intents);
@@ -592,10 +549,10 @@ export function advanceMeetingTurn(
   const progressed = newlyRevealed.length > 0 || recovered.length > 0 || newlyVerified.length > 0;
   let base = 0;
   for (const i of intents) {
-    // チュートリアルでは丸投げでも相手は怒らない（ペナルティなしで案内する）
-    const d = tutorial && i === 'vague_open' ? 0 : INTENT_TRUST_DELTA[i];
-    // チュートリアル（ステージ1）は従来どおり、丁寧な質問そのものでも信頼が上がる（寄り添う手触りを優先）
-    base += !tutorial && d > 0 && !progressed ? 0 : d;
+    // 丸投げの減点は学習支援ポリシーで決める（チュートリアルは0＝怒らず案内する）
+    const d = i === 'vague_open' ? -learning.vagueQuestionPenalty : INTENT_TRUST_DELTA[i];
+    // trustGain=intent（チュートリアル）は丁寧な質問そのものでも信頼が上がる（寄り添う手触りを優先）
+    base += learning.trustGain === 'progress_only' && d > 0 && !progressed ? 0 : d;
   }
   delta += Math.min(base, MAX_POSITIVE_BASE_DELTA);
   const trustAfter = clamp(trustBefore + delta, 0, 100);

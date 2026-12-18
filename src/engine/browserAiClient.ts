@@ -7,12 +7,17 @@ import type {
   UtteranceClassification,
 } from '@/types';
 import {
-  buildTutorialHook,
-  buildTutorialLead,
-  isTutorialScenario,
-  relaxClassificationForTutorial,
-  TUTORIAL_NAVIGATION_REPLY,
+  buildLeadWhenLost,
+  buildNavigationReply,
+  buildTopicHook,
+  relaxClassificationForLearning,
 } from './liveMeetingDirector';
+import {
+  BEHAVIOR_PROMPT_HEADER,
+  buildBehaviorPromptLines,
+  POLICY_FALLBACK_TEXT,
+  resolvePersonaBehavior,
+} from './liveMeetingPolicy';
 
 /**
  * Chrome ブラウザ内蔵AI（Gemini Nano / Prompt API）ラッパー。
@@ -103,6 +108,15 @@ export async function checkBrowserAiAvailability(): Promise<BrowserAiAvailabilit
   }
 }
 
+/** persona.behavior から振る舞い指示を作る（指示なしなら空） */
+function behaviorBlock(scenario: LiveMeetingScenario): string[] {
+  const lines = buildBehaviorPromptLines(
+    resolvePersonaBehavior(scenario),
+    buildNavigationReply(scenario) ?? POLICY_FALLBACK_TEXT.navigationReply
+  );
+  return lines.length > 0 ? [`【${BEHAVIOR_PROMPT_HEADER.replace(/^#\s*/, '')}】`, ...lines.map((l) => `- ${l}`)] : [];
+}
+
 function buildSystemPrompt(scenario: LiveMeetingScenario): string {
   const p = scenario.persona;
   return [
@@ -112,14 +126,7 @@ function buildSystemPrompt(scenario: LiveMeetingScenario): string {
     '【厳守】',
     '- 「開示してよい事実」に書かれていること以外の具体的な内部情報・数字は絶対に話さない。',
     '- 日本語で2〜3文、自然な話し言葉で返答する。説明口調やメタ発言は禁止。',
-    ...(isTutorialScenario(scenario)
-      ? [
-          '【チュートリアル設定】あなたは整理上手で優秀、とても協力的な担当者。聞かれたことには要点よく数字・背景を添えて答える。',
-          '- 「話題フック」が指定されていれば、返答の最後に自然な一言としてそのまま添える（開示許可のない内容は足さない）。',
-          '- 相手が迷い・困り・曖昧さを見せているときは、あなたから話題を決めて主導する。「担当者からの主導」が指定されていれば、返答の最後でそのまま添える（「〇〇からお話ししますね」「決めませんか」のように、優しく背中を押す）。',
-          '- とにかく話しやすく、助かる、と相手が感じる優しい口調にする。',
-        ]
-      : []),
+    ...behaviorBlock(scenario),
     '- 出力は JSON のみ: {"clientDialogue":"...","expression":"neutral|guarded|sweating|impressed|angry"}',
   ].join('\n');
 }
@@ -132,8 +139,8 @@ function buildUserPrompt(params: {
   allowedFacts: AllowedFact[];
 }): string {
   const { scenario, state, classification, utterance, allowedFacts } = params;
-  const hook = buildTutorialHook(state, scenario);
-  const lead = buildTutorialLead(state, scenario, utterance);
+  const hook = buildTopicHook(state, scenario);
+  const lead = buildLeadWhenLost(state, scenario, utterance);
   const facts =
     allowedFacts.length > 0
       ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n')
@@ -146,7 +153,12 @@ function buildUserPrompt(params: {
     ...(lead
       ? ['', `担当者からの主導（相手が迷っているので、返答の最後に添える）: 「${lead}」`]
       : hook
-        ? ['', `話題フック（返答の最後に自然に添える）: 「${hook}」`]
+        ? [
+            '',
+            resolvePersonaBehavior(scenario).hookStyle === 'explicit'
+              ? `次の話題フック（返答の最後に自然に添える）: 「${hook}」`
+              : `次の話題フック（会話が自然に続くときだけ添えてよい）: 「${hook}」`,
+          ]
         : []),
     '',
     `コンサルの発言: 「${utterance}」`,
@@ -199,14 +211,11 @@ export async function generateLiveMeetingReplyWithBrowserAi(params: {
   utterance: string;
   allowedFacts: AllowedFact[];
 }): Promise<{ clientDialogue: string; expression?: Expression; mentorWhisper?: MentorWhisper } | null> {
-  // チュートリアルの丸投げ質問は、モデルを呼ばず決定論の優しいナビゲートで返す
-  const relaxed = relaxClassificationForTutorial(params.classification, params.state, params.scenario);
-  if (
-    isTutorialScenario(params.scenario) &&
-    relaxed.intents.length === 1 &&
-    relaxed.intents[0] === 'vague_open'
-  ) {
-    return { clientDialogue: TUTORIAL_NAVIGATION_REPLY, expression: 'neutral' };
+  // 迷ったら主導する人格（leadsWhenLost）の丸投げ質問は、モデルを呼ばず決定論の優しい案内で返す
+  const relaxed = relaxClassificationForLearning(params.classification, params.state, params.scenario);
+  const navigation = buildNavigationReply(params.scenario);
+  if (navigation && relaxed.intents.length === 1 && relaxed.intents[0] === 'vague_open') {
+    return { clientDialogue: navigation, expression: 'neutral' };
   }
   const api = getLanguageModelApi();
   if (!api) return null;

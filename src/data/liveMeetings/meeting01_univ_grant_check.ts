@@ -32,6 +32,8 @@ export const MEETING_01_UNIV_GRANT_CHECK: LiveMeetingScenario = {
       '前向きで話が早い推進役。悪気はないが、数字は体感や展示会で聞いた話で語りがち。根拠を聞かれると「あ、ちゃんと数えたことはないです」と素直に認め、記録を探してくれる。',
     techLiteracy: 'medium',
     helpfulness: 'vague',
+    // ステージ2以降（本番）: 主導しない・フックなし（ADR-0021）
+    behavior: { preset: 'standard' },
     domainKnowledge: [
       '研究費申請の受付から差し戻しまでの流れ',
       '差し戻し管理表（Excel）の中身と書き方のばらつき',
@@ -45,6 +47,7 @@ export const MEETING_01_UNIV_GRANT_CHECK: LiveMeetingScenario = {
     jargonReactionStyle:
       'AI・PoC くらいは通じる。再現率・適合率・アノテーションなどを続けて並べられると「すみません、それはどういう意味でしたっけ」と聞き返す。たとえ話や具体例があればすぐ理解する。',
   },
+  learning: { preset: 'standard' },
   materials: [
     {
       id: 'mat_request',

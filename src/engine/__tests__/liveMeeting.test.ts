@@ -17,12 +17,12 @@ import {
   createInitialLiveMeetingState,
   evaluateOralRecap,
   handleSilenceTrigger,
-  buildTutorialHook,
-  isTutorialScenario,
-  relaxClassificationForTutorial,
-  TUTORIAL_NAVIGATION_REPLY,
+  buildTopicHook as buildTutorialHook,
+  buildNavigationReply,
+  relaxClassificationForLearning as relaxClassificationForTutorial,
   endMeetingWithoutAgreement,
 } from '../liveMeetingDirector';
+import { resolveLearningPolicy, resolvePersonaBehavior } from '../liveMeetingPolicy';
 import { buildLiveBoard, getVerifiedFactIds, LIVE_BOARD_SLOTS } from '../liveMeetingBoard';
 import type { LiveMeetingScenario } from '@/types';
 import { computeVoiceStyle } from '../voiceStyleEngine';
@@ -327,11 +327,12 @@ describe('computeVoiceStyle', () => {
 });
 
 describe('liveMeeting Director: チュートリアル難易度（優秀・協力的な担当者）', () => {
-  it('入門シナリオ / case00_tutorial / difficulty 1 はチュートリアル扱い', () => {
-    expect(isTutorialScenario(SCENARIO)).toBe(true);
-    expect(isTutorialScenario({ ...SCENARIO, id: 'case00_tutorial' })).toBe(true);
-    expect(isTutorialScenario({ ...SCENARIO, id: 'x', difficulty: 1 } as typeof SCENARIO)).toBe(true);
-    expect(isTutorialScenario({ ...SCENARIO, id: 'other' })).toBe(false);
+  it('入門シナリオは協力的な案内役＋チュートリアル学習支援（IDではなくデータで決まる）', () => {
+    expect(resolvePersonaBehavior(SCENARIO).leadsWhenLost).toBe(true);
+    expect(resolveLearningPolicy(SCENARIO).classification).toBe('broad');
+    // ID を変えても挙動は変わらない（ID直書きの廃止）
+    expect(resolveLearningPolicy({ ...SCENARIO, id: 'other' }).classification).toBe('broad');
+    expect(resolveLearningPolicy({ ...SCENARIO, learning: undefined }).classification).toBe('standard');
   });
 
   it.each([
@@ -353,7 +354,7 @@ describe('liveMeeting Director: チュートリアル難易度（優秀・協力
   });
 
   it('非チュートリアルでは同じ大枠質問を緩和しない', () => {
-    const strict = { ...SCENARIO, id: 'strict_case' };
+    const strict = { ...SCENARIO, id: 'strict_case', learning: { preset: 'standard' as const } };
     const state = createInitialLiveMeetingState(strict);
     const cls = classifyUtteranceOffline('予算や期限はどう考えていますか？', state, strict);
     expect(relaxClassificationForTutorial(cls, state, strict)).toBe(cls);
@@ -365,7 +366,7 @@ describe('liveMeeting Director: チュートリアル難易度（優秀・協力
     expect(r.event.intents).toEqual(['vague_open']);
     expect(r.event.trustDelta).toBe(0);
     expect(r.event.revealedFactIds).toEqual([]);
-    expect(TUTORIAL_NAVIGATION_REPLY).toContain('問い合わせの中身か、導入時期のどちらから整理しましょうか？');
+    expect(buildNavigationReply(SCENARIO)).toContain('問い合わせの中身か、導入時期のどちらから整理しましょうか？');
   });
 
   it('専門用語の連発は緩和されず地雷判定が維持される', () => {
@@ -381,7 +382,9 @@ describe('liveMeeting Director: チュートリアル難易度（優秀・協力
     const hook = buildTutorialHook(next, SCENARIO);
     expect(hook).toBeTruthy();
     expect(hook).not.toContain('120件');
-    expect(buildTutorialHook(state, { ...SCENARIO, id: 'other' })).toBeNull();
+    expect(
+      buildTutorialHook(state, { ...SCENARIO, persona: { ...SCENARIO.persona, behavior: { preset: 'standard' } } })
+    ).toBeNull();
   });
 
   it('同じ入力なら決定論的に同じ結果になる', () => {
@@ -420,7 +423,8 @@ describe('ADR-0020 ステージ構成', () => {
     expect(STAGE2.unlockCondition?.requiredClearedMeetingId).toBe(SCENARIO.id);
     expect(getNextLiveMeetingScenario(SCENARIO.id)?.id).toBe(STAGE2.id);
     expect(getNextLiveMeetingScenario(STAGE2.id)).toBeUndefined();
-    expect(isTutorialScenario(STAGE2)).toBe(false);
+    expect(resolvePersonaBehavior(STAGE2).leadsWhenLost).toBe(false);
+    expect(resolveLearningPolicy(STAGE2).classification).toBe('standard');
   });
 
   it.each(LIVE_MEETING_SCENARIOS.map((s) => [s.id, s] as const))(

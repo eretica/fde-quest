@@ -38,6 +38,69 @@ export interface PersonaProfile {
   blindSpots: string[];
   /** 専門用語を振られたときのリアルな反応指針 */
   jargonReactionStyle: string;
+  /** 演技の振る舞い（プリセット＋上書き。未指定は標準。ADR-0021） */
+  behavior?: PresetConfig<PersonaPresetId, PersonaBehavior>;
+}
+
+// ---------------------------------------------------------------------------
+// ペルソナの振る舞い／学習支援ポリシー（ADR-0021）
+// プリセット表の単一情報源は src/data/liveMeetings/presets.json（サーバーも同じJSONを読む）
+// ---------------------------------------------------------------------------
+
+/** プリセット指定＋案件ごとの部分上書き */
+export interface PresetConfig<K extends string, T> {
+  preset: K;
+  overrides?: Partial<T>;
+}
+
+/** 相手の人格の振る舞い（演技・誘導。採点には影響しない） */
+export interface PersonaBehavior {
+  /** プレイヤーが迷ったら担当者から話題を決めて主導する（「〇〇からお話ししますね」／丸投げへの案内） */
+  leadsWhenLost: boolean;
+  /** 次の話題フック: none=添えない / subtle=LLMに任せ自然なら添える / explicit=毎回ほぼそのまま添える */
+  hookStyle: 'none' | 'subtle' | 'explicit';
+  /** 専門用語への態度: avoid=苦手 / neutral=人格設定どおり / enjoy=好んで使い乗ってくる */
+  jargonAffinity: 'avoid' | 'neutral' | 'enjoy';
+  /** 答え方: structured=要点よく整理 / tentative=留保が多く曖昧 / terse=短くそっけない */
+  answerStyle: 'structured' | 'tentative' | 'terse';
+}
+export type PersonaPresetId = 'cooperative_guide' | 'standard';
+
+/** 学習支援（判定の寛容さ・信頼度の付け方。決定論 Director が使う） */
+export interface LearningPolicy {
+  /** standard=通常の分類 / broad=素直な大枠の質問も拾い、完全な丸投げだけを vague_open にする */
+  classification: 'standard' | 'broad';
+  /** 丸投げ（vague_open）1回の信頼度減点の大きさ。0=減点なし（標準3） */
+  vagueQuestionPenalty: number;
+  /** progress_only=前進したターンだけ意図加点（ADR-0020）/ intent=丁寧な質問そのものでも加点 */
+  trustGain: 'progress_only' | 'intent';
+}
+export type LearningPresetId = 'tutorial' | 'standard';
+
+/** 大枠の質問の分類手がかり（classification=broad のとき使う） */
+export interface BroadQuestionCue {
+  cues: string[];
+  intents: MeetingIntent[];
+  /** 該当させたい事実のキーワード（事実の keywords と照合） */
+  factTerms?: string[];
+}
+
+/** 案件固有の誘導文（無ければコードの汎用フォールバックを使う） */
+export interface LiveMeetingGuidance {
+  /** 相手ヘッダーに出す補足バッジ（例: 🌱 チュートリアル（…）） */
+  badge?: string;
+  /** 左ペインの「話し始めのヒント」 */
+  topicGuide?: string;
+  /** 丸投げへの案内（leadsWhenLost のとき） */
+  navigationReply?: string;
+  /** 話題が出尽くしたときの締めへの誘い */
+  wrapUpLead?: string;
+  /** 事実ID別の次の話題フック（未開示事実の中身は書かない） */
+  hooks?: Record<string, string>;
+  /** 事実ID別の担当者主導の一言（未開示事実の中身は書かない） */
+  leads?: Record<string, string>;
+  /** 大枠の質問の分類手がかり */
+  broadCues?: BroadQuestionCue[];
 }
 
 export type MeetingFactLayer = 'surface' | 'latent' | 'constraint' | 'landmine';
@@ -210,6 +273,10 @@ export interface LiveMeetingScenario {
   summary: string;
   openingStatement: string;
   persona: PersonaProfile;
+  /** 学習支援ポリシー（プリセット＋上書き。未指定は標準。ADR-0021） */
+  learning?: PresetConfig<LearningPresetId, LearningPolicy>;
+  /** 案件固有の誘導文（フック・主導・案内・分類手がかり） */
+  guidance?: LiveMeetingGuidance;
   materials: MeetingMaterial[];
   facts: MeetingFact[];
   slips: MeetingSlip[];

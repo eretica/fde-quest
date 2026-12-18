@@ -11,26 +11,25 @@ import {
 import type { LiveMeetingScenario, LiveMeetingState } from '@/types';
 import {
   advanceMeetingTurn,
-  buildTutorialHook,
-  buildTutorialLead,
+  buildLeadWhenLost,
+  buildNavigationReply,
+  buildTopicHook,
   classifyUtteranceOffline,
   createInitialLiveMeetingState,
-  isTutorialConfusedUtterance,
-  relaxClassificationForTutorial,
-  TUTORIAL_NAVIGATION_REPLY,
-  TUTORIAL_TOPIC_GUIDE,
-  isTutorialScenario,
+  getTopicGuide,
+  isConfusedUtterance,
+  relaxClassificationForLearning,
 } from '../liveMeetingDirector';
 import { runLiveMeetingTurn } from '../liveMeetingClient';
 
-// --- API アダプタ（リファクタ時はここだけ差し替える） ---
-const relax = relaxClassificationForTutorial;
-const hookOf = (st: LiveMeetingState, sc: LiveMeetingScenario) => buildTutorialHook(st, sc);
-const leadOf = (st: LiveMeetingState, sc: LiveMeetingScenario, u: string) => buildTutorialLead(st, sc, u);
-const isConfused = isTutorialConfusedUtterance;
-const navigationOf = (sc: LiveMeetingScenario) => (isTutorialScenario(sc) ? TUTORIAL_NAVIGATION_REPLY : null);
-const topicGuideOf = (sc: LiveMeetingScenario) => (isTutorialScenario(sc) ? TUTORIAL_TOPIC_GUIDE : null);
-/** 画面（デモ応答）で最終的に表示される台詞 */
+// --- API アダプタ（リファクタ時はここだけ差し替える。ADR-0021 でデータ駆動 API へ更新済み） ---
+const relax = relaxClassificationForLearning;
+const hookOf = (st: LiveMeetingState, sc: LiveMeetingScenario) => buildTopicHook(st, sc);
+const leadOf = (st: LiveMeetingState, sc: LiveMeetingScenario, u: string) => buildLeadWhenLost(st, sc, u);
+const isConfused = isConfusedUtterance;
+const navigationOf = (sc: LiveMeetingScenario) => buildNavigationReply(sc);
+const topicGuideOf = (sc: LiveMeetingScenario) => getTopicGuide(sc);
+/** 画面（デモ応答）で最終的に表示される台詞（誘導は liveMeetingClient 側で反映済み） */
 async function demoDialogue(sc: LiveMeetingScenario, st: LiveMeetingState, text: string) {
   const out = await runLiveMeetingTurn({
     scenario: sc,
@@ -39,21 +38,7 @@ async function demoDialogue(sc: LiveMeetingScenario, st: LiveMeetingState, text:
     inputMode: 'free_text',
     connectionMode: 'demo',
   });
-  let clientText = out.clientDialogue;
-  let expression = out.expression;
-  if (out.source === 'offline' && isTutorialScenario(sc)) {
-    const onlyVague = out.event.intents.length === 1 && out.event.intents[0] === 'vague_open';
-    if (onlyVague) {
-      clientText = TUTORIAL_NAVIGATION_REPLY;
-      expression = 'neutral';
-    } else {
-      const hook = buildTutorialLead(out.state, sc, text) ?? buildTutorialHook(out.state, sc);
-      if (hook && out.event.landmineIds.length === 0 && out.event.firedSlipIds.length === 0) {
-        clientText = `${clientText}\n${hook}`;
-      }
-    }
-  }
-  return { clientText, expression, state: out.state };
+  return { clientText: out.clientDialogue, expression: out.expression, state: out.state };
 }
 // ---
 

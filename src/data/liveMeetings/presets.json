@@ -1,0 +1,85 @@
+{
+  "$comment": "AI実戦モードのペルソナ振る舞い／学習支援プリセット（ADR-0021）。単一情報源: TS(src/engine/liveMeetingPolicy.ts)と server/aiHearingServer.mjs の両方がこのJSONを読む。解決順は defaults -> preset -> 案件 overrides。",
+  "persona": {
+    "defaults": {
+      "leadsWhenLost": false,
+      "hookStyle": "none",
+      "jargonAffinity": "neutral",
+      "answerStyle": "tentative"
+    },
+    "presets": {
+      "cooperative_guide": {
+        "leadsWhenLost": true,
+        "hookStyle": "explicit",
+        "jargonAffinity": "avoid",
+        "answerStyle": "structured"
+      },
+      "standard": {}
+    }
+  },
+  "learning": {
+    "defaults": {
+      "classification": "standard",
+      "vagueQuestionPenalty": 3,
+      "trustGain": "progress_only"
+    },
+    "presets": {
+      "tutorial": {
+        "classification": "broad",
+        "vagueQuestionPenalty": 0,
+        "trustGain": "intent"
+      },
+      "standard": {}
+    }
+  },
+  "fallback": {
+    "$comment": "案件の guidance に無いときの汎用文。{fogHint} は未確認の霧ヒント（中身は含まない）",
+    "navigationReply": "そうですね、順番に整理していきましょう。どのあたりからお話ししましょうか？",
+    "wrapUpLead": "ここまでで大枠は見えてきた気がします。そろそろ今日のまとめをして、次の一歩を決めませんか？",
+    "hookTemplate": "そういえば、{fogHint}のお話もしたいと思っていました。",
+    "leadTemplate": "もしよければ、{fogHint}のあたりからお話ししますね。"
+  },
+  "patterns": {
+    "$comment": "正規表現ソース（NFKC 正規化後の発話に適用）",
+    "confused": "(どうしよ|どうすれば|何から|なにから|どこから|分から|わから|わかん|迷|困っ|悩|難し|むずか|自信な|うーん|えっと|えーと|ちょっと.{0,4}(不安|まよ))",
+    "wholesale": "(全部|ぜんぶ|すべて|全て|丸ごと|一通り).{0,8}(教え|話し|聞かせ|出し)|要件.{0,6}(まとめ|整理|出し|教え)|(まとめて|ざっと).{0,6}(教え|ください)",
+    "broadBlockingIntents": ["use_heavy_jargon", "overpromise", "premature_solution"]
+  },
+  "prompt": {
+    "$comment": "演技プロンプトの振る舞い指示（値ごとに1行。空文字は指示なし）。{navigationReply} は丸投げへの案内文",
+    "header": "# 振る舞い設定",
+    "leadsWhenLost": {
+      "true": "相手が迷い・困り・曖昧さを見せたら、あなたから話題を決めて主導する（「〇〇からお話ししますね」「決めませんか」と優しく背中を押す）。「全部教えて」「要件をまとめて」のような丸投げでも怒らず、優しく「{navigationReply}」と案内する。とにかく話しやすく、助かる、と相手が感じる優しい口調にする。",
+      "false": ""
+    },
+    "hookStyle": {
+      "none": "",
+      "subtle": "会話が自然に続くときだけ、指定された「次の話題フック」を返答の最後に添えてよい（無理に添えない。開示許可のない内容は足さない）。",
+      "explicit": "「次の話題フック」が指定されていれば、返答の最後に自然な一言としてほぼそのまま添える（開示許可のない内容は足さない）。"
+    },
+    "jargonAffinity": {
+      "avoid": "自分からは専門用語・横文字を使わず、身近な言葉で話す。",
+      "neutral": "",
+      "enjoy": "専門用語や横文字を好んで使い、相手が専門用語で話すと嬉しそうに乗ってくる（ただし許可された事実の範囲で）。"
+    },
+    "answerStyle": {
+      "structured": "あなたは整理上手で優秀な担当者。聞かれたことには要点よく、許可された事実の範囲で数字・背景を添えて答える。少し大枠・素直な質問にも、許可された事実の範囲で前向きに答える。",
+      "tentative": "確信のないことは「たぶん」「感覚ですが」と留保をつけ、断定しない。",
+      "terse": "返答は短くそっけない。聞かれたことだけに1〜2文で答え、自分から補足しない。"
+    },
+    "classifyBroad": "【判定は寛容に】素直で大枠の質問（困りごと・扱っている資料・予算や期限など）でも、近い意図（ask_workflow / check_constraint / ask_stakeholder など）と該当しそうな事実IDを積極的に付ける。vague_open は「全部教えて」「要件をまとめて」のような完全な丸投げのみ。"
+  },
+  "allowed": {
+    "persona": {
+      "leadsWhenLost": "boolean",
+      "hookStyle": ["none", "subtle", "explicit"],
+      "jargonAffinity": ["avoid", "neutral", "enjoy"],
+      "answerStyle": ["structured", "tentative", "terse"]
+    },
+    "learning": {
+      "classification": ["standard", "broad"],
+      "vagueQuestionPenalty": "nonnegative_number",
+      "trustGain": ["progress_only", "intent"]
+    }
+  }
+}

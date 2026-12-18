@@ -1,6 +1,6 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-18 12:00**（Claude リード体制。全11案件が新フロー。決裁の自動送り、根拠なしカード、カード要点 purpose、AI実戦モードのステージ制 ADR-0020、案件09〜11を反映。GitHub 公開済み・以降の変更は未push）
+**最終更新日時: 2026-12-18 16:30**（Claude リード体制。全11案件が新フロー。決裁の自動送り、根拠なしカード、カード要点 purpose、AI実戦モードのステージ制 ADR-0020、人格/学習支援のデータ駆動化 ADR-0021、案件09〜11を反映。GitHub 公開済み・以降の変更は未push）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。** 更新日時が古ければ、まず `npm run verify` と `src/data/cases/` の実態を確認すること。
 
 ## 1. 現在の到達点
@@ -15,6 +15,7 @@
 - **チュートリアル**: 初回のみ CASE-01 へ誘導し各ステージで操作を説明（`components/tutorial/`、`PlayerProgress.tutorial?`、再生は「遊び方ガイド」内）
 - **決定論検査（ADR-0013）**: `check:semantic`（A〜E、meeting 台詞の未聴取数値は WARN）。`qa:paths` は実際の会議APIでリプレイ（`meetingReplay`、危険案の再確認5経路）
 - **UI**: 明るい統一テーマ（ダーク化しない）
+- **AI実戦の人格・学習支援（ADR-0021）**: ID直書き（isTutorial）は廃止。`persona.behavior`（演技: leadsWhenLost/hookStyle/jargonAffinity/answerStyle）と `scenario.learning`（判定: classification/vagueQuestionPenalty/trustGain）を `{preset, overrides}` で指定。表は `src/data/liveMeetings/presets.json`（TS とサーバーが共有）、案件文面は `scenario.guidance`。ステージ1=`cooperative_guide`+`tutorial`、ステージ2=`standard`。挙動は `personaRegression.test.ts` で固定。サーバー演技の漏洩は破棄、語り漏れは決定論の台詞で補足
 
 ## 2. 最新の検証状態（2026-12-18）
 - `npm run verify` 5/5 PASS、`qa:paths --all` PASS 66 / WARN 0 / FAIL 0（全11案件の最適経路S不変）、`check:semantic` FAIL 0、詰み探索 `softlockFuzz.test.ts`（全案件×直行/手札最小/打ち切り後、固定シード）
