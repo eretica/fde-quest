@@ -553,7 +553,8 @@ export function advanceMeetingTurn(
   for (const i of intents) {
     // チュートリアルでは丸投げでも相手は怒らない（ペナルティなしで案内する）
     const d = tutorial && i === 'vague_open' ? 0 : INTENT_TRUST_DELTA[i];
-    base += d > 0 && !progressed ? 0 : d;
+    // チュートリアル（ステージ1）は従来どおり、丁寧な質問そのものでも信頼が上がる（寄り添う手触りを優先）
+    base += !tutorial && d > 0 && !progressed ? 0 : d;
   }
   delta += Math.min(base, MAX_POSITIVE_BASE_DELTA);
   const trustAfter = clamp(trustBefore + delta, 0, 100);
