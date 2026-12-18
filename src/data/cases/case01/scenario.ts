@@ -2336,18 +2336,21 @@ export const CASE_01_SCENARIO: CaseScenario = {
     cardFaces: {
       c1_p_root: {
         headline: '検索と原価確認に週8時間',
+        purpose: '書く手間より、過去案件と原価表を探す時間が重いと示す',
         gist: '時間を食うのは過去案件と原価表の探し物で、1人週8時間かかっている',
         pitch:
           '見積書を書く作業は1件30分です。時間が溶けているのは、過去の似た案件と原価表を探す作業で、1人あたり週8時間かかっています。',
       },
       c1_p_metric: {
         headline: '回答3日→当日で失注月5件回復',
+        purpose: '回答を当日にした場合に戻る失注の件数を示す',
         gist: '回答を当日に早めれば、失注を月5件防げる',
         pitch:
           '競合に負けている一番の理由は価格ではなく回答の遅さです。当日中に一次見積を出せれば、月5件の失注を防げます。',
       },
       c1_p_data_mine: {
         headline: '10年分の中身はPDFと手書き',
+        purpose: '大半はスキャンPDF、Excelは直近2年分だけと伝える',
         gist: '10年分の大半は手書きメモ付きのスキャンPDFで、Excelは直近2年だけ',
         negative: true,
         pitch:
@@ -2355,6 +2358,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_p_ai_mine: {
         headline: '金額計算をAI任せにすると赤字',
+        purpose: '金額は単価表で計算し、AIは類似検索に絞ると示す',
         gist: '金額は単価表と係数で決まり、AIに計算させると赤字見積が出る',
         negative: true,
         pitch:
@@ -2362,6 +2366,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_p_field_mine: {
         headline: 'ベテランは勘所を奪われると警戒',
+        purpose: 'ノウハウは取らず入力も増やさず、判断は現場に残す',
         gist: '現場はノウハウを取られることと、入力が増えることを警戒している',
         negative: true,
         pitch:
@@ -2369,12 +2374,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_p_budget: {
         headline: '5週間・300万円が上限',
+        purpose: '5週間・300万円の範囲で実データのMVPに絞る',
         gist: '役員会まで残り5週間で、初期予算は300万円まで',
         pitch:
           '役員会まで残り5週間で、初期フェーズの予算は300万円が上限です。この範囲で動く実データのMVPに絞ります。',
       },
       c1_p_security: {
         headline: '顧客名と原価表は社外秘',
+        purpose: '学習に使われない環境と顧客名のマスキングが前提',
         gist: '顧客名と原価表は社外秘で、学習に使われない環境が要る',
         negative: true,
         pitch:
@@ -2382,18 +2389,21 @@ export const CASE_01_SCENARIO: CaseScenario = {
       },
       c1_en_veteran: {
         headline: '現場をまとめる',
+        purpose: '今のExcelのまま試すなら、鈴木課長が現場をまとめる',
         gist: '鈴木課長が、今のExcelのまま検索支援を試すなら現場をまとめてくれる',
         pitch:
           '鈴木課長が、現行Excelのまま検索支援を試す件は、現場をまとめると言ってくれています。',
       },
       c1_en_it: {
         headline: '直近2年の環境構築を担当',
+        purpose: '直近2年のExcelに限り、田村さんが環境を構築する',
         gist: '田村さんが、直近2年のExcelに限った検索環境の構築を引き受けてくれる',
         pitch:
           '田村さんが、直近2年分のExcelに限った検索環境の構築を引き受けてくれています。',
       },
       c1_en_sales: {
         headline: '役員会までの検証枠を確保',
+        purpose: '役員会まで、佐藤部長が検証の時間と担当を確保する',
         gist: '佐藤部長が、役員会までの検証の時間と担当を営業部で確保してくれる',
         pitch:
           '佐藤部長が、役員会までの期間、営業部で検証の時間と担当を確保してくれています。',
