@@ -1295,6 +1295,20 @@ function applyInterrogationFatigue(
       : outcome.clientReply.expression;
 
   const cutIn = outcome.cutInText?.trim();
+  const trustDelta = outcome.trustDelta + INTERROGATION_FATIGUE_PENALTY;
+  // 画面の信頼の増減（上限・下限で丸めた実際の差）と、減点-8 の表記を食い違わせない
+  const netTrust = clamp(state.trust + trustDelta, 0, state.maxTrust) - state.trust;
+  const fatigueLabel =
+    netTrust === INTERROGATION_FATIGUE_PENALTY
+      ? `尋問疲れ…（信頼${INTERROGATION_FATIGUE_PENALTY}）`
+      : `尋問疲れ…（減点${INTERROGATION_FATIGUE_PENALTY}・差し引き${signedTrustDelta(netTrust)}）`;
+  const fatigueCoaching =
+    netTrust === INTERROGATION_FATIGUE_PENALTY
+      ? INTERROGATION_FATIGUE_COACHING
+      : INTERROGATION_FATIGUE_COACHING.replace(
+          `信頼が下がります（信頼${INTERROGATION_FATIGUE_PENALTY}）`,
+          `信頼が下がります（この減点は信頼${INTERROGATION_FATIGUE_PENALTY}。${fatigueNetNote(state, trustDelta, netTrust)}）`
+        );
   return {
     ...outcome,
     clientReply: {
@@ -1302,10 +1316,28 @@ function applyInterrogationFatigue(
       expression,
       dialogue: `同じ確認が続いて、詰められている気分になりますが……${outcome.clientReply.dialogue}`,
     },
-    trustDelta: outcome.trustDelta + INTERROGATION_FATIGUE_PENALTY,
-    cutInText: cutIn ? `尋問疲れ…（信頼-8）／${cutIn}` : '尋問疲れ…（信頼-8）',
-    coachingFeedback: `${outcome.coachingFeedback} ${INTERROGATION_FATIGUE_COACHING}`.trim(),
+    trustDelta,
+    cutInText: cutIn ? `${fatigueLabel}／${cutIn}` : fatigueLabel,
+    coachingFeedback: `${outcome.coachingFeedback} ${fatigueCoaching}`.trim(),
   };
+}
+
+function signedTrustDelta(delta: number): string {
+  if (delta > 0) return `+${delta}`;
+  if (delta < 0) return `${delta}`;
+  return '±0';
+}
+
+/** 尋問疲れの減点が加点と相殺された／上限・下限で丸められたときの補足 */
+function fatigueNetNote(state: HearingSessionState, rawDelta: number, netTrust: number): string {
+  const net = signedTrustDelta(netTrust);
+  if (state.trust + rawDelta > state.maxTrust) {
+    return netTrust === 0
+      ? `ほかの加点と差し引きでも信頼は上限${state.maxTrust}のままで、このターンの信頼は${net}`
+      : `ほかの加点と差し引きで信頼は上限${state.maxTrust}に届き、このターンの信頼は${net}`;
+  }
+  if (state.trust + rawDelta < 0) return `信頼は0で止まり、このターンの信頼は${net}`;
+  return `ほかの加点と差し引きで、このターンの信頼は${net}`;
 }
 
 const HOT_WINDOW_BONUS_TRUST = 5;

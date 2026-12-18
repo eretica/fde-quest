@@ -994,6 +994,35 @@ describe('interrogation fatigue (card_concrete)', () => {
     );
   });
 
+  it('尋問疲れの表記は、信頼が上限に張り付いて実際の増減が-8でないとき差し引きを書き添える（表示と数値を食い違わせない）', async () => {
+    let state = createInitialHearingState(MOCK_SCENARIO, Object.keys(cards));
+    const out1 = await cardHearingEngine.resolveTurn(state, concreteInput, MOCK_SCENARIO, cards);
+    state = applyHearingOutcome(state, concreteInput, out1, cards, MOCK_SCENARIO);
+    const full = { ...state, trust: state.maxTrust };
+    const out2 = await cardHearingEngine.resolveTurn(full, concreteInput, MOCK_SCENARIO, cards);
+    const net = Math.max(0, Math.min(full.maxTrust, full.trust + out2.trustDelta)) - full.trust;
+    expect(net).not.toBe(-8);
+    expect(out2.cutInText).toContain('尋問疲れ');
+    expect(out2.cutInText).not.toContain('（信頼-8）');
+    expect(out2.cutInText).toContain(`差し引き${net > 0 ? `+${net}` : net < 0 ? `${net}` : '±0'}`);
+    expect(out2.coachingFeedback).not.toContain('信頼が下がります（信頼-8）');
+    expect(out2.coachingFeedback).toContain('この減点は信頼-8');
+
+    // 実際に-8 動くときは従来の表記のまま
+    const mid = { ...state, trust: 50 };
+    const plain = await cardHearingEngine.resolveTurn(mid, concreteInput, MOCK_SCENARIO, cards);
+    const withoutPenalty = (
+      await cardHearingEngine.resolveTurn({ ...mid, lastPlayedCardId: null }, concreteInput, MOCK_SCENARIO, cards)
+    ).trustDelta;
+    expect(plain.trustDelta).toBe(withoutPenalty - 8);
+    if (withoutPenalty === 0) {
+      expect(plain.cutInText).toContain('尋問疲れ…（信頼-8）');
+      expect(plain.coachingFeedback).toContain('信頼が下がります（信頼-8）');
+    } else {
+      expect(plain.cutInText).toContain('差し引き');
+    }
+  });
+
   it('does not apply the penalty when another card is played in between', async () => {
     let state = createInitialHearingState(MOCK_SCENARIO, Object.keys(cards));
     const out1 = await cardHearingEngine.resolveTurn(state, concreteInput, MOCK_SCENARIO, cards);
