@@ -13,6 +13,11 @@ export interface HandCardFaceProps {
   /** 帯に出す種別ラベル（未指定ならカテゴリ名） */
   label?: string;
   headline: string;
+  /**
+   * 表示専用の要点（cardFaces.purpose）。指定するとカード面は「見出し＋要点」だけにし、
+   * sub・detail・pitch はカード面に出さない（全文は手札トレイの詳細帯で読む）
+   */
+  purpose?: string;
   sub?: string;
   /** 🔎 わかったこと（事実パネルの要約）。指定すると情報量の多い大きめの手札になる */
   detail?: string;
@@ -21,6 +26,8 @@ export interface HandCardFaceProps {
   footer?: ReactNode;
   /** 上帯の右端に出す状態バッジ（選択中・ぶつけ済み）。指定時はコード表示の代わりに出す */
   status?: ReactNode;
+  /** 右上に「詳細」ボタンを重ねるため、上帯の右端を空けておく（飛来ゴーストも同じ見た目にする） */
+  reserveCorner?: boolean;
   selected?: boolean;
   className?: string;
 }
@@ -35,11 +42,13 @@ export function HandCardFace({
   code,
   label,
   headline,
+  purpose,
   sub,
   detail,
   pitch,
   footer,
   status,
+  reserveCorner = false,
   selected = false,
   className = '',
 }: HandCardFaceProps) {
@@ -60,9 +69,12 @@ export function HandCardFace({
     ) : (
       (visual?.icon ?? <Layers className="w-3 h-3" />)
     );
-  const rich = Boolean(detail || pitch);
+  // 要点があるカードは「見出し＋要点」だけ。無いカード（未執筆）は従来の短縮表示にフォールバックする
+  const brief = Boolean(purpose?.trim()) && kind !== 'locked';
+  const rich = !brief && Boolean(detail || pitch);
   return (
     <div
+      data-face-mode={brief ? 'purpose' : rich ? 'rich' : 'plain'}
       title={rich ? [headline, detail, pitch ? `言えること：${pitch}` : ''].filter(Boolean).join('\n') : undefined}
       className={`relative flex flex-col h-full w-full text-left rounded-xl border-2 overflow-hidden select-none ${
         selected
@@ -71,7 +83,9 @@ export function HandCardFace({
       } ${className}`}
     >
       <div
-        className={`flex items-center justify-between gap-1 border-b-2 border-ink px-2 py-0.5 min-h-[1.75rem] shrink-0 ${band}`}
+        className={`flex items-center justify-between gap-1 border-b-2 border-ink pl-2 py-0.5 min-h-[1.75rem] shrink-0 ${
+          reserveCorner ? 'pr-11' : 'pr-2'
+        } ${band}`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="inline-flex items-center justify-center w-5 h-5 rounded-md border-[1.5px] border-ink bg-white text-ink shrink-0">
@@ -88,6 +102,22 @@ export function HandCardFace({
         ))}
       </div>
       <div className={`flex-1 flex flex-col gap-0.5 px-2 py-1 min-h-0 ${body}`}>
+        {brief ? (
+          <>
+            <p
+              className="jp-wrap font-display font-black text-[13px] leading-snug line-clamp-2 text-ink"
+            >
+              <GlossaryText text={headline} interactive={false} />
+            </p>
+            {/* 要点は隠さない（line-clamp なし）。長い場合は折り返す */}
+            <p data-testid="hand-card-purpose" className="jp-wrap mt-0.5 border-t border-dashed border-ink/25 pt-1 text-xs font-bold leading-snug text-ink">
+              <span aria-hidden className="mr-0.5 font-black text-accent-primary">▸</span>
+              <GlossaryText text={purpose ?? ''} interactive={false} />
+            </p>
+            {footer && <div className="mt-auto pt-0.5">{footer}</div>}
+          </>
+        ) : (
+        <>
         <p
           className={`jp-wrap font-display font-black leading-snug ${
             rich ? 'text-sm line-clamp-1' : 'text-[13px] line-clamp-2'
@@ -117,6 +147,8 @@ export function HandCardFace({
           </p>
         )}
         {footer && <div className="mt-auto pt-0.5">{footer}</div>}
+        </>
+        )}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CaseScenario, GlossaryEntry, LevelRule, SkillCard } from '@/types';
 import { SUMMARIZE_CARD_IDS } from './commonCards';
 import { checkScenarioSolvability } from './solvability';
+import { checkCardFacePurposes } from './cardFacePurpose';
 
 const expressionSchema = z.enum([
   'neutral',
@@ -460,6 +461,11 @@ export function validateGameData(params: {
       errors.push(`${prefix} シナリオIDが重複しています`);
     }
     scenarioIdSet.add(scenario.id);
+
+    // 手札カードの要点（cardFaces.purpose。表示専用・任意）: 長さ・禁止語・逐語コピー・刺さる語句の引用
+    if (scenario.nemawashi) {
+      errors.push(...checkCardFacePurposes(scenario.nemawashi, scenario.panels, prefix));
+    }
 
     if (stageNumberSet.has(scenario.stageNumber)) {
       errors.push(`${prefix} stageNumber ${scenario.stageNumber} が重複しています`);

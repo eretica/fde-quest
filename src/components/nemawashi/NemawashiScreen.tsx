@@ -53,6 +53,15 @@ import { WorkloadAftermath } from './WorkloadAftermath';
 import { BossPortrait, BossRoom, type BossAura } from './BossStage';
 import { HandCardFace, HandHintSlot, type HandCardFaceProps } from './AllyHand';
 import {
+  HandDetailSheet,
+  HandDetailToggle,
+  detailFromFace,
+  detailPreviewId,
+  keepPinInHand,
+  toggleDetailPin,
+  type HandCardDetail,
+} from './HandCardDetail';
+import {
   CardFlightOverlay,
   flightLandMs,
   flightsDoneMs,
@@ -964,6 +973,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [armedKey, setArmedKey] = useState<string | null>(null);
   /** ホバー／フォーカス中の手札（行動プレビュー帯に切り返しの台詞を出すだけ。クリックで即座に出す。ADR-0014 追記） */
   const [cardId, setCardId] = useState<string | null>(null);
+  /** 「詳細」ボタンで帯に固定表示している手札（もう一度押すと解除。手札から消えたら閉じる） */
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [feed, setFeed] = useState<Record<string, Exchange[]>>({});
   const [exprOverride, setExprOverride] = useState<Record<string, Expression>>({});
   const [cutin, setCutin] = useState<Cutin | null>(null);
@@ -1948,7 +1959,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     startExecutiveBattle();
   };
 
-  const selectedFace = cardId ? faceOf(cardId) : undefined;
   const log = feed[targetKey] ?? [];
   const recoverables = config.stakeholders.filter(
     (s) => nemawashi.panelStates[s.recovery.panelId] !== 'unlocked' && !isTopicClosed(nemawashi, s.id)
@@ -1989,6 +1999,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       ? Array.from(document.querySelectorAll<HTMLElement>('[data-cand-card]'))
       : [];
     const ids = nodes.map((n) => n.dataset.candCard ?? '');
+    // 手札が入れ替わったら（ADR-0015）、消えた札の詳細は閉じる（退場アニメ中の札は数えない）
+    const keep = dealKey ? candidates.filter((c) => !c.locked).map((c) => c.cardId) : [];
+    setPinnedId((prev) =>
+      prev === NO_EVIDENCE_KEY && dealKey ? prev : keepPinInHand(prev, keep)
+    );
     const prevShown = shownIdsRef.current;
     const prevFlying = new Set(flyingRef.current);
     shownIdsRef.current = new Set(ids);
@@ -2393,8 +2408,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         category: panel.category,
         code: panel.code,
         headline: face.headline,
+        purpose: face.purpose,
         detail: panel.summary,
         pitch: face.pitch,
+        reserveCorner: true,
       };
     }
     const info = endorsementInfo(id);
@@ -2402,10 +2419,41 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       kind: 'endorse',
       label: `${info?.owner.departmentLabel ?? ''}のお墨付き${info?.conditional ? '（条件付き）' : ''}`,
       headline: face.headline,
+      purpose: face.purpose,
       sub: info ? `${info.owner.meeting.allyBenefit}と言ってくれた` : undefined,
       pitch: face.pitch,
+      reserveCorner: true,
     };
   };
+
+  // 詳細帯（ホバー／フォーカスで一時表示、「詳細」で固定）。固定は手札に残っている札だけ有効
+  const detailVisibleIds = [
+    ...candidates.filter((c) => !c.locked).map((c) => c.cardId),
+    ...(showHand && noEvidenceAvailable ? [NO_EVIDENCE_KEY] : []),
+  ];
+  const detailPinId = cardsLocked ? null : keepPinInHand(pinnedId, detailVisibleIds);
+  const previewKey = cardsLocked ? null : detailPreviewId(cardId, detailPinId);
+  const noEvidenceEffect = isExecutive
+    ? '未確認を明示して決め手へ進む。'
+    : alreadyVisited
+      ? '前回の結論のまま引き下がる。'
+      : '保留にして次の相手へ。';
+  const previewDetail: HandCardDetail | null = (() => {
+    if (!previewKey) return null;
+    if (previewKey === NO_EVIDENCE_KEY) {
+      return {
+        kind: 'noEvidence',
+        headline: NO_EVIDENCE_CARD_TITLE,
+        purpose: NO_EVIDENCE_CARD_SUB,
+        facts: `${noEvidenceEffect}減点なし${tensionOn ? '・余裕も減らない' : ''}。`,
+        pitch: noEvidencePlayerLine(isExecutive ? 'executive' : 'stakeholder'),
+      };
+    }
+    const cand = candidates.find((c) => c.cardId === previewKey && !c.locked);
+    const f = cand ? handFaceOf(cand) : null;
+    return f ? detailFromFace(f) : null;
+  })();
+  const previewUsed = previewKey ? playedIds.includes(previewKey) : false;
 
   const renderHandCard = (cand: MeetingCandidateCard, order: number) => {
     const id = cand.cardId;
@@ -2457,20 +2505,26 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         />
       );
     } else {
+      // カードを出すボタンと「詳細」ボタンは兄弟要素（入れ子にしない）。ホバーは外枠で拾い、出し済みの札も詳細を読める
+      const preview = () => setCardId(id);
+      const previewEnd = () => setCardId((cur) => (cur === id ? null : cur));
       body = (
+        <motion.div
+          className="relative h-full w-full"
+          onMouseEnter={preview}
+          onMouseLeave={previewEnd}
+          whileHover={!used && !cardsLocked && !busy ? { y: -4, scale: 1.02 } : undefined}
+          transition={{ type: 'spring', stiffness: 430, damping: 25 }}
+        >
         <motion.button
           type="button"
           disabled={used || busy || cardsLocked || hidden}
-          aria-label={face.pitch ? `このカードで切り返す：${face.pitch}` : undefined}
+          aria-label={`${face.headline}${face.purpose ? `（${face.purpose}）` : ''}：クリックでこのカードを出す`}
           onClick={() => handlePlay(id)}
-          onMouseEnter={() => setCardId(id)}
-          onFocus={() => setCardId(id)}
-          onMouseLeave={() => setCardId((cur) => (cur === id ? null : cur))}
-          onBlur={() => setCardId((cur) => (cur === id ? null : cur))}
-          whileHover={!used && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
+          onFocus={preview}
+          onBlur={previewEnd}
           whileTap={{ scale: 0.98 }}
-          transition={{ type: 'spring', stiffness: 430, damping: 25 }}
-          className={`block h-full w-full text-left disabled:cursor-not-allowed ${used ? 'opacity-50' : ''}`}
+          className={`block h-full w-full rounded-xl text-left outline-none focus-visible:ring-4 focus-visible:ring-accent-primary/50 disabled:cursor-not-allowed ${used ? 'opacity-50' : ''}`}
         >
           <HandCardFace
             {...face}
@@ -2484,6 +2538,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             }
           />
         </motion.button>
+        {!hidden && (
+          <HandDetailToggle
+            headline={face.headline}
+            pinned={detailPinId === id}
+            onToggle={() => {
+              sfx.playClick();
+              setPinnedId((cur) => toggleDetailPin(cur, id));
+            }}
+            onPreview={preview}
+            onPreviewEnd={previewEnd}
+          />
+        )}
+        </motion.div>
       );
     }
     return (
@@ -2532,15 +2599,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       transition={{ type: 'spring', stiffness: 420, damping: 26 }}
       className="relative h-[136px] [@media(min-height:860px)]:h-[164px] flex-none w-[156px] [@media(min-height:860px)]:w-[184px] rounded-xl"
     >
+      <motion.div
+        className="relative h-full w-full"
+        onMouseEnter={() => setCardId(NO_EVIDENCE_KEY)}
+        onMouseLeave={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
+        whileHover={!busy && !cardsLocked ? { y: -4, scale: 1.02 } : undefined}
+      >
       <motion.button
         type="button"
         disabled={busy || cardsLocked}
         onClick={handleNoEvidence}
-        onMouseEnter={() => setCardId(NO_EVIDENCE_KEY)}
         onFocus={() => setCardId(NO_EVIDENCE_KEY)}
-        onMouseLeave={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
         onBlur={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
-        whileHover={{ y: -4, scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         aria-label={`${NO_EVIDENCE_CARD_TITLE}（${NO_EVIDENCE_CARD_SUB}）：${noEvidencePlayerLine(isExecutive ? 'executive' : 'stakeholder')}`}
         className={`flex h-full w-full flex-col overflow-hidden rounded-xl text-left select-none disabled:cursor-not-allowed ${
@@ -2550,7 +2620,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         }`}
       >
         <span
-          className={`flex items-center justify-between gap-1 px-2 py-0.5 min-h-[1.75rem] border-b-2 ${
+          className={`flex items-center justify-between gap-1 pl-2 pr-11 py-0.5 min-h-[1.75rem] border-b-2 ${
             noEvidenceEmphasis ? 'border-ink bg-white' : 'border-dashed border-ink/40 bg-board-subtle'
           }`}
         >
@@ -2565,11 +2635,22 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <span className="font-display text-sm font-black leading-snug text-ink">{NO_EVIDENCE_CARD_TITLE}</span>
           <span className="text-[11px] font-black leading-snug text-ink-muted">（{NO_EVIDENCE_CARD_SUB}）</span>
           <span className="jp-wrap mt-auto text-[11px] font-bold leading-snug text-ink">
-            {isExecutive ? '未確認を明示して決め手へ。' : alreadyVisited ? '前回の結論のまま引き下がる。' : '保留にして次の相手へ。'}
+            {noEvidenceEffect.replace('進む。', '。')}
             <span className="text-ink-muted">減点なし{tensionOn ? '・余裕も減らない' : ''}</span>
           </span>
         </span>
       </motion.button>
+      <HandDetailToggle
+        headline={NO_EVIDENCE_CARD_TITLE}
+        pinned={detailPinId === NO_EVIDENCE_KEY}
+        onToggle={() => {
+          sfx.playClick();
+          setPinnedId((cur) => toggleDetailPin(cur, NO_EVIDENCE_KEY));
+        }}
+        onPreview={() => setCardId(NO_EVIDENCE_KEY)}
+        onPreviewEnd={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
+      />
+      </motion.div>
     </motion.div>
   );
 
@@ -2578,7 +2659,21 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       aria-label="手札"
       className="relative shrink-0 card-pop-sm bg-board-manila px-2 py-1.5 flex flex-col gap-1.5"
     >
-      {/* 行動プレビュー帯（相談画面の手札上部の白い帯と同じ）: 切り返す台詞を全文で出す */}
+      {/* 詳細シート: 帯の上へ伸ばして重ねる（下の手札・盤面のレイアウトは動かさない） */}
+      {previewDetail && (
+        <div className="absolute left-1 right-1 bottom-full mb-1 z-30">
+          <HandDetailSheet
+            detail={previewDetail}
+            pinned={detailPinId === previewKey}
+            used={previewUsed}
+            onClose={() => {
+              sfx.playClick();
+              setPinnedId(null);
+            }}
+          />
+        </div>
+      )}
+      {/* 行動プレビュー帯（相談画面の手札上部の白い帯と同じ）: 詳細の表示状態と操作の案内を出す */}
       {/* 右のバッジ群は縮んで折り返せる（追加確認は1ボタンにまとめる）。文章欄は下限幅を持ち、縦書き状態にしない */}
       <div
         data-testid="action-preview-band"
@@ -2597,16 +2692,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <span className="text-ink-muted">
                 {stageClosed ? '手札の出番は終わりました。' : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
               </span>
-            ) : cardId === NO_EVIDENCE_KEY ? (
-              <>
-                <span className="font-black text-accent-primary">🫥 クリックでこう伝える：</span>
-                <span className="font-extrabold">『{noEvidencePlayerLine(isExecutive ? 'executive' : 'stakeholder')}』</span>
-              </>
-            ) : selectedFace ? (
-              <>
-                <span className="font-black text-accent-primary">💬 クリックでこう切り返す：</span>
-                <span className="font-extrabold">『{selectedFace.pitch}』</span>
-              </>
+            ) : previewDetail && cardId === previewKey ? (
+              <span data-testid="hand-preview-hint" className="font-black text-ink">
+                {previewUsed
+                  ? '✔ 出し済みのカード。上に詳細（わかったこと・言えること）を表示中。'
+                  : previewKey === NO_EVIDENCE_KEY
+                    ? '🫥 クリックで正直に伝える。言う内容は上の詳細のとおり。'
+                    : '💬 クリックでこのカードを出す。全文は上の詳細で読める。'}
+              </span>
+            ) : previewDetail ? (
+              <span data-testid="hand-preview-hint" className="font-black text-ink">
+                📌 詳細を固定中。カードの「詳細」をもう一度押すと閉じる。
+              </span>
             ) : partialProgress ? (
               <span className="font-black text-ink">{PARTIAL_GUIDE}</span>
             ) : noEvidenceEmphasis && !lockNoteShort ? (
@@ -2614,7 +2711,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 手札にこの懸念へ答える事実がない。右端の「🫥 {NO_EVIDENCE_CARD_TITLE}」で正直に伝えよう。
               </span>
             ) : (
-              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（クリックですぐ出す）。</span>
+              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（クリックですぐ出す／「詳細」で全文）。</span>
             )}
           </div>
         </div>

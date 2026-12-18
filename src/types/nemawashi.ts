@@ -43,6 +43,12 @@ export interface StakeholderRecovery {
 export interface MeetingCardFace {
   /** パッと見で意味が分かる短い見出し */
   headline: string;
+  /**
+   * 表示専用の要点: このカードで「何を伝えるか」を1行で（目安20〜26字・上限40字・句点なし）。
+   * カード面は見出し＋要点だけにし、要約と台詞の全文は手札トレイの詳細帯で読ませる。判定・手札には使わない。
+   * 刺さる語句や解消する懸念は書かない（禁止語と検査は src/data/cardFacePurpose.ts）。未設定なら見出し＋短縮要約で表示する
+   */
+  purpose?: string;
   /** 「このカードで切り返す」ときの自分の発言（鉤括弧・二重カギなしの平文） */
   pitch: string;
   /**
