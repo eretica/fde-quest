@@ -934,9 +934,12 @@ function buildReflection(
   const alliedNames = config.stakeholders
     .filter((s) => state.stakeholderStates[s.id] === 'allied')
     .map((s) => s.departmentLabel);
+  const burnedHere = state.executiveResults.some((r) => r.riskRecheck?.outcome === 'burned');
   const workedBase =
     alliedNames.length > 0
-      ? `${alliedNames.join('・')}を味方にできたことが土台になった。`
+      ? burnedHere
+        ? `${alliedNames.join('・')}を味方にできていたが、選んだ方針が協力の条件と食い違い、その土台を活かせなかった。`
+        : `${alliedNames.join('・')}を味方にできたことが土台になった。`
       : state.executiveResults.some((r) => r.grade === 'conditional_pass')
         ? '味方ゼロでも、確認できていない点を明示して進めた判断は前進につながった。'
         : '会議の場に最後まで臨んだことで、どの根回しと根拠が足りなかったかが見える形になった。';
