@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  FileText,
   ClipboardList,
   Flame,
   Lightbulb,
@@ -54,7 +55,9 @@ import {
   CharacterAvatar,
   ClientEmotionStage,
   FdePlayerAvatar,
+  GameStageShell,
   GlossaryText,
+  PreSharedMaterialsList,
   PreSharedMaterialsModal,
   RequirementPanelCard,
   RewardFlyOverlay,
@@ -205,9 +208,10 @@ export function HearingScreen() {
     targetId: string;
     phrase: string;
   } | null>(null);
-  const [mobileTab, setMobileTab] = useState<'topics' | 'chat' | 'board'>('topics');
-  const [unreadBoardCount, setUnreadBoardCount] = useState(0);
-  const [unreadChatDot, setUnreadChatDot] = useState(false);
+  // スマホのボトムシート（制御モード）。商談開始時のみ事前資料シートを自動で開く
+  const [openSheetId, setOpenSheetId] = useState<string | null>(() =>
+    hearing?.turn === 0 ? 'materials' : null
+  );
   const [recentPanelIds, setRecentPanelIds] = useState<string[]>([]);
   const [insertedOrderIds, setInsertedOrderIds] = useState<string[]>([]);
   const [newlyAddedStatementIds, setNewlyAddedStatementIds] = useState<string[]>([]);
@@ -615,7 +619,6 @@ export function HearingScreen() {
       setHeldPanels(Object.fromEntries(chips.map((c) => [c.panelId, c.previousState])));
       setRecentPanelIds([]);
       setHeldInspiredIds(inspiredCards.map((c) => c.cardId));
-      if (chips.length > 0) setUnreadBoardCount((n) => n + chips.length);
       setRewardPlan({
         key: `${Date.now()}-reflect`,
         trustDelta: next.trust - prev.trust,
@@ -733,11 +736,6 @@ export function HearingScreen() {
       if (!outcome.isTrustDepleted) scheduleInterrupt();
     }
 
-    setUnreadChatDot(true);
-    const updatedIds = outcome.panelUpdates.map((u) => u.panelId);
-    if (updatedIds.length > 0) {
-      setUnreadBoardCount((prev) => prev + updatedIds.length);
-    }
 
     scrollChatToBottom();
 
@@ -946,330 +944,7 @@ export function HearingScreen() {
   );
   const isNoPlayableCards = !isTrustZero && !isApEmpty && !hasAnyPlayableCard;
 
-  return (
-    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-4 py-1 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-1">
-      {/* インタラクティブ3ビート応答モーダル（ユーザーが確認ボタンを押すまで閉じない！） */}
-      <CardThrowOverlay
-        card={throwingCard}
-        onImpact={handleCardImpact}
-      />
-      {/* 投擲演出・応答モーダルの表示中は絶対に出さず、閉じた直後(220ms後)にだけ表示する */}
-      <InterruptModal
-        event={
-          modalBusy || throwingCard || !interruptGateOpen
-            ? null
-            : (hearing.pendingInterrupt ?? null)
-        }
-        speaker={charactersById[hearing.pendingInterrupt?.speakerId ?? '']}
-        onChoose={handleInterruptChoose}
-        onResultOpenChange={setInterruptResultOpen}
-      />
-      {/* ADR-0011: 相手の作業の申し出／時間差の連絡（応答モーダル・割り込みが閉じた後にだけ出す） */}
-      <WorkOfferModal
-        scenario={scenario}
-        offer={
-          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
-            ? null
-            : getPendingWorkOffer(hearing, scenario)
-        }
-        notice={
-          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
-            ? null
-            : (getUnseenWorkNotices(hearing, scenario)[0] ?? null)
-        }
-        hearing={liveHearing ?? hearing}
-        charactersById={charactersById}
-        onChoose={handleWorkOfferChoose}
-        onAcknowledgeNotice={acknowledgeWorkNotices}
-        onResultOpenChange={setWorkOfferResultOpen}
-      />
-      <QuestionChoiceModal
-        pending={pendingChoice}
-        turn={hearing.turn}
-        onChoose={handleQuestionChoose}
-        onCancel={handleQuestionCancel}
-      />
-      <TurnResolutionModal
-        open={resolutionModal.open}
-        card={resolutionModal.card}
-        targetPhrase={resolutionModal.targetPhrase}
-        outcome={resolutionModal.outcome}
-        scenario={scenario}
-        textSpeed={settings.textSpeed}
-        panelStates={hearing?.panelStates}
-        previousTrust={resolutionModal.previousTrust}
-        nextTrust={resolutionModal.nextTrust}
-        onConfirm={handleConfirmResolution}
-      />
-
-      {rewardPlan && (
-        <RewardFlyOverlay
-          key={rewardPlan.key}
-          plan={rewardPlan}
-          onTrustImpact={handleTrustImpact}
-          onPanelImpact={handlePanelImpact}
-          onInspiredLand={handleInspiredLand}
-          onDone={handleRewardDone}
-        />
-      )}
-
-      <PreSharedMaterialsModal
-        brief={scenario.brief}
-        defaultOpen={openMaterialsOnStart}
-      />
-
-      {/* 上段：1本スリムHUDバー */}
-      <header className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="px-2 py-0.5 rounded-md bg-board-manila border-2 border-ink text-xs font-black shrink-0">
-            {scenario.brief.caseCode}
-          </span>
-          <h1 className="text-sm sm:text-base font-black text-ink truncate max-w-[200px] xl:max-w-[340px]">
-            {scenario.title}
-          </h1>
-          <span className="text-xs font-mono font-black px-2 py-0.5 rounded bg-board-subtle border border-ink/25 shrink-0">
-            T{hearing.turn}
-          </span>
-        </div>
-
-        {/* スリム1行リソースゲージ */}
-        <div data-tutorial="hearing-ap" className="w-full lg:w-auto lg:flex-1 lg:max-w-[540px] order-3 lg:order-2">
-          <ResourceBars
-            compact
-            hideTrust
-            remainingAp={hearing.remainingAp}
-            maxAp={hearing.maxAp}
-            trust={hearing.trust}
-            maxTrust={hearing.maxTrust}
-            comboStreak={hearing.comboStreak}
-          />
-        </div>
-
-        {/* 右側アクション群 */}
-        <div className="flex items-center gap-2 shrink-0 order-2 lg:order-3">
-          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sticky-mint/60 border border-ink text-xs font-black">
-            <ClipboardList className="w-3.5 h-3.5" />
-            <span>
-              発掘 {panelStats.unlocked}/{panelStats.total}
-            </span>
-          </span>
-
-          <button
-            type="button"
-            data-tutorial="hearing-to-nemawashi"
-            disabled={isTrustZero || modalBusy}
-            onClick={() => {
-              sfx.playStamp();
-              proceedToProposal();
-            }}
-            className="btn-pop px-3.5 py-1 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1"
-          >
-            <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書作成へ'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      <AnimatePresence>
-        {!modalBusy && showAllClearBanner && (
-          <motion.div
-            key="all-requirements-clear"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="shrink-0 overflow-hidden"
-          >
-            <div
-              data-tutorial="hearing-all-clear"
-              className="bg-sticky-mint border-2 border-ink shadow-pop-sm rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-2"
-            >
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>✨ 全要件が揃いました！残りAPを残したまま次へ進めます</span>
-                <span className="hidden sm:inline text-xs font-bold text-ink/85">
-                  （残りAPで続けるのも自由です）
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.playStamp();
-                  proceedToProposal();
-                }}
-                className="btn-pop px-4 py-1.5 rounded-lg bg-sticky-yellow font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
-              >
-                <span>{scenario?.nemawashi ? '🤝 仲間集めへ進む →' : '📝 提案書へ進む →'}</span>
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* AP0 / 全使用不可 / 信頼0 インライン案内帯（モーダル終了後に表示） */}
-      <AnimatePresence>
-        {!modalBusy && (isApEmpty || isNoPlayableCards) && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="shrink-0 overflow-hidden"
-          >
-            <div className="card-pop-sm bg-sticky-yellow px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>
-                  {isApEmpty
-                    ? '会議時間終了（残りAP 0）！'
-                    : '現在使用できるカードがありません！'}
-                </span>
-                <span className="hidden sm:inline text-xs sm:text-sm font-bold text-ink/85">
-                  {scenario?.nemawashi
-                    ? `盤面を見返したら、発掘した ${panelStats.unlocked} 枚の要件パネルを武器に仲間集め（根回し）へ進みましょう。`
-                    : `発掘した ${panelStats.unlocked} 枚の要件パネルを鍵にして提案書を作りましょう。`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.playStamp();
-                  proceedToProposal();
-                }}
-                className="btn-pop px-4 py-1.5 rounded-lg bg-board-surface font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
-              >
-                <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書ビルダーへ進む'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {!modalBusy && isTrustZero && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            className="shrink-0 overflow-hidden"
-          >
-            <div className="card-pop-sm bg-sticky-rose px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
-                <Flame className="w-4 h-4 text-accent-danger shrink-0" />
-                <span>クライアントの信頼が尽き、商談が打ち切られました…</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.playClick();
-                  abortByTrustDepleted();
-                }}
-                className="btn-pop px-4 py-1.5 rounded-lg bg-board-surface font-black text-xs sm:text-sm text-ink"
-              >
-                結果レポートを見る
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* モバイル用3タブ切替（証言 / 会話 / ボード） */}
-      <div className="shrink-0 grid grid-cols-3 gap-1.5 lg:hidden">
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setMobileTab('topics');
-          }}
-          className={`btn-pop py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
-            mobileTab === 'topics'
-              ? 'bg-sticky-yellow text-ink'
-              : 'bg-board-surface text-ink-muted'
-          }`}
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span>証言</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setMobileTab('chat');
-            setUnreadChatDot(false);
-          }}
-          data-chat-tab="true"
-          className={`btn-pop py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 relative ${
-            mobileTab === 'chat'
-              ? 'bg-sticky-mint text-ink'
-              : 'bg-board-surface text-ink-muted'
-          }`}
-        >
-          <MessagesSquare className="w-3.5 h-3.5" />
-          <span>会話 ({hearing.logs.length})</span>
-          {unreadChatDot && mobileTab !== 'chat' && (
-            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-accent-danger border-2 border-ink" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setMobileTab('board');
-            setUnreadBoardCount(0);
-          }}
-          data-board-tab="true"
-          className={`btn-pop py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 relative ${
-            mobileTab === 'board'
-              ? 'bg-sticky-sky text-ink'
-              : 'bg-board-surface text-ink-muted'
-          }`}
-        >
-          <ClipboardList className="w-3.5 h-3.5" />
-          <span>
-            ボード ({panelStats.unlocked}/{panelStats.total})
-          </span>
-          {unreadBoardCount > 0 && mobileTab !== 'board' && (
-            <span className="absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-accent-danger text-white border-2 border-ink text-xs font-black flex items-center justify-center">
-              +{unreadBoardCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* 中段：PC 3カラム固定領域（左：証言 / 真ん中：会話タイムライン / 右：ホワイトボード） */}
-      <div className="lg:flex-1 lg:min-h-[300px] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2">
-        {/* 左カラム（4列）：クライアント証言トピック一覧 */}
-        <section
-          className={`lg:col-span-4 flex flex-col lg:min-h-0 ${
-            mobileTab !== 'topics' ? 'hidden lg:flex' : 'flex'
-          }`}
-        >
-          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-3 flex flex-col gap-2">
-            <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b-2 border-ink/15">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-accent-primary" />
-                  <span>クライアント証言（マーカーをクリック）</span>
-                </h2>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-ink-muted">
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-yellow border border-ink" />
-                  未発掘
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-sky border border-ink" />
-                  深掘り
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-mint border border-ink" />
-                  済
-                </span>
-              </div>
-            </div>
-
-            <div
-              ref={topicsScrollRef}
-              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
-            >
+  const statementNodes = (
               <AnimatePresence initial={false}>
                 {statementTree.map(({ statement, depth }) => {
                   const speaker = charactersById[statement.speakerId];
@@ -1524,56 +1199,10 @@ export function HearingScreen() {
                   );
                 })}
               </AnimatePresence>
-            </div>
-          </div>
-        </section>
+  );
 
-        {/* 真ん中カラム（4列）：上部=商談相手顔アップ＆感情パラメーター / 下部=リアルタイム会話ログ */}
-        <section
-          className={`lg:col-span-4 flex flex-col lg:min-h-0 gap-1.5 ${
-            mobileTab !== 'chat' ? 'hidden lg:flex' : 'flex'
-          }`}
-        >
-          {/* 商談相手の顔アップ＆リアルタイム感情パラメーター */}
-          <motion.div
-            className="shrink-0"
-            animate={{ x: isFaceHit ? [0, -7, 6, -4, 3, 0] : 0 }}
-            transition={{ duration: 0.14 }}
-          >
-            <ClientEmotionStage
-              compact
-              characters={scenario.characters}
-              activeSpeakerId={hearing.activeSpeakerId}
-              activeExpression={hearing.activeExpression}
-              trust={
-                resolutionModal.open && resolutionModal.outcome
-                  ? resolutionModal.previousTrust
-                  : (heldTrust ?? hearing.trust)
-              }
-              trustControlled={rewardPlan !== null && rewardPlan.orbs.length > 0}
-              trustImpact={trustImpact}
-              maxTrust={hearing.maxTrust}
-              comboStreak={hearing.comboStreak}
-              unlockedCount={panelStats.unlocked}
-              totalPanelCount={panelStats.total}
-            />
-          </motion.div>
-
-          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface px-2.5 py-1.5 flex flex-col gap-1">
-            <div className="shrink-0 flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
-              <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
-                <MessagesSquare className="w-4 h-4 text-accent-primary" />
-                <span>商談タイムライン（会話ログ）</span>
-              </h2>
-              <span className="px-2 py-0.5 rounded-md bg-board-subtle border border-ink/25 font-mono text-xs font-black text-ink">
-                {hearing.logs.length} 往復
-              </span>
-            </div>
-
-            <div
-              ref={chatScrollRef}
-              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
-            >
+  const chatNodes = (
+    <>
               {/* 初期挨拶（クライアント冒頭＋FDE主人公意気込み） */}
               {openingSpeaker && openingStatement && (
                 <div className="flex items-start gap-2.5">
@@ -1725,60 +1354,10 @@ export function HearingScreen() {
                   </motion.div>
                 );
               })}
-            </div>
-          </div>
-        </section>
+    </>
+  );
 
-        {/* 右カラム（4列）：ホワイトボード要件パネル一覧（非圧縮内部スクロール維持） */}
-        <section
-          className={`lg:col-span-4 flex flex-col lg:min-h-0 ${
-            mobileTab !== 'board' ? 'hidden lg:flex' : 'flex'
-          }`}
-        >
-          <WorkloadBoard
-            scenario={scenario}
-            hearing={hearing}
-            spareActions={projectedSpareActions(hearing, scenario)}
-          />
-          <div
-            className={`flex-1 lg:min-h-0 card-pop-sm bg-board-surface flex flex-col ${
-              scenario.workload ? 'mt-1.5 px-2.5 py-2 gap-1.5' : 'p-3 gap-2'
-            }`}
-          >
-            <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
-              <div className="min-w-0">
-                <h2 className="text-sm font-black text-ink flex items-center gap-1.5 whitespace-nowrap">
-                  <ClipboardList className="w-4 h-4 text-accent-primary shrink-0" />
-                  <span>ホワイトボード：発掘要件</span>
-                </h2>
-                <p className="text-xs font-bold text-ink-muted truncate">
-                  確定 {panelStats.unlocked} / ヒント {panelStats.hinted}
-                </p>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {isLocalDebugEnabled() && (
-                  <button
-                    type="button"
-                    onClick={debugFillWhiteboard}
-                    disabled={modalBusy || panelStats.unlocked === panelStats.total}
-                    className="btn-pop px-2 py-0.5 rounded-md bg-board-surface text-xs font-black text-ink disabled:opacity-40"
-                  >
-                    🐞 全部埋める
-                  </button>
-                )}
-                {panelStats.landminesUnlocked < panelStats.landminesTotal && (
-                  <span className="px-2 py-0.5 rounded-md bg-sticky-rose/60 border border-ink text-xs font-black text-ink inline-flex items-center gap-1 shrink-0">
-                    <AlertTriangle className="w-3.5 h-3.5 text-accent-danger" />
-                    地雷潜伏
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div
-              data-whiteboard-target="true"
-              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1"
-            >
+  const boardNodes = (
               <div className="space-y-2 pb-1">
                 {/* ジャンル枠ごとに表示（見た目の整理のみ・枠ごとの総数は出さない）。未発掘パネルは従来どおり霧カード（fogTitle）がヒントになる */}
                 {groupPanelsByGenre(scenario.panels).map((genre) => {
@@ -1826,6 +1405,693 @@ export function HearingScreen() {
                   );
                 })}
               </div>
+  );
+
+  // ===== スマホ（lg 未満）レイアウト：GameStageShell の各スロット =====
+  const displayTrust =
+    resolutionModal.open && resolutionModal.outcome
+      ? resolutionModal.previousTrust
+      : (heldTrust ?? hearing.trust);
+  const lastLog = hearing.logs[hearing.logs.length - 1];
+  const lastLogSpeaker = lastLog
+    ? (charactersById[lastLog.speakerId] ?? scenario.characters[0])
+    : undefined;
+  const preSharedMaterials = scenario.brief.preSharedMaterials ?? [];
+  // 全要件揃い／AP切れ／出せるカード無しのとき、ヘッダーに「次へ進む」を出す
+  const showMobileNext = isAllPanelsUnlocked || isApEmpty || isNoPlayableCards;
+  const nextLabel = scenario?.nemawashi ? '🤝 次へ進む' : '📝 次へ進む';
+
+  const mobileHeader = (
+    <header className="card-pop-sm bg-board-surface px-2 py-1 flex flex-col gap-1">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="px-1.5 py-0.5 rounded bg-board-manila border-2 border-ink text-[11px] font-black shrink-0">
+          {scenario.brief.caseCode}
+        </span>
+        <span className="text-[11px] font-mono font-black px-1.5 py-0.5 rounded bg-board-subtle border border-ink/25 shrink-0">
+          T{hearing.turn}
+        </span>
+        <span className="px-1.5 py-0.5 rounded-full border border-ink bg-sticky-mint/60 text-[11px] font-black shrink-0">
+          📋 {panelStats.unlocked}/{panelStats.total}
+        </span>
+        <span
+          className={`px-1.5 py-0.5 rounded-full border border-ink text-[11px] font-black shrink-0 ${
+            displayTrust <= 1 ? 'bg-sticky-rose' : 'bg-board-surface'
+          }`}
+        >
+          🤝 {displayTrust}/{hearing.maxTrust}
+        </span>
+        <div className="flex-1" />
+        {isTrustZero ? (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              abortByTrustDepleted();
+            }}
+            className="btn-pop min-h-[36px] px-2.5 rounded-lg bg-sticky-rose font-black text-xs text-ink shrink-0"
+          >
+            結果を見る
+          </button>
+        ) : (
+          showMobileNext && (
+            <motion.button
+              type="button"
+              disabled={modalBusy}
+              onClick={() => {
+                sfx.playStamp();
+                proceedToProposal();
+              }}
+              animate={isAllPanelsUnlocked ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+              transition={{ repeat: isAllPanelsUnlocked ? Infinity : 0, duration: 1.2 }}
+              className="btn-pop min-h-[36px] px-2.5 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-xs text-ink shrink-0"
+            >
+              {nextLabel}
+            </motion.button>
+          )
+        )}
+      </div>
+      <ResourceBars
+        compact
+        hideTrust
+        remainingAp={hearing.remainingAp}
+        maxAp={hearing.maxAp}
+        trust={hearing.trust}
+        maxTrust={hearing.maxTrust}
+        comboStreak={hearing.comboStreak}
+      />
+    </header>
+  );
+
+  const mobileMain = (
+    <div className="px-2 py-1.5 space-y-1.5">
+      <motion.div
+        animate={{ x: isFaceHit ? [0, -7, 6, -4, 3, 0] : 0 }}
+        transition={{ duration: 0.14 }}
+      >
+        <ClientEmotionStage
+          compact
+          characters={scenario.characters}
+          activeSpeakerId={hearing.activeSpeakerId}
+          activeExpression={hearing.activeExpression}
+          trust={displayTrust}
+          trustControlled={rewardPlan !== null && rewardPlan.orbs.length > 0}
+          trustImpact={trustImpact}
+          maxTrust={hearing.maxTrust}
+          comboStreak={hearing.comboStreak}
+          unlockedCount={panelStats.unlocked}
+          totalPanelCount={panelStats.total}
+        />
+      </motion.div>
+
+      {/* 直近の返答（最新1往復のみ。全ログは「会話ログ」シートへ） */}
+      <div className="card-pop-sm bg-board-surface px-2 py-1.5 space-y-1">
+        {lastLog ? (
+          <motion.div
+            key={lastLog.id}
+            initial={lastLog.id === freshLogId ? { opacity: 0, y: 8 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            className="space-y-1"
+          >
+            <p className="text-[11px] font-black text-accent-primary truncate">
+              T{lastLog.turn} {lastLog.actionLabel}
+              {lastLog.targetPhrase ? ` → 「${lastLog.targetPhrase}」` : ''}
+            </p>
+            <div className="flex items-start gap-1.5">
+              {lastLogSpeaker && (
+                <CharacterAvatar
+                  character={lastLogSpeaker}
+                  expression={lastLog.expression}
+                  size="sm"
+                />
+              )}
+              <div className="flex-1 min-w-0 bg-board-bg border-2 border-ink rounded-xl rounded-tl-sm px-2 py-1 text-xs font-bold text-ink leading-relaxed">
+                <GlossaryText text={lastLog.dialogue} oncePerBlock />
+                <div className="mt-0.5 flex flex-wrap gap-1 text-[11px] font-black">
+                  {lastLog.trustDelta !== 0 && (
+                    <span
+                      className={`px-1.5 rounded-full border border-ink ${
+                        lastLog.trustDelta > 0 ? 'bg-sticky-mint' : 'bg-sticky-rose'
+                      }`}
+                    >
+                      信頼 {lastLog.trustDelta > 0 ? '+' : ''}
+                      {lastLog.trustDelta}
+                    </span>
+                  )}
+                  {lastLog.revealedPanelIds.length > 0 && (
+                    <span className="px-1.5 rounded-full border border-ink bg-sticky-yellow">
+                      要件 +{lastLog.revealedPanelIds.length}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          openingSpeaker &&
+          openingStatement && (
+            <div className="flex items-start gap-1.5">
+              <CharacterAvatar
+                character={openingSpeaker}
+                expression={openingStatement.defaultExpression ?? 'neutral'}
+                size="sm"
+              />
+              <div className="flex-1 min-w-0 bg-board-bg border-2 border-ink rounded-xl rounded-tl-sm px-2 py-1 text-xs font-bold text-ink leading-relaxed">
+                <GlossaryText text={openingStatement.text} oncePerBlock />
+              </div>
+            </div>
+          )
+        )}
+      </div>
+
+      {/* 証言ツリー（光る語句をタップ→下の手札をタップで即実行） */}
+      <div className="card-pop-sm bg-board-surface p-2 space-y-1.5">
+        <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
+          <MessageSquare className="w-3.5 h-3.5 text-accent-primary" />
+          <span>証言（光る語句をタップ）</span>
+        </h2>
+        <div ref={topicsScrollRef} className="space-y-1.5">
+          {statementNodes}
+        </div>
+      </div>
+    </div>
+  );
+
+  const mobileBottom = (
+    <section ref={handTrayRef} data-hand-tray="true" className="px-2 pt-1.5 space-y-1">
+      <div className="flex items-center gap-1.5 bg-board-surface border-2 border-ink rounded-lg px-2 py-1 min-h-[32px] text-[11px] font-bold text-ink">
+        {previewCard || selectedTarget ? (
+          <>
+            <Search className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+            {previewCard && (
+              <span className="px-1.5 rounded bg-sticky-yellow border border-ink font-black shrink-0 max-w-[96px] truncate">
+                {previewCard.name}
+              </span>
+            )}
+            {selectedTarget && (
+              <span className="px-1.5 rounded bg-sticky-sky border border-ink font-black shrink-0 max-w-[96px] truncate">
+                「{selectedTarget.phrase}」
+              </span>
+            )}
+            <span className="flex-1 min-w-0 truncate">
+              {highRiskGuide
+                ? highRiskGuide.message
+                : questionPreview && questionPreview.kind !== 'generic'
+                  ? questionPreview.text
+                  : previewCard
+                    ? previewCard.actionPreview
+                    : '手札から質問を選ぼう'}
+            </span>
+            <button
+              type="button"
+              aria-label="選択を解除"
+              onClick={() => {
+                sfx.playClick();
+                setSelectedCardId(null);
+                setSelectedTarget(null);
+              }}
+              className="shrink-0 w-7 h-7 rounded-md bg-board-subtle border border-ink/40 inline-flex items-center justify-center"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </>
+        ) : (
+          <>
+            <Sparkles className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+            <span className="flex-1 min-w-0 truncate">
+              語句→手札 でも 手札→語句 でも実行！
+            </span>
+            <span className="shrink-0 font-black">🃏 {deckCards.length}</span>
+          </>
+        )}
+        {selectedCard?.canUseWithoutTarget && !isApEmpty && !isTrustZero && (
+          <button
+            type="button"
+            disabled={isResolvingTurn || modalBusy}
+            onClick={() => void executeCardPlay(selectedCard.id)}
+            className="btn-pop shrink-0 min-h-[28px] px-2 rounded-md bg-sticky-mint font-black text-[11px] text-ink inline-flex items-center gap-1"
+          >
+            <Wand2 className="w-3 h-3" />
+            全体に使う
+          </button>
+        )}
+      </div>
+
+      <div className="mobile-hand-strip pb-1.5 px-0.5 -mx-0.5">
+        {deckCards.map((card) => {
+          const check = cardHearingEngine.canPlayCard?.(hearing, card, scenario) ?? {
+            playable: true,
+          };
+          const disabled =
+            !check.playable || isApEmpty || isTrustZero || isResolvingTurn || modalBusy;
+          const disabledReason = isTrustZero
+            ? '商談終了'
+            : isApEmpty
+              ? 'AP不足'
+              : check.reason;
+          const inspired = recentlyInspiredCardIds.includes(card.id);
+          return (
+            <div
+              key={card.id}
+              className={`relative w-[156px] shrink-0 snap-start flex flex-col rounded-xl ${
+                inspired ? 'animate-bounce ring-4 ring-sticky-yellow shadow-pop' : ''
+              }`}
+            >
+              {inspired && (
+                <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
+                  💡 NEW
+                </span>
+              )}
+              <SkillCardView
+                card={card}
+                variant="grid"
+                compact
+                dense
+                selected={selectedCardId === card.id}
+                disabled={disabled}
+                disabledReason={disabledReason}
+                onClick={() => handleCardClick(card.id)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const mobileSheets = [
+    {
+      id: 'board',
+      label: 'ボード',
+      icon: <ClipboardList className="w-4 h-4 shrink-0" />,
+      badge: `${panelStats.unlocked}/${panelStats.total}`,
+      pulseKey: panelStats.unlocked,
+      pulseTone: 'yellow' as const,
+      content: (
+        <div className="space-y-2">
+          <WorkloadBoard
+            scenario={scenario}
+            hearing={hearing}
+            spareActions={projectedSpareActions(hearing, scenario)}
+          />
+          <p className="text-xs font-bold text-ink-muted">
+            確定 {panelStats.unlocked} / ヒント {panelStats.hinted}
+            {panelStats.landminesUnlocked < panelStats.landminesTotal && ' ／ ⚠ 地雷潜伏'}
+          </p>
+          <div data-whiteboard-target="true">{boardNodes}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'log',
+      label: '会話ログ',
+      icon: <MessagesSquare className="w-4 h-4 shrink-0" />,
+      badge: hearing.logs.length,
+      pulseKey: hearing.logs.length,
+      pulseTone: 'sky' as const,
+      content: <div className="space-y-2">{chatNodes}</div>,
+    },
+    ...(preSharedMaterials.length > 0
+      ? [
+          {
+            id: 'materials',
+            label: '事前資料',
+            icon: <FileText className="w-4 h-4 shrink-0" />,
+            badge: preSharedMaterials.length,
+            content: <PreSharedMaterialsList materials={preSharedMaterials} />,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      {/* インタラクティブ3ビート応答モーダル（ユーザーが確認ボタンを押すまで閉じない！） */}
+      <CardThrowOverlay
+        card={throwingCard}
+        onImpact={handleCardImpact}
+      />
+      {/* 投擲演出・応答モーダルの表示中は絶対に出さず、閉じた直後(220ms後)にだけ表示する */}
+      <InterruptModal
+        event={
+          modalBusy || throwingCard || !interruptGateOpen
+            ? null
+            : (hearing.pendingInterrupt ?? null)
+        }
+        speaker={charactersById[hearing.pendingInterrupt?.speakerId ?? '']}
+        onChoose={handleInterruptChoose}
+        onResultOpenChange={setInterruptResultOpen}
+      />
+      {/* ADR-0011: 相手の作業の申し出／時間差の連絡（応答モーダル・割り込みが閉じた後にだけ出す） */}
+      <WorkOfferModal
+        scenario={scenario}
+        offer={
+          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
+            ? null
+            : getPendingWorkOffer(hearing, scenario)
+        }
+        notice={
+          modalBusy || throwingCard || hearing.pendingInterrupt || interruptResultOpen || pendingChoice
+            ? null
+            : (getUnseenWorkNotices(hearing, scenario)[0] ?? null)
+        }
+        hearing={liveHearing ?? hearing}
+        charactersById={charactersById}
+        onChoose={handleWorkOfferChoose}
+        onAcknowledgeNotice={acknowledgeWorkNotices}
+        onResultOpenChange={setWorkOfferResultOpen}
+      />
+      <QuestionChoiceModal
+        pending={pendingChoice}
+        turn={hearing.turn}
+        onChoose={handleQuestionChoose}
+        onCancel={handleQuestionCancel}
+      />
+      <TurnResolutionModal
+        open={resolutionModal.open}
+        card={resolutionModal.card}
+        targetPhrase={resolutionModal.targetPhrase}
+        outcome={resolutionModal.outcome}
+        scenario={scenario}
+        textSpeed={settings.textSpeed}
+        panelStates={hearing?.panelStates}
+        previousTrust={resolutionModal.previousTrust}
+        nextTrust={resolutionModal.nextTrust}
+        onConfirm={handleConfirmResolution}
+      />
+
+      {rewardPlan && (
+        <RewardFlyOverlay
+          key={rewardPlan.key}
+          plan={rewardPlan}
+          onTrustImpact={handleTrustImpact}
+          onPanelImpact={handlePanelImpact}
+          onInspiredLand={handleInspiredLand}
+          onDone={handleRewardDone}
+        />
+      )}
+
+      <GameStageShell
+        openSheetId={openSheetId}
+        onOpenSheetChange={setOpenSheetId}
+        mobileHeader={mobileHeader}
+        mobileMain={mobileMain}
+        mobileBottom={mobileBottom}
+        sheets={mobileSheets}
+        desktopLayout={
+    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-4 py-1 lg:h-[calc(100dvh-48px)] lg:overflow-y-auto flex flex-col gap-1">
+      <PreSharedMaterialsModal
+        brief={scenario.brief}
+        defaultOpen={openMaterialsOnStart}
+      />
+
+      {/* 上段：1本スリムHUDバー */}
+      <header className="shrink-0 card-pop-sm bg-board-surface px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="px-2 py-0.5 rounded-md bg-board-manila border-2 border-ink text-xs font-black shrink-0">
+            {scenario.brief.caseCode}
+          </span>
+          <h1 className="text-sm sm:text-base font-black text-ink truncate max-w-[200px] xl:max-w-[340px]">
+            {scenario.title}
+          </h1>
+          <span className="text-xs font-mono font-black px-2 py-0.5 rounded bg-board-subtle border border-ink/25 shrink-0">
+            T{hearing.turn}
+          </span>
+        </div>
+
+        {/* スリム1行リソースゲージ */}
+        <div data-tutorial="hearing-ap" className="w-full lg:w-auto lg:flex-1 lg:max-w-[540px] order-3 lg:order-2">
+          <ResourceBars
+            compact
+            hideTrust
+            remainingAp={hearing.remainingAp}
+            maxAp={hearing.maxAp}
+            trust={hearing.trust}
+            maxTrust={hearing.maxTrust}
+            comboStreak={hearing.comboStreak}
+          />
+        </div>
+
+        {/* 右側アクション群 */}
+        <div className="flex items-center gap-2 shrink-0 order-2 lg:order-3">
+          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sticky-mint/60 border border-ink text-xs font-black">
+            <ClipboardList className="w-3.5 h-3.5" />
+            <span>
+              発掘 {panelStats.unlocked}/{panelStats.total}
+            </span>
+          </span>
+
+          <button
+            type="button"
+            data-tutorial="hearing-to-nemawashi"
+            disabled={isTrustZero || modalBusy}
+            onClick={() => {
+              sfx.playStamp();
+              proceedToProposal();
+            }}
+            className="btn-pop px-3.5 py-1 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1"
+          >
+            <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書作成へ'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {!modalBusy && showAllClearBanner && (
+          <motion.div
+            key="all-requirements-clear"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="shrink-0 overflow-hidden"
+          >
+            <div
+              data-tutorial="hearing-all-clear"
+              className="bg-sticky-mint border-2 border-ink shadow-pop-sm rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>✨ 全要件が揃いました！残りAPを残したまま次へ進めます</span>
+                <span className="hidden sm:inline text-xs font-bold text-ink/85">
+                  （残りAPで続けるのも自由です）
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playStamp();
+                  proceedToProposal();
+                }}
+                className="btn-pop px-4 py-1.5 rounded-lg bg-sticky-yellow font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
+              >
+                <span>{scenario?.nemawashi ? '🤝 仲間集めへ進む →' : '📝 提案書へ進む →'}</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* AP0 / 全使用不可 / 信頼0 インライン案内帯（モーダル終了後に表示） */}
+      <AnimatePresence>
+        {!modalBusy && (isApEmpty || isNoPlayableCards) && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="shrink-0 overflow-hidden"
+          >
+            <div className="card-pop-sm bg-sticky-yellow px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>
+                  {isApEmpty
+                    ? '会議時間終了（残りAP 0）！'
+                    : '現在使用できるカードがありません！'}
+                </span>
+                <span className="hidden sm:inline text-xs sm:text-sm font-bold text-ink/85">
+                  {scenario?.nemawashi
+                    ? `盤面を見返したら、発掘した ${panelStats.unlocked} 枚の要件パネルを武器に仲間集め（根回し）へ進みましょう。`
+                    : `発掘した ${panelStats.unlocked} 枚の要件パネルを鍵にして提案書を作りましょう。`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playStamp();
+                  proceedToProposal();
+                }}
+                className="btn-pop px-4 py-1.5 rounded-lg bg-board-surface font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
+              >
+                <span>{scenario?.nemawashi ? '🤝 仲間集めへ（根回し）' : '提案書ビルダーへ進む'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {!modalBusy && isTrustZero && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            className="shrink-0 overflow-hidden"
+          >
+            <div className="card-pop-sm bg-sticky-rose px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                <Flame className="w-4 h-4 text-accent-danger shrink-0" />
+                <span>クライアントの信頼が尽き、商談が打ち切られました…</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  abortByTrustDepleted();
+                }}
+                className="btn-pop px-4 py-1.5 rounded-lg bg-board-surface font-black text-xs sm:text-sm text-ink"
+              >
+                結果レポートを見る
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 中段：PC 3カラム固定領域（左：証言 / 真ん中：会話タイムライン / 右：ホワイトボード） */}
+      <div className="lg:flex-1 lg:min-h-[300px] grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-2">
+        {/* 左カラム（4列）：クライアント証言トピック一覧 */}
+        <section
+          className={`lg:col-span-4 flex flex-col lg:min-h-0 flex`}
+        >
+          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface p-3 flex flex-col gap-2">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b-2 border-ink/15">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-sm font-black text-ink flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4 text-accent-primary" />
+                  <span>クライアント証言（マーカーをクリック）</span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-bold text-ink-muted">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-yellow border border-ink" />
+                  未発掘
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-sky border border-ink" />
+                  深掘り
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sticky-mint border border-ink" />
+                  済
+                </span>
+              </div>
+            </div>
+
+            <div
+              ref={topicsScrollRef}
+              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
+            >
+              {statementNodes}
+            </div>
+          </div>
+        </section>
+
+        {/* 真ん中カラム（4列）：上部=商談相手顔アップ＆感情パラメーター / 下部=リアルタイム会話ログ */}
+        <section
+          className={`lg:col-span-4 flex flex-col lg:min-h-0 gap-1.5 flex`}
+        >
+          {/* 商談相手の顔アップ＆リアルタイム感情パラメーター */}
+          <motion.div
+            className="shrink-0"
+            animate={{ x: isFaceHit ? [0, -7, 6, -4, 3, 0] : 0 }}
+            transition={{ duration: 0.14 }}
+          >
+            <ClientEmotionStage
+              compact
+              characters={scenario.characters}
+              activeSpeakerId={hearing.activeSpeakerId}
+              activeExpression={hearing.activeExpression}
+              trust={
+                resolutionModal.open && resolutionModal.outcome
+                  ? resolutionModal.previousTrust
+                  : (heldTrust ?? hearing.trust)
+              }
+              trustControlled={rewardPlan !== null && rewardPlan.orbs.length > 0}
+              trustImpact={trustImpact}
+              maxTrust={hearing.maxTrust}
+              comboStreak={hearing.comboStreak}
+              unlockedCount={panelStats.unlocked}
+              totalPanelCount={panelStats.total}
+            />
+          </motion.div>
+
+          <div className="flex-1 lg:min-h-0 card-pop-sm bg-board-surface px-2.5 py-1.5 flex flex-col gap-1">
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-1 border-b-2 border-ink/15">
+              <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
+                <MessagesSquare className="w-4 h-4 text-accent-primary" />
+                <span>商談タイムライン（会話ログ）</span>
+              </h2>
+              <span className="px-2 py-0.5 rounded-md bg-board-subtle border border-ink/25 font-mono text-xs font-black text-ink">
+                {hearing.logs.length} 往復
+              </span>
+            </div>
+
+            <div
+              ref={chatScrollRef}
+              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-2 pb-1"
+            >
+              {chatNodes}
+            </div>
+          </div>
+        </section>
+
+        {/* 右カラム（4列）：ホワイトボード要件パネル一覧（非圧縮内部スクロール維持） */}
+        <section
+          className={`lg:col-span-4 flex flex-col lg:min-h-0 flex`}
+        >
+          <WorkloadBoard
+            scenario={scenario}
+            hearing={hearing}
+            spareActions={projectedSpareActions(hearing, scenario)}
+          />
+          <div
+            className={`flex-1 lg:min-h-0 card-pop-sm bg-board-surface flex flex-col ${
+              scenario.workload ? 'mt-1.5 px-2.5 py-2 gap-1.5' : 'p-3 gap-2'
+            }`}
+          >
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b-2 border-ink/15">
+              <div className="min-w-0">
+                <h2 className="text-sm font-black text-ink flex items-center gap-1.5 whitespace-nowrap">
+                  <ClipboardList className="w-4 h-4 text-accent-primary shrink-0" />
+                  <span>ホワイトボード：発掘要件</span>
+                </h2>
+                <p className="text-xs font-bold text-ink-muted truncate">
+                  確定 {panelStats.unlocked} / ヒント {panelStats.hinted}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {isLocalDebugEnabled() && (
+                  <button
+                    type="button"
+                    onClick={debugFillWhiteboard}
+                    disabled={modalBusy || panelStats.unlocked === panelStats.total}
+                    className="btn-pop px-2 py-0.5 rounded-md bg-board-surface text-xs font-black text-ink disabled:opacity-40"
+                  >
+                    🐞 全部埋める
+                  </button>
+                )}
+                {panelStats.landminesUnlocked < panelStats.landminesTotal && (
+                  <span className="px-2 py-0.5 rounded-md bg-sticky-rose/60 border border-ink text-xs font-black text-ink inline-flex items-center gap-1 shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5 text-accent-danger" />
+                    地雷潜伏
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div
+              data-whiteboard-target="true"
+              className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1"
+            >
+              {boardNodes}
             </div>
           </div>
         </section>
@@ -2072,5 +2338,8 @@ export function HearingScreen() {
         </div>
       </section>
     </div>
+        }
+      />
+    </>
   );
 }
