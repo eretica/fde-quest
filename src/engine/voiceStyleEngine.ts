@@ -105,3 +105,291 @@ export function computeVoiceStyle(input: VoiceStyleInput): VoiceStyle {
     styleLabel: label,
   };
 }
+
+/* ========================================================================
+ * 流暢化拡張: ペルソナ別イントネーション/間スクリプト（すべて決定論・純関数）
+ * VOICEVOX Engine 用プロファイルと Web Speech API 強化フォールバックの共通基盤。
+ * ====================================================================== */
+
+/** 話し方のペルソナ種別 */
+export type PersonaVoiceKind = 'polite_cooperative' | 'cautious_veteran' | 'logical_speedy';
+
+export const PERSONA_VOICE_KINDS: readonly PersonaVoiceKind[] = [
+  'polite_cooperative',
+  'cautious_veteran',
+  'logical_speedy',
+];
+
+/** VOICEVOX 標準話者ID（ノーマルスタイル） */
+export const VOICEVOX_SPEAKERS = {
+  shikokuMetan: 2,
+  zundamon: 3,
+  kasukabeTsumugi: 8,
+  namineRitsu: 9,
+  kurononTakehiro: 11,
+} as const;
+
+const PERSONA_SPEAKER_CANDIDATES: Record<PersonaVoiceKind, readonly number[]> = {
+  polite_cooperative: [VOICEVOX_SPEAKERS.kasukabeTsumugi, VOICEVOX_SPEAKERS.shikokuMetan],
+  cautious_veteran: [VOICEVOX_SPEAKERS.kurononTakehiro],
+  logical_speedy: [VOICEVOX_SPEAKERS.namineRitsu, VOICEVOX_SPEAKERS.shikokuMetan],
+};
+
+interface PersonaTuning {
+  speed: number; // speedScale の倍率
+  intonation: number; // intonationScale の基準
+  pitch: number; // pitchScale 加算
+  pause: number; // pauseLengthScale の基準
+  pre: number; // prePhonemeLength(秒)
+}
+
+const PERSONA_TUNING: Record<PersonaVoiceKind, PersonaTuning> = {
+  polite_cooperative: { speed: 0.98, intonation: 1.15, pitch: 0.02, pause: 1.0, pre: 0.08 },
+  cautious_veteran: { speed: 0.9, intonation: 0.9, pitch: -0.03, pause: 1.25, pre: 0.15 },
+  logical_speedy: { speed: 1.1, intonation: 0.95, pitch: 0, pause: 0.8, pre: 0.05 },
+};
+
+const EMOTION_TUNING: Record<Expression, { speed: number; intonation: number; pitch: number; pause: number }> = {
+  neutral: { speed: 0, intonation: 0, pitch: 0, pause: 0 },
+  impressed: { speed: 0.03, intonation: 0.2, pitch: 0.04, pause: -0.1 },
+  guarded: { speed: -0.04, intonation: -0.15, pitch: -0.02, pause: 0.15 },
+  sweating: { speed: -0.08, intonation: -0.05, pitch: 0, pause: 0.2 },
+  angry: { speed: 0.05, intonation: 0.1, pitch: -0.04, pause: -0.05 },
+};
+
+/** seed からペルソナを決定論的に選ぶ（明示指定がなければ使う） */
+export function resolvePersonaKind(seed: string | undefined, explicit?: PersonaVoiceKind): PersonaVoiceKind {
+  if (explicit) return explicit;
+  const i = Math.floor(seedUnit(`${seed ?? ''}:persona`) * PERSONA_VOICE_KINDS.length);
+  return PERSONA_VOICE_KINDS[Math.min(i, PERSONA_VOICE_KINDS.length - 1)]!;
+}
+
+export interface PersonaVoiceInput extends VoiceStyleInput {
+  persona?: PersonaVoiceKind;
+}
+
+export interface VoicevoxProfile {
+  persona: PersonaVoiceKind;
+  speakerId: number;
+  speedScale: number;
+  pitchScale: number;
+  intonationScale: number;
+  volumeScale: number;
+  prePhonemeLength: number;
+  postPhonemeLength: number;
+  pauseLengthScale: number;
+  /** チャンク間の基準ポーズ(ms)。Web Speech フォールバックと共有 */
+  pauseMs: number;
+}
+
+export const VOICEVOX_LIMITS = {
+  speedScale: { min: 0.5, max: 2 },
+  pitchScale: { min: -0.15, max: 0.15 },
+  intonationScale: { min: 0, max: 2 },
+  volumeScale: { min: 0.5, max: 1.5 },
+  phonemeLength: { min: 0, max: 1.5 },
+  pauseLengthScale: { min: 0, max: 2 },
+} as const;
+
+/** ペルソナ × 感情 × 信頼度 から VOICEVOX 用プロファイルを決定論的に算出する */
+export function computeVoicevoxProfile(input: PersonaVoiceInput): VoicevoxProfile {
+  const persona = resolvePersonaKind(input.avatarSeed, input.persona);
+  const trust = clamp(Number.isFinite(input.trust) ? input.trust : 50, 0, 100);
+  const base = computeVoiceStyle({ ...input, speedMultiplier: 1 });
+  const mult = Number.isFinite(input.speedMultiplier) ? (input.speedMultiplier as number) : DEFAULT_SPEED_MULTIPLIER;
+  const p = PERSONA_TUNING[persona];
+  const e = EMOTION_TUNING[input.expression ?? 'neutral'];
+
+  const trustAdj = trust >= 75 ? 1 : trust <= 35 ? -1 : 0;
+
+  const candidates = PERSONA_SPEAKER_CANDIDATES[persona];
+  let speakerId = candidates[Math.floor(seedUnit(`${input.avatarSeed ?? ''}:speaker`) * candidates.length)] ?? candidates[0]!;
+  if (input.speechStyle === 'energetic') speakerId = VOICEVOX_SPEAKERS.zundamon;
+
+  const speedScale = base.rate * p.speed * (1 + (mult - 1) * 0.4) + e.speed;
+  const pitchScale = p.pitch + e.pitch + (base.pitch - 1) * 0.15;
+  const intonationScale = p.intonation + e.intonation + trustAdj * 0.1;
+  const pauseLengthScale = p.pause + e.pause - trustAdj * 0.1;
+  const pauseMs = Math.round(clamp(base.pauseMs * (p.pause + e.pause), 0, VOICE_STYLE_LIMITS.pauseMs.max));
+
+  return {
+    persona,
+    speakerId,
+    speedScale: round2(clamp(speedScale, VOICEVOX_LIMITS.speedScale.min, VOICEVOX_LIMITS.speedScale.max)),
+    pitchScale: round2(clamp(pitchScale, VOICEVOX_LIMITS.pitchScale.min, VOICEVOX_LIMITS.pitchScale.max)),
+    intonationScale: round2(clamp(intonationScale, VOICEVOX_LIMITS.intonationScale.min, VOICEVOX_LIMITS.intonationScale.max)),
+    volumeScale: base.volume,
+    prePhonemeLength: round2(p.pre),
+    postPhonemeLength: round2(clamp(pauseMs / 1000, 0, VOICEVOX_LIMITS.phonemeLength.max)),
+    pauseLengthScale: round2(clamp(pauseLengthScale, VOICEVOX_LIMITS.pauseLengthScale.min, VOICEVOX_LIMITS.pauseLengthScale.max)),
+    pauseMs,
+  };
+}
+
+/* ---------- テキスト前処理（流暢化スクリプト） ---------- */
+
+export type ChunkKind = 'statement' | 'phrase' | 'question' | 'exclaim' | 'ellipsis';
+
+export interface SpeechChunk {
+  text: string;
+  kind: ChunkKind;
+  /** 直後の間の倍率（pauseMs に掛ける。最終チャンクは 0） */
+  pauseFactor: number;
+  /** 語尾による調整量（Web Speech の pitch/rate 加算、VOICEVOX 用の intonation 加算） */
+  pitchDelta: number;
+  rateDelta: number;
+  intonationDelta: number;
+}
+
+const CHUNK_TUNING: Record<ChunkKind, Pick<SpeechChunk, 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'>> = {
+  statement: { pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 },
+  phrase: { pauseFactor: 0.5, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 },
+  question: { pauseFactor: 1, pitchDelta: 0.1, rateDelta: -0.03, intonationDelta: 0.2 },
+  exclaim: { pauseFactor: 0.9, pitchDelta: 0.08, rateDelta: 0.04, intonationDelta: 0.3 },
+  ellipsis: { pauseFactor: 1.8, pitchDelta: -0.05, rateDelta: -0.1, intonationDelta: -0.1 },
+};
+
+const LONG_SENTENCE = 18;
+const MIN_PHRASE = 4;
+
+function kindOfTerminator(term: string): ChunkKind {
+  if (/…|\.{2,}|・{2,}/.test(term)) return 'ellipsis';
+  if (/[？?]/.test(term)) return 'question';
+  if (/[！!]/.test(term)) return 'exclaim';
+  return 'statement';
+}
+
+/** 長文を句点・読点・感嘆符・疑問符で自然な息継ぎチャンクへ分割する */
+export function splitIntoSpeechChunks(text: string): SpeechChunk[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^。！？!?…]+(?:…+|\.{2,}|[。！？!?]+)?|(?:…+|[。！？!?]+)/g) ?? [clean];
+  const out: SpeechChunk[] = [];
+  const push = (t: string, kind: ChunkKind) => {
+    const s = t.trim();
+    if (!s || /^[。！？!?…、，,\s]+$/.test(s)) {
+      // 記号のみ: 直前チャンクに連結して語尾種別を反映
+      const last = out[out.length - 1];
+      if (last && s) {
+        last.text += s;
+        if (kind !== 'statement' && kind !== 'phrase') Object.assign(last, { kind, ...CHUNK_TUNING[kind] });
+      }
+      return;
+    }
+    out.push({ text: s, kind, ...CHUNK_TUNING[kind] });
+  };
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    const m = sentence.match(/(…+|\.{2,}|[。！？!?]+)$/);
+    const kind = m ? kindOfTerminator(m[1]!) : 'statement';
+    if (sentence.length <= LONG_SENTENCE || !/[、，,]/.test(sentence)) {
+      push(sentence, kind);
+      continue;
+    }
+    // 長文は読点で息継ぎ。短すぎる断片は次へ結合
+    const parts = sentence.match(/[^、，,]+[、，,]?/g) ?? [sentence];
+    const merged: string[] = [];
+    let buf = '';
+    for (const part of parts) {
+      buf += part;
+      if (buf.replace(/[、，,]/g, '').length >= MIN_PHRASE) {
+        merged.push(buf);
+        buf = '';
+      }
+    }
+    if (buf) {
+      if (merged.length) merged[merged.length - 1] += buf;
+      else merged.push(buf);
+    }
+    merged.forEach((p, i) => push(p, i === merged.length - 1 ? kind : 'phrase'));
+  }
+  if (out.length > 0) out[out.length - 1]!.pauseFactor = 0;
+  return out;
+}
+
+/* ---------- VOICEVOX audio_query 上書き ---------- */
+
+/** VOICEVOX audio_query の主要フィールド（未知のフィールドは保持する） */
+export interface VoicevoxAudioQuery {
+  speedScale: number;
+  pitchScale: number;
+  intonationScale: number;
+  volumeScale: number;
+  prePhonemeLength: number;
+  postPhonemeLength: number;
+  pauseLengthScale?: number;
+  [key: string]: unknown;
+}
+
+/** audio_query をペルソナプロファイル＋チャンク語尾で決定論的に上書きした新オブジェクトを返す */
+export function applyVoicevoxOverrides<T extends VoicevoxAudioQuery>(
+  query: T,
+  profile: VoicevoxProfile,
+  chunk?: Pick<SpeechChunk, 'kind' | 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'>,
+  isFirst = true,
+): T {
+  const L = VOICEVOX_LIMITS;
+  const c = chunk ?? { kind: 'statement', pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 };
+  return {
+    ...query,
+    speedScale: round2(clamp(profile.speedScale + c.rateDelta, L.speedScale.min, L.speedScale.max)),
+    // Web Speech の pitch 加算(±0.1)を pitchScale(±0.15)へ約 0.3 倍で換算
+    pitchScale: round2(clamp(profile.pitchScale + c.pitchDelta * 0.3, L.pitchScale.min, L.pitchScale.max)),
+    intonationScale: round2(clamp(profile.intonationScale + c.intonationDelta, L.intonationScale.min, L.intonationScale.max)),
+    volumeScale: profile.volumeScale,
+    prePhonemeLength: isFirst ? profile.prePhonemeLength : 0.02,
+    postPhonemeLength: round2(
+      clamp(c.pauseFactor === 0 ? 0.1 : (profile.pauseMs / 1000) * c.pauseFactor, L.phonemeLength.min, L.phonemeLength.max),
+    ),
+    pauseLengthScale: round2(clamp(profile.pauseLengthScale, L.pauseLengthScale.min, L.pauseLengthScale.max)),
+  };
+}
+
+/* ---------- Web Speech API 強化フォールバック ---------- */
+
+export interface WebSpeechSegment {
+  text: string;
+  pitch: number;
+  rate: number;
+  volume: number;
+  /** この発話の後に挟む間(ms) */
+  pauseMs: number;
+}
+
+/** チャンク単位で pitch/rate を微調整し、チャンク間に間を入れた再生計画を作る */
+export function buildWebSpeechPlan(text: string, style: VoiceStyle): WebSpeechSegment[] {
+  return splitIntoSpeechChunks(text).map((c) => ({
+    text: c.text,
+    pitch: round2(clamp(style.pitch + c.pitchDelta, VOICE_STYLE_LIMITS.pitch.min, VOICE_STYLE_LIMITS.pitch.max)),
+    rate: round2(clamp(style.rate * (1 + c.rateDelta), VOICE_STYLE_LIMITS.rate.min, VOICE_STYLE_LIMITS.rate.max)),
+    volume: style.volume,
+    pauseMs: Math.round(clamp(style.pauseMs * c.pauseFactor, 0, VOICE_STYLE_LIMITS.pauseMs.max)),
+  }));
+}
+
+/** ロボット感の少ない日本語音声を優先する（先頭ほど高優先） */
+export const PREFERRED_JA_VOICE_PATTERNS: readonly RegExp[] = [
+  /O-?Ren/i,
+  /Kyoko/i,
+  /Nanami/i,
+  /Google.*日本語|Google.*Japanese/i,
+  /Keita/i,
+  /Haruka|Ayumi|Sayaka|Ichiro/i,
+];
+
+export interface VoiceLike {
+  name: string;
+  lang: string;
+}
+
+/** 日本語音声から優先順位付きで選ぶ。優先音声がなければ seed で決定論的に選ぶ */
+export function pickBestJapaneseVoice<T extends VoiceLike>(voices: readonly T[], seed?: string): T | null {
+  const ja = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith('ja'));
+  if (ja.length === 0) return null;
+  for (const re of PREFERRED_JA_VOICE_PATTERNS) {
+    const hit = ja.find((v) => re.test(v.name));
+    if (hit) return hit;
+  }
+  return ja[Math.floor(seedUnit(seed ?? '') * ja.length)] ?? ja[0] ?? null;
+}
