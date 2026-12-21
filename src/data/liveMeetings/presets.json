@@ -14,6 +14,10 @@
         "jargonAffinity": "avoid",
         "answerStyle": "structured"
       },
+      "decisive_executive": {
+        "jargonAffinity": "avoid",
+        "answerStyle": "terse"
+      },
       "standard": {}
     }
   },

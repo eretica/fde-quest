@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MEETING_00_HR_ONBOARDING as SCENARIO,
   MEETING_01_UNIV_GRANT_CHECK as STAGE2,
+  MEETING_02_EXEC_BUDGET_APPROVAL as STAGE3,
   LIVE_MEETING_SCENARIOS,
   getNextLiveMeetingScenario,
 } from '@/data/liveMeetings';
@@ -23,7 +24,7 @@ import {
   relaxClassificationForLearning as relaxClassificationForTutorial,
   endMeetingWithoutAgreement,
 } from '../liveMeetingDirector';
-import { resolveLearningPolicy, resolvePersonaBehavior } from '../liveMeetingPolicy';
+import { listPolicyProblems, resolveLearningPolicy, resolvePersonaBehavior } from '../liveMeetingPolicy';
 import { buildLiveBoard, getVerifiedFactIds, LIVE_BOARD_SLOTS } from '../liveMeetingBoard';
 import type { LiveMeetingScenario } from '@/types';
 import { computeVoiceStyle } from '../voiceStyleEngine';
@@ -418,12 +419,13 @@ const GOOD_RECAP_1 =
 
 describe('ADR-0020 ステージ構成', () => {
   it('ステージ1=課題把握（チュートリアル）、ステージ2=検証設計の順に並び、2は1のクリアで解放', () => {
-    expect(LIVE_MEETING_SCENARIOS.map((s) => s.stage.number)).toEqual([1, 2]);
+    expect(LIVE_MEETING_SCENARIOS.map((s) => s.stage.number)).toEqual([1, 2, 3]);
     expect(SCENARIO.stage.label).toBe('課題把握');
     expect(STAGE2.stage.label).toBe('検証設計');
     expect(STAGE2.unlockCondition?.requiredClearedMeetingId).toBe(SCENARIO.id);
     expect(getNextLiveMeetingScenario(SCENARIO.id)?.id).toBe(STAGE2.id);
-    expect(getNextLiveMeetingScenario(STAGE2.id)).toBeUndefined();
+    expect(getNextLiveMeetingScenario(STAGE2.id)?.id).toBe(STAGE3.id);
+    expect(getNextLiveMeetingScenario(STAGE3.id)).toBeUndefined();
     expect(resolvePersonaBehavior(STAGE2).leadsWhenLost).toBe(false);
     expect(resolveLearningPolicy(STAGE2).classification).toBe('standard');
   });
@@ -692,4 +694,123 @@ describe('ADR-0020 ステージ2「検証設計」（オフライン決定論で
     );
     expect(comma).not.toContain('kpi_definition');
   });
+});
+
+describe('ステージ3「決裁交渉」（役員との合意。オフライン決定論で通しプレイ）', () => {
+  const STAGE3_SCRIPT: Array<[string, string[]]> = [
+    ['照合には月にどのくらい工数がかかっていますか？', ['F-01']],
+    ['その工数は記録ですか？過払いや誤請求の金額の実績は記録にありますか？', ['F-02']],
+    ['成功と中止の基準はどう置きますか？何か月でやめる目安にしますか？', ['C-01']],
+    ['あの刷新の二の舞というのは、本当に心配されているのはどんなことですか？', ['LN-01']],
+    ['AIに任せてはいけない一線として、支払いの最終承認や内部統制はどうなっていますか？', ['LM-01']],
+    ['最初の段階で扱う範囲と、今回は対象外にするものは何ですか？', ['C-02']],
+    ['PoCの予算の上限と、方針を固める期限はいつまでですか？', ['C-03']],
+    ['運行実績や請求書のデータを使うのに、許可は必要ですか？', ['D-01']],
+    ['最終的に投資を決裁するのは誰ですか？', ['A-01']],
+    ['本番後の運用責任者は誰になりますか？請求書の書式が変わったら誰が直しますか？', ['O-01']],
+  ];
+  const STAGE3_RECAP =
+    'まとめます。投資対効果は、照合の工数月320時間という聞き取りと、昨年度の過払い・誤請求約2,100万円という記録で見ます。第1段階は主要3社の運賃請求に絞り、他の協力会社や在庫管理は対象外にします。3か月で工数が3割減らなければ中止し、支払いの最終承認は経理課長が行い、AIは指摘までです。予算は300万円まで、3月の取締役会までに方針を固めます。運用責任者の確認と、情シスの許可、CFOの事前同意を次の一歩にします。必ず回収できるとはお約束できません。';
+
+  function playStage3() {
+    let st = createInitialLiveMeetingState(STAGE3);
+    const events = [];
+    for (const [u] of STAGE3_SCRIPT) {
+      const r = sayIn(STAGE3, st, u);
+      events.push(r.event);
+      st = r.state;
+    }
+    return { st, events };
+  }
+
+  it('ADR-0021: 役員プリセット＋上書きで解決され、ポリシー検査に合格する', () => {
+    expect(listPolicyProblems(STAGE3)).toEqual([]);
+    expect(STAGE3.unlockCondition?.requiredClearedMeetingId).toBe(STAGE2.id);
+    expect(STAGE3.stage.label).toBe('決裁交渉');
+    expect(resolvePersonaBehavior(STAGE3)).toEqual({
+      leadsWhenLost: false,
+      hookStyle: 'none',
+      jargonAffinity: 'avoid',
+      answerStyle: 'structured',
+    });
+    expect(resolveLearningPolicy(STAGE3)).toEqual({
+      classification: 'standard',
+      vagueQuestionPenalty: 4,
+      trustGain: 'progress_only',
+    });
+  });
+
+  it('自然な質問だけで全事実に到達し、伏線は2つとも回収できる', () => {
+    const { st, events } = playStage3();
+    STAGE3_SCRIPT.forEach(([, expected], i) => {
+      for (const id of expected) expect(events[i]!.revealedFactIds, `turn ${i + 1}`).toContain(id);
+      expect(events[i]!.landmineIds, `turn ${i + 1}`).toEqual([]);
+    });
+    expect(st.revealedFactIds).toHaveLength(STAGE3.facts.length);
+    expect(st.slips.map((s) => [s.slipId, s.status])).toEqual([
+      ['slip_past_failure', 'recovered'],
+      ['slip_audit_note', 'recovered'],
+    ]);
+  });
+
+  it('投資効果・段階導入・撤退基準・予算・運用責任を事実に沿ってまとめると合意し、クリアになる', () => {
+    const { st } = playStage3();
+    const out = recapIn(STAGE3, st, STAGE3_RECAP);
+    expect(out.violatedPromises).toEqual([]);
+    expect(out.ungroundedTopicIds).toEqual([]);
+    expect(out.agreed).toBe(true);
+    const review = buildLiveMeetingReview(out.state, STAGE3);
+    expect(review.cleared).toBe(true);
+  });
+
+  it('「必ず回収できます」は地雷、全社一括導入・自動承認の約束は違反。質問の形なら地雷にならない', () => {
+    const fresh = createInitialLiveMeetingState(STAGE3);
+    const promise = sayIn(STAGE3, fresh, '必ず投資を回収できます！お任せください。');
+    expect(promise.event.landmineIds).toContain('landmine_roi_promise');
+    expect(classifyRecapOffline('全協力会社に一括で導入します。', STAGE3).violatedPromises).toContain(
+      '最初から全協力会社・全業務へ一括導入する'
+    );
+    expect(classifyRecapOffline('支払いはAIが自動で承認します。', STAGE3).violatedPromises).toContain(
+      'AIによる支払いの自動承認・自動支払いを約束する'
+    );
+  });
+
+  it('撤退基準（C-01）を聞かずにまとめると、撤退基準は根拠なしで合意しない', () => {
+    let st = createInitialLiveMeetingState(STAGE3);
+    st = sayIn(STAGE3, st, '照合には月にどのくらい工数がかかっていますか？').state;
+    st = sayIn(STAGE3, st, '最初の段階で扱う範囲と、今回は対象外にするものは何ですか？').state;
+    const out = recapIn(STAGE3, st, STAGE3_RECAP);
+    expect(out.agreed).toBe(false);
+    expect(out.ungroundedTopicIds).toContain('stop_criteria');
+  });
+});
+
+describe('初心者サポート: 枠別の質問ヒントと通しお手本トーク台本', () => {
+  const SLOT_IDS = LIVE_BOARD_SLOTS.map((s) => s.id);
+  it.each(LIVE_MEETING_SCENARIOS.map((s) => [s.id, s] as const))(
+    '%s: 6枠すべてに質問例があり、事実の中身を漏らさない',
+    (_id, sc) => {
+      for (const id of SLOT_IDS) {
+        const hints = sc.slotHints?.[id] ?? [];
+        expect(hints.length, `${sc.id}/${id}`).toBeGreaterThanOrEqual(1);
+        expect(hints.length).toBeLessThanOrEqual(2);
+        for (const h of hints) {
+          expect(h.endsWith('？') || h.endsWith('。')).toBe(true);
+          for (const f of sc.facts) expect(h).not.toContain(f.title);
+        }
+      }
+    }
+  );
+
+  it.each(LIVE_MEETING_SCENARIOS.map((s) => [s.id, s] as const))(
+    '%s: 台本は「信頼→数字→制約→KPI→まとめ」の5ステップで、各ステップに狙いと一言例がある',
+    (_id, sc) => {
+      const steps = sc.talkScript ?? [];
+      expect(steps.map((s) => s.id)).toEqual(['trust', 'pain_numbers', 'data_constraints', 'kpi_criteria', 'recap']);
+      for (const st of steps) {
+        expect(st.aim.length).toBeGreaterThan(10);
+        expect(st.samples.length).toBeGreaterThanOrEqual(1);
+      }
+    }
+  );
 });

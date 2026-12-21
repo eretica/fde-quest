@@ -64,7 +64,7 @@ export interface PersonaBehavior {
   /** 答え方: structured=要点よく整理 / tentative=留保が多く曖昧 / terse=短くそっけない */
   answerStyle: 'structured' | 'tentative' | 'terse';
 }
-export type PersonaPresetId = 'cooperative_guide' | 'standard';
+export type PersonaPresetId = 'cooperative_guide' | 'decisive_executive' | 'standard';
 
 /** 学習支援（判定の寛容さ・信頼度の付け方。決定論 Director が使う） */
 export interface LearningPolicy {
@@ -101,6 +101,17 @@ export interface LiveMeetingGuidance {
   leads?: Record<string, string>;
   /** 大枠の質問の分類手がかり */
   broadCues?: BroadQuestionCue[];
+}
+
+/** 初心者向け: ステージ別の「お手本トーク台本」の1ステップ（答えの事実内容は書かない） */
+export interface LiveTalkScriptStep {
+  id: string;
+  /** 例: ① 信頼獲得・状況整理 */
+  title: string;
+  /** 狙い（なぜこの順番で聞くのか） */
+  aim: string;
+  /** そのまま使える一言例（クリックで入力欄へコピー） */
+  samples: string[];
 }
 
 export type MeetingFactLayer = 'surface' | 'latent' | 'constraint' | 'landmine';
@@ -262,6 +273,10 @@ export interface LiveMeetingScenario {
   stage: LiveMeetingStage;
   /** 解放条件（カード側 unlockCondition に倣う） */
   unlockCondition?: { requiredClearedMeetingId: string };
+  /** 枠ごとの「そのまま使える質問例」（初心者向け。答えは書かない。ヒント表示OFFでは非表示） */
+  slotHints?: Partial<Record<LiveBoardSlotId, string[]>>;
+  /** 通しの「お手本トーク台本」（信頼獲得→状況整理→KPI→合意の王道フロー） */
+  talkScript?: LiveTalkScriptStep[];
   /** 枠ごとの確認観点ヒントの上書き（答えは書かない） */
   boardHints?: Partial<Record<LiveBoardSlotId, string>>;
   /** オフライン分類の意図手がかり（案件固有の語。共通の手がかりに追加される） */

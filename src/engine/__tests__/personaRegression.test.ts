@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MEETING_00_HR_ONBOARDING as S1,
   MEETING_01_UNIV_GRANT_CHECK as S2,
+  MEETING_02_EXEC_BUDGET_APPROVAL as S3,
 } from '@/data/liveMeetings';
 import type { LiveMeetingScenario, LiveMeetingState } from '@/types';
 import {
@@ -348,5 +349,37 @@ describe('回帰固定: デモ応答の最終台詞（画面に出る文）', ()
       st = r.state;
     }
     expect(out).toMatchSnapshot();
+  });
+});
+
+describe('ステージ3（役員・決裁交渉）: 本番ポリシー（ADR-0021）', () => {
+  it('緩和せず、フック・主導・ナビ・話し始めヒントを出さない', () => {
+    const rows = relaxTable(S3, createInitialLiveMeetingState(S3));
+    expect(rows.every((r) => r.same)).toBe(true);
+    const init = createInitialLiveMeetingState(S3);
+    expect(hookOf(init, S3)).toBeNull();
+    expect(leadOf(init, S3, 'うーん、何から聞けばいいか分からない')).toBeNull();
+    expect(navigationOf(S3)).toBeNull();
+    expect(topicGuideOf(S3)).toBeNull();
+  });
+
+  it('丸投げ（vague_open）は何も開示せず、上書きした減点（4）で信頼度を下げる', () => {
+    const init = createInitialLiveMeetingState(S3);
+    const cls = {
+      ...classifyUtteranceOffline('こんにちは', init, S3),
+      intents: ['vague_open' as const],
+      matchedFactIds: [],
+    };
+    const r = advanceMeetingTurn(init, cls, S3);
+    expect(r.event.revealedFactIds).toEqual([]);
+    expect(r.event.trustDelta).toBe(-4);
+  });
+
+  it('デモ応答は役員らしく主導せず、開示した事実の台詞を返す', async () => {
+    const init = createInitialLiveMeetingState(S3);
+    const lost = await demoDialogue(S3, init, 'うーん、何から聞けばいいか分からなくて……');
+    expect(lost.clientText).not.toContain('お話ししますね');
+    const ask = await demoDialogue(S3, lost.state, '照合には月にどのくらい工数がかかっていますか？');
+    expect(ask.clientText).toContain('320時間');
   });
 });

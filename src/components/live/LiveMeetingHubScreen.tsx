@@ -233,7 +233,7 @@ export function LiveMeetingHubScreen() {
         カードなし。自分の言葉で聞き、資料を示し、最後は口頭で合意をまとめる。ホワイトボードの「聞くべき項目」が埋まっていく。
       </p>
 
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {LIVE_MEETING_SCENARIOS.map((sc) => (
           <StageCard key={sc.id} scenario={sc} />
         ))}

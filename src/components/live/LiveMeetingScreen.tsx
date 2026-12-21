@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   ClipboardList,
+  BookOpen,
   Lightbulb,
   Mic,
   MicOff,
@@ -334,6 +335,75 @@ function toCharacter(scenario: LiveMeetingScenario): CharacterProfile {
   };
 }
 
+/** 📖 お手本トーク台本（信頼獲得→状況整理→KPI→合意の王道FDEフロー）。一言例をタップすると入力欄へ入る */
+function TalkScriptModal({
+  scenario,
+  onPick,
+  onClose,
+}: {
+  scenario: LiveMeetingScenario;
+  onPick: (text: string) => void;
+  onClose: () => void;
+}) {
+  const steps = scenario.talkScript ?? [];
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="お手本トーク台本"
+      data-talk-script-modal="true"
+    >
+      <div className="card-pop bg-board-surface max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-ink inline-flex items-center gap-2">
+              <BookOpen className="w-5 h-5" />
+              お手本トーク台本（{scenario.stage.code}）
+            </h2>
+            <p className="text-xs font-bold text-ink/80 leading-snug">
+              いきなりKPIを詰めず、①信頼→②数字→③制約→④KPI・成功基準→⑤口頭まとめの順に進めるのが王道です。一言例をタップすると入力欄に入ります。
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="閉じる" className="btn-pop p-1 rounded-lg bg-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <ol className="space-y-2.5 list-none">
+          {steps.map((step) => (
+            <li key={step.id} data-talk-step={step.id} className="rounded-xl border-2 border-ink bg-white p-2.5 space-y-1.5">
+              <div className="text-sm font-black text-ink">{step.title}</div>
+              <p className="text-[11px] font-bold text-ink/80 leading-snug">
+                <span className="font-black">狙い: </span>
+                {step.aim}
+              </p>
+              <div className="space-y-1">
+                {step.samples.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => {
+                      sfx.playClick();
+                      onPick(sample);
+                    }}
+                    className="btn-pop w-full text-left rounded-lg border-2 border-ink bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink leading-snug"
+                  >
+                    🗣️ {sample}
+                    <span className="ml-1 text-[10px] font-black text-ink-muted">（タップで入力欄へ）</span>
+                  </button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </motion.div>
+  );
+}
+
 function MaterialsPane({
   scenario,
   cited,
@@ -451,12 +521,14 @@ function WhiteboardPane({
   highlightIds,
   popSlotIds,
   showHints,
+  onPickSample,
 }: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   highlightIds: string[];
   popSlotIds: string[];
   showHints: boolean;
+  onPickSample: (text: string) => void;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
   const board = buildLiveBoard(state, scenario);
@@ -543,6 +615,27 @@ function WhiteboardPane({
               <p className="text-[11px] font-bold text-ink-muted leading-snug">
                 🔎 <GlossaryText text={slot.hint} />
               </p>
+            )}
+            {showHints && (scenario.slotHints?.[slot.def.id]?.length ?? 0) > 0 && (
+              <details data-slot-hint={slot.def.id} className="rounded-lg border-2 border-dashed border-ink/40 bg-sticky-yellow/20 px-2 py-1">
+                <summary className="cursor-pointer text-[11px] font-black text-ink select-none">💡 質問ヒント</summary>
+                <div className="mt-1 space-y-1">
+                  {scenario.slotHints![slot.def.id]!.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        sfx.playClick();
+                        onPickSample(q);
+                      }}
+                      className="btn-pop w-full text-left rounded-lg border-2 border-ink bg-white px-2 py-1 text-[11px] font-bold text-ink leading-snug"
+                    >
+                      🗣️ {q}
+                    </button>
+                  ))}
+                  <p className="text-[10px] font-bold text-ink-muted">タップで入力欄に入ります（声に出してもOK）</p>
+                </div>
+              </details>
             )}
           </motion.section>
         );
@@ -925,6 +1018,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     detail: '確認中…',
   });
   const [guideOpen, setGuideOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useOtelDockOpen();
   const modeChosenRef = useRef(false);
   // このルームの会話だけを観測する（再挑戦・次ステージでは前の会話のトレースを持ち越さない）
@@ -1318,6 +1412,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     void fireSilence();
   };
 
+  /** 質問ヒント／お手本台本の一言例を入力欄へ入れる（送信はしない） */
+  const handlePickSample = (text: string) => {
+    setDraft(text);
+    setUsedVoice(false);
+    setScriptOpen(false);
+    textareaRef.current?.focus();
+  };
+
   const handleCite = (line: CitedMaterialLine) => {
     setCited(line);
     textareaRef.current?.focus();
@@ -1614,6 +1716,12 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               setGuideOpen(false);
             }}
           />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {scriptOpen && (
+          <TalkScriptModal scenario={scenario} onPick={handlePickSample} onClose={() => setScriptOpen(false)} />
         )}
       </AnimatePresence>
 
@@ -1996,6 +2104,20 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 確認済み {shownConfirmed} / {LIVE_BOARD_SLOT_COUNT}
               </motion.span>
             </div>
+            {showHints && (scenario.talkScript?.length ?? 0) > 0 && (
+              <button
+                type="button"
+                data-talk-script-open="true"
+                onClick={() => {
+                  sfx.playClick();
+                  setScriptOpen(true);
+                }}
+                className="btn-pop shrink-0 w-full px-3 py-1.5 border-b-2 border-ink bg-sticky-sky text-xs font-black text-ink inline-flex items-center justify-center gap-1.5"
+              >
+                <BookOpen className="w-4 h-4" />
+                📖 お手本トーク台本（進め方ガイド）
+              </button>
+            )}
             <div data-whiteboard-target="true" className="flex-1 min-h-0 overflow-y-auto p-3">
               <WhiteboardPane
                 scenario={scenario}
@@ -2003,6 +2125,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 highlightIds={highlightIds}
                 popSlotIds={popSlotIds}
                 showHints={showHints}
+                onPickSample={handlePickSample}
               />
             </div>
             <div className="shrink-0 border-t-2 border-ink flex flex-col min-h-0">
