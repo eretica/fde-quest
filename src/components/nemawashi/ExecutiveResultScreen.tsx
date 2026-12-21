@@ -578,7 +578,7 @@ export function ExecutiveResultScreen() {
                   ? { type: 'spring', stiffness: 260, damping: 12 }
                   : { duration: 0.42, times: [0, 0.55, 1], ease: 'easeIn' }
               }
-              className={`relative px-6 py-3 rounded-xl border-[6px] font-black text-4xl bg-white ${stamp.color}`}
+              className={`relative px-4 sm:px-6 py-3 rounded-xl border-[6px] font-black text-3xl sm:text-4xl bg-white ${stamp.color}`}
             >
               {narrative.stampLabel}
               {!skipped && impact > 0 && <StampImpact key={impact} fx={fx} decision={summary.decision} />}
@@ -597,7 +597,7 @@ export function ExecutiveResultScreen() {
                   transition={{ duration: 0.28, delay: 0.25, ease: 'easeOut' }}
                 />
                 <motion.div
-                  className="relative text-xl sm:text-2xl font-black tracking-wide drop-shadow-[2px_2px_0_var(--color-board-surface)]"
+                  className="jp-wrap relative px-2 text-center text-xl sm:text-2xl font-black tracking-wide drop-shadow-[2px_2px_0_var(--color-board-surface)]"
                   initial={skipped || reduceMotion ? false : { x: 60, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 22, delay: 0.35 }}
@@ -625,7 +625,7 @@ export function ExecutiveResultScreen() {
         <motion.div
           initial={skipped ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="card-pop-sm p-4 flex flex-wrap items-center gap-6 justify-center"
+          className="card-pop-sm p-3 sm:p-4 flex flex-wrap items-center gap-4 sm:gap-6 justify-center"
         >
           <RankSlotReveal
             rank={summary.rank}
@@ -651,7 +651,7 @@ export function ExecutiveResultScreen() {
               {evalResult ? ` ／ +${evalResult.expGained} EXP` : ''}
             </div>
             <div
-              className="mt-2 inline-flex flex-col gap-0.5 rounded-lg border-2 border-ink/30 bg-white/70 px-2.5 py-1 text-left text-xs font-bold text-ink/80"
+              className="mt-2 inline-flex max-w-full flex-col gap-0.5 rounded-lg border-2 border-ink/30 bg-white/70 px-2.5 py-1 text-left text-xs font-bold text-ink/80"
               aria-label="案件の到達点とFDEスキル評価の関係"
             >
               <span>
@@ -816,8 +816,8 @@ export function ExecutiveResultScreen() {
                   const v = evalResult.axes[axis.key];
                   return (
                     <div key={axis.key} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs sm:text-sm font-extrabold">
-                        <span>{axis.label}</span>
+                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+                        <span className="jp-wrap min-w-0">{axis.label}</span>
                         <span className="font-mono font-black">{v} / 100</span>
                       </div>
                       <div className="h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
@@ -902,7 +902,7 @@ export function ExecutiveResultScreen() {
                   <span>
                     現在：Lv.{levelInfo.level} {levelInfo.currentRule.title}
                   </span>
-                  <span className="flex items-center gap-3">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     {evalResult.newDeckCapacity > evalResult.previousDeckCapacity && (
                       <span className="px-2 py-0.5 rounded-md bg-sticky-mint border border-ink font-black inline-flex items-center gap-1">
                         <Layers className="w-4 h-4" /> 手札枠 {evalResult.previousDeckCapacity} →{' '}
@@ -1151,11 +1151,11 @@ export function ExecutiveResultScreen() {
             data-tutorial-bottom-safe
             className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg px-1 pt-2"
           >
-            <div data-tutorial="result-actions" className="flex flex-wrap gap-2 justify-center items-center pb-3">
+            <div data-tutorial="result-actions" className="grid grid-cols-2 gap-2 pb-safe sm:flex sm:flex-wrap sm:justify-center sm:items-center sm:pb-3">
               <button
                 type="button"
                 onClick={() => void handleCopyShare()}
-                className="btn-pop px-4 py-2 rounded-lg bg-white font-black text-sm inline-flex items-center gap-2"
+                className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-white font-black text-sm inline-flex items-center justify-center gap-2"
               >
                 {copied ? (
                   <>
@@ -1174,7 +1174,7 @@ export function ExecutiveResultScreen() {
                     sfx.playClick();
                     retryFromExecutiveBoss();
                   }}
-                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
+                  className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
                 >
                   🏛️ 決裁バトルからやり直す
                 </button>
@@ -1186,7 +1186,7 @@ export function ExecutiveResultScreen() {
                     sfx.playClick();
                     retryFromNemawashi();
                   }}
-                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-sky font-black text-sm"
+                  className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-sticky-sky font-black text-sm"
                 >
                   🤝 仲間集めからやり直す
                 </button>
@@ -1197,7 +1197,7 @@ export function ExecutiveResultScreen() {
                   sfx.playClick();
                   retry();
                 }}
-                className="btn-pop px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
+                className="btn-pop min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
               >
                 🔄 {newlyUnlockedCards.length > 0 ? '新カードでリベンジ！' : '最初から挑戦'}
               </button>
@@ -1207,7 +1207,7 @@ export function ExecutiveResultScreen() {
                   sfx.playClick();
                   returnToTitle();
                 }}
-                className="btn-pop px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
+                className="btn-pop min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
               >
                 📋 案件ボードへ戻る
               </button>
