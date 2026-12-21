@@ -1153,6 +1153,108 @@ export function buildLiveMeetingReview(
     };
   }
 
+  // --- 会話全体の総評＆タイミング別フィードバック（実際のやり取りから決定論生成） ---
+  const goodPoints: string[] = [];
+  const nextTips: string[] = [];
+
+  const talkTurns = turnEvents.filter((e) => e.kind === 'turn');
+  const firstTwoTurns = talkTurns.slice(0, 2);
+  const earlyLandmine = state.landmineHits.find((h) => h.turn <= 2);
+  const earlyWorkflowOrQuantify = firstTwoTurns.find(
+    (e) =>
+      e.intents.includes('ask_workflow') ||
+      e.intents.includes('quantify') ||
+      e.revealedFactIds.length > 0
+  );
+
+  if (earlyWorkflowOrQuantify && !earlyLandmine) {
+    goodPoints.push(
+      `序盤（Turn ${earlyWorkflowOrQuantify.turn}）に相手の現状・困りごとから素直に入れたため、警戒されずに話を引き出せました。`
+    );
+  } else if (earlyLandmine) {
+    nextTips.push(
+      `序盤（Turn ${earlyLandmine.turn}）で相手の警戒を招きました。最初は「いま普段どんな流れでお困りですか？」と状況整理から入ると会話が滑らかになります。`
+    );
+  }
+
+  const verifiedFactsCount = verifiable.filter((f) => verifiedSet.has(f.id)).length;
+  if (verifiedFactsCount > 0) {
+    goodPoints.push(
+      `相手の体感だけでなく、記録や資料と照らし合わせて裏取り（${verifiedFactsCount}件）できた流れが実践的でした。`
+    );
+  } else if (verifiable.length > 0) {
+    nextTips.push(
+      `体感の数字や曖昧な話が出たタイミングで「管理表や資料などの記録はありますか？」と一言添えると、提案の説得力が一気に上がります。`
+    );
+  }
+
+  const landmineFacts = scenario.facts.filter((f) => f.layer === 'landmine');
+  const caughtLandmineFact = landmineFacts.find((f) => revealedSet.has(f.id));
+  if (caughtLandmineFact) {
+    const revealTurn =
+      talkTurns.find((e) => e.revealedFactIds.includes(caughtLandmineFact.id))?.turn ?? 0;
+    goodPoints.push(
+      `${revealTurn > 0 ? `Turn ${revealTurn} で` : ''}「${caughtLandmineFact.title}」という大事な制約・一線をまとめ前に確認できたタイミングが的確でした。`
+    );
+  } else if (landmineFacts.length > 0) {
+    nextTips.push(
+      `まとめに入る前に「使ってはいけないデータや、AIに任せてはいけない一線はありますか？」と確認しておくと、後戻りを防げます。`
+    );
+  }
+
+  if (state.agreement) {
+    goodPoints.push(
+      state.agreement.correctedAfterObjection
+        ? `まとめで異議を受けたあとに誠実に修正し、合意まで持ち直せた粘り強さが光りました。`
+        : `聞いた事実と未確認事項を誠実に分けて口頭でまとめられたため、${scenario.persona.name}さんの納得感につながりました。`
+    );
+  } else {
+    nextTips.push(
+      `最後は「①課題 → ②最初にやる範囲 → ③未確認のこと → ④次の一歩」の順で短く言い直すと、相手が安心して合意しやすくなります。`
+    );
+  }
+
+  const firstLandmine = state.landmineHits[0];
+  if (firstLandmine && !earlyLandmine) {
+    const lmTurn = firstLandmine.turn;
+    nextTips.push(
+      `Turn ${lmTurn} のように専門用語の連発や根拠前の約束は信頼を下げます。相手の業務の言葉に言い換え、未確認は「確認します」と止めましょう。`
+    );
+  }
+
+  const unconfirmedGoals = board.filter((b) => b.goal && b.status === 'unconfirmed');
+  if (unconfirmedGoals.length > 0) {
+    nextTips.push(
+      `ゴール枠の「${unconfirmedGoals.map((g) => g.label).join('・')}」が未確認のまま終わりました。ボードの「💡 質問ヒント」を1つ使ってみましょう。`
+    );
+  }
+
+  if (goodPoints.length === 0) {
+    goodPoints.push(
+      `まずは対話を進められました。次は「お手本トーク台本」の①→②→③の順に、1つずつ短い話し言葉で聞いてみましょう。`
+    );
+  }
+  if (nextTips.length === 0) {
+    nextTips.push(
+      `この流れをそのまま維持しつつ、相手がポロッと漏らした一言を直後のターンで拾えると、さらに深掘り精度が上がります。`
+    );
+  }
+
+  const overallHeadline = !state.agreement
+    ? '合意まであと一歩！状況整理→制約確認→口頭まとめの流れを意識してみましょう。'
+    : rank === 'S'
+      ? '見事な商談フロー！信頼獲得・裏取り・制約確認・合意形成まで理想的な運びでした。'
+      : rank === 'A'
+        ? 'とても良い会話の流れでした！要点と制約を押さえてスムーズに合意できています。'
+        : rank === 'B'
+          ? 'しっかり合意まで運べました！あと1〜2点の深掘り・裏取りを足すとさらに盤石です。'
+          : '合意には届きましたが、確認できた事実が少なめでした。各枠を1つずつ丁寧に聞いてみましょう。';
+
+  const idealFlowHint =
+    scenario.talkScript && scenario.talkScript.length > 0
+      ? `おすすめの流れ：${scenario.talkScript.map((s) => s.title.replace(/^[①-⑨]\s*/, '')).join(' → ')}`
+      : 'おすすめの流れ：信頼獲得・状況整理 → 現状の数字と裏取り → データ・制約・一線の確認 → 口頭まとめ・合意';
+
   return {
     score,
     rank,
@@ -1161,6 +1263,12 @@ export function buildLiveMeetingReview(
     board,
     preemptedSlipIds,
     scenes: [scene1, scene2, scene3],
+    conversationFeedback: {
+      overallHeadline,
+      goodPoints: goodPoints.slice(0, 3),
+      nextTips: nextTips.slice(0, 3),
+      idealFlowHint,
+    },
     agreement: state.agreement,
   };
 }

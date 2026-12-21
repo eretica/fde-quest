@@ -443,6 +443,17 @@ export interface LiveBoardSlotSummary {
   goal: boolean;
 }
 
+export interface ConversationFlowFeedback {
+  /** 会話全体を一言で振り返る総評 */
+  overallHeadline: string;
+  /** 良かった会話の流れ・タイミング（具体的なTurn番号や行動つき） */
+  goodPoints: string[];
+  /** 次回ここをこうするとさらに良くなるポイント */
+  nextTips: string[];
+  /** このステージで意識すると良い王道フロー */
+  idealFlowHint: string;
+}
+
 export interface LiveMeetingReview {
   score: number;
   /** F=合意なし、C=合意したが中身が薄い（未クリア）、B以上でクリア */
@@ -464,5 +475,7 @@ export interface LiveMeetingReview {
   preemptedSlipIds: string[];
   /** 常に3場面（拾えた伏線／逃した一言や躓き／合意を動かした発言） */
   scenes: [ReviewScene, ReviewScene, ReviewScene];
+  /** 会話全体の流れ・タイミングに対する具体的な総評フィードバック */
+  conversationFeedback: ConversationFlowFeedback;
   agreement: AgreementMemo | null;
 }

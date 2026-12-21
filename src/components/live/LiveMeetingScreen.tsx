@@ -752,6 +752,49 @@ function ReviewView({
           {verdict.text}
         </div>
 
+        {/* 会話全体の総評＆流れ・タイミングのフィードバック */}
+        <section
+          aria-label="会話の総評と改善フィードバック"
+          className="rounded-2xl border-2 border-ink bg-board-surface p-3.5 sm:p-4 space-y-3 shadow-pop-sm"
+        >
+          <div className="space-y-1">
+            <h3 className="text-sm sm:text-base font-black text-ink">
+              💬 会話の総評＆流れのフィードバック
+            </h3>
+            <p className="text-xs sm:text-sm font-black text-accent-primary leading-snug">
+              {review.conversationFeedback.overallHeadline}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="rounded-xl border-2 border-ink/80 bg-sticky-mint/35 p-3 space-y-1.5">
+              <div className="text-xs font-black text-ink">👍 良かった流れ・タイミング</div>
+              <ul className="space-y-1">
+                {review.conversationFeedback.goodPoints.map((pt, idx) => (
+                  <li key={idx} className="text-xs font-bold text-ink leading-relaxed">
+                    ・{pt}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border-2 border-ink/80 bg-sticky-yellow/35 p-3 space-y-1.5">
+              <div className="text-xs font-black text-ink">💡 次はここをこうしてみよう</div>
+              <ul className="space-y-1">
+                {review.conversationFeedback.nextTips.map((tip, idx) => (
+                  <li key={idx} className="text-xs font-bold text-ink leading-relaxed">
+                    ・{tip}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <p className="rounded-lg border border-dashed border-ink/40 bg-board-manila px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-ink leading-relaxed">
+            🧭 {review.conversationFeedback.idealFlowHint}
+          </p>
+        </section>
+
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center text-xs font-black">
           {(
             [
