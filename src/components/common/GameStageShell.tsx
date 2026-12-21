@@ -172,6 +172,7 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
                   <motion.button
                     key={pulse ? `p-${pulse.nonce}` : 'idle'}
                     type="button"
+                    data-mobile-tab={sheet.id}
                     onClick={() => setOpen(toggleSheet(openId, sheet.id))}
                     aria-haspopup="dialog"
                     aria-expanded={active}
@@ -181,7 +182,7 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
                         : { scale: 1, y: 0 }
                     }
                     transition={{ duration: 0.55, ease: 'easeOut' }}
-                    className={`btn-pop w-full min-h-[44px] inline-flex items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-extrabold text-ink ${
+                    className={`btn-pop w-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-extrabold leading-none text-ink ${
                       pulse
                         ? TONE_CLASS[sheet.pulseTone ?? 'yellow']
                         : active
@@ -189,13 +190,15 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
                           : 'bg-board-surface'
                     }`}
                   >
-                    {sheet.icon}
-                    <span className="truncate">{sheet.label}</span>
-                    {sheet.badge !== undefined && (
-                      <span className="rounded bg-ink px-1 py-0.5 font-mono text-[10px] leading-none text-sticky-yellow shrink-0">
-                        {sheet.badge}
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1">
+                      {sheet.icon}
+                      {sheet.badge !== undefined && (
+                        <span className="rounded bg-ink px-1 py-0.5 font-mono text-[10px] leading-none text-sticky-yellow shrink-0">
+                          {sheet.badge}
+                        </span>
+                      )}
+                    </span>
+                    <span className="whitespace-nowrap">{sheet.label}</span>
                   </motion.button>
                   <AnimatePresence>
                     {pulse && (

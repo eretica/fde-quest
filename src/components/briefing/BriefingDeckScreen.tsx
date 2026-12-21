@@ -149,7 +149,7 @@ export function BriefingDeckScreen() {
   };
 
   return (
-    <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden flex flex-col gap-3">
+    <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-3 pb-24 lg:pb-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden flex flex-col gap-3">
       {/* 上段ヘッダーバー（固定） */}
       <header className="shrink-0 card-pop-sm bg-board-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -159,7 +159,7 @@ export function BriefingDeckScreen() {
               sfx.playClick();
               returnToTitle();
             }}
-            className="btn-pop px-3 py-1.5 rounded-xl bg-board-subtle text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shrink-0"
+            className="hidden lg:inline-flex btn-pop px-3 py-1.5 rounded-xl bg-board-subtle text-xs sm:text-sm font-extrabold items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>案件ボード</span>
@@ -526,8 +526,8 @@ export function BriefingDeckScreen() {
               </>
             )}
 
-            {/* 下部固定：商談スタートCTAバー（スクロール不要で常時アクセス） */}
-            <div className="shrink-0 bg-board-manila border-t-2 border-ink px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            {/* 下部固定：商談スタートCTAバー（PC用・右カラム内固定） */}
+            <div className="hidden lg:flex shrink-0 bg-board-manila border-t-2 border-ink px-4 py-3 flex-wrap items-center justify-between gap-3">
               <div className="text-sm font-bold text-ink">
                 {hearingAdapterMode === 'ai_voice' ? (
                   <span className="font-black">
@@ -566,6 +566,38 @@ export function BriefingDeckScreen() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* モバイル専用：画面最下部固定の商談スタートCTAバー */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-board-manila border-t-2 border-ink px-3 py-2.5 flex items-center justify-between gap-2 shadow-pop-lg">
+        <div className="text-xs font-black text-ink leading-tight min-w-0">
+          {hearingAdapterMode === 'ai_voice'
+            ? 'AI×音声で実戦商談へ'
+            : `初期手札 ${initialHandCards.length}枚 ＋ 💡${inspireCards.length}枚`}
+        </div>
+        <button
+          type="button"
+          data-tutorial="briefing-start-mobile"
+          disabled={hearingAdapterMode === 'card' && !canStart}
+          onClick={handleStart}
+          className={`btn-pop px-5 py-2.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed font-black text-sm inline-flex items-center gap-1.5 shrink-0 ${
+            hearingAdapterMode === 'ai_voice'
+              ? 'bg-ink text-sticky-yellow'
+              : 'bg-sticky-yellow text-ink'
+          }`}
+        >
+          {hearingAdapterMode === 'ai_voice' ? (
+            <>
+              <Mic className="w-4 h-4" />
+              <span>AI商談スタート！</span>
+            </>
+          ) : (
+            <>
+              <Play className="w-4 h-4 fill-ink" />
+              <span>商談スタート！</span>
+            </>
+          )}
+        </button>
       </div>
     </div>
   );

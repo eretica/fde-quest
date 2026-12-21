@@ -1503,9 +1503,9 @@ export function HearingScreen() {
         />
       </motion.div>
 
-      {/* 直近の返答（最新1往復のみ。全ログは「会話ログ」シートへ） */}
-      <div className="card-pop-sm bg-board-surface px-2 py-1.5 space-y-1">
-        {lastLog ? (
+      {/* 直近の返答（最新1往復のみ。初期ターンは下の証言ツリーと重複するため出さない） */}
+      {lastLog && (
+        <div className="card-pop-sm bg-board-surface px-2 py-1.5 space-y-1">
           <motion.div
             key={lastLog.id}
             initial={lastLog.id === freshLogId ? { opacity: 0, y: 8 } : false}
@@ -1546,22 +1546,8 @@ export function HearingScreen() {
               </div>
             </div>
           </motion.div>
-        ) : (
-          openingSpeaker &&
-          openingStatement && (
-            <div className="flex items-start gap-1.5">
-              <CharacterAvatar
-                character={openingSpeaker}
-                expression={openingStatement.defaultExpression ?? 'neutral'}
-                size="sm"
-              />
-              <div className="flex-1 min-w-0 bg-board-bg border-2 border-ink rounded-xl rounded-tl-sm px-2 py-1 text-xs font-bold text-ink leading-relaxed">
-                <GlossaryText text={openingStatement.text} oncePerBlock />
-              </div>
-            </div>
-          )
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 証言ツリー（光る語句をタップ→下の手札をタップで即実行） */}
       <div className="card-pop-sm bg-board-surface p-2 space-y-1.5">
