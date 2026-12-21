@@ -32,7 +32,7 @@ import {
   type AiServerHealth,
   type BrowserAiAvailability,
 } from '@/engine';
-import { getTopicGuide } from '@/engine/liveMeetingDirector';
+import { getTopicGuide, isTopicGrounded } from '@/engine/liveMeetingDirector';
 import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
@@ -858,6 +858,12 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   // ---- 沈黙（ユーザーが明示的に促したときのみ） ---------------------------------------------------------
   const latest = exchanges[exchanges.length - 1];
   const atTurnLimit = meeting.status === 'ended' || meeting.turn >= scenario.maxTurns;
+  // 必須論点のうち、まだ相手から根拠を聞けていないもの（ルール上、これが残ると合意に至れない）
+  const ungroundedMandatoryLabels = scenario.closing.requiredTopics
+    .filter((t) => t.mandatory && !isTopicGrounded(t, meeting))
+    .map((t) => t.label);
+  const mandatoryLabelText = ungroundedMandatoryLabels.join('」「');
+  const nearTurnLimit = !atTurnLimit && meeting.turn >= scenario.maxTurns - 2;
 
   // 新着時は会話タイムラインの最下部へ自動スクロール
   useEffect(() => {
@@ -1534,8 +1540,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   )}
                   {(meeting.recapAttempts > 0 || atTurnLimit) && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-bold text-ink-muted">
-                        聞けていないことは、まとめに入れず「次回確認」に回して構いません。
+                      <span
+                        className={`text-[11px] font-bold ${
+                          atTurnLimit && ungroundedMandatoryLabels.length > 0 ? 'text-accent-danger' : 'text-ink-muted'
+                        }`}
+                      >
+                        {atTurnLimit && ungroundedMandatoryLabels.length > 0
+                          ? `必須項目（「${mandatoryLabelText}」）が未確認のため今回は合意に至れません。未確認のまま終える理由を整理して終了してください。`
+                          : '聞けていないことは、まとめに入れず「次回確認」に回して構いません。'}
                       </span>
                       <button
                         type="button"
@@ -1592,9 +1604,16 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   </span>
                 </div>
               )}
+              {mode === 'talk' && nearTurnLimit && ungroundedMandatoryLabels.length > 0 && (
+                <div className="rounded-xl bg-sticky-coral/40 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
+                  ⚠️ 必須の確認項目（「{mandatoryLabelText}」）がまだ聞けていません。残りの往復で確認しましょう。
+                </div>
+              )}
               {mode === 'talk' && atTurnLimit && (
                 <div className="rounded-xl bg-sticky-yellow/80 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
                   商談時間いっぱいです。「📝 今日の整理・合意へ進む」で口頭リキャップに入りましょう。
+                  {ungroundedMandatoryLabels.length > 0 &&
+                    `（必須項目「${mandatoryLabelText}」が未確認のため、今回は合意に至れません。）`}
                 </div>
               )}
 

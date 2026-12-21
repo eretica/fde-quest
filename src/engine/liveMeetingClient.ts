@@ -17,6 +17,7 @@ import {
   buildNavigationReply,
   buildTopicHook,
   classifyRecapOffline,
+  findNegatedTopicIds,
   classifyUtteranceOffline,
   evaluateOralRecap,
   handleSilenceTrigger,
@@ -496,7 +497,9 @@ export async function runLiveMeetingRecap(params: {
   const serverReplyUsable =
     Boolean(serverReply) &&
     server?.agreed === result.agreed &&
-    result.ungroundedTopicIds.length === 0;
+    result.ungroundedTopicIds.length === 0 &&
+    // 否定・放棄表現を含むまとめは、決定論側の「決めないというお話ですか」返答を優先する
+    (result.agreed || findNegatedTopicIds(recapText, scenario).length === 0);
   const finalResult: OralRecapResult = serverReplyUsable
     ? { ...result, clientReply: serverReply! }
     : result;

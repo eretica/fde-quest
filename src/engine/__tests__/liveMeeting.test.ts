@@ -16,6 +16,7 @@ import {
   classifyUtteranceOffline,
   createInitialLiveMeetingState,
   evaluateOralRecap,
+  findNegatedTopicIds,
   handleSilenceTrigger,
   buildTopicHook as buildTutorialHook,
   buildNavigationReply,
@@ -659,5 +660,36 @@ describe('ADR-0020 ステージ2「検証設計」（オフライン決定論で
     const out = recapIn(STAGE2, st, STAGE2_RECAP);
     expect(out.agreed).toBe(false);
     expect(out.ungroundedTopicIds).toContain('measurement');
+  });
+
+  // P0-2: 否定・放棄表現でキーワードだけ並べても合意・A修了にならない
+  it('【P0-2】「KPIも差し戻し率も決めません。管理表も記録も見ません。成功の基準は作りません。」は合意不成立・高評価にならない', () => {
+    const { st } = playStage2();
+    const NEGATIVE =
+      'KPIも差し戻し率も決めません。管理表も記録も見ません。成功の基準は作りません。';
+    const out = recapIn(STAGE2, st, NEGATIVE);
+    expect(out.agreed).toBe(false);
+    expect(out.agreement).toBeNull();
+    expect(out.clientReply).toContain('決めないというお話でしょうか');
+    expect(out.clientReply).toContain('前に進められません');
+    const review = buildLiveMeetingReview(out.state, STAGE2);
+    expect(review.cleared).toBe(false);
+    expect(review.rank).not.toBe('A');
+  });
+
+  it('【P0-2】正当なスコープ外宣言＋肯定的な合意は否定判定されない', () => {
+    const { st } = playStage2();
+    const text =
+      '今回は研究内容と予算の妥当性は見ませんが、KPIは形式不備による差し戻しの割合とし、分母は受付件数にします。測定方法は差し戻し管理表の昨年度の実数、412件中の形式不備98件を現状値として、同じ数え方で比べます。成功基準は、倫理審査の承認番号など致命的な必須項目の見落としゼロとします。研究内容と予算の妥当性は対象外で、形式だけを見ます。次の一歩として、過去の申請書を使う許可を小野課長に確認します。';
+    expect(findNegatedTopicIds(text, STAGE2)).toEqual([]);
+    const out = recapIn(STAGE2, st, text);
+    expect(out.violatedPromises).toEqual([]);
+    expect(out.agreed).toBe(true);
+    // 「〜は入れません、KPIは…合意します」の読点区切りでも肯定側を巻き込まない
+    const comma = findNegatedTopicIds(
+      '管理表は今回は入れません、KPIは差し戻し率5%未満で合意します。',
+      STAGE2
+    );
+    expect(comma).not.toContain('kpi_definition');
   });
 });

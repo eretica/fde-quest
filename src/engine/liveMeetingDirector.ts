@@ -746,6 +746,41 @@ export function isTopicGrounded(
   return facts.some((id) => state.revealedFactIds.includes(id));
 }
 
+/** 否定・放棄表現（「決めません」「見ない」「不要」「放置」など） */
+const ABANDON_EXPRESSION =
+  /(決め(ない|ません|ず)|作(らない|りません|らず)|見(ない|ません|ず)|入れ(ない|ません|ず)|やら(ない|ず)|やりません|設定(しない|しません|せず)|合意(しない|しません|できない|できません)|しない|しません|せず|不要|なし|放置|省略|スキップ|無視)/;
+
+/** 節に分ける: 文末／「否定＋逆接（が・けど）」／「否定表現＋読点」で区切る（正当なスコープ外宣言＋肯定合意を巻き込まないため） */
+function splitClauses(text: string): string[] {
+  return splitSentences(text.normalize('NFKC').toLowerCase())
+    .flatMap((s) =>
+      s.split(
+        /(?<=(?:ません|ない|なし|せず|ず|不要|放置|省略|スキップ|無視))(?:ですが|ますが|だが|が|けれども|けれど|けど|ものの)[、,，]?|(?<=(?:ません|ない|なし|せず|ず|不要|放置|省略|スキップ|無視))[、,，]/
+      )
+    )
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
+/**
+ * リキャップ中でキーワードは揃っているのに、肯定的な節では論点を述べておらず
+ * 否定・放棄表現の節でしか触れていない論点ID（= 合意とみなしてはいけない論点）
+ */
+export function findNegatedTopicIds(
+  utterance: string,
+  scenario: LiveMeetingScenario
+): string[] {
+  const clauses = splitClauses(normalizeVoiceUtterance(utterance));
+  const positive = clauses.filter((c) => !ABANDON_EXPRESSION.test(c)).map(normalizeForMatch).join('');
+  const all = clauses.map(normalizeForMatch).join('');
+  return scenario.closing.requiredTopics
+    .filter((t) => {
+      const need = Math.min(TOPIC_MIN_KEYWORD_HITS, t.keywords.length);
+      return hitCount(all, t.keywords) >= need && hitCount(positive, t.keywords) < need;
+    })
+    .map((t) => t.id);
+}
+
 export function evaluateOralRecap(
   state: LiveMeetingState,
   recap: RecapClassification,
@@ -753,7 +788,11 @@ export function evaluateOralRecap(
 ): OralRecapResult & { state: LiveMeetingState; event: LiveMeetingTurnEvent } {
   const spec = scenario.closing;
   const topicById = new Map(spec.requiredTopics.map((t) => [t.id, t] as const));
-  const claimed = uniq(recap.coveredTopicIds.filter((id) => topicById.has(id)));
+  // 否定・放棄表現でしか触れていない論点は「達成」とみなさない（サーバー分類でも同じガードを掛ける）
+  const negated = findNegatedTopicIds(recap.utterance, scenario);
+  const claimed = uniq(
+    recap.coveredTopicIds.filter((id) => topicById.has(id) && !negated.includes(id))
+  );
   // 開示済みの事実と照合: 相手から聞いていない論点は「まとめた」ことにならない（ADR-0020）
   const ungrounded = claimed.filter((id) => !isTopicGrounded(topicById.get(id)!, state));
   const covered = claimed.filter((id) => !ungrounded.includes(id));
@@ -777,13 +816,17 @@ export function evaluateOralRecap(
     ...missingMandatory,
     ...missing.filter((id) => !missingMandatory.includes(id)),
   ];
+  const negatedRelevant = negated.filter((id) => !covered.includes(id));
   const objectionPoints = [
     ...violated.map((p) => `「${p}」はまだ確認が取れていないので、そのままは約束できません`),
     ...(violated.length === 0
       ? ungrounded.map((id) => `「${labelOf(id)}」は、まだ今日のお話には出ていなかったと思います`)
       : []),
+    ...(violated.length === 0 && !agreed
+      ? negatedRelevant.map((id) => `「${labelOf(id)}」は「決めない・やらない」というお話に聞こえます。それでは前に進められません`)
+      : []),
     ...(violated.length === 0 && ungrounded.length === 0 && !agreed
-      ? missingOrdered.map((id) =>
+      ? missingOrdered.filter((id) => !negatedRelevant.includes(id)).map((id) =>
           missingMandatory.includes(id)
             ? `「${labelOf(id)}」がまとめに入っていません。ここは外せない点です`
             : `「${labelOf(id)}」の整理がまだ足りません`
@@ -796,6 +839,9 @@ export function evaluateOralRecap(
     clientReply = 'はい、その整理でお願いします。私の理解とも合っています。';
   } else if (violated.length > 0) {
     clientReply = `ちょっと待ってください、それは私の一存では決められません。${objectionPoints[0] ?? ''}。その点を直した形でもう一度まとめていただけますか？`;
+  } else if (negatedRelevant.length > 0) {
+    clientReply =
+      'それは決めないというお話でしょうか？ それでは前に進められません……。基準や確認の方法を決める形で、もう一度まとめていただけますか？';
   } else if (ungrounded.length > 0) {
     clientReply = `えっと……${objectionPoints[0] ?? ''}。今日伺った範囲で、もう一度まとめていただけますか？`;
   } else {
