@@ -39,7 +39,7 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, TrustDotMeter } from '@/components/common';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
-import { OtelTraceButton, OtelTraceDrawer } from './OtelTraceDrawer';
+import { OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
 import type {
   CharacterProfile,
@@ -752,7 +752,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     detail: '確認中…',
   });
   const [guideOpen, setGuideOpen] = useState(false);
-  const [traceOpen, setTraceOpen] = useState(false);
+  const [traceOpen, setTraceOpen] = useOtelDockOpen();
   const modeChosenRef = useRef(false);
   // このルームの会話だけを観測する（再挑戦・次ステージでは前の会話のトレースを持ち越さない）
   useEffect(() => {
@@ -1301,7 +1301,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               ⏹ 停止
             </button>
           )}
-          <OtelTraceButton open={traceOpen} onClick={() => { sfx.playClick(); setTraceOpen((v) => !v); }} />
+          <OtelDockToggle open={traceOpen} onClick={() => { sfx.playClick(); setTraceOpen((v) => !v); }} />
           <span className="hidden 2xl:inline text-xs font-extrabold text-ink-muted truncate">
             {scenario.companyName}
           </span>
@@ -1373,14 +1373,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           />
         )}
       </AnimatePresence>
-
-      <OtelTraceDrawer
-        open={traceOpen}
-        onClose={() => setTraceOpen(false)}
-        scenario={scenario}
-        exchanges={exchanges}
-        connectionMode={connectionMode}
-      />
 
       {review ? (
         <ReviewView
@@ -1761,6 +1753,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
           </div>
         </div>
+      )}
+      {traceOpen && (
+        <OtelBottomDock
+          onClose={() => setTraceOpen(false)}
+          scenario={scenario}
+          exchanges={exchanges}
+          connectionMode={connectionMode}
+        />
       )}
     </div>
   );

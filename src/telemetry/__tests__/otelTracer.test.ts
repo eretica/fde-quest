@@ -20,6 +20,59 @@ function fakeClock(start = 1_700_000_000_000, step = 10) {
   };
 }
 
+describe('OtelTracer: 実行中（Active）Span のリアルタイム追跡', () => {
+  it('startSpan で即 IN_PROGRESS 登録＋通知、end で activeSpans から外れ traces へ確定', () => {
+    const tracer = new OtelTracer({ clock: fakeClock(1_700_000_000_000, 10) });
+    let notified = 0;
+    tracer.subscribe(() => {
+      notified += 1;
+    });
+    const before = tracer.getSnapshot();
+    expect(before.activeSpans).toHaveLength(0);
+
+    const root = tracer.startSpan('live_meeting.turn');
+    const child = tracer.startSpan('layer2.director_evaluate', { parent: root, attributes: { 'fde.layer': 2 } });
+    expect(notified).toBe(2);
+    const running = tracer.getSnapshot();
+    expect(running).not.toBe(before);
+    expect(running.traces).toHaveLength(0);
+    expect(running.activeSpans.map((a) => a.name)).toEqual(['live_meeting.turn', 'layer2.director_evaluate']);
+    expect(running.activeSpans[1]).toMatchObject({ status: 'IN_PROGRESS', parentSpanId: root.spanId });
+    expect(tracer.now() - running.activeSpans[1]!.startPerfMs).toBeGreaterThan(0);
+
+    child.setAttributes({ 'fde.trust_delta': 5 });
+    expect(tracer.getSnapshot().activeSpans[1]!.attributes['fde.trust_delta']).toBe(5);
+
+    const done = child.end('OK');
+    const afterChild = tracer.getSnapshot();
+    expect(afterChild.activeSpans.map((a) => a.name)).toEqual(['live_meeting.turn']);
+    expect(afterChild.traces).toEqual([done]);
+    expect(done.attributes['fde.trust_delta']).toBe(5);
+
+    root.end('ERROR', 'boom');
+    const finished = tracer.getSnapshot();
+    expect(finished.activeSpans).toHaveLength(0);
+    expect(finished.traces.map((t) => t.status)).toEqual(['OK', 'ERROR']);
+  });
+
+  it('変化が無い間は getSnapshot が同一参照、二重 end で再通知しない、clear で実行中も消える', () => {
+    const tracer = new OtelTracer({ clock: fakeClock() });
+    const span = tracer.startSpan('a');
+    const snap = tracer.getSnapshot();
+    expect(tracer.getSnapshot()).toBe(snap);
+    span.end();
+    let n = 0;
+    tracer.subscribe(() => {
+      n += 1;
+    });
+    span.end();
+    expect(n).toBe(0);
+    tracer.startSpan('b');
+    tracer.clear();
+    expect(tracer.getSnapshot()).toEqual({ traces: [], activeSpans: [] });
+  });
+});
+
 describe('OtelTracer: Span 構造', () => {
   it('traceId は32桁hex・spanId は16桁hex、子は親と同じ trace で parentSpanId を持つ', () => {
     const tracer = new OtelTracer({ clock: fakeClock() });
@@ -69,7 +122,7 @@ describe('OtelTracer: Span 構造', () => {
       calls += 1;
     });
     for (let i = 0; i < 5; i += 1) tracer.startSpan(`s${i}`).end();
-    expect(calls).toBe(5);
+    expect(calls).toBe(10); // 開始（IN_PROGRESS 登録）と終了（確定）で各1回通知
     expect(tracer.getSpans().map((s) => s.name)).toEqual(['s2', 's3', 's4']);
   });
 });
@@ -183,5 +236,34 @@ describe('会話デバッグ Markdown', () => {
     expect(md).toContain('layer2.director_evaluate');
     // 冒頭にはデバッグ行が付かない
     expect(md.split('## ターン 0')[1]!.split('## ターン 1')[0]).not.toContain('分類意図');
+  });
+
+  it('デモモードでも各層が順番に start→end し、完了後は activeSpans が空になる', async () => {
+    const tracer = new OtelTracer({ clock: fakeClock(1_700_000_000_000, 2) });
+    const started: string[] = [];
+    let seenActive = 0;
+    tracer.subscribe(() => {
+      const names = tracer.getActiveSpans().map((a) => a.name);
+      seenActive = Math.max(seenActive, names.length);
+      for (const n of names) if (!started.includes(n)) started.push(n);
+    });
+    await runLiveMeetingTurn({
+      scenario: SCENARIO,
+      state: createInitialLiveMeetingState(SCENARIO),
+      utterance: '今の業務で一番困っていることを教えてください',
+      inputMode: 'free_text',
+      connectionMode: 'demo',
+      tracer,
+    });
+    expect(started).toEqual([
+      'live_meeting.turn',
+      'layer1.input_normalize',
+      'layer1.intent_classify',
+      'layer2.director_evaluate',
+      'layer3.persona_reply',
+      'layer3.leak_guard',
+    ]);
+    expect(seenActive).toBeGreaterThanOrEqual(2);
+    expect(tracer.getActiveSpans()).toHaveLength(0);
   });
 });

@@ -24,6 +24,24 @@ export interface OtelSpan {
   attributes: SpanAttributes;
 }
 
+/** 実行中（まだ end されていない）Span。UI がリアルタイム表示に使う */
+export interface ActiveSpan {
+  traceId: string;
+  spanId: string;
+  parentSpanId?: string;
+  name: string;
+  kind: SpanKind;
+  status: 'IN_PROGRESS';
+  /** 開始時刻（tracer の clock 基準・epoch ms）。経過 = tracer.now() - startPerfMs */
+  startPerfMs: number;
+  attributes: SpanAttributes;
+}
+
+export interface TracerSnapshot {
+  traces: readonly OtelSpan[];
+  activeSpans: readonly ActiveSpan[];
+}
+
 export interface SpanContext {
   traceId: string;
   spanId: string;
@@ -88,6 +106,8 @@ export class OtelTracer {
   private readonly serviceName: string;
   private readonly scopeName: string;
   private spans: OtelSpan[] = [];
+  private active: ActiveSpan[] = [];
+  private snapshot: TracerSnapshot = { traces: [], activeSpans: [] };
   private readonly listeners = new Set<() => void>();
 
   constructor(options: TracerOptions = {}) {
@@ -107,11 +127,28 @@ export class OtelTracer {
     let attributes: SpanAttributes = { ...(options.attributes ?? {}) };
     let finished: OtelSpan | null = null;
     const tracer = this;
+    tracer.active = [
+      ...tracer.active,
+      {
+        traceId,
+        spanId,
+        ...(parentSpanId ? { parentSpanId } : {}),
+        name,
+        kind,
+        status: 'IN_PROGRESS',
+        startPerfMs: startMs,
+        attributes,
+      },
+    ];
+    tracer.emit();
     return {
       traceId,
       spanId,
       setAttributes(attrs) {
         attributes = { ...attributes, ...attrs };
+        if (finished) return;
+        tracer.active = tracer.active.map((a) => (a.spanId === spanId ? { ...a, attributes } : a));
+        tracer.emit();
       },
       end(status = 'OK', message) {
         if (finished) return finished;
@@ -129,6 +166,7 @@ export class OtelTracer {
           ...(message ? { statusMessage: message } : {}),
           attributes,
         };
+        tracer.active = tracer.active.filter((a) => a.spanId !== spanId);
         tracer.record(finished);
         return finished;
       },
@@ -172,11 +210,21 @@ export class OtelTracer {
   }
 
   private emit(): void {
+    this.snapshot = { traces: this.spans, activeSpans: this.active };
     this.listeners.forEach((l) => l());
   }
 
-  /** useSyncExternalStore 用（記録のたびに配列が差し替わる） */
-  getSnapshot = (): readonly OtelSpan[] => this.spans;
+  /** useSyncExternalStore 用（変化のたびにオブジェクトが差し替わる。変化が無い間は同一参照） */
+  getSnapshot = (): TracerSnapshot => this.snapshot;
+
+  /** tracer の clock による現在時刻（ms）。実行中 Span の経過 ms 計算用 */
+  now(): number {
+    return this.clock();
+  }
+
+  getActiveSpans(): readonly ActiveSpan[] {
+    return this.active;
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -191,6 +239,7 @@ export class OtelTracer {
 
   clear(): void {
     this.spans = [];
+    this.active = [];
     this.emit();
   }
 
