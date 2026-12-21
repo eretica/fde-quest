@@ -719,6 +719,14 @@ function lmResolveAllowed(scenario, state, classification) {
   };
 }
 
+/** クライアント Director が事前計算したヒント（開示済み・開示可能候補）。不正IDは捨てる。無ければ null */
+function lmSanitizeDirectorHints(raw, scenario) {
+  if (!raw || typeof raw !== 'object') return null;
+  const ids = new Set(scenario.facts.map((f) => f.id));
+  const pick = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && ids.has(x)) : []);
+  return { revealedFactIds: pick(raw.revealedFactIds), eligibleFactIds: pick(raw.eligibleFactIds) };
+}
+
 function lmBuildClassifyPrompt(body, scenario, utterance) {
   const state = body.state || {};
   const openSlips = (state.slips || [])
@@ -805,8 +813,8 @@ ${topicHook && !leadWhenLost ? (behavior.hookStyle === 'explicit' ? `- 会話が
 3. 「事実」「パネル」「開示」「ゲーム」などメタ表現は禁止。
 4. techLiteracy に応じて、専門用語には自然に反応する（分かったふりはしない）。
 
-# 開示許可済みの事実（これだけが使える）
-${allowedFacts.length ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n') : '（まだ何も開示されていない。挨拶・状況説明の範囲で答える）'}
+# 開示許可済みの事実（これだけが使える。クライアントの決定論Directorが確定済み。あなたが増減させてはいけない）
+${resolved.hints ? `（開示済みID: ${resolved.hints.revealedFactIds.join(', ') || 'なし'} / 今回開示され得る候補ID: ${resolved.hints.eligibleFactIds.join(', ') || 'なし'}。この範囲外の事実は絶対に語らない）\n` : ''}${allowedFacts.length ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n') : '（まだ何も開示されていない。挨拶・状況説明の範囲で答える）'}
 
 # 今ターンで混ぜる「ポロッと一言」
 ${resolved.dueSlip ? `返答の最後に、ふと思い出したように次の一言を自然に添える（ほぼそのまま）: 「${resolved.dueSlip.text}」` : 'なし（混ぜない）'}
@@ -936,8 +944,15 @@ async function handleLiveMeetingTurn(body) {
   // ②-0 学習支援 broad なら判定を緩和（素直な大枠の質問を拾い、完全な丸投げだけ vague_open）
   classification = lmRelaxForLearning(scenario, state, classification);
 
-  // ② 決定論ルールで許可事実を確定
+  // ② 許可事実の確定。正本はクライアント Director（ADR-0022）。directorHints があれば
+  //    「開示済み ∪ 今ターン開示され得る(eligible)」の外は絶対に演技LLMへ渡さない（lmResolveAllowed は後方互換の下限）
   const resolved = lmResolveAllowed(scenario, state, classification);
+  const hints = lmSanitizeDirectorHints(body.directorHints, scenario);
+  if (hints) {
+    const cap = new Set([...hints.revealedFactIds, ...hints.eligibleFactIds]);
+    resolved.allowedFactIds = resolved.allowedFactIds.filter((id) => cap.has(id));
+  }
+  resolved.hints = hints;
   const allowedFacts = scenario.facts.filter((f) => resolved.allowedFactIds.includes(f.id));
 
   // ③ 演技＆メンター囁き
@@ -995,39 +1010,78 @@ async function handleLiveMeetingTurn(body) {
   };
 }
 
-/** LLM失敗時のオフライン判定（Director の classifyRecapOffline のミラー） */
-function lmRecapFallback(scenario, utterance) {
-  const spec = scenario.closing;
-  const hay = lmNorm(utterance);
-  const hits = (terms) => terms.filter((t) => hay.includes(lmNorm(t))).length;
-  const coveredTopicIds = spec.requiredTopics
-    .filter((t) => hits(t.keywords) >= Math.min(2, t.keywords.length))
-    .map((t) => t.id);
-  const sentences = String(utterance).split(/[。！？!?\n]/).filter(Boolean);
-  const negated = /(約束は?でき(ま)?せん|確約でき|お約束でき|断言でき|保証でき|ではなく|ません)/;
-  const violatedPromises = spec.forbiddenPromises.filter((_, idx) => {
-    const src = (spec.forbiddenPromisePatterns || [])[idx];
-    if (!src) return false;
-    const re = new RegExp(src);
-    return sentences.some(
-      (s) => !negated.test(s) && re.test(s.normalize('NFKC').toLowerCase())
-    );
-  });
-  return { coveredTopicIds, violatedPromises };
+/**
+ * クライアント Director が確定した recapDecision を検証・正規化する（ADR-0022）。
+ * 無ければ null（後方互換: 旧クライアントのみ。標準経路ではクライアント確定結果をそのまま尊重する）
+ */
+function lmSanitizeRecapDecision(raw, scenario) {
+  if (!raw || typeof raw !== 'object' || typeof raw.agreed !== 'boolean') return null;
+  const topicIds = new Set(scenario.closing.requiredTopics.map((t) => t.id));
+  const ids = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => topicIds.has(x)))] : []);
+  const strs = (v, n) =>
+    Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 200)).slice(0, n) : [];
+  return {
+    agreed: raw.agreed,
+    coveredTopicIds: ids(raw.coveredTopicIds),
+    matchedTopicIds: ids(raw.matchedTopicIds),
+    missingTopicIds: ids(raw.missingTopicIds),
+    missingMandatoryTopicIds: ids(raw.missingMandatoryTopicIds),
+    negatedTopicIds: ids(raw.negatedTopicIds),
+    ungroundedTopicIds: ids(raw.ungroundedTopicIds),
+    violatedPromises: strs(raw.violatedPromises, 10).filter((p) => scenario.closing.forbiddenPromises.includes(p)),
+    objections: strs(raw.objections, 10),
+  };
 }
 
-function lmBuildRecapPrompt(scenario, utterance, allowedFacts) {
+/** recapDecision が無い旧クライアント向けの最小フォールバック（合否の再計算はせず、論点キーワード一致のみ） */
+function lmLegacyRecapDecision(scenario, utterance) {
   const spec = scenario.closing;
-  return `あなたは商談の口頭リキャップを判定する「意味抽出器」兼クライアント役です。純粋なJSONのみを返してください。
+  const hay = lmNorm(utterance);
+  const covered = spec.requiredTopics
+    .filter((t) => t.keywords.filter((k) => hay.includes(lmNorm(k))).length >= Math.min(2, t.keywords.length))
+    .map((t) => t.id);
+  const missing = spec.requiredTopics.map((t) => t.id).filter((id) => !covered.includes(id));
+  const missingMandatory = spec.requiredTopics.filter((t) => t.mandatory && missing.includes(t.id)).map((t) => t.id);
+  return {
+    agreed: missingMandatory.length === 0 && covered.length >= spec.passTopicCount,
+    coveredTopicIds: covered,
+    matchedTopicIds: covered,
+    missingTopicIds: missing,
+    missingMandatoryTopicIds: missingMandatory,
+    negatedTopicIds: [],
+    ungroundedTopicIds: [],
+    violatedPromises: [],
+    objections: missing.map(
+      (id) => `「${spec.requiredTopics.find((t) => t.id === id)?.label}」の整理がまだ足りません`
+    ),
+  };
+}
+
+/** リキャップ: クライアントが確定した合否に100%従う演技（セリフ・講評）だけを生成する */
+function lmBuildRecapPrompt(scenario, utterance, allowedFacts, decision) {
+  const spec = scenario.closing;
+  const label = (id) => spec.requiredTopics.find((t) => t.id === id)?.label ?? id;
+  const list = (ids) => (ids.length ? ids.map(label).join('、') : 'なし');
+  return `あなたは商談の口頭リキャップに応じる「クライアント役」と「メンター講評」を担当します。純粋なJSONのみを返してください。
+合否の判定は既に確定しています。あなたは判定を変えず、確定結果に沿った自然なセリフと講評を書くだけです。
 
 # クライアント
 ${scenario.persona.name}（${scenario.persona.title}）／ITリテラシー: ${scenario.persona.techLiteracy}／盲点: ${scenario.persona.blindSpots.join(' / ')}
 
-# 押さえるべき論点（coveredTopicIds には、発話が実質的に述べている論点IDのみ）
-${spec.requiredTopics.map((t) => `- ${t.id}: ${t.label} … ${t.description}`).join('\n')}
+# 確定した判定（変更・再解釈禁止）
+- 合意: ${decision.agreed ? 'する（合意の返答を書く）' : 'しない（異議の返答を書く）'}
+- 述べられた論点: ${list(decision.coveredTopicIds)}
+- 不足している必須論点: ${list(decision.missingMandatoryTopicIds)}
+- 不足している論点（全体）: ${list(decision.missingTopicIds)}
+- 「決めない・やらない」と否定されてしまった論点: ${list(decision.negatedTopicIds)}
+- まだ相手から聞いていない（根拠のない）論点: ${list(decision.ungroundedTopicIds)}
+- 未確認のまま約束されたNG約束: ${decision.violatedPromises.length ? decision.violatedPromises.join(' / ') : 'なし'}
+- 伝えるべき異議: ${decision.objections.length ? decision.objections.join(' / ') : 'なし'}
 
-# NG約束（未確認のまま約束するとクライアントが異議を出す。発話が「断言・約束」している場合のみ番号を violatedPromiseIndexes に。「約束できない」「確認してから」は含めない）
-${spec.forbiddenPromises.map((p, i) => `- ${i}: ${p}`).join('\n')}
+# 返答ルール
+- 合意=する → clientReply は合意の一言（1〜2文）。異議は出さない。
+- 合意=しない → clientReply は上の「伝えるべき異議」に沿って穏やかに指摘し、直して再提示を求める（2文程度）。合意するような言い方は禁止。
+- 上に書かれていない論点・数字・本音を新たに出さない。下の「既に話した事実」の範囲だけ。
 
 # クライアントが既に話した事実（これ以外の新情報は返答に出さない）
 ${allowedFacts.map((f) => `- ${f.title}: ${f.content}`).join('\n') || '（なし）'}
@@ -1037,11 +1091,8 @@ ${allowedFacts.map((f) => `- ${f.title}: ${f.content}`).join('\n') || '（なし
 
 # 出力JSON
 {
-  "coveredTopicIds": ["..."],
-  "violatedPromiseIndexes": [0],
-  "clientReplyIfAgreed": "合意するクライアントの一言（1〜2文）",
-  "clientReplyIfObjection": "NG約束があればその点をリアルに訂正・異議し、直して再提示を求める一言（2文程度。無ければ不足論点を穏やかに指摘）",
-  "mentorComment": "メンターの講評（2文以内。未開示の答えは言わない）"
+  "clientReply": "確定した合否に沿ったクライアントの一言",
+  "mentorComment": "メンターの講評（2文以内。確定結果に沿う。未開示の答えは言わない）"
 }`;
 }
 
@@ -1053,14 +1104,17 @@ async function handleLiveMeetingRecap(body) {
   const rawUtterance = String(body?.utterance || '').trim();
   if (!rawUtterance) throw lmBadRequest('utterance is required');
   const utterance = normalizeVoiceUtterance(rawUtterance);
-  const spec = scenario.closing;
   const revealed = new Set(body?.state?.revealedFactIds || []);
   const allowedFacts = scenario.facts.filter((f) => revealed.has(f.id));
+
+  // クライアント確定の recapDecision が正本。サーバーは合否を再計算しない
+  const given = lmSanitizeRecapDecision(body?.recapDecision, scenario);
+  const decision = given ?? lmLegacyRecapDecision(scenario, utterance);
 
   let engine = 'offline-fallback';
   let llm = null;
   try {
-    const out = await callLocalLlm(lmBuildRecapPrompt(scenario, utterance, allowedFacts), body.engine);
+    const out = await callLocalLlm(lmBuildRecapPrompt(scenario, utterance, allowedFacts, decision), body.engine);
     engine = out.engine;
     llm = out.parsed;
   } catch (err) {
@@ -1069,36 +1123,10 @@ async function handleLiveMeetingRecap(body) {
     );
   }
 
-  const topicIds = new Set(spec.requiredTopics.map((t) => t.id));
-  let coveredTopicIds;
-  let violatedPromises;
-  if (llm) {
-    coveredTopicIds = [...new Set((llm.coveredTopicIds || []).filter((id) => topicIds.has(id)))];
-    violatedPromises = [
-      ...new Set(
-        (llm.violatedPromiseIndexes || []).map((i) => spec.forbiddenPromises[i]).filter(Boolean)
-      ),
-    ];
-  } else {
-    ({ coveredTopicIds, violatedPromises } = lmRecapFallback(scenario, utterance));
-  }
-
-  // 合否は常に決定論（LLMの文言には依存しない）
-  const agreed = violatedPromises.length === 0 && coveredTopicIds.length >= spec.passTopicCount;
-  const missingTopicIds = spec.requiredTopics
-    .map((t) => t.id)
-    .filter((id) => !coveredTopicIds.includes(id));
-  const objectionPoints = violatedPromises.length
-    ? violatedPromises.map((p) => `「${p}」はまだ確認が取れておらず、そのままは約束できません`)
-    : missingTopicIds.map(
-        (id) => `「${spec.requiredTopics.find((t) => t.id === id)?.label}」の整理がまだ足りません`
-      );
-
+  const { agreed } = decision;
   const defaultAgree = 'はい、その整理でお願いします。私の理解とも合っています。';
-  const defaultObjection = `ちょっと待ってください。${objectionPoints[0] || ''}。直した形でもう一度まとめていただけますか？`;
-  const rawReply = agreed
-    ? String(llm?.clientReplyIfAgreed || defaultAgree)
-    : String(llm?.clientReplyIfObjection || defaultObjection);
+  const defaultObjection = `ちょっと待ってください。${decision.objections[0] || ''}。直した形でもう一度まとめていただけますか？`;
+  const rawReply = String(llm?.clientReply || (agreed ? defaultAgree : defaultObjection));
   const mentorComment = String(llm?.mentorComment || '').slice(0, 240);
 
   const leaked = lmDetectLeak([rawReply, mentorComment], scenario, [...revealed]);
@@ -1106,11 +1134,13 @@ async function handleLiveMeetingRecap(body) {
   return {
     engine,
     result: {
+      // 判定はクライアント確定値のエコー（合否・論点・異議はサーバーでは一切変えない）
       agreed,
-      coveredTopicIds,
-      missingTopicIds,
-      violatedPromises,
-      objectionPoints,
+      coveredTopicIds: decision.coveredTopicIds,
+      missingTopicIds: decision.missingTopicIds,
+      violatedPromises: decision.violatedPromises,
+      objectionPoints: decision.objections,
+      decisionSource: given ? 'client' : 'legacy-fallback',
       clientReply: leakGuard.triggered ? (agreed ? defaultAgree : defaultObjection) : rawReply,
       mentorComment: leakGuard.triggered ? '' : mentorComment,
       leakGuard,

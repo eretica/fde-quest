@@ -253,6 +253,44 @@ function composeDialogue(main: string, factLines: readonly string[], slipLines: 
   return [main, ...factLines, ...(slipLines.length > 0 ? [slipLines.join(' ')] : [])].join('\n');
 }
 
+/** クライアント Director が確定した、サーバー（演技専任）へ渡すリキャップ判定（ADR-0022） */
+export interface RecapDecision {
+  agreed: boolean;
+  coveredTopicIds: string[];
+  matchedTopicIds: string[];
+  missingTopicIds: string[];
+  missingMandatoryTopicIds: string[];
+  negatedTopicIds: string[];
+  ungroundedTopicIds: string[];
+  violatedPromises: string[];
+  /** Director が確定した異議（演技LLMはこの内容に沿って返す） */
+  objections: string[];
+}
+
+/** 通常ターンでサーバー演技に渡す、決定論で事前計算できるヒント（ADR-0022） */
+export interface DirectorHints {
+  /** すでに開示済みの事実ID */
+  revealedFactIds: string[];
+  /** 前提条件・信頼度を満たし、今ターン開示「され得る」未開示の事実ID（これ以外は絶対に語らせない） */
+  eligibleFactIds: string[];
+}
+
+export function buildDirectorHints(
+  scenario: LiveMeetingScenario,
+  state: LiveMeetingState
+): DirectorHints {
+  const revealed = new Set(state.revealedFactIds);
+  const eligibleFactIds = scenario.facts
+    .filter(
+      (f) =>
+        !revealed.has(f.id) &&
+        (f.requiresFactIds ?? []).every((id) => revealed.has(id)) &&
+        state.trust >= (f.minTrust ?? 0)
+    )
+    .map((f) => f.id);
+  return { revealedFactIds: [...revealed], eligibleFactIds };
+}
+
 /** 口頭リキャップの決定論の講評（サーバー講評が無い／不採用のとき） */
 export function buildOfflineRecapComment(result: OralRecapResult): string {
   if (result.violatedPromises.length > 0) {
@@ -401,6 +439,8 @@ async function runTurnTraced(
         utterance,
         inputMode,
         citedMaterialLine: citedMaterialLine ?? null,
+        // ADR-0022: クライアント Director が事前計算できる制約。サーバー演技LLMはこの範囲外の事実を選ばない
+        directorHints: buildDirectorHints(scenario, state),
       });
 
   const serverClassification =
@@ -629,6 +669,29 @@ export async function runLiveMeetingSilence(params: {
   return { state: nextState, result, source: 'offline' };
 }
 
+/**
+ * 未開示事実の内容が文面に漏れていないか（連続10文字一致。サーバーの lmDetectLeak と同基準）。
+ * サーバーが漏洩ガードを通していても、クライアントが最終防衛線として再検査する。
+ */
+export function detectUnrevealedFactLeak(
+  scenario: LiveMeetingScenario,
+  revealedFactIds: readonly string[],
+  texts: readonly string[]
+): string[] {
+  const hay = normalizeLoose(texts.join('\n'));
+  if (!hay) return [];
+  return scenario.facts
+    .filter((f) => !revealedFactIds.includes(f.id))
+    .filter((f) => {
+      const c = normalizeLoose(f.content);
+      for (let i = 0; i + 10 <= c.length; i += 2) {
+        if (hay.includes(c.slice(i, i + 10))) return true;
+      }
+      return false;
+    })
+    .map((f) => f.id);
+}
+
 export async function runLiveMeetingRecap(params: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
@@ -641,34 +704,17 @@ export async function runLiveMeetingRecap(params: {
 
   interface ServerRecapResult {
     agreed?: boolean;
-    coveredTopicIds?: string[];
-    violatedPromises?: string[];
     clientReply?: string;
     mentorComment?: string;
+    leakGuard?: { triggered?: boolean };
     __engine?: string;
   }
-  const server = forceOffline
-    ? null
-    : await postJson<ServerRecapResult>('/api/live-meeting/recap', {
-        scenario,
-        state,
-        utterance: recapText,
-        inputMode,
-      });
-
-  const offlineClassification = classifyRecapOffline(recapText, scenario);
-  const classification: RecapClassification =
-    server && Array.isArray(server.coveredTopicIds) && Array.isArray(server.violatedPromises)
-      ? {
-          utterance: offlineClassification.utterance,
-          coveredTopicIds: server.coveredTopicIds,
-          violatedPromises: server.violatedPromises,
-        }
-      : offlineClassification;
 
   const recapRoot = liveTracer.startSpan('live_meeting.recap', {
     attributes: { 'fde.stage_id': scenario.id, 'fde.stage_code': scenario.stage.code, 'fde.trust_before': state.trust },
   });
+  // ② 決定論Director が合否の唯一の正本（否定文ガード・根拠照合・必須論点・NG約束）。サーバーへ渡す前に確定する
+  const classification: RecapClassification = classifyRecapOffline(recapText, scenario);
   const evaluated = liveTracer.measureSync(
     'layer2.director_evaluate',
     { parent: recapRoot, attributes: { 'fde.layer': 2, 'fde.engine': 'deterministic-director' } },
@@ -684,31 +730,58 @@ export async function runLiveMeetingRecap(params: {
       return r;
     }
   );
+  const { state: nextState, event: _event, ...result } = evaluated;
+  void _event;
+
+  const missingMandatoryTopicIds = scenario.closing.requiredTopics
+    .filter((t) => t.mandatory && !result.coveredTopicIds.includes(t.id))
+    .map((t) => t.id);
+  const recapDecision: RecapDecision = {
+    agreed: result.agreed,
+    coveredTopicIds: result.coveredTopicIds,
+    matchedTopicIds: classification.coveredTopicIds,
+    missingTopicIds: result.missingTopicIds,
+    missingMandatoryTopicIds,
+    negatedTopicIds: findNegatedTopicIds(recapText, scenario),
+    ungroundedTopicIds: result.ungroundedTopicIds,
+    violatedPromises: result.violatedPromises,
+    objections: result.objectionPoints,
+  };
+
+  // ③ サーバーは確定済み recapDecision に沿った演技（セリフ・講評）だけを生成する
+  const server = forceOffline
+    ? null
+    : await postJson<ServerRecapResult>('/api/live-meeting/recap', {
+        scenario,
+        state,
+        utterance: recapText,
+        inputMode,
+        recapDecision,
+      });
+
   recapRoot.setAttributes({
-    'fde.turn': evaluated.state.turn,
-    'fde.trust_after': evaluated.state.trust,
-    'fde.trust_delta': evaluated.state.trust - state.trust,
+    'fde.turn': nextState.turn,
+    'fde.trust_after': nextState.trust,
+    'fde.trust_delta': nextState.trust - state.trust,
     'fde.intent': 'oral_recap',
     'fde.engine': server ? 'server+deterministic' : 'offline-rules',
     'fde.disclosed_count': 0,
     'fde.leak_blocked': false,
   });
   recapRoot.end('OK');
-  const { state: nextState, event: _event, ...result } = evaluated;
-  void _event;
+
   const serverReply = server?.clientReply?.trim();
-  // サーバーは開示済み事実との照合・必須論点を知らない（ADR-0020）。合否が食い違う返答は採用しない
+  const serverComment = server?.mentorComment?.trim();
+  // サーバーは確定結果の演技のみ。合否は常にクライアント正本なので、否定文・根拠不足でも演技は破棄しない。
+  // 破棄するのは「合否を食い違えた」「サーバーが漏洩ガードを発動した」「未開示事実の漏洩をクライアントが検出した」場合のみ
   const serverReplyUsable =
     Boolean(serverReply) &&
     server?.agreed === result.agreed &&
-    result.ungroundedTopicIds.length === 0 &&
-    // 否定・放棄表現を含むまとめは、決定論側の「決めないというお話ですか」返答を優先する
-    (result.agreed || findNegatedTopicIds(recapText, scenario).length === 0);
+    server?.leakGuard?.triggered !== true &&
+    detectUnrevealedFactLeak(scenario, state.revealedFactIds, [serverReply ?? '', serverComment ?? '']).length === 0;
   const finalResult: OralRecapResult = serverReplyUsable
     ? { ...result, clientReply: serverReply! }
     : result;
-  // 講評も返答と同じく、サーバー応答を採用したときだけサーバーのものを使う（不採用なら決定論の講評）
-  const serverComment = server?.mentorComment?.trim();
   return {
     state: nextState,
     result: finalResult,

@@ -16,7 +16,9 @@ import {
   resolvePersonaBehavior,
 } from '../liveMeetingPolicy';
 import {
+  buildDirectorHints,
   buildOfflineRecapComment,
+  detectUnrevealedFactLeak,
   isFactLikelySpoken,
   runLiveMeetingRecap,
   runLiveMeetingTurn,
@@ -182,45 +184,94 @@ describe('サーバー演技との整合防御（runLiveMeetingTurn）', () => {
   });
 });
 
-describe('口頭リキャップ: サーバー応答不採用なら講評も決定論', () => {
-  const recapText = 'まとめます。来月までに全自動で導入します。';
+describe('口頭リキャップ: クライアント確定 recapDecision（ADR-0022）', () => {
+  function lastBody() {
+    const fetchMock = vi.mocked(globalThis.fetch as unknown as ReturnType<typeof vi.fn>);
+    const [url, init] = fetchMock.mock.calls.at(-1) as [string, { body: string }];
+    return { url, body: JSON.parse(init.body) };
+  }
+  const state0 = () => createInitialLiveMeetingState(S1);
 
-  it('合否が食い違うとき、返答も講評もサーバーのものを使わない', async () => {
-    mockServer({
-      agreed: true,
-      coveredTopicIds: S1.closing.requiredTopics.map((t) => t.id),
-      violatedPromises: [],
-      clientReply: 'SERVER_REPLY',
-      mentorComment: 'SERVER_COMMENT',
-    });
+  it('NG約束: 確定した recapDecision をサーバーへ渡し、サーバーの合否エコーと演技を採用する', async () => {
+    mockServer({ agreed: false, clientReply: 'SERVER_REPLY', mentorComment: 'SERVER_COMMENT' });
     const out = await runLiveMeetingRecap({
       scenario: S1,
-      state: createInitialLiveMeetingState(S1),
-      recapText,
+      state: state0(),
+      recapText: 'まとめます。来月までに全自動で導入します。',
       inputMode: 'free_text',
     });
+    const { url, body } = lastBody();
+    expect(url).toBe('/api/live-meeting/recap');
+    expect(body.recapDecision.agreed).toBe(false);
+    expect(body.recapDecision.violatedPromises).toEqual(out.result.violatedPromises);
+    expect(body.recapDecision.objections).toEqual(out.result.objectionPoints);
+    expect(body.recapDecision.missingMandatoryTopicIds).toBeDefined();
     expect(out.result.agreed).toBe(false);
-    expect(out.result.clientReply).not.toBe('SERVER_REPLY');
-    expect(out.mentorComment).not.toBe('SERVER_COMMENT');
-    expect(out.mentorComment).toBe(buildOfflineRecapComment(out.result));
+    expect(out.result.clientReply).toBe('SERVER_REPLY');
+    expect(out.mentorComment).toBe('SERVER_COMMENT');
   });
 
-  it('サーバー応答を採用できるときは講評もサーバーのもの', async () => {
-    mockServer({
-      agreed: false,
-      coveredTopicIds: [],
-      violatedPromises: [],
-      clientReply: 'SERVER_REPLY',
-      mentorComment: 'SERVER_COMMENT',
-    });
+  it('否定文・必須論点不足・根拠不足でも、recapDecision に沿った演技は破棄せず採用する', async () => {
+    const topics = S1.closing.requiredTopics;
+    const negText = `まとめます。${topics.map((t) => `${t.keywords.slice(0, 2).join('')}は決めません`).join('。')}。`;
+    mockServer({ agreed: false, clientReply: 'SERVER_NATURAL', mentorComment: 'SERVER_COMMENT' });
+    const out = await runLiveMeetingRecap({ scenario: S1, state: state0(), recapText: negText, inputMode: 'free_text' });
+    const { body } = lastBody();
+    expect(body.recapDecision.agreed).toBe(false);
+    expect(out.result.agreed).toBe(false);
+    expect(body.recapDecision.missingTopicIds.length).toBeGreaterThan(0);
+    expect(body.recapDecision.ungroundedTopicIds).toEqual(out.result.ungroundedTopicIds);
+    expect(Array.isArray(body.recapDecision.negatedTopicIds)).toBe(true);
+    // 定型文置換されない
+    expect(out.result.clientReply).toBe('SERVER_NATURAL');
+    expect(out.mentorComment).toBe('SERVER_COMMENT');
+  });
+
+  it('サーバーが合否を食い違えて返したら（異常）、演技も講評も決定論に置換する', async () => {
+    mockServer({ agreed: true, clientReply: 'SERVER_REPLY', mentorComment: 'SERVER_COMMENT' });
     const out = await runLiveMeetingRecap({
       scenario: S1,
-      state: createInitialLiveMeetingState(S1),
+      state: state0(),
       recapText: 'えっと、まとめると、よろしくお願いします。',
       inputMode: 'free_text',
     });
     expect(out.result.agreed).toBe(false);
-    expect(out.result.clientReply).toBe('SERVER_REPLY');
-    expect(out.mentorComment).toBe('SERVER_COMMENT');
+    expect(out.result.clientReply).not.toBe('SERVER_REPLY');
+    expect(out.mentorComment).toBe(buildOfflineRecapComment(out.result));
+  });
+
+  it('防御: サーバーが未開示事実を漏らした返答（leakGuard 発動 or 10文字一致）は採用しない', async () => {
+    const hidden = S1.facts.find((f) => f.id === 'C-01') ?? S1.facts.find((f) => f.id !== 'F-01')!;
+    // 1) サーバーが漏洩ガードを発動した場合
+    mockServer({ agreed: false, clientReply: 'SERVER_REPLY', mentorComment: 'SERVER_COMMENT', leakGuard: { triggered: true } });
+    const a = await runLiveMeetingRecap({ scenario: S1, state: state0(), recapText: 'よろしくお願いします。', inputMode: 'free_text' });
+    expect(a.result.clientReply).not.toBe('SERVER_REPLY');
+    // 2) サーバーのガードをすり抜けてもクライアントが検出する
+    mockServer({ agreed: false, clientReply: hidden.content, mentorComment: 'SERVER_COMMENT' });
+    const b = await runLiveMeetingRecap({ scenario: S1, state: state0(), recapText: 'よろしくお願いします。', inputMode: 'free_text' });
+    expect(b.result.clientReply).not.toBe(hidden.content);
+    expect(b.mentorComment).toBe(buildOfflineRecapComment(b.result));
+    expect(detectUnrevealedFactLeak(S1, [], [hidden.content])).toContain(hidden.id);
+    expect(detectUnrevealedFactLeak(S1, [hidden.id], [hidden.content])).not.toContain(hidden.id);
+  });
+});
+
+describe('通常ターン: directorHints（開示済み・開示可能候補）をサーバーへ渡す', () => {
+  it('初期状態では前提条件の無い事実だけが eligible', async () => {
+    const state = createInitialLiveMeetingState(S1);
+    const hints = buildDirectorHints(S1, state);
+    expect(hints.revealedFactIds).toEqual([]);
+    for (const id of hints.eligibleFactIds) {
+      const f = S1.facts.find((x) => x.id === id)!;
+      expect(f.requiresFactIds ?? []).toEqual([]);
+      expect(state.trust).toBeGreaterThanOrEqual(f.minTrust ?? 0);
+    }
+    expect(hints.eligibleFactIds).toContain('F-01');
+
+    mockServer({ classification: F01_CLS, allowedFactIds: ['F-01'], reply: { dialogue: '月120件の問い合わせがあります。' } });
+    await runLiveMeetingTurn({ scenario: S1, state, utterance: 'どんな問い合わせが多いですか？', inputMode: 'free_text' });
+    const fetchMock = vi.mocked(globalThis.fetch as unknown as ReturnType<typeof vi.fn>);
+    const body = JSON.parse((fetchMock.mock.calls.at(-1) as [string, { body: string }])[1].body);
+    expect(body.directorHints).toEqual(hints);
   });
 });
