@@ -277,65 +277,54 @@ export function LivePipelineMini({ dockOpen, onOpenDock }: { dockOpen: boolean; 
   const engineRaw = current?.row ? String(current.row.attributes['fde.engine'] ?? '') : '';
   const engine = engineRaw ? (ENGINE_LABEL[engineRaw] ?? engineRaw) : '';
 
+  const activeLabel = current
+    ? `${MINI_LABEL[current.step.name]}中${engine ? `(${engine})` : ''}`
+    : running
+      ? '処理中'
+      : '準備中';
+
   return (
-    <div role="status" aria-live="polite" className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-black text-ink">
-        <span>🤖 3層ハーネス処理中…</span>
-        <span className="px-1.5 py-px rounded-full border-2 border-ink bg-sticky-yellow">
-          {current
-            ? `${current.step.index} ${current.step.label}${engine ? `（${engine}）` : ''}`
-            : running
-              ? '層の切替中'
-              : '起動待ち'}
-        </span>
-        <span className="ml-auto font-mono">{Math.round(current?.ms ?? totalMs)}ms</span>
-      </div>
-      <ol aria-label="ライブ3層パイプライン（簡易）" className="flex flex-wrap items-center gap-1">
-        {steps.map(({ step, state, ms }, i) => (
-          <li key={step.name} className="flex items-center gap-1">
-            <span
-              aria-current={state === 'running' ? 'step' : undefined}
-              className={`inline-flex items-center gap-1 rounded-lg border-2 border-ink px-1.5 py-0.5 text-[10px] font-black text-ink ${NODE_TONE[state]}`}
-            >
-              {step.index}
-              {MINI_LABEL[step.name]}
-              {state === 'ok' && '✅'}
-              {state === 'blocked' && '🛡️'}
-              {state === 'error' && '❌'}
-              {state === 'running' && (
-                <>
-                  <span
-                    aria-hidden
-                    className="inline-block h-2.5 w-2.5 rounded-full border-2 border-ink border-t-transparent animate-spin"
-                  />
-                  <span className="font-mono">{Math.round(ms ?? 0)}ms</span>
-                </>
-              )}
-            </span>
-            {i < steps.length - 1 && (
-              <span aria-hidden className="text-[10px] font-black text-ink">
-                →
-              </span>
-            )}
-          </li>
+    <div
+      role="status"
+      aria-live="polite"
+      className="inline-flex flex-wrap items-center justify-end gap-1.5 text-[11px] font-bold text-ink-muted"
+    >
+      <span className="inline-flex items-center gap-0.5" aria-hidden>
+        {steps.map(({ step, state }) => (
+          <span
+            key={step.name}
+            title={`${step.index} ${step.label}`}
+            className={`inline-block h-1.5 w-1.5 rounded-full border border-ink/60 ${
+              state === 'running'
+                ? 'bg-sticky-yellow animate-pulse'
+                : state === 'ok'
+                  ? 'bg-sticky-mint-deep'
+                  : state === 'blocked'
+                    ? 'bg-sticky-coral-deep'
+                    : state === 'error'
+                      ? 'bg-sticky-rose-deep'
+                      : 'bg-board-subtle'
+            }`}
+          />
         ))}
-      </ol>
-      <p className="text-[10px] font-bold text-ink-muted">
-        {dockOpen ? (
-          '📡 詳細は下部OTelパネルで閲覧中'
-        ) : (
-          <>
-            📡 詳細は下部OTelパネルで閲覧可{' '}
-            <button
-              type="button"
-              onClick={onOpenDock}
-              className="btn-pop px-1.5 py-px rounded-md bg-sticky-mint text-[10px] font-black text-ink"
-            >
-              開く
-            </button>
-          </>
-        )}
-      </p>
+      </span>
+      <span className="inline-flex items-center gap-1 text-ink">
+        <span
+          aria-hidden
+          className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-ink border-t-transparent animate-spin"
+        />
+        <span>{activeLabel}…</span>
+        <span className="font-mono text-ink-muted">{Math.round(current?.ms ?? totalMs)}ms</span>
+      </span>
+      {!dockOpen && (
+        <button
+          type="button"
+          onClick={onOpenDock}
+          className="underline decoration-ink/40 hover:text-ink text-[10px] font-black text-ink-muted"
+        >
+          📡詳細
+        </button>
+      )}
     </div>
   );
 }

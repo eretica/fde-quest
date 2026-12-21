@@ -1768,7 +1768,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                     </span>
                     {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
                   </div>
-                  <div className="rounded-xl border-2 border-ink bg-sticky-mint/30 px-3 py-2">
+                  <div className="flex justify-end pt-0.5">
                     <LivePipelineMini
                       dockOpen={traceOpen}
                       onOpenDock={() => {
