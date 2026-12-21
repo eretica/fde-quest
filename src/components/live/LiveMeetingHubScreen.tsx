@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Lock, Mic, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Mic, ShieldCheck } from 'lucide-react';
 import { LIVE_MEETING_SCENARIOS } from '@/data';
 import { useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { navigate } from '@/routing/hashRoute';
 import { resolveLearningPolicy, resolvePersonaBehavior } from '@/engine/liveMeetingPolicy';
 import { GlossaryText } from '@/components/common';
-import { checkBrowserAiAvailability, type BrowserAiAvailability } from '@/engine';
+import { checkAiServerHealth, checkBrowserAiAvailability, type BrowserAiAvailability } from '@/engine';
 import { detectBrowser } from '@/engine/browserDetect';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
-import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
 import type { LiveMeetingScenario, ResultRank } from '@/types';
 
 const RANK_STYLE: Record<ResultRank, string> = {
@@ -35,6 +34,25 @@ export function deriveLiveDifficulty(scenario: LiveMeetingScenario): 1 | 2 | 3 {
   if (score <= 1) return 1;
   if (score <= 3) return 2;
   return 3;
+}
+
+/** 同一セッションで自動ガイドを閉じたら再表示しない（ヘッダーのボタンからはいつでも再オープン可） */
+const AI_GUIDE_DISMISSED_KEY = 'fde.live.aiGuideDismissed';
+
+function readGuideDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(AI_GUIDE_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeGuideDismissed(): void {
+  try {
+    sessionStorage.setItem(AI_GUIDE_DISMISSED_KEY, '1');
+  } catch {
+    /* sessionStorage 不可の環境では無視 */
+  }
 }
 
 const DIFFICULTY_LABEL: Record<1 | 2 | 3, string> = { 1: 'やさしい', 2: 'ふつう', 3: 'むずかしい' };
@@ -146,7 +164,6 @@ function ArchitectureDiagram() {
 function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
   const records = useProgressStore((s) => s.liveMeetingRecords);
   const rec = records?.[scenario.id];
-  const lock = isLiveMeetingLocked(scenario, records);
   const diff = deriveLiveDifficulty(scenario);
   const required = scenario.closing.requiredTopics.length;
   const pass = scenario.closing.passTopicCount;
@@ -154,20 +171,18 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
   return (
     <li
       data-live-stage={scenario.id}
-      className={`card-pop p-4 space-y-2 flex flex-col ${lock.locked ? 'bg-board-subtle' : 'bg-board-surface'}`}
+      className={`card-pop p-4 space-y-2 flex flex-col bg-board-surface`}
     >
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="px-1.5 py-0.5 rounded bg-ink text-white font-mono text-[11px] font-black">
           {scenario.stage.code}
         </span>
         <span className="text-xs font-black text-ink">{scenario.stage.label}</span>
+        <span className="px-1.5 py-0.5 rounded-full border-2 border-ink bg-board-manila text-[10px] font-black text-ink">
+          おすすめ {scenario.stage.number}番目
+        </span>
         <span className="ml-auto shrink-0">
-          {lock.locked ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-black text-ink-muted">
-              <Lock className="w-3.5 h-3.5" />
-              ロック中
-            </span>
-          ) : rec ? (
+          {rec ? (
             <span
               className={`inline-block px-2 py-0.5 rounded border-2 border-ink text-[11px] font-black text-ink ${RANK_STYLE[rec.bestRank]}`}
             >
@@ -194,17 +209,13 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
           最後の口頭まとめで、必須{required}論点のうち{pass}つ以上に触れて合意できれば合格（最大{scenario.maxTurns}ターン）。
         </p>
       </div>
-      {lock.locked && <p className="text-[11px] font-black text-ink-muted">🔒 {lock.reason}</p>}
       <button
         type="button"
-        disabled={lock.locked}
         onClick={() => {
           sfx.playClick();
           navigate({ kind: 'ai_stage', stage: scenario.stage.number });
         }}
-        className={`mt-auto w-full rounded-xl border-2 border-ink px-3 py-2 text-sm font-black ${
-          lock.locked ? 'bg-board-subtle text-ink-muted cursor-not-allowed' : 'btn-pop bg-sticky-mint text-ink'
-        }`}
+        className="btn-pop mt-auto w-full rounded-xl border-2 border-ink bg-sticky-mint px-3 py-2 text-sm font-black text-ink"
       >
         このステージを始める
       </button>
@@ -215,6 +226,7 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
 /** AI本格モード専用トップ（#/ai）: ステージ一覧＋3層アーキテクチャ図解 */
 export function LiveMeetingHubScreen() {
   const [guideOpen, setGuideOpen] = useState(false);
+  const [serverOnline, setServerOnline] = useState<boolean | null>(null);
   const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
     status: 'unavailable',
     detail: '確認中…',
@@ -222,15 +234,33 @@ export function LiveMeetingHubScreen() {
   const detected = useMemo(() => detectBrowser(navigator.userAgent, navigator.maxTouchPoints), []);
   useEffect(() => {
     let active = true;
-    void checkBrowserAiAvailability().then((b) => {
-      if (active) setBrowserAi(b);
+    void Promise.all([checkAiServerHealth(), checkBrowserAiAvailability()]).then(([h, b]) => {
+      if (!active) return;
+      setServerOnline(h.online);
+      setBrowserAi(b);
+      // 未導入（AIサーバーも内蔵AIも無い）なら、ステージ開始前に1回だけ自動で案内する
+      if (!h.online && b.status !== 'available' && !readGuideDismissed()) setGuideOpen(true);
     });
     return () => {
       active = false;
     };
   }, []);
+  const closeGuide = () => {
+    writeGuideDismissed();
+    setGuideOpen(false);
+  };
+  const noAi = serverOnline === false && browserAi.status !== 'available';
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+      {noAi && (
+        <div
+          data-live-demo-banner
+          role="status"
+          className="rounded-xl border-2 border-ink bg-sticky-yellow px-3 py-2 text-xs sm:text-sm font-black text-ink"
+        >
+          🧪 現在：デモ応答（AIなし）で動作中 — AI未導入でも全3ステージ体験できます（自由対話AIを使うには設定ガイドへ）
+        </div>
+      )}
       <header className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -269,7 +299,7 @@ export function LiveMeetingHubScreen() {
       </header>
 
       <p className="text-xs sm:text-sm font-bold text-ink/80">
-        カードなし。自分の言葉で聞き、資料を示し、最後は口頭で合意をまとめる。ホワイトボードの「聞くべき項目」が埋まっていく。
+        全ステージ最初から選べます（おすすめ順：STAGE-1 → 2 → 3）。カードなし。自分の言葉で聞き、資料を示し、最後は口頭で合意をまとめる。ホワイトボードの「聞くべき項目」が埋まっていく。
       </p>
 
       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -288,7 +318,9 @@ export function LiveMeetingHubScreen() {
           <BrowserAiGuideModal
             status={browserAi.status}
             detail={browserAi.detail}
-            onClose={() => setGuideOpen(false)}
+            onClose={closeGuide}
+            onUseDemo={closeGuide}
+            demoLabel="今回は 🧪 デモ応答（AIなし）でそのまま進む"
             onRecheck={async () => setBrowserAi(await checkBrowserAiAvailability())}
           />
         )}

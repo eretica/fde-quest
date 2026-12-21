@@ -271,7 +271,7 @@ export interface LiveMeetingStage {
 export interface LiveMeetingScenario {
   id: string;
   stage: LiveMeetingStage;
-  /** 解放条件（カード側 unlockCondition に倣う） */
+  /** おすすめ順（前ステージID）。表示用のみで、ロックには使わない（全ステージ常時開放） */
   unlockCondition?: { requiredClearedMeetingId: string };
   /** 枠ごとの「そのまま使える質問例」（初心者向け。答えは書かない。ヒント表示OFFでは非表示） */
   slotHints?: Partial<Record<LiveBoardSlotId, string[]>>;

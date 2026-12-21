@@ -40,7 +40,6 @@ import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, RankSlotReveal, TrustDotMeter } from '@/components/common';
-import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
 import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
@@ -705,7 +704,6 @@ function ReviewView({
   review,
   scenario,
   nextScenario,
-  nextUnlocked,
   onRetry,
   onNext,
   onTitle,
@@ -713,7 +711,6 @@ function ReviewView({
   review: LiveMeetingReview;
   scenario: LiveMeetingScenario;
   nextScenario?: LiveMeetingScenario;
-  nextUnlocked: boolean;
   onRetry: () => void;
   onNext: () => void;
   onTitle: () => void;
@@ -832,7 +829,7 @@ function ReviewView({
           >
             🔁 もう一度挑戦
           </button>
-          {nextScenario && nextUnlocked && (
+          {nextScenario && (
             <button
               type="button"
               onClick={onNext}
@@ -878,7 +875,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const returnToTitle = useGameStore((s) => s.returnToTitle);
   const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
   const applyLiveMeetingResult = useProgressStore((s) => s.applyLiveMeetingResult);
-  const liveMeetingRecords = useProgressStore((s) => s.liveMeetingRecords);
   const nextScenario = useMemo(() => getNextLiveMeetingScenario(scenario.id), [scenario.id]);
   const character = useMemo(() => toCharacter(scenario), [scenario]);
 
@@ -1651,7 +1647,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           review={review}
           scenario={scenario}
           nextScenario={nextScenario}
-          nextUnlocked={Boolean(nextScenario) && !isLiveMeetingLocked(nextScenario!, liveMeetingRecords).locked}
           onRetry={handleRetry}
           onNext={handleNextStage}
           onTitle={handleToTitle}

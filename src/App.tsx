@@ -8,7 +8,6 @@ import { bgm, type BgmMood } from '@/audio/bgm';
 import { ErrorBoundary, TopBar } from '@/components/common';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
 import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
-import { isLiveMeetingLocked } from '@/components/live/LiveMeetingStagePicker';
 import { navigate, parseHashRoute, useRouteHash } from '@/routing/hashRoute';
 import { TutorialHost } from '@/components/tutorial/TutorialHost';
 import type { PlayerSettings } from '@/types';
@@ -80,7 +79,6 @@ export default function App() {
   const returnToTitle = useGameStore((s) => s.returnToTitle);
   const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
   const selectedLiveMeetingId = useGameStore((s) => s.selectedLiveMeetingId);
-  const liveMeetingRecords = useProgressStore((s) => s.liveMeetingRecords);
   const routeHash = useRouteHash();
   const route = useMemo(() => parseHashRoute(routeHash), [routeHash]);
 
@@ -97,7 +95,7 @@ export default function App() {
   useEffect(() => {
     if (route.kind === 'ai_stage') {
       const target = LIVE_MEETING_SCENARIOS.find((sc) => sc.stage.number === route.stage);
-      if (!target || isLiveMeetingLocked(target, liveMeetingRecords).locked) {
+      if (!target) {
         navigate({ kind: 'ai_hub' }, { replace: true });
         return;
       }

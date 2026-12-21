@@ -10,7 +10,6 @@ import {
   GraduationCap,
   HelpCircle,
   Layers,
-  Lock,
   RotateCcw,
   Sparkles,
   Star,
@@ -24,7 +23,7 @@ import { sfx } from '@/audio/sfx';
 import { GlossaryText } from '@/components/common';
 import { TutorialReplayButton } from '@/components/tutorial/TutorialHost';
 import { LiveMeetingStagePicker } from '@/components/live/LiveMeetingStagePicker';
-import type { CaseScenario, ResultRank } from '@/types';
+import type { ResultRank } from '@/types';
 
 const RANK_STYLE: Record<ResultRank, string> = {
   S: 'bg-sticky-yellow text-ink border-ink',
@@ -64,7 +63,6 @@ const GUIDE_STEPS = [
 export function TitleBoardScreen() {
   const {
     exp,
-    level,
     stageRecords,
     resetProgress,
   } = useProgressStore();
@@ -92,20 +90,7 @@ export function TitleBoardScreen() {
     };
   }, [stageRecords]);
 
-  const isScenarioLocked = (scenario: CaseScenario): { locked: boolean; reason?: string } => {
-    const cond = scenario.unlockCondition;
-    if (!cond) return { locked: false };
-    if (cond.minLevel && level < cond.minLevel) {
-      return { locked: true, reason: `FDE Lv.${cond.minLevel} で解放` };
-    }
-    if (cond.requiredClearedStageId) {
-      const rec = stageRecords[cond.requiredClearedStageId];
-      if (!rec?.cleared) {
-        return { locked: true, reason: '前案件クリアで解放' };
-      }
-    }
-    return { locked: false };
-  };
+  // ポートフォリオ・デモ: 全案件を最初から解放（前案件クリア・レベルによるロックなし）
 
   const handleSelectScenario = (scenarioId: string) => {
     sfx.playClick();
@@ -320,7 +305,6 @@ export function TitleBoardScreen() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {SCENARIOS.map((scenario) => {
             const record = stageRecords[scenario.id];
-            const lockInfo = isScenarioLocked(scenario);
             const isTutorial = scenario.stageNumber === 1;
             const totalPanels = scenario.panels.length;
             const discoveredCount = record?.discoveredPanelIds.length ?? 0;
@@ -334,7 +318,7 @@ export function TitleBoardScreen() {
               <motion.div
                 key={scenario.id}
                 data-tutorial={isTutorial ? 'case-card-tutorial' : undefined}
-                whileHover={lockInfo.locked ? undefined : { y: -3 }}
+                whileHover={{ y: -3 }}
                 className="relative pt-5 flex flex-col"
               >
                 {/* マニラフォルダ風タブ */}
@@ -352,11 +336,9 @@ export function TitleBoardScreen() {
 
                 <div
                   className={`card-pop p-5 space-y-4 flex-1 flex flex-col justify-between ${
-                    lockInfo.locked
-                      ? 'bg-board-subtle opacity-80'
-                      : isTutorial
-                        ? 'bg-board-surface ring-2 ring-accent-success/40'
-                        : 'bg-board-surface'
+                    isTutorial
+                      ? 'bg-board-surface ring-2 ring-accent-success/40'
+                      : 'bg-board-surface'
                   }`}
                 >
                   <div className="space-y-3.5">
@@ -471,28 +453,21 @@ export function TitleBoardScreen() {
                         <span className="font-mono text-ink">{scenario.initialTrust}</span>
                       </div>
 
-                      {lockInfo.locked ? (
-                        <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-board-subtle border-2 border-ink/40 text-xs font-extrabold text-ink-muted">
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>{lockInfo.reason}</span>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectScenario(scenario.id)}
-                          className={`btn-pop px-5 py-2 rounded-xl font-black text-sm text-ink inline-flex items-center gap-2 ${
-                            isTutorial ? 'bg-sticky-mint' : 'bg-sticky-yellow'
-                          }`}
-                        >
-                          <span>
-                            {record
-                              ? '再受注する'
-                              : isTutorial
-                                ? 'まずはここから！'
-                                : '案件を開く'}
-                          </span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectScenario(scenario.id)}
+                        className={`btn-pop px-5 py-2 rounded-xl font-black text-sm text-ink inline-flex items-center gap-2 ${
+                          isTutorial ? 'bg-sticky-mint' : 'bg-sticky-yellow'
+                        }`}
+                      >
+                        <span>
+                          {record
+                            ? '再受注する'
+                            : isTutorial
+                              ? 'まずはここから！'
+                              : '案件を開く'}
+                        </span>
+                      </button>
                     </div>
                   </div>
                 </div>

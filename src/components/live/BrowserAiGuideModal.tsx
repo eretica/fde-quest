@@ -48,6 +48,7 @@ export function BrowserAiGuideModal({
   detail,
   onClose,
   onUseDemo,
+  demoLabel = '🧪 デモ応答で今すぐ遊ぶ',
   onRecheck,
   initialTab,
 }: {
@@ -55,6 +56,8 @@ export function BrowserAiGuideModal({
   detail: string;
   onClose: () => void;
   onUseDemo?: () => void;
+  /** フッター／各手順のデモボタン文言（既定: 🧪 デモ応答で今すぐ遊ぶ） */
+  demoLabel?: string;
   /** 再チェック（呼び出し側で状態を更新する）。渡された場合のみフッターにボタンを出す */
   onRecheck?: () => void | Promise<void>;
   /** テスト・デバッグ用: 自動判定の代わりに初期タブを指定 */
@@ -153,7 +156,7 @@ export function BrowserAiGuideModal({
   const demoStep = (no: string, note: string) => (
     <Step no={no} title="そのまま 🧪 デモ応答（AIなし）で遊ぶ">
       <p className="text-xs font-bold text-ink-muted">{note}</p>
-      <DemoButton label="🧪 デモ応答で今すぐ遊ぶ" />
+      <DemoButton label={demoLabel} />
     </Step>
   );
 
@@ -341,7 +344,7 @@ export function BrowserAiGuideModal({
               }}
               className="btn-pop px-3 py-2 rounded-xl bg-sticky-yellow text-ink font-black text-sm"
             >
-              🧪 デモ応答で今すぐ遊ぶ
+              {demoLabel}
             </button>
           )}
           <button
