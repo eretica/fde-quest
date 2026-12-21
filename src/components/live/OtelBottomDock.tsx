@@ -220,6 +220,126 @@ function nodeSummary(name: string, row: DockRow | undefined): string {
   }
 }
 
+const ENGINE_LABEL: Record<string, string> = {
+  server: 'AIサーバー',
+  'offline-rules': 'オフライン規則',
+  'browser-ai': 'ブラウザAI',
+  'deterministic-director': '決定論',
+  'leak-guard': '漏洩ガード',
+  'offline-demo': 'オフラインデモ',
+  'server+deterministic': 'AIサーバー＋決定論',
+};
+
+const MINI_LABEL: Record<string, string> = {
+  'layer1.input_normalize': '正規化',
+  'layer1.intent_classify': '意図抽出',
+  'layer2.director_evaluate': 'Director',
+  'layer3.persona_reply': '演技',
+  'layer3.leak_guard': 'ガード',
+  'layer4.tts_speak': '音声',
+};
+
+/**
+ * 会話タイムライン上の待機バブル用ミニ・ライブパイプライン。
+ * OTelドックの開閉に関わらず、いま動いている層・経過ms・エンジン種別を見せる。
+ */
+export function LivePipelineMini({ dockOpen, onOpenDock }: { dockOpen: boolean; onOpenDock: () => void }) {
+  const { traces: spans, activeSpans } = useSyncExternalStore(liveTracer.subscribe, liveTracer.getSnapshot);
+  const running = activeSpans.length > 0;
+  const now = useLiveNow(true);
+  // ターン内で Span の合間（await中）に空になっても、直近に追っていた trace を保持する
+  const lastTraceId = useRef<string | null>(null);
+  if (running) lastTraceId.current = activeSpans[activeSpans.length - 1]!.traceId;
+  const traceId = lastTraceId.current;
+  const rows = useMemo(
+    () => (traceId ? buildRows(traceId, spans, activeSpans, now) : []),
+    [traceId, spans, activeSpans, now]
+  );
+
+  const steps = PIPELINE.map((step) => {
+    const matches = rows.filter((r) => r.name === step.name);
+    const row = matches.find((r) => r.status === 'IN_PROGRESS') ?? matches[matches.length - 1];
+    const state: NodeState = !row
+      ? 'idle'
+      : row.status === 'IN_PROGRESS'
+        ? 'running'
+        : row.status === 'ERROR'
+          ? 'error'
+          : row.attributes['fde.leak_blocked'] === true
+            ? 'blocked'
+            : 'ok';
+    const ms = row ? (state === 'running' ? Math.max(now - row.startMs, 0) : row.durationMs) : undefined;
+    return { step, row, state, ms };
+  });
+  const current = [...steps].reverse().find((s) => s.state === 'running');
+  const root = rows.find((r) => r.isRoot);
+  const totalMs = root ? (root.status === 'IN_PROGRESS' ? Math.max(now - root.startMs, 0) : root.durationMs) : 0;
+  const engineRaw = current?.row ? String(current.row.attributes['fde.engine'] ?? '') : '';
+  const engine = engineRaw ? (ENGINE_LABEL[engineRaw] ?? engineRaw) : '';
+
+  return (
+    <div role="status" aria-live="polite" className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-black text-ink">
+        <span>🤖 3層ハーネス処理中…</span>
+        <span className="px-1.5 py-px rounded-full border-2 border-ink bg-sticky-yellow">
+          {current
+            ? `${current.step.index} ${current.step.label}${engine ? `（${engine}）` : ''}`
+            : running
+              ? '層の切替中'
+              : '起動待ち'}
+        </span>
+        <span className="ml-auto font-mono">{Math.round(current?.ms ?? totalMs)}ms</span>
+      </div>
+      <ol aria-label="ライブ3層パイプライン（簡易）" className="flex flex-wrap items-center gap-1">
+        {steps.map(({ step, state, ms }, i) => (
+          <li key={step.name} className="flex items-center gap-1">
+            <span
+              aria-current={state === 'running' ? 'step' : undefined}
+              className={`inline-flex items-center gap-1 rounded-lg border-2 border-ink px-1.5 py-0.5 text-[10px] font-black text-ink ${NODE_TONE[state]}`}
+            >
+              {step.index}
+              {MINI_LABEL[step.name]}
+              {state === 'ok' && '✅'}
+              {state === 'blocked' && '🛡️'}
+              {state === 'error' && '❌'}
+              {state === 'running' && (
+                <>
+                  <span
+                    aria-hidden
+                    className="inline-block h-2.5 w-2.5 rounded-full border-2 border-ink border-t-transparent animate-spin"
+                  />
+                  <span className="font-mono">{Math.round(ms ?? 0)}ms</span>
+                </>
+              )}
+            </span>
+            {i < steps.length - 1 && (
+              <span aria-hidden className="text-[10px] font-black text-ink">
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="text-[10px] font-bold text-ink-muted">
+        {dockOpen ? (
+          '📡 詳細は下部OTelパネルで閲覧中'
+        ) : (
+          <>
+            📡 詳細は下部OTelパネルで閲覧可{' '}
+            <button
+              type="button"
+              onClick={onOpenDock}
+              className="btn-pop px-1.5 py-px rounded-md bg-sticky-mint text-[10px] font-black text-ink"
+            >
+              開く
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function LivePipeline({ liveRows, now }: { liveRows: DockRow[]; now: number }) {
   return (
     <div className="overflow-x-auto border-b-2 border-ink/30 bg-board-manila px-2.5 py-1.5">

@@ -39,7 +39,7 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, TrustDotMeter } from '@/components/common';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
-import { OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
+import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
 import type {
   CharacterProfile,
@@ -1501,6 +1501,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
                     </span>
                     {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
+                  </div>
+                  <div className="rounded-xl border-2 border-ink bg-sticky-mint/30 px-3 py-2">
+                    <LivePipelineMini
+                      dockOpen={traceOpen}
+                      onOpenDock={() => {
+                        sfx.playClick();
+                        setTraceOpen(true);
+                      }}
+                    />
                   </div>
                 </div>
               )}
