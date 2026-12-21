@@ -41,6 +41,7 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, RankSlotReveal, TrustDotMeter } from '@/components/common';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
+import { BrowserAiGuideModal } from './BrowserAiGuideModal';
 import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
 import type {
@@ -62,95 +63,6 @@ const LITERACY_LABEL: Record<TechLiteracy, string> = {
   medium: 'IT用語: 基本は通じる',
   high: 'IT用語: そのままでOK',
 };
-
-const BROWSER_AI_FLAGS = [
-  { flag: 'chrome://flags/#prompt-api-for-gemini-nano', value: 'Enabled' },
-  { flag: 'chrome://flags/#optimization-guide-on-device-model', value: 'Enabled BypassPerfRequirement' },
-] as const;
-
-function BrowserAiGuideModal({
-  status,
-  detail,
-  onClose,
-  onUseDemo,
-}: {
-  status: BrowserAiAvailability;
-  detail: string;
-  onClose: () => void;
-  onUseDemo: () => void;
-}) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = (text: string) => {
-    sfx.playClick();
-    navigator.clipboard
-      ?.writeText(text)
-      .then(() => {
-        setCopied(text);
-        window.setTimeout(() => setCopied(null), 1500);
-      })
-      .catch(() => undefined);
-  };
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="ブラウザ内蔵AI 有効化ガイダンス"
-    >
-      <div className="card-pop bg-board-surface max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-black text-ink">🌐 ブラウザ内蔵AI 有効化ガイダンス</h2>
-          <button type="button" onClick={onClose} aria-label="閉じる" className="btn-pop p-1 rounded-lg bg-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <p className="text-xs font-bold text-ink-muted">
-          現在の状態: <span className="text-ink">{status}</span> — {detail}
-        </p>
-        <ol className="space-y-3 text-sm font-bold text-ink list-none">
-          <li>① デスクトップ版 Google Chrome の最新版で開く</li>
-          <li className="space-y-2">
-            <div>② 以下のフラグを有効にして Chrome を再起動</div>
-            {BROWSER_AI_FLAGS.map((f) => (
-              <div key={f.flag} className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-ink bg-white px-2 py-1.5">
-                <code className="text-[11px] break-all flex-1 min-w-0">{f.flag}</code>
-                <span className="text-[11px]">→ {f.value}</span>
-                <button
-                  type="button"
-                  onClick={() => copy(f.flag)}
-                  className="btn-pop px-2 py-0.5 rounded-lg bg-sticky-yellow text-[11px] font-black"
-                >
-                  {copied === f.flag ? '✅ コピー済み' : '📋 コピー'}
-                </button>
-              </div>
-            ))}
-            <p className="text-[11px] text-ink-muted font-medium">
-              ※ chrome:// URL はリンクとして開けないため、コピーしてアドレスバーに貼り付けてください。
-            </p>
-          </li>
-          <li>
-            ③ もっと高精度で遊ぶなら：リポジトリをクローンして <code>npm run play:stable</code>（⚡ AIサーバー連携）
-          </li>
-          <li>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.playClick();
-                onUseDemo();
-              }}
-              className="btn-pop px-3 py-2 rounded-xl bg-sticky-yellow font-black text-sm"
-            >
-              ④ まずはこのまま 🧪 デモ応答（AIなし）で試す
-            </button>
-          </li>
-        </ol>
-      </div>
-    </motion.div>
-  );
-}
 
 interface Exchange {
   id: string;
@@ -1078,6 +990,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     };
   }, []);
 
+  const recheckBrowserAi = useCallback(async () => {
+    const b = await checkBrowserAiAvailability();
+    setBrowserAi(b);
+    if (b.status === 'available' && !modeChosenRef.current && connectionModeRef.current === 'demo') {
+      setConnectionMode('browser_ai');
+    }
+  }, []);
+
   const {
     supported: speechSupported,
     listening,
@@ -1709,6 +1629,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             status={browserAi.status}
             detail={browserAi.detail}
             onClose={() => setGuideOpen(false)}
+            onRecheck={recheckBrowserAi}
             onUseDemo={() => {
               modeChosenRef.current = true;
               setConnectionMode('demo');

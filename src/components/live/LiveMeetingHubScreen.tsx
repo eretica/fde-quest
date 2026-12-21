@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Lock, Mic, ShieldCheck } from 'lucide-react';
 import { LIVE_MEETING_SCENARIOS } from '@/data';
 import { useProgressStore } from '@/store';
@@ -5,6 +7,9 @@ import { sfx } from '@/audio/sfx';
 import { navigate } from '@/routing/hashRoute';
 import { resolveLearningPolicy, resolvePersonaBehavior } from '@/engine/liveMeetingPolicy';
 import { GlossaryText } from '@/components/common';
+import { checkBrowserAiAvailability, type BrowserAiAvailability } from '@/engine';
+import { detectBrowser } from '@/engine/browserDetect';
+import { BrowserAiGuideModal } from './BrowserAiGuideModal';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
 import type { LiveMeetingScenario, ResultRank } from '@/types';
 
@@ -209,6 +214,21 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
 
 /** AI本格モード専用トップ（#/ai）: ステージ一覧＋3層アーキテクチャ図解 */
 export function LiveMeetingHubScreen() {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
+    status: 'unavailable',
+    detail: '確認中…',
+  });
+  const detected = useMemo(() => detectBrowser(navigator.userAgent, navigator.maxTouchPoints), []);
+  useEffect(() => {
+    let active = true;
+    void checkBrowserAiAvailability().then((b) => {
+      if (active) setBrowserAi(b);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
       <header className="flex flex-wrap items-center gap-3">
@@ -227,6 +247,25 @@ export function LiveMeetingHubScreen() {
           <Mic className="w-5 h-5" />
           AI実戦モード
         </h1>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2 py-0.5 rounded-full border-2 border-ink text-[11px] font-black text-ink ${
+              detected.supportsChromeBuiltInAi ? 'bg-sticky-mint' : 'bg-sticky-coral'
+            }`}
+          >
+            {detected.label}：{detected.supportsChromeBuiltInAi ? '内蔵AI 対応の可能性あり' : '内蔵AI 非対応'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setGuideOpen(true);
+            }}
+            className="btn-pop bg-sticky-yellow border-2 border-ink rounded-xl px-3 py-1.5 text-xs font-black text-ink"
+          >
+            🌐 ブラウザ内蔵AI 設定ガイド
+          </button>
+        </div>
       </header>
 
       <p className="text-xs sm:text-sm font-bold text-ink/80">
@@ -244,6 +283,16 @@ export function LiveMeetingHubScreen() {
       <p className="text-[11px] font-bold text-ink-muted">
         GitHub Pages 公開時は 🌐 ブラウザ内蔵AI（Chrome・無料）、ローカル実行時は ⚡ AIサーバー連携。どちらも無ければ 🧪 デモ応答で遊べます。
       </p>
+      <AnimatePresence>
+        {guideOpen && (
+          <BrowserAiGuideModal
+            status={browserAi.status}
+            detail={browserAi.detail}
+            onClose={() => setGuideOpen(false)}
+            onRecheck={async () => setBrowserAi(await checkBrowserAiAvailability())}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
