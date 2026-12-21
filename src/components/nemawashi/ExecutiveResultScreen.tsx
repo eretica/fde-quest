@@ -286,6 +286,10 @@ export function ExecutiveResultScreen() {
   const scenarioId = useGameStore((s) => s.selectedScenarioId);
   const retry = useGameStore((s) => s.retryCurrentScenario);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const retryFromNemawashi = useGameStore((s) => s.retryFromNemawashi);
+  const retryFromExecutiveBoss = useGameStore((s) => s.retryFromExecutiveBoss);
+  const hasNemawashiCheckpoint = useGameStore((s) => s.nemawashiCheckpoint !== null);
+  const hasBossCheckpoint = useGameStore((s) => s.executiveBossCheckpoint !== null);
   const hearing = useGameStore((s) => s.hearing);
   const nemawashiState = useGameStore((s) => s.nemawashi);
   const exp = useProgressStore((s) => s.exp);
@@ -1163,15 +1167,39 @@ export function ExecutiveResultScreen() {
                   </>
                 )}
               </button>
+              {hasBossCheckpoint && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    retryFromExecutiveBoss();
+                  }}
+                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
+                >
+                  🏛️ 決裁バトルからやり直す
+                </button>
+              )}
+              {hasNemawashiCheckpoint && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    retryFromNemawashi();
+                  }}
+                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-sky font-black text-sm"
+                >
+                  🤝 仲間集めからやり直す
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   sfx.playClick();
                   retry();
                 }}
-                className="btn-pop px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
+                className="btn-pop px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
               >
-                🔄 {newlyUnlockedCards.length > 0 ? '新カードでリベンジ！' : 'もう一度挑戦'}
+                🔄 {newlyUnlockedCards.length > 0 ? '新カードでリベンジ！' : '最初から挑戦'}
               </button>
               <button
                 type="button"

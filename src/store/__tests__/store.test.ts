@@ -221,6 +221,65 @@ describe('useGameStore: 根回し＆社長ボス戦フロー（scenario.nemawash
     expect(useGameStore.getState().nemawashiSummary).toBeNull();
   });
 
+  it('retryFromExecutiveBoss: 仲間集めの成果を保ったまま決裁バトルを最初からやり直し、再度リザルトまで完了できる', () => {
+    startCase01();
+    useGameStore.getState().proceedToProposal();
+    const config = SCENARIOS_BY_ID[SCENARIO_ID]!.nemawashi!;
+    const q1 = config.executiveQuestions[0]!;
+    useGameStore.getState().openExecutiveFloor(q1.id);
+    const beforeBoss = structuredClone(useGameStore.getState().nemawashi!);
+    useGameStore.getState().startExecutiveBattle();
+    expect(useGameStore.getState().executiveBossCheckpoint).toEqual(beforeBoss);
+    useGameStore.getState().finishMeeting();
+    expect(useGameStore.getState().phase).toBe('executive_result');
+
+    useGameStore.getState().retryFromExecutiveBoss();
+    const state = useGameStore.getState();
+    expect(state.phase).toBe('executive_boss');
+    expect(state.result).toBeNull();
+    expect(state.nemawashiSummary).toBeNull();
+    expect(state.nemawashi).toEqual(beforeBoss);
+    expect(state.nemawashi).not.toBe(state.executiveBossCheckpoint);
+    expect(state.nemawashi!.executiveResults).toHaveLength(0);
+    expect(state.nemawashi!.softenedIds).toContain(q1.id);
+
+    useGameStore.getState().finishMeeting();
+    expect(useGameStore.getState().phase).toBe('executive_result');
+    expect(useGameStore.getState().nemawashiSummary).not.toBeNull();
+    // 2回目でもチェックポイントは残り、再度やり直せる
+    expect(useGameStore.getState().executiveBossCheckpoint).toEqual(beforeBoss);
+  });
+
+  it('retryFromNemawashi: 聞き込みの引き継ぎ状態を保ったまま仲間集めを最初からやり直せる', () => {
+    startCase01();
+    useGameStore.getState().proceedToProposal();
+    const atStart = structuredClone(useGameStore.getState().nemawashi!);
+    expect(useGameStore.getState().nemawashiCheckpoint).toEqual(atStart);
+    const q1 = SCENARIOS_BY_ID[SCENARIO_ID]!.nemawashi!.executiveQuestions[0]!;
+    useGameStore.getState().openExecutiveFloor(q1.id);
+    useGameStore.getState().startExecutiveBattle();
+    useGameStore.getState().finishMeeting();
+    expect(useGameStore.getState().phase).toBe('executive_result');
+
+    useGameStore.getState().retryFromNemawashi();
+    let state = useGameStore.getState();
+    expect(state.phase).toBe('nemawashi');
+    expect(state.result).toBeNull();
+    expect(state.nemawashiSummary).toBeNull();
+    expect(state.nemawashi).toEqual(atStart);
+    expect(state.executiveBossCheckpoint).toBeNull();
+
+    useGameStore.getState().startExecutiveBattle();
+    useGameStore.getState().finishMeeting();
+    state = useGameStore.getState();
+    expect(state.phase).toBe('executive_result');
+
+    // 通常の最初からやり直し・タイトルでは両チェックポイントがクリアされる
+    state.retryCurrentScenario();
+    expect(useGameStore.getState().nemawashiCheckpoint).toBeNull();
+    expect(useGameStore.getState().executiveBossCheckpoint).toBeNull();
+  });
+
   it('決裁会議: 味方の助け舟つき追及→自力の決め手で完全突破 → 合意書がサマリーまで引き継がれる（case00_tutorial）', () => {
     useProgressStore.getState().resetProgress();
     const id = 'case00_tutorial';

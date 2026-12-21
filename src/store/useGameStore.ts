@@ -74,9 +74,13 @@ const NEMAWASHI_RANK_EXP_MULTIPLIER: Record<NemawashiRank, number> = {
 const INITIAL_SESSION_STATE: GameSessionState & {
   nemawashi: NemawashiSessionState | null;
   nemawashiSummary: NemawashiFinalSummary | null;
+  nemawashiCheckpoint: NemawashiSessionState | null;
+  executiveBossCheckpoint: NemawashiSessionState | null;
 } = {
   nemawashi: null,
   nemawashiSummary: null,
+  nemawashiCheckpoint: null,
+  executiveBossCheckpoint: null,
   phase: 'title',
   selectedScenarioId: null,
   selectedLiveMeetingId: null,
@@ -95,6 +99,10 @@ export interface GameStoreState extends GameSessionState {
   /** 根回し＆社長ボス戦のセッション（scenario.nemawashi がある案件のみ） */
   nemawashi: NemawashiSessionState | null;
   nemawashiSummary: NemawashiFinalSummary | null;
+  /** 聞き込み終了→仲間集め開始時点のスナップショット（深いコピー。「仲間集めからやり直す」用） */
+  nemawashiCheckpoint: NemawashiSessionState | null;
+  /** 仲間集め終了→決裁バトル開始時点のスナップショット（深いコピー。「決裁バトルからやり直す」用） */
+  executiveBossCheckpoint: NemawashiSessionState | null;
 }
 
 export interface GameStoreActions {
@@ -169,6 +177,10 @@ export interface GameStoreActions {
   advanceObjectionOrFinish: () => void;
   abortByTrustDepleted: () => void;
   retryCurrentScenario: () => void;
+  /** チェックポイントから仲間集め（Phase 2）をやり直す */
+  retryFromNemawashi: () => void;
+  /** チェックポイントから決裁バトル（Phase 3）をやり直す */
+  retryFromExecutiveBoss: () => void;
   returnToTitle: () => void;
 }
 
@@ -239,6 +251,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       result: null,
       nemawashi: null,
       nemawashiSummary: null,
+      nemawashiCheckpoint: null,
+      executiveBossCheckpoint: null,
       lastOutcome: null,
       isResolvingTurn: false,
     });
@@ -265,6 +279,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       result: null,
       nemawashi: null,
       nemawashiSummary: null,
+      nemawashiCheckpoint: null,
+      executiveBossCheckpoint: null,
       lastOutcome: null,
       isResolvingTurn: false,
     });
@@ -427,16 +443,19 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (scenario?.nemawashi) {
       // ADR-0011: 届いていない連絡はここで届け、作業のしわ寄せを後半へ持ち越す（workload 未定義の案件は従来どおり）
       const work = finalizeWorkloadForNemawashi(hearing, scenario);
+      const initialNemawashi = createInitialNemawashiState(
+        scenario,
+        work.hearing.panelStates,
+        work.effects ? { effects: work.effects, spareActionsDelta: work.spareActionsDelta } : undefined,
+        // ADR-0018: 聞き込み終了時の信頼・人物別の関係・攻略済みの論点を仲間集めの冒頭へ引き継ぐ
+        buildHearingCarryover(work.hearing)
+      );
       set({
         phase: 'nemawashi',
         hearing: work.hearing,
-        nemawashi: createInitialNemawashiState(
-          scenario,
-          work.hearing.panelStates,
-          work.effects ? { effects: work.effects, spareActionsDelta: work.spareActionsDelta } : undefined,
-          // ADR-0018: 聞き込み終了時の信頼・人物別の関係・攻略済みの論点を仲間集めの冒頭へ引き継ぐ
-          buildHearingCarryover(work.hearing)
-        ),
+        nemawashi: initialNemawashi,
+        nemawashiCheckpoint: structuredClone(initialNemawashi),
+        executiveBossCheckpoint: null,
         nemawashiSummary: null,
         lastOutcome: null,
       });
@@ -525,7 +544,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   startExecutiveBattle: () => {
     const { phase, nemawashi } = get();
     if (phase !== 'nemawashi' || !nemawashi) return;
-    set({ phase: 'executive_boss' });
+    set({ phase: 'executive_boss', executiveBossCheckpoint: structuredClone(nemawashi) });
   },
 
   recoverNemawashiPanel: (stakeholderId) => {
@@ -790,6 +809,33 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       ...INITIAL_SESSION_STATE,
       phase: 'briefing',
       selectedScenarioId,
+      lastOutcome: null,
+      isResolvingTurn: false,
+    });
+  },
+
+  retryFromNemawashi: () => {
+    const { nemawashiCheckpoint } = get();
+    if (!nemawashiCheckpoint) return;
+    set({
+      nemawashi: structuredClone(nemawashiCheckpoint),
+      nemawashiSummary: null,
+      executiveBossCheckpoint: null,
+      result: null,
+      phase: 'nemawashi',
+      lastOutcome: null,
+      isResolvingTurn: false,
+    });
+  },
+
+  retryFromExecutiveBoss: () => {
+    const { executiveBossCheckpoint } = get();
+    if (!executiveBossCheckpoint) return;
+    set({
+      nemawashi: structuredClone(executiveBossCheckpoint),
+      nemawashiSummary: null,
+      result: null,
+      phase: 'executive_boss',
       lastOutcome: null,
       isResolvingTurn: false,
     });

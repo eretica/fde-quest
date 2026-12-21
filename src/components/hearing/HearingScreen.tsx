@@ -937,6 +937,10 @@ export function HearingScreen() {
   const globalCards = deckCards.filter((c) => c.canUseWithoutTarget);
   const isApEmpty = hearing.remainingAp <= 0 && hearing.trust > 0;
   const isTrustZero = hearing.trust <= 0;
+  // 全要件パネルが揃い、まだAPが残っているときのスッキリ切り上げ案内
+  const isAllPanelsUnlocked =
+    panelStats.total > 0 && panelStats.unlocked === panelStats.total;
+  const showAllClearBanner = isAllPanelsUnlocked && hearing.remainingAp > 0 && !isTrustZero;
   const hasAnyPlayableCard = deckCards.some(
     (card) => cardHearingEngine.canPlayCard?.(hearing, card, scenario)?.playable ?? true
   );
@@ -1065,6 +1069,41 @@ export function HearingScreen() {
           </button>
         </div>
       </header>
+
+      <AnimatePresence>
+        {!modalBusy && showAllClearBanner && (
+          <motion.div
+            key="all-requirements-clear"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="shrink-0 overflow-hidden"
+          >
+            <div
+              data-tutorial="hearing-all-clear"
+              className="bg-sticky-mint border-2 border-ink shadow-pop-sm rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>✨ 全要件が揃いました！残りAPを残したまま次へ進めます</span>
+                <span className="hidden sm:inline text-xs font-bold text-ink/85">
+                  （残りAPで続けるのも自由です）
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playStamp();
+                  proceedToProposal();
+                }}
+                className="btn-pop px-4 py-1.5 rounded-lg bg-sticky-yellow font-black text-xs sm:text-sm text-ink inline-flex items-center gap-1.5"
+              >
+                <span>{scenario?.nemawashi ? '🤝 仲間集めへ進む →' : '📝 提案書へ進む →'}</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* AP0 / 全使用不可 / 信頼0 インライン案内帯（モーダル終了後に表示） */}
       <AnimatePresence>
