@@ -1,14 +1,141 @@
 # FDEクエスト 〜フワフワ現場の要件発掘〜
 
-顧客の「AIで〇〇したい」を、FDE（Forward Deployed Engineer）として現場で聞き込み、仲間を集め、決裁者に提案を通すまでを体験するカードゲーム型の学習教材です。
+> **「AIで何とかしたい」を、実行できる合意に変える。**
+>
+> 顧客の曖昧な要望から要件・制約・地雷を発掘し、関係者との合意形成から決裁までを練習する **FDE（Forward Deployed Engineer）向けトレーニングゲーム** です。
+
+<p align="center">
+  <a href="https://eretica.github.io/fde-quest/"><strong>▶ カードモードで遊ぶ（全11案件）</strong></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://eretica.github.io/fde-quest/#/ai"><strong>🎙️ AI実戦モードで遊ぶ（#/ai）</strong></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#設計と技術的なこだわり-engineering-highlights"><strong>🔧 設計と技術的なこだわり</strong></a>
+</p>
 
 <p align="center">
   <img src="docs/assets/demo-hearing.gif" alt="聞き込みで質問カードを出し、返答と地雷が表示される。続いて仲間集めで事実カードを出し、相手が味方になるまでのプレイ映像" width="800">
 </p>
 
-**▶ [ブラウザで遊ぶ](https://eretica.github.io/fde-quest/)**
+---
 
-## 収録案件（全11件）
+## なぜ、この教材を作ったか
+
+実際のFDE・ソリューションアーキテクトの現場でプロジェクトが止まる原因の多くは、技術実装そのものではなく **「要件の前提・現場の制約・隠れた地雷を聞き落とすこと」** と **「根拠を伴う合意形成ができないこと」** にあります。
+
+しかし、この工程は本番の商談でしか試しづらく、失敗のコストが高い領域です。そこで **「質問の順番・聞き方・やらないこと（Non-Goals）の線引き・関係者との合意」を安全に反復練習できる教材** として設計しました。
+
+---
+
+## 型を身につけ、自由対話で試す（2つのモード）
+
+基礎の型を再現性高く学ぶ **カードモード** と、自由対話で実践的な質問・提案・合意形成を試す **AI実戦モード** の2段構成にしています。
+
+| | 🃏 カードモード（`#/`） | 🎙️ AI実戦モード（`#/ai`） |
+|---|---|---|
+| **学習対象** | FDEの基礎の型を再現性高く身につける | 自由な質問・判断・口頭での合意形成を試す |
+| **仕組み** | 全11案件、共通5型＋案件特化、会話ツリー、△危機回避 | 課題把握／検証設計の2ステージ、FDE確認6枠ボード |
+| **体験の流れ** | 聞き込み → 仲間集め → 決裁バトル → 振り返り | 自由対話（音声/テキスト） → 根拠確認 → 口頭合意・講評 |
+| **動作環境** | ブラウザ完結（GitHub Pages） | Pages ではデモ／対応環境の Chrome 内蔵 AI、ローカルでは AI サーバー連携 |
+
+<p align="center">
+  <img src="docs/assets/demo-boss.gif" alt="決裁バトルからリザルトまでのプレイ映像" width="680">
+</p>
+
+---
+
+## 設計と技術的なこだわり（Engineering Highlights）
+
+このプロダクトの中心テーマは、**「曖昧な顧客要望を扱う教材で、AIの自由度と学習評価の再現性をどう両立するか」** です。AIに丸投げせず、責任境界・観測性・検証方法まで設計しています。
+
+### 1. 会話の自由度と、学習判定の再現性を分離する（3層ハーネス）
+
+**課題**：LLM 1本に相手役と合否判定を任せると、「未確認の事実を先出しする」「否定文や曖昧なまとめでも甘く合格させる」といった破綻が起きます。  
+**判断**：入力の意図抽出、学習状態の判定（決定論 Director）、相手役の演技生成を3層に分離し、**合否と開示許可の正本をクライアント側の決定論エンジンに置きました**。
+
+```mermaid
+flowchart LR
+    A["自由入力<br/>(音声 / テキスト)"] --> B["① 意図抽出<br/>LLM / ローカル分類"]
+    B --> C["② 決定論 Director<br/>開示条件・否定文ガード<br/>根拠照合・必須論点"]
+    C --> D["③ 演技生成<br/>LLM / デモ応答"]
+    D --> E["出力検査<br/>10文字漏洩検査<br/>語り漏れ決定論補足"]
+    E --> F["表示・音声合成"]
+```
+
+- **否定文・根拠照合ガード**：口頭まとめで「KPIも管理表も決めません」のような否定節を含む発話はキーワード一致で通さず弾き、かつ開示済みの根拠事実と必須論点が揃わない限り合意成立にしません。
+- **漏洩検査と語り漏れ補足**：サーバー側では未開示事実との連続10文字一致で漏洩を検知し、クライアント側で開示許可を再照合して不整合な応答を破棄。開示したのに語られていない事実は決定論の台詞で補足します。
+- **人格と学習支援のデータ駆動化（[ADR-0021](docs/adr/0021-live-persona-behavior-and-learning-policy.md)）**：案件IDの直書き分岐を廃止し、相手の振る舞い（`persona.behavior`）と学習支援の厳しさ（`scenario.learning`）を独立プリセット（共有 JSON `src/data/liveMeetings/presets.json`）で管理しています。
+
+---
+
+### 2. 1ターンの待ち時間を、層ごとに説明できる（ブラウザ完結 OpenTelemetry）
+
+**課題**：複数層で動くAI対話は、応答が遅い・意図しない判定になったときに「どの層で何が起きたか」がブラックボックスになりがちです。  
+**判断**：外部の収集サーバーを必要としない **OTLP/JSON 準拠の軽量ブラウザトレーサー**（[`src/telemetry/otelTracer.ts`](src/telemetry/otelTracer.ts)）を実装し、GitHub Pages 上でも内部処理をリアルタイムに観察できるようにしました。
+
+<p align="center">
+  <img src="docs/assets/otel-live-dock.png" alt="AI実戦モードの下部常時ドックで、6層パイプラインとOpenTelemetry Waterfallタイムラインをリアルタイム表示している画面" width="800">
+</p>
+
+- **常時ドック＆ライブ待機表示**：画面下部のフル横幅ドックと会話欄の待機バブルの両方で、**いま実行中の層・経過ミリ秒・通過／ブロック状態** をリアルタイムに表示します。
+- **ワンクリックで持ち出せるデバッグ情報**：標準 OTLP `resourceSpans` 形式の JSON と、会話履歴・分類意図・開示事実・所要時間をまとめた Markdown デバッグログをボタン1つでコピーできます。
+
+---
+
+### 3. 感情と文の構造から、声の読み方を決定論的に組み立てる（VOICEVOX ＋ Web Speech）
+
+**課題**：OS標準の Web Speech API へ1文をそのまま渡すと棒読みになりやすく、長時間の会話トレーニングでストレスになります。一方で重い音声モデルをブラウザに同梱すると公開デモの起動が重くなります。  
+**判断**：キャラクター・感情（5種）・文内位置（文頭／中盤／疑問・平叙文末）・ためらい表現（「うーん」「ええと」）から **速度・抑揚・間を決定論的に算出するプロソディ層**（[`src/engine/voiceStyleEngine.ts`](src/engine/voiceStyleEngine.ts)）を作り、実行環境に応じて2つの音声エンジンへ出力します。
+
+```mermaid
+flowchart LR
+    A["台詞 + 感情 + 信頼度"] --> B["決定論プロソディ制御<br/>文節分割・抑揚カーブ・ためらい間"]
+    B --> C{"VOICEVOX<br/>ローカル起動?"}
+    C -- Yes --> D["VOICEVOX Engine API<br/>/speakers 感情スタイル切替<br/>/audio_query モーラ pitch・母音長・ポーズ加工"]
+    C -- No / Web公開 --> E["強化 Web Speech API<br/>高品質日本語音声優先<br/>チャンク単位ピッチ・間制御"]
+```
+
+- **VOICEVOX Engine API の細部制御**：`/speakers` から利用可能な感情スタイルを自動解決し、`/audio_query` の `accent_phrases` 単位で疑問文末の `is_interrogative`、感嘆のアクセント核ピッチ、ためらい語の `vowel_length` と `pause_mora` を加工して `/synthesis` へ渡します。
+- **再生中のリアルタイム速度変更**：発話開始後に速度（`1.0x〜3.0x`）を変えても、VOICEVOX は `playbackRate` 即時更新、Web Speech API は読み残し位置からの即再スケジュールで途切れず追従します。
+
+---
+
+### 4. 結果を理解する順序まで、UIと演出で設計する
+
+**課題**：ゲーム演出を後から足すと、「結果ダイアログより先に盤面が書き換わってネタバレする」「読むつもりの1クリックで誤提出して評価が落ちる」など、学習体験と演出が衝突します。  
+**判断**：明るいホワイトボード・付箋・インク枠（`border-ink` / `shadow-pop`）の統一デザイントークンを整備し、**操作と情報反映の順序を状態管理で厳密に制御**しました。
+
+- **ネタバレ防止スナップショット**（[`displaySnapshot.ts`](src/components/common/displaySnapshot.ts)）：結果モーダルやカットインが終わるまで背面の盤面を操作前の状態に保ち、閉じた直後に飛来アニメーションで反映します。
+- **誤操作防止と手触り**：仲間集め・決裁バトルでは「1クリック目で詳細確認 → 2クリック目／提出ボタンで確定」を既定とし、熟練者向けの即出しトグルを併設。タイプライター表示、カットイン、ランクスロット演出（Web Audio API 合成SE・BGM）で判断のメリハリを作っています。
+
+---
+
+### 5. ゲームの成立と、会話の納得感を別々に検証する（多層品質保証ハーネス）
+
+**課題**：シナリオと分岐が11案件に増えると、手作業のテストだけでは「詰み」「未聴取数値の先出し」「長文＝正解の偏り」「選択肢の矛盾」を見落とします。  
+**判断**：**機械的に壊れてはいけないルールは決定論テストで100%縛り、会話の自然さやコーチングの納得感は校正付きの LLM Judge で評価する** 二段構えの品質ゲートを構築しました。
+
+| 検証ゲート | コマンド | 検証していること |
+|---|---|---|
+| **決定論5段階ゲート** | `npm run verify` | 11案件構造 / TypeScript型 / 全37ファイル・1,000件超テスト / 実エンジン探索EVAL / 本番ビルド |
+| **意味整合検査** | `npm run check:semantic` | 反論×許容提案・採点不変条件・NPC登場者・メタ語・未聴取数値の漏れを機械検査（0 WARN） |
+| **経路リプレイ** | `npm run qa:paths -- --all` | 全11案件×代表6経路＝**66経路**＋危険案の再確認分岐を実エンジンで再生（PASS 66 / FAIL 0） |
+| **詰み探索** | `softlockFuzz.test.ts` | 固定シードで直行・手札最小・打ち切り後の進行不能を自動探索 |
+| **5軸意味EVAL＋校正** | `npm run eval:llm` / `eval:calibrate` | 前提整合・カード噛み合い・ダメ手指導・提案因果・順序深さの5軸評価と、既知欠陥の検知校正＋ハッシュ監視 |
+
+判断が割れた設計変更は軽量 ADR（[`docs/adr/INDEX.md`](docs/adr/INDEX.md) に21本）として背景・決定・不採用案まで記録しています。
+
+---
+
+## 収録案件：11の現場で判断を練習する
+
+まずは代表的な3案件でFDEの判断の幅を体験できます。
+
+- **CASE-01「社内FAQチャットボットを作りたい」**（★ チュートリアル）：協力的な情シスと学ぶ、FDEの基本4フェーズと機密混在の発見
+- **CASE-05「全社DXでAI×RAGエコシステムをアジャイルに」**（★★）：横文字だらけの商談で、バズワードを現場の作業とKPIへ翻訳する
+- **CASE-09「契約書PDFをAIに読ませて、台帳移行を一発で」**（★★★）：正本と履歴、サブリース例外など、移行現場の落とし穴を見極める
+
+<details>
+<summary><strong>全11案件の一覧を見る</strong></summary>
 
 | ID | 依頼 | 難度 | テーマ |
 |---|---|:---:|---|
@@ -24,64 +151,60 @@
 | CASE-10 | 「AIで請求の照合も修正も全自動にして、締めを早めたい」 | ★★★ | 通信（MVNO）。再送による二重計上と、監査証跡のある修正 |
 | CASE-11 | 「AIカメラで桃の等級判定を全自動にして、検査員を半分に」 | ★★★ | 農協の選果場。評価条件の違いと、等級の誤判定コスト |
 
-案件データは `src/data/cases/<id>/{cards.ts,scenario.ts,index.ts}` にまとまっています（CASE-01 = `case00_tutorial`、CASE-02〜11 = `case01`〜`case10_*`）。
+案件データは `src/data/cases/<id>/{cards.ts,scenario.ts,index.ts}` で自己完結しています。
 
-## ゲームの流れ
+</details>
 
-| | フェーズ | やること |
-|---|---|---|
-| 1 | **聞き込み** | 依頼者の曖昧な言葉を手札の質問カードで深掘りし、要件と地雷を発掘する |
-| 2 | **仲間集め** | 関係者それぞれの懸念に、聞き込みで集めた事実カードで答えて味方を増やす |
-| 3 | **決裁バトル** | 決裁者の懸念に事実カードと味方の助け舟で答え、提案を通す。危うい案は念押しされる |
-| ✓ | **リザルト** | 総合ランクと4軸評価、その後のプロジェクトの行方を振り返る |
+---
 
-<p align="center">
-  <img src="docs/assets/demo-boss.gif" alt="決裁バトルからリザルトまでのプレイ映像" width="640">
-</p>
+## ローカルで動かす
 
-カードモードのほかに、LLM を相手役にした「AI実戦モード（ライブ商談）」があります。課題把握と検証設計の2ステージで、確認すべき6項目（KPI・成功基準・期日と範囲・データと権限・審査と決裁者・運用と本番移行）を聞き出します（ADR-0020）。
-
-カードの投擲、表情が変わる立ち絵（SVG描画）、カットインやスタンプなどの演出は framer-motion で、SE と BGM は Web Audio API で合成しています。専門用語にはホバーで解説が出ます。
-
-## 始め方
-
-Node.js 20 以上を推奨します。
+Node.js 20 以上を推奨します。進行状況はブラウザの `localStorage` に保存されます。
 
 ```bash
 npm install
-npm run dev      # 開発サーバー（Vite）
-npm run build    # 本番ビルド（dist/）
-npm run preview  # ビルド結果の確認
+npm run dev          # 開発サーバー（Vite）
+npm run play:stable  # ビルド済み配信（HMRなし・localhost:4173）
+npm run build        # 本番ビルド（dist/）
 ```
 
-進行状況はブラウザの localStorage に保存されます。
+- **AIサーバー連携（任意）**：ローカルで `node server/aiHearingServer.mjs` を起動すると、AI実戦モード（`#/ai`）でローカル CLI 経由の LLM 対話が有効になります。
+- **VOICEVOX 連携（任意）**：ローカルで VOICEVOX Engine（`http://127.0.0.1:50021`）を起動しておくと、自動で検知して自然な日本語音声へ切り替わります（未起動時は自動で Web Speech API にフォールバック）。
 
-**技術スタック**: React 19 / TypeScript / Vite / Tailwind CSS / Zustand / framer-motion / Zod / Vitest
+**技術スタック**：React 19 / TypeScript / Vite / Tailwind CSS / Zustand / framer-motion / Zod / Vitest / Web Audio API / OpenTelemetry (OTLP/JSON) / VOICEVOX Engine API
 
-## 品質ゲート
+---
 
-| コマンド | 内容 |
-|---|---|
-| `npm run verify` | 決定論の5段階チェック（構造 / 型 / テスト / 実エンジンでの探索EVAL / ビルド） |
-| `npm run qa:paths` | 代表的なプレイ経路と危険案の念押しを、実際のゲームロジックで再生して確認 |
-| `npm run check:semantic` | 台詞と採点の整合性を機械的に検査 |
-| `npm run eval:llm -- --case <id>` | （任意）LLM を審査員にした会話品質の採点。ローカルに Claude Code / Codex CLI が必要 |
+## 設計資料・現在の制約
 
-開発の進め方や設計判断は [`docs/`](docs/) にあります（[`docs/adr/INDEX.md`](docs/adr/INDEX.md)、[`docs/CONTENT_AUTHORING_RULES.md`](docs/CONTENT_AUTHORING_RULES.md)、[`docs/AI_DEV_WORKFLOW.md`](docs/AI_DEV_WORKFLOW.md)）。
+- **設計判断（ADR）**：[`docs/adr/INDEX.md`](docs/adr/INDEX.md)
+- **案件制作ルール**：[`docs/CONTENT_AUTHORING_RULES.md`](docs/CONTENT_AUTHORING_RULES.md)
+- **開発ワークフロー**：[`docs/AI_DEV_WORKFLOW.md`](docs/AI_DEV_WORKFLOW.md)
+- **現在の制約（意図的な割り切り）**：
+  - AI実戦モードの合否・根拠照合・必須論点の正本はクライアント側の決定論エンジンです（サーバー側応答が不整合な場合はクライアント側で破棄・補足します）。
+  - GitHub Pages（HTTPS）からローカルの `http://127.0.0.1:50021`（VOICEVOX）へ接続する場合はブラウザの混在コンテンツ／CORS 制限を受けるため、VOICEVOX 連携はローカル実行向けとし、公開版では Web Speech API へ自動フォールバックします。
 
-## ディレクトリ構成
+<details>
+<summary><strong>ディレクトリ構成を見る</strong></summary>
 
-```
+```text
 src/
-  components/   画面と演出（board / briefing / hearing / nemawashi / tutorial / common …）
-  engine/       ゲームロジック（聞き込み・仲間集め・決裁の判定、採点、成長）
-  data/         案件データ（cases/）、用語集、検証
-  audio/        Web Audio の合成SE・BGM
+  components/   画面と演出（board / briefing / hearing / nemawashi / live / tutorial / common）
+  engine/       ゲームロジック（聞き込み・仲間集め・決裁・AI実戦Director・VOICEVOX/プロソディ）
+  telemetry/    ブラウザ完結の OpenTelemetry（OTLP/JSON）トレーサー
+  routing/      GitHub Pages 対応ハッシュルーティング（#/・#/ai・#/ai/stage/N）
+  data/         11案件データ（cases/）、AI実戦プリセット（liveMeetings/）、用語集、検証
+  audio/        Web Audio API 合成SE・BGM
   store/        Zustand のゲーム状態と進行データ
-scripts/        verify・qa・eval などの検証スクリプト
-evals/          LLM審査の校正データ
-docs/           設計判断（ADR）、制作ルール、開発ワークフロー
+server/         ローカルAI実戦モード用プロキシサーバー（localhost限定CORS）
+scripts/        verify / qa:paths / check:semantic / eval:llm などの検証スクリプト
+evals/          LLM-as-a-Judge 校正フィクスチャ・ベースラインハッシュ
+docs/           軽量ADR（21本）、制作ルール、開発ワークフロー、デモ素材
 ```
+
+</details>
+
+---
 
 ## ライセンス
 
