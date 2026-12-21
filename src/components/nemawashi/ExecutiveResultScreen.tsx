@@ -13,7 +13,7 @@ import {
 } from '@/engine';
 import { APP_META } from '@/config/appMeta';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, GlossaryText, LevelUpCutin, RankSlotReveal, SkillCardView } from '@/components/common';
+import { CharacterAvatar, GlossaryText, LevelUpCutin, RankSlotReveal, ResponsiveDisclosure, SkillCardView } from '@/components/common';
 import { useTypewriter } from '@/hooks/useTypewriter';
 import { useLevelReveal } from '@/components/common/levelReveal';
 import type { FourAxisScore, NemawashiDecision, RiskAftermathView } from '@/types';
@@ -297,6 +297,7 @@ export function ExecutiveResultScreen() {
   const shakeControls = useAnimationControls();
 
   const [copied, setCopied] = useState(false);
+  const [retrySheetOpen, setRetrySheetOpen] = useState(false);
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [quizPick, setQuizPick] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>(1);
@@ -809,39 +810,54 @@ export function ExecutiveResultScreen() {
               transition={{ duration: 0.4 }}
               className="grid gap-3 lg:grid-cols-2"
             >
-              {/* 4軸FDEスキル評価 */}
-              <section className="card-pop-sm p-4 flex flex-col gap-2.5" aria-label="4軸FDEスキル評価">
-                <h2 className="text-base font-black">📈 4軸FDEスキル評価</h2>
-                {AXIS_ITEMS.map((axis, idx) => {
-                  const v = evalResult.axes[axis.key];
-                  return (
-                    <div key={axis.key} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
-                        <span className="jp-wrap min-w-0">{axis.label}</span>
-                        <span className="font-mono font-black">{v} / 100</span>
-                      </div>
-                      <div className="h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
-                        <motion.div
-                          className={`h-full ${axis.color}`}
-                          initial={skipped ? false : { width: 0 }}
-                          animate={{ width: `${Math.min(100, Math.max(0, v))}%` }}
-                          transition={{ duration: 0.55, delay: skipped ? 0 : 0.12 * idx }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-
-              {/* 発掘パネルの達成状況 */}
-              <section className="card-pop-sm p-4 flex flex-col gap-2" aria-label="発掘パネル達成度">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-black">🗂 発掘パネル達成度</h2>
-                  <span className="font-mono text-sm font-black rounded-full border-2 border-ink bg-sticky-yellow px-2.5 py-0.5">
-                    {evalResult.unlockedPanelIds.length} / {scenario.panels.length} 枚
+              {/* 4軸FDEスキル評価（スマホは折りたたみ可能、sm以上は常時展開） */}
+              <ResponsiveDisclosure
+                alwaysOpenQuery="(min-width: 640px)"
+                className="card-pop-sm p-3 sm:p-4"
+                title={<h2 className="text-base font-black">📈 4軸FDEスキル評価</h2>}
+                closedPreview={
+                  <span>
+                    発掘 {evalResult.axes.discovery} ・ 回避 {evalResult.axes.landmineAvoidance} ・ 提案 {evalResult.axes.proposalQuality} ・ 説得 {evalResult.axes.persuasion}
                   </span>
+                }
+              >
+                <div className="flex flex-col gap-2.5" aria-label="4軸FDEスキル評価">
+                  {AXIS_ITEMS.map((axis, idx) => {
+                    const v = evalResult.axes[axis.key];
+                    return (
+                      <div key={axis.key} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+                          <span className="jp-wrap min-w-0">{axis.label}</span>
+                          <span className="font-mono font-black">{v} / 100</span>
+                        </div>
+                        <div className="h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
+                          <motion.div
+                            className={`h-full ${axis.color}`}
+                            initial={skipped ? false : { width: 0 }}
+                            animate={{ width: `${Math.min(100, Math.max(0, v))}%` }}
+                            transition={{ duration: 0.55, delay: skipped ? 0 : 0.12 * idx }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="grid gap-1.5 sm:grid-cols-2">
+              </ResponsiveDisclosure>
+
+              {/* 発掘パネルの達成状況（スマホは折りたたみ可能、sm以上は常時展開） */}
+              <ResponsiveDisclosure
+                alwaysOpenQuery="(min-width: 640px)"
+                className="card-pop-sm p-3 sm:p-4"
+                title={
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-black">🗂 発掘パネル達成度</h2>
+                    <span className="font-mono text-xs sm:text-sm font-black rounded-full border-2 border-ink bg-sticky-yellow px-2 py-0.5">
+                      {evalResult.unlockedPanelIds.length} / {scenario.panels.length} 枚
+                    </span>
+                  </div>
+                }
+              >
+                <div className="grid gap-1.5 sm:grid-cols-2" aria-label="発掘パネル達成度">
                   {scenario.panels.map((p) => {
                     const open = evalResult.unlockedPanelIds.includes(p.id);
                     if (!open) {
@@ -868,7 +884,7 @@ export function ExecutiveResultScreen() {
                     );
                   })}
                 </div>
-              </section>
+              </ResponsiveDisclosure>
             </motion.div>
           )}
 
@@ -1143,7 +1159,7 @@ export function ExecutiveResultScreen() {
             </div>
           </motion.div>
 
-          {/* 最終段が出たら画面下に固定（長い振り返りを最後までスクロールしなくても再挑戦・ボードへ戻れる） */}
+          {/* 最終段が出たら画面下に固定（スマホは1段2ボタン＋再挑戦シートで縦圧迫ゼロ、PCは従来横並び維持） */}
           <motion.div
             initial={skipped ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1151,11 +1167,48 @@ export function ExecutiveResultScreen() {
             data-tutorial-bottom-safe
             className="sticky bottom-0 z-20 -mx-1 rounded-t-xl border-t-2 border-ink/15 bg-board-bg px-1 pt-2"
           >
-            <div data-tutorial="result-actions" className="grid grid-cols-2 gap-2 pb-safe sm:flex sm:flex-wrap sm:justify-center sm:items-center sm:pb-3">
+            {/* スマホ専用：1段バー（再挑戦・案件一覧・シェアアイコン） */}
+            <div className="sm:hidden flex items-center gap-2 pb-safe px-1">
               <button
                 type="button"
                 onClick={() => void handleCopyShare()}
-                className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-lg bg-white font-black text-sm inline-flex items-center justify-center gap-2"
+                aria-label={copied ? 'コピーしました' : '結果をシェア用にコピー'}
+                className="btn-pop min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-white font-black text-xs inline-flex items-center justify-center shrink-0"
+              >
+                {copied ? <Check className="w-4 h-4 text-accent-success" /> : <Copy className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  if (hasBossCheckpoint || hasNemawashiCheckpoint) {
+                    setRetrySheetOpen(true);
+                  } else {
+                    retry();
+                  }
+                }}
+                className="btn-pop flex-1 min-h-[44px] px-3 rounded-xl bg-sticky-yellow font-black text-sm text-ink"
+              >
+                🔄 {hasBossCheckpoint || hasNemawashiCheckpoint ? 'やり直す…' : '再挑戦'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  returnToTitle();
+                }}
+                className="btn-pop flex-1 min-h-[44px] px-3 rounded-xl bg-board-surface font-black text-sm text-ink"
+              >
+                📋 案件一覧
+              </button>
+            </div>
+
+            {/* PC・タブレット：従来の全アクション横並び */}
+            <div data-tutorial="result-actions" className="hidden sm:flex sm:flex-wrap sm:justify-center sm:items-center gap-2 sm:pb-3">
+              <button
+                type="button"
+                onClick={() => void handleCopyShare()}
+                className="btn-pop px-4 py-2 rounded-lg bg-white font-black text-sm inline-flex items-center justify-center gap-2"
               >
                 {copied ? (
                   <>
@@ -1174,7 +1227,7 @@ export function ExecutiveResultScreen() {
                     sfx.playClick();
                     retryFromExecutiveBoss();
                   }}
-                  className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
+                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-yellow font-black text-sm"
                 >
                   🏛️ 決裁バトルからやり直す
                 </button>
@@ -1186,7 +1239,7 @@ export function ExecutiveResultScreen() {
                     sfx.playClick();
                     retryFromNemawashi();
                   }}
-                  className="btn-pop col-span-2 min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-sticky-sky font-black text-sm"
+                  className="btn-pop px-5 py-2 rounded-lg bg-sticky-sky font-black text-sm"
                 >
                   🤝 仲間集めからやり直す
                 </button>
@@ -1197,7 +1250,7 @@ export function ExecutiveResultScreen() {
                   sfx.playClick();
                   retry();
                 }}
-                className="btn-pop min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
+                className="btn-pop px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
               >
                 🔄 {newlyUnlockedCards.length > 0 ? '新カードでリベンジ！' : '最初から挑戦'}
               </button>
@@ -1207,12 +1260,78 @@ export function ExecutiveResultScreen() {
                   sfx.playClick();
                   returnToTitle();
                 }}
-                className="btn-pop min-h-[44px] sm:min-h-0 px-3 sm:px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
+                className="btn-pop px-5 py-2 rounded-lg bg-board-surface font-black text-sm"
               >
                 📋 案件ボードへ戻る
               </button>
             </div>
           </motion.div>
+
+          {/* スマホ専用：再挑戦の開始地点選択シート */}
+          {retrySheetOpen && (
+            <div
+              className="sm:hidden fixed inset-0 z-50 flex flex-col justify-end"
+              role="dialog"
+              aria-modal="true"
+              aria-label="やり直す地点を選ぶ"
+            >
+              <button
+                type="button"
+                aria-label="閉じる"
+                onClick={() => setRetrySheetOpen(false)}
+                className="absolute inset-0 bg-ink/50 cursor-default"
+              />
+              <div className="relative rounded-t-2xl border-x-2 border-t-4 border-ink bg-board-surface p-4 pb-safe space-y-2.5 shadow-pop-lg">
+                <div className="flex items-center justify-between border-b-2 border-ink pb-2">
+                  <span className="text-sm font-black text-ink">どこからやり直しますか？</span>
+                  <button
+                    type="button"
+                    onClick={() => setRetrySheetOpen(false)}
+                    className="btn-pop min-h-[40px] px-3 rounded-lg bg-board-subtle text-xs font-black text-ink"
+                  >
+                    閉じる
+                  </button>
+                </div>
+                {hasBossCheckpoint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.playClick();
+                      setRetrySheetOpen(false);
+                      retryFromExecutiveBoss();
+                    }}
+                    className="btn-pop w-full min-h-[48px] px-4 rounded-xl bg-sticky-yellow font-black text-sm text-ink text-left"
+                  >
+                    🏛️ 決裁バトルからやり直す
+                  </button>
+                )}
+                {hasNemawashiCheckpoint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.playClick();
+                      setRetrySheetOpen(false);
+                      retryFromNemawashi();
+                    }}
+                    className="btn-pop w-full min-h-[48px] px-4 rounded-xl bg-sticky-sky font-black text-sm text-ink text-left"
+                  >
+                    🤝 仲間集めからやり直す
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setRetrySheetOpen(false);
+                    retry();
+                  }}
+                  className="btn-pop w-full min-h-[48px] px-4 rounded-xl bg-board-surface font-black text-sm text-ink text-left"
+                >
+                  🔄 {newlyUnlockedCards.length > 0 ? '新カードで最初から挑戦！' : '最初から挑戦する'}
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
       </div>

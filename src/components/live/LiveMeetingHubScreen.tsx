@@ -6,7 +6,7 @@ import { useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { navigate } from '@/routing/hashRoute';
 import { resolveLearningPolicy, resolvePersonaBehavior } from '@/engine/liveMeetingPolicy';
-import { GlossaryText } from '@/components/common';
+import { GlossaryText, ResponsiveDisclosure } from '@/components/common';
 import { checkAiServerHealth, checkBrowserAiAvailability, type BrowserAiAvailability } from '@/engine';
 import { detectBrowser } from '@/engine/browserDetect';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
@@ -106,23 +106,18 @@ const ARCH_BLOCKS: {
 
 function ArchitectureDiagram() {
   return (
-    <details
-      open={typeof window !== 'undefined' && window.innerWidth >= 768}
-      className="card-pop min-w-0 bg-board-surface p-3 sm:p-5 group"
-    >
-      <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+    <ResponsiveDisclosure
+      alwaysOpenQuery="(min-width: 768px)"
+      className="card-pop min-w-0 bg-board-surface p-3 sm:p-5"
+      title={
         <h2 className="text-sm sm:text-lg font-black text-ink inline-flex items-center gap-2 leading-snug">
           <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
           このAIモードの3層アーキテクチャ
         </h2>
-        <span className="md:hidden text-[11px] font-black text-accent-primary shrink-0 group-open:hidden">
-          開く ▼
-        </span>
-        <span className="md:hidden text-[11px] font-black text-ink-muted shrink-0 hidden group-open:inline">
-          閉じる ▲
-        </span>
-      </summary>
-      <div className="mt-3 space-y-3">
+      }
+      closedPreview={<span>状態の正本は常に決定論Director。LLMは言い回しだけ。</span>}
+    >
+      <div className="space-y-3">
       <ol className="grid grid-cols-1 md:grid-cols-4 gap-2 md:gap-3">
         {ARCH_BLOCKS.map((b, i) => (
           <li key={b.no} className="relative flex min-w-0 flex-col">
@@ -170,7 +165,7 @@ function ArchitectureDiagram() {
         </p>
       </div>
       </div>
-    </details>
+    </ResponsiveDisclosure>
   );
 }
 

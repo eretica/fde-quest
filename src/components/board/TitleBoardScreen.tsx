@@ -70,6 +70,8 @@ export function TitleBoardScreen() {
 
   const [showGuide, setShowGuide] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [caseFilter, setCaseFilter] = useState<'all' | 'uncleared' | 'cleared'>('all');
+  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
 
@@ -90,6 +92,14 @@ export function TitleBoardScreen() {
     };
   }, [stageRecords]);
 
+  const filteredScenarios = useMemo(() => {
+    if (caseFilter === 'all') return SCENARIOS;
+    return SCENARIOS.filter((s) => {
+      const cleared = Boolean(stageRecords[s.id]?.cleared);
+      return caseFilter === 'cleared' ? cleared : !cleared;
+    });
+  }, [caseFilter, stageRecords]);
+
   // ポートフォリオ・デモ: 全案件を最初から解放（前案件クリア・レベルによるロックなし）
 
   const handleSelectScenario = (scenarioId: string) => {
@@ -104,9 +114,107 @@ export function TitleBoardScreen() {
   };
 
   return (
-    <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* モード切替ヘッダー：カードモード / AI実戦モード */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div className="max-w-[1680px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-8 space-y-3.5 sm:space-y-6">
+      {/* モバイル専用：ファーストビューからすぐ案件を選べる圧縮ヘッダー */}
+      <section className="md:hidden space-y-2">
+        <div className="card-pop-sm bg-board-surface p-3 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="text-xl font-black tracking-tight text-ink leading-tight">
+                {APP_META.title}
+              </h1>
+              <p className="text-xs font-extrabold text-accent-primary">
+                {APP_META.subtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                setShowGuide((prev) => !prev);
+              }}
+              className="btn-pop min-h-[36px] px-2.5 py-1 rounded-lg bg-board-subtle text-[11px] font-extrabold text-ink inline-flex items-center gap-1 shrink-0"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>遊び方</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <div
+              aria-current="page"
+              className="rounded-xl border-2 border-ink bg-sticky-yellow px-2.5 py-2 text-center text-xs font-black text-ink"
+            >
+              🃏 カード（{SCENARIOS.length}案件）
+            </div>
+            <a
+              href="#/ai"
+              onClick={() => sfx.playClick()}
+              className="btn-pop rounded-xl bg-board-surface px-2.5 py-2 text-center text-xs font-black text-ink inline-flex items-center justify-center gap-1"
+            >
+              🎙️ AI実戦・3ステージ →
+            </a>
+          </div>
+
+          {/* 1行折りたたみプロフィール */}
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setMobileProfileOpen((v) => !v);
+            }}
+            aria-expanded={mobileProfileOpen}
+            className="w-full rounded-lg border border-ink/25 bg-board-manila px-2.5 py-1.5 flex items-center justify-between gap-2 text-left"
+          >
+            <span className="text-xs font-black text-ink truncate">
+              Lv.{levelInfo.level} {levelInfo.currentRule.title} ・ クリア {growth.cleared}/{SCENARIOS.length}
+            </span>
+            <span className="text-[11px] font-black text-accent-primary shrink-0">
+              {mobileProfileOpen ? '▲' : 'EXP ▼'}
+            </span>
+          </button>
+
+          {mobileProfileOpen && (
+            <div className="rounded-lg border border-ink/25 bg-board-manila/60 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-ink">
+                <span>経験値 (EXP)</span>
+                <span className="font-mono">
+                  {levelInfo.nextRule
+                    ? `${levelInfo.expInLevel} / ${levelInfo.expForNextLevel}（次 Lv.${levelInfo.nextRule.level}）`
+                    : `MAX (${exp} EXP)`}
+                </span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
+                <div className="h-full bg-sticky-mint" style={{ width: `${expProgressPct}%` }} />
+              </div>
+            </div>
+          )}
+
+          {showGuide && (
+            <div className="pt-2 border-t-2 border-dashed border-ink/20 space-y-2">
+              <div className="grid grid-cols-1 gap-2">
+                {GUIDE_STEPS.map((g) => (
+                  <div key={g.step} className={`sticky-note ${g.color} p-2.5 space-y-1`}>
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded bg-ink text-white font-mono text-[10px] font-extrabold">
+                        STEP {g.step}
+                      </span>
+                      <h3 className="text-xs font-black text-ink">{g.title}</h3>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-ink/90 font-medium">
+                      <GlossaryText text={g.body} />
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <TutorialReplayButton />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* PC・タブレット：モード切替ヘッダー（従来維持） */}
+      <section className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-3">
         {/* 現在のモードの見出し（押せる見た目にしない。案件一覧はこの下に続く） */}
         <div
           className="text-left rounded-2xl border-l-[6px] border-ink bg-sticky-yellow/40 text-ink px-3.5 py-2.5 sm:px-5 sm:py-4 space-y-0.5 sm:space-y-1"
@@ -121,8 +229,8 @@ export function TitleBoardScreen() {
         <LiveMeetingStagePicker />
       </section>
 
-      {/* ヒーロー＆FDEステータスボード */}
-      <section className="card-pop bg-board-surface p-3.5 sm:p-7 relative overflow-hidden">
+      {/* PC・タブレット：ヒーロー＆FDEステータスボード（従来維持） */}
+      <section className="hidden md:block card-pop bg-board-surface p-3.5 sm:p-7 relative overflow-hidden">
         <div
           aria-hidden
           className="hidden sm:block absolute -right-8 -top-8 w-44 h-44 rounded-full bg-sticky-yellow/35 pointer-events-none"
@@ -302,8 +410,40 @@ export function TitleBoardScreen() {
           </span>
         </div>
 
+        {/* 単一フィルタ（すべて / 未クリア / クリア済み） */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'all', label: `すべて (${SCENARIOS.length})` },
+              { id: 'uncleared', label: `未クリア (${SCENARIOS.length - growth.cleared})` },
+              { id: 'cleared', label: `クリア済み (${growth.cleared})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={caseFilter === f.id}
+              onClick={() => {
+                sfx.playClick();
+                setCaseFilter(f.id);
+              }}
+              className={`btn-pop px-3 py-1 rounded-full text-xs font-black ${
+                caseFilter === f.id
+                  ? 'bg-ink text-sticky-yellow'
+                  : 'bg-board-surface text-ink'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-5">
-          {SCENARIOS.map((scenario) => {
+          {filteredScenarios.length === 0 ? (
+            <div className="col-span-full card-pop-sm bg-board-surface p-6 text-center text-sm font-bold text-ink-muted">
+              該当する案件はまだありません。
+            </div>
+          ) : filteredScenarios.map((scenario) => {
             const record = stageRecords[scenario.id];
             const isTutorial = scenario.stageNumber === 1;
             const totalPanels = scenario.panels.length;

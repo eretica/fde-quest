@@ -104,6 +104,8 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
   const prevKeysRef = useRef<Map<string, number | undefined>>(new Map());
   const nonceRef = useRef(0);
   const [pulses, setPulses] = useState<Record<string, PulseState>>({});
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
   const pulseSignature = visibleSheets.map((s) => `${s.id}:${s.pulseKey ?? ''}`).join('|');
 
   useEffect(() => {
@@ -130,14 +132,32 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pulseSignature]);
 
-  // ---- Esc で閉じる ----
+  // ---- Esc で閉じる ＋ 背景スクロール抑制 ＋ フォーカス管理 ----
   useEffect(() => {
-    if (openId === null) return;
+    if (openId === null) {
+      if (lastFocusedRef.current && document.contains(lastFocusedRef.current)) {
+        lastFocusedRef.current.focus();
+      }
+      lastFocusedRef.current = null;
+      return;
+    }
+    lastFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus();
+    }, 50);
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(null);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [openId, setOpen]);
 
   // PCへ切り替わったらシートを閉じる
@@ -170,7 +190,6 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
               return (
                 <div key={sheet.id} className="relative flex-1 min-w-0">
                   <motion.button
-                    key={pulse ? `p-${pulse.nonce}` : 'idle'}
                     type="button"
                     data-mobile-tab={sheet.id}
                     onClick={() => setOpen(toggleSheet(openId, sheet.id))}
@@ -259,6 +278,7 @@ export const GameStageShell: React.FC<GameStageShellProps> = ({
                     )}
                   </h2>
                   <button
+                    ref={closeBtnRef}
                     type="button"
                     onClick={() => setOpen(null)}
                     className="btn-pop inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-sticky-yellow px-3 text-xs font-extrabold text-ink"

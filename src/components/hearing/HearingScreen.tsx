@@ -53,6 +53,7 @@ import {
   CARD_THROW_DURATION_MS,
   CardThrowOverlay,
   CharacterAvatar,
+  useMediaQuery,
   ClientEmotionStage,
   FdePlayerAvatar,
   GameStageShell,
@@ -804,6 +805,7 @@ export function HearingScreen() {
     return () => document.removeEventListener('mousedown', onDown);
   }, [reservePinned]);
 
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const handleCardClick = (cardId: string) => {
     if (!hearing || !scenario || isResolvingTurn || modalBusy) return;
     if (hearing.pendingInterrupt) return;
@@ -821,7 +823,7 @@ export function HearingScreen() {
       return;
     }
 
-    if (selectedTarget) {
+    if (selectedTarget && isDesktop) {
       startTargetedPlay(
         card,
         selectedTarget.statementId,
@@ -878,7 +880,7 @@ export function HearingScreen() {
       return;
     }
 
-    if (selectedCardId) {
+    if (selectedCardId && isDesktop) {
       const card = scenarioCardsById[selectedCardId];
       if (card) startTargetedPlay(card, statement.id, target.id, target.phrase);
       return;
@@ -1562,105 +1564,174 @@ export function HearingScreen() {
     </div>
   );
 
+  const mobileReadyToConfirm = Boolean(selectedCard && selectedTarget) && !isApEmpty && !isTrustZero;
   const mobileBottom = (
     <section ref={handTrayRef} data-hand-tray="true" className="px-2 pt-1.5 space-y-1">
-      <div className="flex items-center gap-1.5 bg-board-surface border-2 border-ink rounded-lg px-2 py-1 min-h-[32px] text-[11px] font-bold text-ink">
-        {previewCard || selectedTarget ? (
-          <>
-            <Search className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-            {previewCard && (
-              <span className="px-1.5 rounded bg-sticky-yellow border border-ink font-black shrink-0 max-w-[96px] truncate">
-                {previewCard.name}
-              </span>
-            )}
-            {selectedTarget && (
-              <span className="px-1.5 rounded bg-sticky-sky border border-ink font-black shrink-0 max-w-[96px] truncate">
-                「{selectedTarget.phrase}」
-              </span>
-            )}
-            <span className="flex-1 min-w-0 truncate">
-              {highRiskGuide
-                ? highRiskGuide.message
-                : questionPreview && questionPreview.kind !== 'generic'
+      {mobileReadyToConfirm && selectedCard && selectedTarget ? (
+        <div
+          data-testid="mobile-hearing-confirm"
+          className="rounded-xl border-2 border-ink bg-board-surface p-2.5 space-y-2 shadow-pop-sm"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1 text-[11px] font-black">
+                <span className="px-1.5 py-0.5 rounded bg-sticky-yellow border border-ink">
+                  {selectedCard.name}（⚡{selectedCard.apCost}）
+                </span>
+                <span className="text-ink-muted">→</span>
+                <span className="px-1.5 py-0.5 rounded bg-sticky-sky border border-ink">
+                  「{selectedTarget.phrase}」
+                </span>
+              </div>
+              <p className="text-xs font-bold text-ink leading-snug">
+                {questionPreview && questionPreview.kind !== 'generic'
                   ? questionPreview.text
-                  : previewCard
-                    ? previewCard.actionPreview
-                    : '手札から質問を選ぼう'}
-            </span>
+                  : selectedCard.actionPreview}
+              </p>
+              {highRiskGuide && (
+                <p className="rounded-lg border border-ink bg-sticky-coral/35 px-2 py-1 text-[11px] font-black text-ink leading-snug">
+                  ⚠️ {highRiskGuide.message}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               aria-label="選択を解除"
               onClick={() => {
                 sfx.playClick();
                 setSelectedCardId(null);
-                setSelectedTarget(null);
               }}
-              className="shrink-0 w-7 h-7 rounded-md bg-board-subtle border border-ink/40 inline-flex items-center justify-center"
+              className="btn-pop shrink-0 min-h-[40px] min-w-[40px] rounded-lg bg-board-subtle text-xs font-black text-ink inline-flex items-center justify-center"
             >
-              <X className="w-3.5 h-3.5" />
+              ✕
             </button>
-          </>
-        ) : (
-          <>
-            <Sparkles className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-            <span className="flex-1 min-w-0 truncate">
-              語句→手札 でも 手札→語句 でも実行！
-            </span>
-            <span className="shrink-0 font-black">🃏 {deckCards.length}</span>
-          </>
-        )}
-        {selectedCard?.canUseWithoutTarget && !isApEmpty && !isTrustZero && (
-          <button
-            type="button"
-            disabled={isResolvingTurn || modalBusy}
-            onClick={() => void executeCardPlay(selectedCard.id)}
-            className="btn-pop shrink-0 min-h-[28px] px-2 rounded-md bg-sticky-mint font-black text-[11px] text-ink inline-flex items-center gap-1"
-          >
-            <Wand2 className="w-3 h-3" />
-            全体に使う
-          </button>
-        )}
-      </div>
-
-      <div className="mobile-hand-strip pb-1.5 px-0.5 -mx-0.5">
-        {deckCards.map((card) => {
-          const check = cardHearingEngine.canPlayCard?.(hearing, card, scenario) ?? {
-            playable: true,
-          };
-          const disabled =
-            !check.playable || isApEmpty || isTrustZero || isResolvingTurn || modalBusy;
-          const disabledReason = isTrustZero
-            ? '商談終了'
-            : isApEmpty
-              ? 'AP不足'
-              : check.reason;
-          const inspired = recentlyInspiredCardIds.includes(card.id);
-          return (
-            <div
-              key={card.id}
-              className={`relative w-[156px] shrink-0 snap-start flex flex-col rounded-xl ${
-                inspired ? 'animate-bounce ring-4 ring-sticky-yellow shadow-pop' : ''
-              }`}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                setSelectedCardId(null);
+              }}
+              className="btn-pop min-h-[44px] px-3 rounded-xl bg-board-surface text-xs font-black text-ink shrink-0"
             >
-              {inspired && (
-                <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
-                  💡 NEW
+              カード変更
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-hearing-submit"
+              disabled={isResolvingTurn || modalBusy}
+              onClick={() =>
+                startTargetedPlay(
+                  selectedCard,
+                  selectedTarget.statementId,
+                  selectedTarget.targetId,
+                  selectedTarget.phrase
+                )
+              }
+              className="btn-pop flex-1 min-h-[44px] px-3 rounded-xl bg-sticky-yellow text-sm font-black text-ink disabled:opacity-50"
+            >
+              🗣️ この質問をする（AP -{selectedCard.apCost}）
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-1.5 bg-board-surface border-2 border-ink rounded-lg px-2 py-1 min-h-[36px] text-[11px] font-bold text-ink">
+            {previewCard || selectedTarget ? (
+              <>
+                <Search className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+                {previewCard && (
+                  <span className="px-1.5 rounded bg-sticky-yellow border border-ink font-black shrink-0 max-w-[96px] truncate">
+                    {previewCard.name}
+                  </span>
+                )}
+                {selectedTarget && (
+                  <span className="px-1.5 rounded bg-sticky-sky border border-ink font-black shrink-0 max-w-[96px] truncate">
+                    「{selectedTarget.phrase}」
+                  </span>
+                )}
+                <span className="flex-1 min-w-0 truncate">
+                  {previewCard
+                    ? '上の光る語句をタップして確認へ'
+                    : '下の手札から質問カードを選ぼう'}
                 </span>
-              )}
-              <SkillCardView
-                card={card}
-                variant="grid"
-                compact
-                dense
-                selected={selectedCardId === card.id}
-                disabled={disabled}
-                disabledReason={disabledReason}
-                onClick={() => handleCardClick(card.id)}
-              />
-            </div>
-          );
-        })}
-      </div>
+                <button
+                  type="button"
+                  aria-label="選択を解除"
+                  onClick={() => {
+                    sfx.playClick();
+                    setSelectedCardId(null);
+                    setSelectedTarget(null);
+                  }}
+                  className="shrink-0 min-w-[36px] min-h-[36px] rounded-md bg-board-subtle border border-ink/40 inline-flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+                <span className="flex-1 min-w-0 truncate">
+                  語句と手札を選んで確認 → 質問実行！
+                </span>
+                <span className="shrink-0 font-black">🃏 {deckCards.length}</span>
+              </>
+            )}
+            {selectedCard?.canUseWithoutTarget && !isApEmpty && !isTrustZero && (
+              <button
+                type="button"
+                disabled={isResolvingTurn || modalBusy}
+                onClick={() => void executeCardPlay(selectedCard.id)}
+                className="btn-pop shrink-0 min-h-[36px] px-2.5 rounded-md bg-sticky-mint font-black text-[11px] text-ink inline-flex items-center gap-1"
+              >
+                <Wand2 className="w-3 h-3" />
+                全体に使う
+              </button>
+            )}
+          </div>
+
+          <div className="mobile-hand-strip pb-1.5 px-0.5 -mx-0.5">
+            {deckCards.map((card) => {
+              const check = cardHearingEngine.canPlayCard?.(hearing, card, scenario) ?? {
+                playable: true,
+              };
+              const disabled =
+                !check.playable || isApEmpty || isTrustZero || isResolvingTurn || modalBusy;
+              const disabledReason = isTrustZero
+                ? '商談終了'
+                : isApEmpty
+                  ? 'AP不足'
+                  : check.reason;
+              const inspired = recentlyInspiredCardIds.includes(card.id);
+              return (
+                <div
+                  key={card.id}
+                  className={`relative w-[156px] shrink-0 snap-start flex flex-col rounded-xl ${
+                    inspired ? 'animate-bounce ring-4 ring-sticky-yellow shadow-pop' : ''
+                  }`}
+                >
+                  {inspired && (
+                    <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
+                      💡 NEW
+                    </span>
+                  )}
+                  <SkillCardView
+                    card={card}
+                    variant="grid"
+                    compact
+                    dense
+                    selected={selectedCardId === card.id}
+                    disabled={disabled}
+                    disabledReason={disabledReason}
+                    onClick={() => handleCardClick(card.id)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 

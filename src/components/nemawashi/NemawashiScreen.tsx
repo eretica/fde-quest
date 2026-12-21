@@ -3609,19 +3609,47 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               )}
             </div>
             {previewUsed ? (
-              <div className="rounded-lg border-2 border-ink bg-board-subtle py-2 text-center text-sm font-black text-ink-muted">
-                ✔ 出し済みのカード
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setSelectedId(null);
+                    setPinnedId(null);
+                    setCardId(null);
+                  }}
+                  className="btn-pop min-h-[44px] px-3 rounded-xl bg-board-surface text-xs font-black text-ink shrink-0"
+                >
+                  ← 別のカード
+                </button>
+                <div className="flex-1 rounded-xl border-2 border-ink bg-board-subtle py-2.5 text-center text-xs font-black text-ink-muted">
+                  ✔ 出し済みのカード
+                </div>
               </div>
             ) : (
-              <button
-                type="button"
-                data-testid="mobile-play-button"
-                disabled={busy || cardsLocked}
-                onClick={playSelected}
-                className="btn-pop min-h-[48px] w-full rounded-xl bg-sticky-yellow px-3 text-base font-black text-ink disabled:opacity-50"
-              >
-                {selectedIsNoEvidence ? '🫥 正直に伝える' : '🗣️ このカードを出す'}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setSelectedId(null);
+                    setPinnedId(null);
+                    setCardId(null);
+                  }}
+                  className="btn-pop min-h-[48px] px-3 rounded-xl bg-board-surface text-xs font-black text-ink shrink-0"
+                >
+                  ← 別のカード
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-play-button"
+                  disabled={busy || cardsLocked}
+                  onClick={playSelected}
+                  className="btn-pop min-h-[48px] flex-1 rounded-xl bg-sticky-yellow px-3 text-base font-black text-ink disabled:opacity-50"
+                >
+                  {selectedIsNoEvidence ? '🫥 正直に伝える' : '🗣️ このカードを出す'}
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -3683,8 +3711,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         )}
       </div>
 
-      {/* 横スワイプ手札カルーセル: 1タップ目で詳細確認、2タップ目（または「出す」ボタン）で提出 */}
-      {!cardsLocked && (
+      {/* 横スワイプ手札カルーセル: カード選択中は上の確認カードと入れ替えて会話エリアを確保 */}
+      {!cardsLocked && !(mobileHasSelection && previewDetail) && (
         <div
           data-testid="mobile-hand-strip"
           aria-label="手札（横にスワイプ）"

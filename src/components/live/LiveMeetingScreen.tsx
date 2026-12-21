@@ -2233,9 +2233,16 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           type="button"
           onClick={cycleConnection}
           aria-label={`AI接続: ${currentConnection.label}（タップで切替）`}
-          className={`btn-pop shrink-0 h-10 min-w-10 rounded-xl text-sm font-black text-ink ${currentConnection.on}`}
+          className={`btn-pop shrink-0 h-10 px-2 rounded-xl text-[11px] font-black text-ink inline-flex items-center gap-1 ${currentConnection.on}`}
         >
-          {currentConnection.icon}
+          <span>{currentConnection.icon}</span>
+          <span>
+            {connectionMode === 'server'
+              ? 'サーバー'
+              : connectionMode === 'browser_ai'
+                ? '内蔵AI'
+                : 'デモ'}
+          </span>
         </button>
         <button
           type="button"

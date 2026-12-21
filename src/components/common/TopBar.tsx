@@ -140,10 +140,10 @@ const MobileMenu: React.FC<{
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`btn-pop inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-extrabold ${
+        className={`btn-pop inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-extrabold ${
           open ? 'bg-ink text-sticky-yellow' : 'bg-board-surface text-ink'
         }`}
-        aria-label="メニュー（文字サイズ・BGM・音量・GitHub）"
+        aria-label="メニュー（文字送り・BGM・音量・GitHub）"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="dialog"
@@ -248,7 +248,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onReturnTitle}
-              className="btn-pop inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg bg-board-subtle px-1.5 text-xs font-extrabold text-ink shrink-0 sm:px-2.5"
+              className="btn-pop inline-flex h-10 min-w-10 sm:h-8 sm:min-w-8 items-center justify-center gap-1 rounded-lg bg-board-subtle px-2 text-xs font-extrabold text-ink shrink-0 sm:px-2.5"
               aria-label="案件ボードへ戻る"
             >
               <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2.8} />
@@ -390,7 +390,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onToggleMute}
-            className={`btn-pop inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs font-extrabold md:hidden ${
+            className={`btn-pop inline-flex h-10 w-10 items-center justify-center rounded-lg text-xs font-extrabold md:hidden ${
               muted ? 'bg-board-subtle text-ink-muted' : 'bg-sticky-mint text-ink'
             }`}
             aria-label={muted ? 'サウンドをONにする' : 'サウンドをミュートにする'}

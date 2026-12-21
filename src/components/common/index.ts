@@ -72,3 +72,8 @@ export {
   type MobileDrawerTab,
 } from './GameStageShell';
 export type { MobileSheetPulseTone } from './gameStageShellLogic';
+export {
+  useMediaQuery,
+  ResponsiveDisclosure,
+  type ResponsiveDisclosureProps,
+} from './useMediaQuery';
