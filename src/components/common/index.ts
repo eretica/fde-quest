@@ -65,3 +65,10 @@ export {
   type StatusBadgeProps,
   type StatusBadgeTone,
 } from './StatusBadge';
+export {
+  GameStageShell,
+  type GameStageShellProps,
+  type MobileSheetSpec,
+  type MobileDrawerTab,
+} from './GameStageShell';
+export type { MobileSheetPulseTone } from './gameStageShellLogic';

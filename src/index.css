@@ -51,6 +51,29 @@
   }
 }
 
+/* ---- モバイル基礎（スマホ対応の共通基盤） ---- */
+@layer base {
+  /* ダブルタップズーム誤爆防止 */
+  button,
+  a,
+  [role='button'],
+  summary,
+  label,
+  input[type='range'] {
+    touch-action: manipulation;
+  }
+
+}
+
+/* iOS Safari は 16px 未満の入力欄フォーカスで自動ズームする。スマホ幅では text-xs 等より優先して 16px を下限にする */
+@media (max-width: 1023px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 @layer components {
   /* ポップなインディーゲーム調カード・ボタン枠（utility の bg-* / border-* で上書き可能にするため components 層へ） */
   .card-pop {
@@ -92,6 +115,33 @@
 }
 
 @layer utilities {
+  /* iPhone ホームバー被り防止 */
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  /* 横スワイプ手札トレイ（スクロールバー非表示） */
+  .mobile-hand-strip {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-hand-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-hand-strip > * {
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+
+  /* 16px 未満の入力欄でもiOSが自動ズームしないよう強制するユーティリティ */
+  .input-no-zoom {
+    font-size: 16px;
+  }
+
   /* ホワイトボード方眼背景 */
   .bg-whiteboard-grid {
     background-color: var(--color-board-bg);
