@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   ClipboardList,
@@ -17,6 +17,7 @@ import {
   buildLiveBoard,
   buildLiveMeetingReview,
   endMeetingWithoutAgreement,
+  LIVE_BOARD_SLOTS,
   LIVE_BOARD_STATUS_LABEL,
   LIVE_MEETING_SCORE_WEIGHT,
   type LiveBoardFactEvidence,
@@ -37,7 +38,7 @@ import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, GlossaryText, TrustDotMeter } from '@/components/common';
+import { CharacterAvatar, GlossaryText, RankSlotReveal, TrustDotMeter } from '@/components/common';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
 import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
@@ -163,7 +164,161 @@ interface Exchange {
 interface CutIn {
   key: string;
   text: string;
-  tone: 'good' | 'bad';
+  /** good=付箋イエロー / goal=必須論点のミント斜めバンド / bad=警告 */
+  tone: 'good' | 'bad' | 'goal';
+}
+
+const CUTIN_TONE_STYLE: Record<CutIn['tone'], string> = {
+  good: 'bg-sticky-yellow text-ink',
+  goal: 'bg-sticky-mint text-ink -rotate-2 px-10 text-xl sm:text-2xl',
+  bad: 'bg-accent-danger text-white',
+};
+
+/** 事実カード飛来の1枚（ホワイトボードの枠へ着地する） */
+interface FactFlightItem {
+  slotId: string;
+  kind: 'testimony' | 'verified';
+  label: string;
+  /** 必須ゴール枠が裏取り済みになった */
+  goalVerified: boolean;
+}
+
+interface FactFlightPlan {
+  key: string;
+  items: FactFlightItem[];
+}
+
+const SLOT_RANK: Record<LiveBoardSlotStatus, number> = { unconfirmed: 0, testimony: 1, verified: 2 };
+
+/** 発話前後のボードを比べ、証言ゲット／裏取り確定になった枠を飛来カード計画にする */
+function planFactFlight(
+  before: LiveMeetingState,
+  after: LiveMeetingState,
+  scenario: LiveMeetingScenario
+): FactFlightItem[] {
+  const prev = buildLiveBoard(before, scenario);
+  const next = buildLiveBoard(after, scenario);
+  const items: FactFlightItem[] = [];
+  next.forEach((slot, i) => {
+    const old = prev[i];
+    if (!old) return;
+    const upgraded = SLOT_RANK[slot.status] > SLOT_RANK[old.status];
+    const oldRevealed = old.facts.filter((f) => f.revealed).length;
+    const newRevealed = slot.facts.filter((f) => f.revealed).length;
+    if (slot.status === 'verified' && upgraded) {
+      items.push({ slotId: slot.def.id, kind: 'verified', label: '🔎 裏取り確定！', goalVerified: slot.goal });
+    } else if (upgraded || newRevealed > oldRevealed) {
+      items.push({ slotId: slot.def.id, kind: 'testimony', label: '✨ 証言ゲット！', goalVerified: false });
+    }
+  });
+  return items.slice(0, 3);
+}
+
+function countConfirmedSlots(state: LiveMeetingState, scenario: LiveMeetingScenario): number {
+  return buildLiveBoard(state, scenario).filter((s) => s.status !== 'unconfirmed').length;
+}
+
+const LIVE_BOARD_SLOT_COUNT = LIVE_BOARD_SLOTS.length;
+const FLY_MS = 650;
+const FLY_STAGGER_MS = 130;
+
+/** 相手の吹き出し付近 → ライブホワイトボードの枠へ、獲得した事実カードを飛来させる */
+function FactFlyOverlay({
+  plan,
+  onLand,
+  onDone,
+}: {
+  plan: FactFlightPlan;
+  onLand: (item: FactFlightItem) => void;
+  onDone: () => void;
+}) {
+  const reduceMotion = useReducedMotion() ?? false;
+  const [geo, setGeo] = useState<{ start: { x: number; y: number }; targets: { x: number; y: number }[] } | null>(null);
+  const [landed, setLanded] = useState<number[]>([]);
+  const cbRef = useRef({ onLand, onDone });
+  cbRef.current = { onLand, onDone };
+
+  useEffect(() => {
+    const timers: number[] = [];
+    const later = (ms: number, fn: () => void) => {
+      timers.push(window.setTimeout(fn, ms));
+    };
+    setLanded([]);
+    if (reduceMotion) {
+      plan.items.forEach((it, i) => later(120 + i * 60, () => cbRef.current.onLand(it)));
+      later(220 + plan.items.length * 60, () => cbRef.current.onDone());
+      return () => timers.forEach((t) => window.clearTimeout(t));
+    }
+    const center = (sel: string) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, r } : null;
+    };
+    const bubble = center('[data-live-latest-client="true"]');
+    const start = bubble
+      ? { x: bubble.x, y: Math.min(Math.max(bubble.r.bottom - 24, 40), window.innerHeight - 40) }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const targets = plan.items.map((it) => {
+      const t =
+        center(`[data-board-slot="${CSS.escape(it.slotId)}"]`) ?? center('[data-whiteboard-target="true"]');
+      if (!t) return { x: window.innerWidth - 80, y: 80 };
+      return { x: t.x, y: Math.min(Math.max(t.y, 32), window.innerHeight - 32) };
+    });
+    setGeo({ start, targets });
+    plan.items.forEach((it, i) => {
+      later(i * FLY_STAGGER_MS + FLY_MS, () => {
+        setLanded((l) => [...l, i]);
+        cbRef.current.onLand(it);
+      });
+    });
+    later((plan.items.length - 1) * FLY_STAGGER_MS + FLY_MS + 250, () => cbRef.current.onDone());
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // plan.key が同じ間は再実行しない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.key]);
+
+  if (reduceMotion || !geo) return null;
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-[55] overflow-hidden">
+      {plan.items.map((it, i) => {
+        if (landed.includes(i)) return null;
+        const t = geo.targets[i];
+        if (!t) return null;
+        const sx = geo.start.x;
+        const sy = geo.start.y;
+        const apex = Math.min(sy, t.y) - 90 - i * 14;
+        const midX = (sx + t.x) / 2;
+        return (
+          <motion.div
+            key={`${plan.key}-${i}`}
+            initial={{ x: sx, y: sy, opacity: 0, scale: 0.4, rotate: -6 }}
+            animate={{
+              x: [sx, midX, t.x],
+              y: [sy, apex, t.y],
+              opacity: [1, 1, 1],
+              scale: [0.9, 1.15, 0.85],
+              rotate: [-6, 4, 0],
+            }}
+            transition={{
+              x: { duration: FLY_MS / 1000, ease: 'linear', delay: i * (FLY_STAGGER_MS / 1000) },
+              y: { duration: FLY_MS / 1000, ease: ['easeOut', 'easeIn'], delay: i * (FLY_STAGGER_MS / 1000) },
+              default: { duration: FLY_MS / 1000, delay: i * (FLY_STAGGER_MS / 1000) },
+            }}
+            className="absolute left-0 top-0 h-0 w-0"
+          >
+            <span
+              className={`absolute left-0 top-0 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-md border-2 border-ink px-2.5 py-1 text-xs font-black text-ink shadow-pop-sm ${
+                it.kind === 'verified' ? 'bg-sticky-mint' : 'bg-sticky-yellow'
+              }`}
+            >
+              {it.label}
+            </span>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
 }
 
 function toCharacter(scenario: LiveMeetingScenario): CharacterProfile {
@@ -294,13 +449,16 @@ function WhiteboardPane({
   scenario,
   state,
   highlightIds,
+  popSlotIds,
   showHints,
 }: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   highlightIds: string[];
+  popSlotIds: string[];
   showHints: boolean;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
   const board = buildLiveBoard(state, scenario);
   return (
     <div className="space-y-2">
@@ -308,11 +466,21 @@ function WhiteboardPane({
         const opened = slot.facts.filter((f) => f.revealed);
         const fog = slot.facts.filter((f) => !f.revealed);
         return (
-          <section
+          <motion.section
             key={slot.def.id}
             data-board-slot={slot.def.id}
-            className={`rounded-xl border-2 px-2.5 py-2 space-y-1.5 ${
-              slot.goal ? 'border-ink bg-white' : 'border-ink/30 bg-white/60'
+            animate={
+              popSlotIds.includes(slot.def.id) && !reduceMotion
+                ? { scale: [1, 1.05, 0.98, 1], rotate: [0, -1, 0.6, 0] }
+                : { scale: 1, rotate: 0 }
+            }
+            transition={{ duration: 0.5 }}
+            className={`rounded-xl border-2 px-2.5 py-2 space-y-1.5 transition-colors ${
+              popSlotIds.includes(slot.def.id)
+                ? 'border-ink bg-sticky-yellow ring-2 ring-ink'
+                : slot.goal
+                  ? 'border-ink bg-white'
+                  : 'border-ink/30 bg-white/60'
             }`}
           >
             <div className="flex items-center gap-1.5">
@@ -376,7 +544,7 @@ function WhiteboardPane({
                 🔎 <GlossaryText text={slot.hint} />
               </p>
             )}
-          </section>
+          </motion.section>
         );
       })}
     </div>
@@ -564,11 +732,7 @@ function ReviewView({
               <div className="text-[11px] font-black text-ink-muted">総合スコア</div>
               <div className="text-3xl font-black font-mono text-ink">{review.score}</div>
             </div>
-            <div
-              className={`h-16 w-16 rounded-2xl border-[3px] border-ink flex items-center justify-center text-4xl font-black text-ink shadow-pop-sm ${REVIEW_RANK_STYLE[review.rank]}`}
-            >
-              {review.rank}
-            </div>
+            <RankSlotReveal rank={review.rank} className={REVIEW_RANK_STYLE[review.rank]} />
           </div>
         </div>
 
@@ -734,6 +898,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [leftOpen, setLeftOpen] = useState(false);
   const [highlightIds, setHighlightIds] = useState<string[]>([]);
   const [cutIn, setCutIn] = useState<CutIn | null>(null);
+  const reduceMotion = useReducedMotion() ?? false;
+  const [trustPop, setTrustPop] = useState<{ key: string; delta: number } | null>(null);
+  const [shake, setShake] = useState(false);
+  const [factFlight, setFactFlight] = useState<FactFlightPlan | null>(null);
+  const [popSlotIds, setPopSlotIds] = useState<string[]>([]);
+  const [shownConfirmed, setShownConfirmed] = useState<number>(() =>
+    countConfirmedSlots(createInitialLiveMeetingState(scenario), scenario)
+  );
+  const shakeTimerRef = useRef<number | null>(null);
   const [cited, setCited] = useState<CitedMaterialLine | null>(null);
   const [draft, setDraft] = useState('');
   const [usedVoice, setUsedVoice] = useState(false);
@@ -863,11 +1036,55 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     [speakTts, scenario.persona.avatarSeed, ttsSupported, ttsEnabled, ttsEngineLabel]
   );
 
-  const showCutIn = useCallback((text: string, tone: 'good' | 'bad') => {
+  const showCutIn = useCallback((text: string, tone: CutIn['tone']) => {
     const key = `cut-${Date.now()}`;
     setCutIn({ key, text, tone });
     window.setTimeout(() => setCutIn((cur) => (cur?.key === key ? null : cur)), 1700);
   }, []);
+
+  /** 信頼度の増減バッジをゲージ横へポンッと浮かせる */
+  const popTrust = useCallback((delta: number) => {
+    if (delta === 0) return;
+    const key = `tp-${Date.now()}`;
+    setTrustPop({ key, delta });
+    window.setTimeout(() => setTrustPop((cur) => (cur?.key === key ? null : cur)), 1400);
+  }, []);
+
+  /** 中央ペインのクライアントヘッダー（アバター）を微揺れさせる */
+  const triggerShake = useCallback(() => {
+    if (reduceMotion) return;
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    setShake(false);
+    window.requestAnimationFrame(() => {
+      setShake(true);
+      shakeTimerRef.current = window.setTimeout(() => setShake(false), 400);
+    });
+  }, [reduceMotion]);
+
+  /** 事実カードがホワイトボードの枠へ着地：枠ポップ＋SE＋達成カウンター更新 */
+  const handleFactLand = useCallback(
+    (item: FactFlightItem) => {
+      if (item.goalVerified) sfx.playPanelFanfare();
+      else sfx.playPanelUnlock();
+      setPopSlotIds((ids) => (ids.includes(item.slotId) ? ids : [...ids, item.slotId]));
+      window.setTimeout(() => setPopSlotIds((ids) => ids.filter((id) => id !== item.slotId)), 1000);
+      setShownConfirmed(countConfirmedSlots(meetingRef.current, scenario));
+    },
+    [scenario]
+  );
+
+  // 飛来演出がない場合（リトライ・省略時）でもカウンターを実値へ同期する
+  useEffect(() => {
+    if (factFlight) return;
+    setShownConfirmed(countConfirmedSlots(meeting, scenario));
+  }, [meeting, scenario, factFlight]);
+
+  useEffect(
+    () => () => {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    },
+    []
+  );
 
   /** レビューを確定し、ステージ記録へ保存（ADR-0020） */
   const finishWithReview = useCallback(
@@ -921,6 +1138,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
       setPrevTrust(current.trust);
       setMeeting(out.state);
+      popTrust(out.state.trust - current.trust);
       setExchanges((prev) => [
         ...prev,
         {
@@ -938,7 +1156,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     } finally {
       setBusy(false);
     }
-  }, [scenario, speakClient]);
+  }, [scenario, speakClient, popTrust]);
 
   // ---- 通常ターン / リキャップ送信 -------------------------------------------
   const handleSend = useCallback(async () => {
@@ -968,6 +1186,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         speakClient(out.result.clientReply, out.expression, out.state.trust);
         setPrevTrust(before.trust);
         setMeeting(out.state);
+        popTrust(out.state.trust - before.trust);
         setRecapCovered(out.result.coveredTopicIds);
         setRecapUngrounded(out.result.ungroundedTopicIds);
         setRecapObjections(out.result.agreed ? [] : out.result.objectionPoints);
@@ -985,6 +1204,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         ]);
         if (out.result.agreed) {
           sfx.playStamp();
+          sfx.playApprovalFanfare();
           setStamp(true);
           window.setTimeout(() => {
             setStamp(false);
@@ -992,6 +1212,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           }, 1900);
         } else {
           sfx.playBadHit();
+          triggerShake();
           showCutIn(
             out.result.violatedPromises.length > 0
               ? '⚠️ 未確認の約束に異議あり！'
@@ -1019,6 +1240,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       speakClient(clientText, clientExpression, out.state.trust, out.trace);
       setPrevTrust(before.trust);
       setMeeting(out.state);
+      const trustDelta = out.state.trust - before.trust;
+      popTrust(trustDelta);
       setExchanges((prev) => [
         ...prev,
         {
@@ -1039,22 +1262,32 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       setHighlightIds([...newlyOpened.map((f) => f.id), ...ev.verifiedFactIds]);
       window.setTimeout(() => setHighlightIds([]), 2400);
 
+      const flightItems = planFactFlight(before, out.state, scenario);
+      const goalVerified = flightItems.some((it) => it.goalVerified);
+      if (flightItems.length > 0) setFactFlight({ key: `ff-${Date.now()}`, items: flightItems });
+
       if (ev.recoveredSlipIds.length > 0) {
         sfx.playPanelFanfare();
         showCutIn('⚡ 伏線回収！', 'good');
       } else if (out.classification.intents.includes('use_heavy_jargon') || ev.landmineIds.length > 0) {
         sfx.playBadHit();
+        triggerShake();
         showCutIn(
           out.classification.intents.includes('use_heavy_jargon')
             ? '⚠️ 専門用語で戸惑い…'
             : '⚠️ 地雷を踏んだ…',
           'bad'
         );
-      } else if (newlyOpened.length > 0 || ev.verifiedFactIds.length > 0) {
-        if (ev.verifiedFactIds.length > 0 && newlyOpened.length === 0) showCutIn('🔍 裏取りできた！', 'good');
-        sfx.playPanelUnlock();
       } else {
-        sfx.playCardImpact();
+        if (goalVerified) showCutIn('🎯 必須論点を裏取り！', 'goal');
+        else if (ev.verifiedFactIds.length > 0 && newlyOpened.length === 0) showCutIn('🔍 裏取りできた！', 'good');
+        // 事実獲得のSE（パネル解放／ファンファーレ）は、カードがホワイトボードへ着地した瞬間に鳴らす
+        if (trustDelta < 0) {
+          sfx.playBadHit();
+          triggerShake();
+        } else {
+          sfx.playCardImpact();
+        }
       }
     } finally {
       setPending(null);
@@ -1071,6 +1304,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     mode,
     scenario,
     showCutIn,
+    popTrust,
+    triggerShake,
     pushWhisper,
     cancelTts,
     speakClient,
@@ -1108,6 +1343,11 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setWhisperUnread(false);
     setWhisperOpen(false);
     setHighlightIds([]);
+    setFactFlight(null);
+    setPopSlotIds([]);
+    setTrustPop(null);
+    setShake(false);
+    setShownConfirmed(countConfirmedSlots(fresh, scenario));
     setCited(null);
     setDraft('');
     setMode('talk');
@@ -1171,15 +1411,18 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4"
           >
             <div
-              className={`px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${
-                cutIn.tone === 'bad' ? 'bg-accent-danger text-white' : 'bg-sticky-yellow text-ink'
-              }`}
+              className={`px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${CUTIN_TONE_STYLE[cutIn.tone]}`}
             >
               {cutIn.text}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* 事実カード飛来（相手の吹き出し → ホワイトボード枠） */}
+      {factFlight && (
+        <FactFlyOverlay plan={factFlight} onLand={handleFactLand} onDone={() => setFactFlight(null)} />
+      )}
 
       {/* 合意メモ確定スタンプ */}
       <AnimatePresence>
@@ -1408,7 +1651,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           <div className="lg:col-span-5 flex flex-col lg:min-h-0 gap-2.5">
             {/* クライアントヘッダー */}
             <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm p-3 flex items-center gap-3">
-              <CharacterAvatar character={character} expression={latest?.expression ?? 'neutral'} size="lg" speaking={busy} />
+              <div className={shake ? 'animate-shake-hit' : ''}>
+                <CharacterAvatar character={character} expression={latest?.expression ?? 'neutral'} size="lg" speaking={busy} />
+              </div>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-lg font-black text-ink">{scenario.persona.name}</span>
@@ -1438,13 +1683,31 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   <span className={`text-xs font-mono font-black ${trustLow ? 'text-accent-danger' : 'text-ink'}`}>
                     {meeting.trust}
                   </span>
+                  <span className="relative inline-block h-0 w-0">
+                    <AnimatePresence>
+                      {trustPop && (
+                        <motion.span
+                          key={trustPop.key}
+                          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.4 }}
+                          animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: -18, scale: 1 }}
+                          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -34, scale: 0.9 }}
+                          transition={{ type: 'spring', stiffness: 460, damping: 16 }}
+                          className={`pointer-events-none absolute -top-2 left-1 z-10 whitespace-nowrap rounded-full border-2 border-ink px-2 py-0.5 font-mono text-sm font-black text-ink shadow-pop-sm ${
+                            trustPop.delta > 0 ? 'bg-sticky-mint' : 'bg-sticky-rose'
+                          }`}
+                        >
+                          {trustPop.delta > 0 ? `+${trustPop.delta}` : `−${Math.abs(trustPop.delta)}`}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* 会話タイムライン（純粋な会話ログ。コーチングは右ペインのメンター囁き） */}
             <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-pop-sm">
-              {exchanges.map((e) => (
+              {exchanges.map((e, idx) => (
                 <div key={e.id} className="space-y-3">
                   {e.playerText && (
                     <div className="flex justify-end">
@@ -1467,7 +1730,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   {e.kind === 'silence' && (
                     <div className="text-center text-[11px] font-black text-ink-muted">…（続きを促した）…</div>
                   )}
-                  <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
+                  <div
+                    data-live-latest-client={idx === exchanges.length - 1 ? 'true' : undefined}
+                    className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm"
+                  >
                     <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
                     <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
                       「{e.clientText}」
@@ -1719,15 +1985,23 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4" />
               ライブホワイトボード
-              <span className="ml-auto text-[10px] font-black text-ink-muted">
-                未確認 → 証言あり → 裏取り済み
-              </span>
+              <motion.span
+                key={shownConfirmed}
+                initial={reduceMotion ? false : { scale: 1.6, rotate: -6 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 14 }}
+                className="ml-auto shrink-0 rounded-full border-2 border-ink bg-sticky-yellow px-2 py-0.5 font-mono text-[11px] font-black text-ink shadow-pop-sm"
+                aria-label={`確認済み ${shownConfirmed} / ${LIVE_BOARD_SLOT_COUNT}`}
+              >
+                確認済み {shownConfirmed} / {LIVE_BOARD_SLOT_COUNT}
+              </motion.span>
             </div>
             <div data-whiteboard-target="true" className="flex-1 min-h-0 overflow-y-auto p-3">
               <WhiteboardPane
                 scenario={scenario}
                 state={meeting}
                 highlightIds={highlightIds}
+                popSlotIds={popSlotIds}
                 showHints={showHints}
               />
             </div>
