@@ -831,6 +831,8 @@ function decide(
   if (results.some((r) => r.isDangerous)) return 'investigation';
   const passed = results.filter((r) => r.grade !== 'fail');
   if (passed.some((r) => r.scopeKind === 'investigation')) return 'investigation';
+  // 決裁バトルで有効な根拠（事実パネル等）を1枚も出せていないなら、承認・限定試行までは進めない（追加調査止まり。P1-4）
+  if (!results.some((r) => r.evidenceIds.length > 0)) return 'investigation';
   if (
     passed.some((r) => r.scopeKind === 'limited_pilot') ||
     failed.length === 1 ||
@@ -1146,6 +1148,11 @@ export function buildNemawashiFinalSummary(
     rank = 'A';
   } else {
     rank = coverage >= 0.4 ? 'B' : 'C';
+  }
+  // 決裁バトルで根拠を1枚も提示していないなら、点数にかかわらず B 以上（教材修了）にしない
+  const evidenceShown = results.some((r) => r.evidenceIds.length > 0);
+  if (!evidenceShown && (rank === 'S' || rank === 'A' || rank === 'B')) {
+    rank = 'C';
   }
   // 危険な方針を1問でも選んだら、決裁の種別にかかわらずランクは C 以下（教材修了にしない）
   if (results.some((r) => r.isDangerous) && (rank === 'S' || rank === 'A' || rank === 'B')) {
@@ -2452,6 +2459,23 @@ export const RISK_RECHECK_OPTIONS: ReadonlyArray<RiskRecheckOption & { playerLin
   },
 ];
 
+/** 照合したが必要証言が未取得だったときの再選択2択（自動で強行させず、プレイヤーに選ばせる） */
+export const RISK_UNVERIFIED_OPTIONS: ReadonlyArray<RiskRecheckOption & { playerLine: string }> = [
+  {
+    id: 'defer',
+    label: 'このまま進めず、延期して追加確認を申し出る',
+    summary: '聞き込みで確かめられていない以上、着手は見送る。追加調査で裏を取ってから出直す（炎上は避けられる）。',
+    playerLine:
+      '……裏が取れていない状態で進めるのは避けたいです。着手は延期させてください。確認が取れてから、改めてご相談します。',
+  },
+  {
+    id: 'force',
+    label: '未確認のまま強行する',
+    summary: '確認できていないが、このまま押し切る。危うさが潜んでいれば炎上する。',
+    playerLine: '確認は取れていませんが、このまま進めさせてください。',
+  },
+];
+
 /** 再確認で決裁者が念を押す台詞（話者なしの平文） */
 export const RISK_RECHECK_PROMPT =
   '……その方針で、本当に大丈夫なんだな？ 着手してから「知らなかった」は通らんぞ。';
@@ -2528,6 +2552,8 @@ function panelFog(scenario: CaseScenario, panelId: string): string {
 }
 
 export interface RiskRecheckOutput extends ExecutiveAnswerOutput {
+  /** true: 照合したが必要証言が未取得。決着していない（延期／強行の再選択を待つ）。result に riskRecheck は付かない */
+  needsDecision?: boolean;
   /** 自分の発言 */
   playerLine: string;
   /** 決裁者の返答（話者なしの平文） */
@@ -2556,15 +2582,51 @@ export function resolveRiskRecheck(
   if (prev.riskRecheck) throw new Error(`質問 ${questionId} の再確認には回答済みです`);
   const policy = question.policies.find((p) => p.id === prev.policyId);
   if (!policy) throw new Error(`未定義の方針です: ${prev.policyId}`);
-  const option = RISK_RECHECK_OPTIONS.find((o) => o.id === choiceId);
+  const option =
+    RISK_RECHECK_OPTIONS.find((o) => o.id === choiceId) ?? RISK_UNVERIFIED_OPTIONS.find((o) => o.id === choiceId);
   if (!option) throw new Error(`未定義の再確認の選択肢です: ${choiceId}`);
+  const isUnverifiedChoice = choiceId === 'defer' || choiceId === 'force';
+  if (isUnverifiedChoice && state.unverifiedRiskRecheckId !== questionId) {
+    throw new Error(`質問 ${questionId} は照合不明の再選択待ちではありません: ${choiceId}`);
+  }
 
   const profile = resolveRiskProfile(scenario, question, policy);
   const held = profile.safeguardPanelIds.filter((id) => state.panelStates[id] === 'unlocked');
   const missing = profile.safeguardPanelIds.filter((id) => state.panelStates[id] !== 'unlocked');
   const hasEvidence = held.length > 0;
-  const outcome: RiskRecheckOutcome =
-    choiceId === 'proceed' || !hasEvidence ? 'burned' : choiceId === 'pause' ? 'avoided' : 'mitigated';
+
+  // 照合を選んだが必要証言が未取得: 「危うさはなかった」と勝手に言わせない。未確認の状態を示し、延期／強行を選び直させる
+  if (choiceId === 'pause' && !hasEvidence) {
+    const reaction =
+      '……聞き込みで、その点はまだ確かめられていない、ということか。確認が取れていない方針を、このまま通してよいのか？ 延期するのか、押し切るのか、はっきりさせてくれ。';
+    const coaching = `照らし合わせようとしたが、この方針の危うさを示す事実（${missing.map((id) => quoteJa(panelFog(scenario, id))).join('')}）を聞き込みで確かめられていなかった。「分からない」は「問題ない」ではない。延期して確認し直すか、リスクを承知で強行するかを選ぼう。`;
+    const log: NemawashiTurnLog = {
+      kind: 'executive',
+      targetId: questionId,
+      summary: `${question.order}問目 危険な方針の再確認（${option.label}）: 照合不明（必要証言が未取得）`,
+      dialogue: reaction,
+      coaching,
+      usedSpareAction: false,
+    };
+    return {
+      state: { ...state, unverifiedRiskRecheckId: questionId, logs: [...state.logs, log] },
+      result: prev,
+      playerLine:
+        '……照らし合わせましたが、聞き込みで伺った話の中に、この方針の危うさを裏づけるものも、否定するものも確認できていません。',
+      reaction,
+      coaching,
+      needsDecision: true,
+    };
+  }
+
+  const deferred = choiceId === 'defer';
+  const outcome: RiskRecheckOutcome = deferred
+    ? 'avoided'
+    : choiceId === 'proceed' || choiceId === 'force' || !hasEvidence
+      ? 'burned'
+      : choiceId === 'pause'
+        ? 'avoided'
+        : 'mitigated';
 
   const heldHeadline = held[0] ? panelHeadline(scenario, held[0]) : '';
   // 台詞では見出しを「」で読み上げず、中身の言い換え（cardFaces.gist）で話す。コーチング・後日談は見出しのまま
@@ -2577,7 +2639,13 @@ export function resolveRiskRecheck(
   let reaction: string;
   let coaching: string;
   let aftermathText: string;
-  if (outcome === 'avoided') {
+  if (deferred) {
+    // 根拠は未取得のまま延期を申し出る。炎上は避けられるが、証言に基づく取り下げではないので評価は控えめ
+    reaction =
+      '……確認が取れていないなら、着手は見送るのが筋だな。聞き込みで裏を取り直して、出直してくれ。';
+    coaching = `この方針の危うさを示す事実（${missing.map((id) => quoteJa(panelFog(scenario, id))).join('')}）は確かめられていなかったが、未確認のまま押し切らず、延期を申し出て炎上を避けた。ただ、証言という決め手がなかったため、決裁は追加調査止まりで評価も控えめになる。`;
+    aftermathText = `押し通していたら、${profile.monthsLater}ヶ月後に${quoteJa(profile.title)}という事態を招いていたおそれがある。確認が取れていないと正直に伝えて延期したことで、着手前に追加確認へ回せた。`;
+  } else if (outcome === 'avoided') {
     playerLine = `……お待ちください。聞き込みで、${heldGist}と伺っています。この方針は取り下げ、そこを確かめ直させてください。`;
     reaction = `……${heldGist}、ということか。確かに、それではこの方針は危うい。よく立ち止まった。そこを確かめ直して、出直してくれ。`;
     coaching = `聞き込みで押さえた${quoteJa(heldHeadline)}という話が、危険な方針に気づく決め手になった。ただ、一度出した危険な方針を取り下げたため、決裁は追加調査止まりになる。`;
@@ -2588,24 +2656,22 @@ export function resolveRiskRecheck(
     coaching = `${quoteJa(heldHeadline)}という話を根拠にした歯止めで、炎上は小さく抑えられる。ただ、危うさが見えた方針は、そもそも取り下げて組み直すのが筋だ。`;
     aftermathText = `${profile.monthsLater}ヶ月後、${quoteJa(profile.title)}の兆しが出た。だが、会議で付けた条件（${quoteJa(heldHeadline)}を踏まえた歯止め）に沿って早めに止めたため、被害は試行の範囲で収まった。方針そのものは見直しとなり、追加調査からやり直すことになった。`;
   } else {
-    // 立ち止まった／条件を付けたが根拠がない: FDE が「照らし合わせた結果」を語ってから、決裁者が受ける
-    if (choiceId === 'pause') {
-      playerLine =
-        '……照らし合わせましたが、聞き込みで伺った話の中に、この方針の危うさを示すものは見当たりませんでした。このまま進めさせてください。';
-    } else if (choiceId === 'conditions') {
+    // 条件を付けたが根拠がない: FDE が「照らし合わせた結果」を語ってから、決裁者が受ける
+    // （照合のみの未取得は上で needsDecision として返し、ここには来ない。force は未確認の強行）
+    if (choiceId === 'conditions') {
       playerLine =
         '聞き込みの話と照らし合わせましたが、特に見張るべき点は見当たりませんでした。念のため、問題が出たらすぐ止める条件を付けて進めさせてください。';
     }
     reaction =
       choiceId === 'proceed'
         ? '……君がそう言い切るなら、その調べを信じよう。進めてくれ。'
-        : choiceId === 'pause'
-          ? '照らし合わせて危うい話が出てこなかったなら、任せよう。進めてくれ。'
+        : choiceId === 'force'
+          ? '……確認が取れていないと分かった上で、押し切るというんだな。ならば君の責任で進めろ。'
           : '止める条件があるなら、進めてよい。';
     if (choiceId === 'proceed' && hasEvidence) {
       coaching = `${quoteJa(heldHeadline)}という話は聞けていたのに、照らし合わせずに押し切った。数ヶ月後の結末はリザルトで確かめよう。`;
-    } else if (choiceId === 'pause') {
-      coaching = `立ち止まって手元の証言を見直したが、この方針の危うさを示す事実（${missingFog}）を聞き込みで掘り下げられていなかったため、気づけなかった。数ヶ月後の結末はリザルトで確かめよう。`;
+    } else if (choiceId === 'force') {
+      coaching = `照合して確認できていないと分かっていたのに、延期せず未確認のまま押し切った。この方針の危うさを示す事実（${missingFog}）を聞き込みで掘り下げられていなかった。数ヶ月後の結末はリザルトで確かめよう。`;
     } else if (choiceId === 'conditions') {
       coaching = `歯止めは付けたが、何を見張ればよいかを示す事実（${missingFog}）を聞き込みで掘り下げられていなかったため、条件は的外れだった。数ヶ月後の結末はリザルトで確かめよう。`;
     } else {
@@ -2634,7 +2700,7 @@ export function resolveRiskRecheck(
       grade: 'conditional_pass',
       dialogue: reaction,
       coaching: `${coaching}（${policy.coaching}）`,
-      score: GRADE_POINTS.conditional_pass,
+      score: deferred ? RISK_MITIGATED_POINTS : GRADE_POINTS.conditional_pass,
       riskRecheck,
     };
   } else if (outcome === 'mitigated') {
@@ -2665,8 +2731,9 @@ export function resolveRiskRecheck(
           sourceId: questionId,
           kind: 'executive',
           partyLabel: `${EXEC_THEME_LABEL[question.theme]}（決裁）`,
-          clause:
-            outcome === 'avoided'
+          clause: deferred
+            ? '危険な方針は延期し、聞き込みで確認が取れてから再提案する'
+            : outcome === 'avoided'
               ? `危険な方針は取り下げ、${quoteJa(heldHeadline)}を確かめ直してから再提案する`
               : `${quoteJa(heldHeadline)}を歯止めの条件にして、範囲を絞って着手する（条件に触れたら即停止）`,
           articleTitle: outcome === 'avoided' ? '再提案の条件' : '歯止めの条件',
@@ -2690,6 +2757,8 @@ export function resolveRiskRecheck(
       agreements,
       pendingRiskRecheckId:
         state.pendingRiskRecheckId === questionId ? undefined : state.pendingRiskRecheckId,
+      unverifiedRiskRecheckId:
+        state.unverifiedRiskRecheckId === questionId ? undefined : state.unverifiedRiskRecheckId,
       logs: [...state.logs, log],
     },
     result,
@@ -2769,6 +2838,14 @@ function riskReflection(
   const missing = rr.safeguardPanelIds
     .filter((id) => !rr.heldEvidencePanelIds.includes(id))
     .map((id) => quoteJa(missingPanelLabel(scenario, state, id)));
+  if (rr.outcome === 'avoided' && rr.choiceId === 'defer') {
+    return {
+      headline: `${label}で危険な方針を選んだが、確認が取れていないと認めて延期を申し出、炎上を回避した`,
+      whatHappened: rr.aftermathText,
+      betterMove: `${coachingBase}（聞き込みで${missing.join('')}を掘り下げられていれば、証言を根拠に取り下げられた。「分からない」を進めてよい合図にしない）`,
+      whatWorked: `未確認のまま押し切らず、延期を選べた。${workedBase}`,
+    };
+  }
   if (rr.outcome === 'avoided') {
     return {
       headline: `${label}で危険な方針を選んだが、${quoteJa(heldTitle)}の証言で立ち止まり、炎上を回避した`,
@@ -2787,7 +2864,9 @@ function riskReflection(
   }
   return {
     headline:
-      rr.choiceId === 'pause'
+      rr.choiceId === 'force'
+        ? `${label}で危険な方針${policyLabel}を、確認が取れていないと知りながら強行し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`
+        : rr.choiceId === 'pause'
         ? `${label}で危険な方針${policyLabel}を選び、立ち止まったが危うさに気づけず、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`
         : rr.choiceId === 'conditions'
           ? `${label}で危険な方針${policyLabel}に的外れな条件を付けて着手し、${rr.monthsLater}ヶ月後に${quoteJa(rr.title)}が起きた`

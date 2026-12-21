@@ -287,7 +287,9 @@ export interface PolicyRiskCheck {
 }
 
 /** 危険な方針を選んだ直後の再確認3択 */
-export type RiskRecheckChoiceId = 'proceed' | 'pause' | 'conditions';
+export type RiskRecheckChoiceId = 'proceed' | 'pause' | 'conditions' | 'defer' | 'force';
+// defer / force は「立ち止まって照合したが、必要な証言を聞き込みで確認できていなかった」ときだけ出る2択。
+// defer: 延期・追加確認を申し出る（炎上回避・追加調査止まり） / force: 未確認のまま強行する（炎上）
 /** burned: 押し通して炎上 / mitigated: 条件で被害を小さく抑えた / avoided: 取り下げて炎上を回避 */
 export type RiskRecheckOutcome = 'burned' | 'mitigated' | 'avoided';
 
@@ -402,6 +404,8 @@ export interface NemawashiSessionState {
   workloadEffects?: NemawashiWorkloadEffects;
   /** 危険な方針を選び、再確認3択の回答待ちの社長質問ID（ADR-0009 追補。未設定なら待ちなし） */
   pendingRiskRecheckId?: string;
+  /** 照合を選んだが必要証言が未取得で、延期／強行の再選択待ちの質問ID（勝手に強行させない。P0-1） */
+  unverifiedRiskRecheckId?: string;
   /**
    * 仲間集めの切り返しで外した（miss）履歴（ADR-0017）。rejected・partial・3択の失敗は含まない。
    * 未設定（旧セーブ）は0回扱い。

@@ -215,14 +215,19 @@ export function buildBossReview(src: VerdictSource, ctx: ReviewContext): BossRev
   let missingShown = false;
 
   const risk = riskOutcomeOf(src);
-  if (risk === 'avoided') {
+  if (risk === 'avoided' && src.riskRecheck?.choiceId === 'defer') {
+    good('確認が取れていないと認め、未確認のまま進めず延期を申し出て、炎上を避けた。');
+    regret('聞き込みで危うさの根拠を押さえられておらず、決め手のない延期だった。決裁は出直し（追加調査）になった。');
+  } else if (risk === 'avoided') {
     good(held ? `聞き込みの${held}と照らし合わせ、方針の危うさに気づけた。` : '立ち止まって、方針の危うさに気づけた。');
     regret('一度は危うい方針を出したため、決裁は出直し（追加調査）になった。');
   } else if (risk === 'mitigated') {
     good(held ? `${held}を歯止めの条件にして、被害を抑える形にできた。` : '歯止めの条件を付けて、被害を抑える形にできた。');
     regret('危うさが見えた方針のまま進めるので、火種は残る。取り下げて組み直すのが筋だった。');
   } else if (risk === 'burned') {
-    if (src.riskRecheck?.choiceId === 'proceed' && held) {
+    if (src.riskRecheck?.choiceId === 'force') {
+      bad('照合で確認できていないと分かっていたのに、延期せず未確認のまま強行した。');
+    } else if (src.riskRecheck?.choiceId === 'proceed' && held) {
       bad(`聞けていた${held}と照らし合わせず、危うい方針を押し切った。`);
     } else {
       const sg = joinLabels(ctx.safeguardMissingLabels);

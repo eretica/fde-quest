@@ -2288,14 +2288,14 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         order: 1,
         theme: 'execution',
         questionText:
-          '青山本部長「来月の新入社員受け入れまで4週間だ。本当に間に合って、効果も出るのか。」',
+          '青山本部長「来月の新入社員受け入れまで、もう時間がない。本当に間に合って、効果も出るのか。」',
         meeting: {
           statement:
-            '来月の新入社員受け入れまで4週間しかない。本当に間に合うのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
+            '来月の新入社員受け入れまで、もう時間がない。本当に間に合うのか、現場の時間は実際どれだけ減るのかを聞かせてくれ。',
           hooks: [
             {
               id: 'c0_mh_eq1_time',
-              text: '4週間しかない',
+              text: 'もう時間がない',
               topic: '期限に間に合うか',
               fitCardIds: ['c0_p_budget', 'c0_p_scope_fit'],
               missReaction: 'いや、聞きたいのは期限内に収まるかどうかだ。その話では判断できない。',

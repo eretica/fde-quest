@@ -1700,7 +1700,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
         'AIの数字なんて信用できん。弁当が売り切れた日の売上で学習した数字が正しいわけがないだろ。それで廃棄が出たら、怒られるのも査定が下がるのも俺だ。誰が責任を取ってくれるんだ！',
       weaknessHint:
         '「数字の信頼性に関わるデータの実態（LM-01）」と「廃棄が出たときの責任の扱い（LM-03）」の両方に答えよう！（BT-01も補強になる）',
-      counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough'],
+      counterPanelIds: ['c3_p_data_mine', 'c3_p_manager_mine', 'c3_p_breakthrough', 'c3_p_root'],
       mustIncludePanelIds: ['c3_p_data_mine', 'c3_p_manager_mine'],
       requiredEvidenceCount: 2,
       premiseChapters: { approach: ['best', 'accepted'], data: ['best'], pilot: ['best'] },

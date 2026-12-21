@@ -34,8 +34,9 @@ export function worstRiskOutcome(views: ReadonlyArray<{ outcome: RiskRecheckOutc
  * （「立ち止まる」を選んで気づけなかったのに「押し通した」とは言わない）。
  */
 export function riskRecheckLabel(rr: { choiceId: RiskRecheckChoiceId; outcome: RiskRecheckOutcome }): string {
-  if (rr.outcome === 'avoided') return '立ち止まって取り下げ';
+  if (rr.outcome === 'avoided') return rr.choiceId === 'defer' ? '未確認のため延期を申し出た' : '立ち止まって取り下げ';
   if (rr.outcome === 'mitigated') return '条件付きで着手';
+  if (rr.choiceId === 'force') return '未確認のまま強行した';
   if (rr.choiceId === 'pause') return '立ち止まったが気づけなかった';
   if (rr.choiceId === 'conditions') return '条件を付けたが的外れだった';
   return '押し通した';

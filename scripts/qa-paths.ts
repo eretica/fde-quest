@@ -879,7 +879,8 @@ function runNemawashiEnding(
         { label: '掘り下げ済み×立ち止まる', choice: 'pause', shallow: false },
         { label: '掘り下げ済み×条件を付ける', choice: 'conditions', shallow: false },
         { label: '掘り下げ済み×このまま進める', choice: 'proceed', shallow: false },
-        { label: '掘り下げ不足×立ち止まる', choice: 'pause', shallow: true },
+        { label: '掘り下げ不足×立ち止まる→延期', choice: 'defer', shallow: true },
+        { label: '掘り下げ不足×立ち止まる→強行', choice: 'force', shallow: true },
         { label: '掘り下げ不足×条件を付ける', choice: 'conditions', shallow: true },
       ];
       riskVariants = plans.map((pl) => {
@@ -1028,7 +1029,7 @@ function runExecutive(
     let answered = best.result;
     // 危険な方針は実画面と同じく再確認3択に答える（ADR-0009 追補）
     if (answered.isDangerous) {
-      const rr = resolveRiskRecheck(state, q.id, riskChoice, scenario);
+      const rr = answerRiskRecheckLikeScreen(state, q.id, riskChoice, scenario);
       state = rr.state;
       answered = rr.result;
     }
@@ -1165,6 +1166,22 @@ interface RiskVariant {
 }
 
 /** 実画面再生・従来評価で危険な方針を選んだときの再確認の既定の答え（立ち止まって照らし合わせる） */
+/**
+ * 再確認の答え方を実画面どおりに再生する。pause で必要証言が未取得なら照合不明（needsDecision）になるので、
+ * defer / force は「pause → 照合不明 → 延期／強行」の2手として再生する（自動強行はしない。P0-1）。
+ */
+function answerRiskRecheckLikeScreen(
+  state: NemawashiSessionState,
+  questionId: string,
+  choice: RiskRecheckChoiceId,
+  scenario: CaseScenario
+): { state: NemawashiSessionState; result: ExecutiveAnswerResult } {
+  const first = resolveRiskRecheck(state, questionId, choice === 'defer' || choice === 'force' ? 'pause' : choice, scenario);
+  if (!first.needsDecision) return first;
+  // 照合不明のまま「延期／強行」を選ばなければ未決着のまま。ここでは defer / force 以外（pause のみ）は延期を選ぶ人として扱う
+  return resolveRiskRecheck(first.state, questionId, choice === 'force' ? 'force' : 'defer', scenario);
+}
+
 const DEFAULT_RISK_CHOICE: RiskRecheckChoiceId = 'pause';
 
 /** 全ての危険な方針の根拠パネル（safeguard）を未取得に戻した盤面（掘り下げ不足の再現） */
@@ -1315,7 +1332,7 @@ function replayExecutive(
     // 危険な方針を選ぶと決裁者が念を押す。実画面と同じく再確認3択に答える（ADR-0009 追補）
     if (state.pendingRiskRecheckId === q.id) {
       record?.push({ phase: 'executive', kind: 'meeting_op', op: 'risk_recheck', targetId: q.id, choiceId: riskChoice });
-      const rr = resolveRiskRecheck(state, q.id, riskChoice, scenario);
+      const rr = answerRiskRecheckLikeScreen(state, q.id, riskChoice, scenario);
       state = rr.state;
       answered = rr.result;
     }
@@ -1818,7 +1835,11 @@ function judge(pathId: PathId, r: PathReport, optimal: PathReport | undefined, c
       }
       for (const o of v.outcomes) {
         const expected =
-          v.choice === 'proceed' || o.held === 0 ? 'burned' : v.choice === 'pause' ? 'avoided' : 'mitigated';
+          v.choice === 'proceed' || ((v.choice === 'force' || v.choice === 'conditions') && o.held === 0)
+            ? 'burned'
+            : v.choice === 'pause' || v.choice === 'defer' || v.choice === 'force'
+              ? 'avoided'
+              : 'mitigated';
         if (o.outcome !== expected) {
           add(
             'risk_recheck_inconsistent',

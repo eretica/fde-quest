@@ -1799,7 +1799,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
         'この提案で、本当に現場の業務が変わるんでしょうか？ 『AI×RAG』の看板を掲げた経営会議で、これで胸を張って報告できる根拠を示していただきたいんです！',
       weaknessHint:
         '「どの技術方針でも先に押さえるべき土台の実態（LM-01）」に加えて、「何時間減ったかを報告できる測り方」（LM-03・P-02・BT-01のいずれか）を示し、本部長が本当に守りたいものに答えよう！',
-      counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough'],
+      counterPanelIds: ['c4_p_rag_mine', 'c4_p_roi_mine', 'c4_p_metric', 'c4_p_breakthrough', 'c4_p_root'],
       mustIncludePanelIds: ['c4_p_rag_mine'],
       requiredEvidenceCount: 2,
       premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'] },

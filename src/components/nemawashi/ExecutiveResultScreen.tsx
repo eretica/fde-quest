@@ -646,6 +646,22 @@ export function ExecutiveResultScreen() {
               🤝 味方 {summary.alliedCount}人 ／ 🛟 助け舟で完全突破 {summary.comboCount}回
               {evalResult ? ` ／ +${evalResult.expGained} EXP` : ''}
             </div>
+            <div
+              className="mt-2 inline-flex flex-col gap-0.5 rounded-lg border-2 border-ink/30 bg-white/70 px-2.5 py-1 text-left text-xs font-bold text-ink/80"
+              aria-label="案件の到達点とFDEスキル評価の関係"
+            >
+              <span>
+                📍 案件の到達点: <b className="font-black">{burnedAny ? '凍結（保留）' : METER_LABEL[summary.decision]}</b>
+                （この案件が実際にどこまで進んだか）
+              </span>
+              <span>
+                🎓 FDEスキル評価: <b className="font-black">ランク{summary.rank}・{summary.score}点</b>
+                （根拠の掘り下げと提示・合意形成の出来）
+              </span>
+              <span className="text-ink/60">
+                進んだ範囲が同じでも、根拠を示せていなければランクは上がらない（Bランク以上には、決裁での根拠提示が必要）。
+              </span>
+            </div>
             {(summary.responseAccuracy?.missCount ?? 0) > 0 && (
               <div
                 className="mt-2 inline-flex flex-wrap items-center justify-center gap-x-1.5 rounded-lg border-2 border-sticky-coral-deep bg-sticky-coral/15 px-2.5 py-1 text-xs font-black text-ink"

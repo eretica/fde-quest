@@ -196,17 +196,25 @@ describe.each(CASES.map((sc) => [sc.id, sc] as const))('リザルト文言の整
     expect(avoided.stumbles[0]!.headline).toContain('立ち止まって取り下げ');
   });
 
-  it.runIf(hasDanger)('掘り下げ不足で立ち止まった炎上: ラベルは「立ち止まったが気づけなかった」、FDEが照合結果を語る', () => {
+  it.runIf(hasDanger)('掘り下げ不足で照合しても自動強行せず、未確認のまま強行を選んだときだけ炎上（ラベルは「未確認のまま強行した」）', () => {
     const state = playAll(sc, withoutSafeguards(sc), true);
-    const out = resolveRiskRecheck(state, firstQuestion(sc).id, 'pause', sc);
+    const unverified = resolveRiskRecheck(state, firstQuestion(sc).id, 'pause', sc);
+    expect(unverified.needsDecision).toBe(true);
+    expect(unverified.playerLine).not.toContain('このまま進めさせてください');
+    const out = resolveRiskRecheck(unverified.state, firstQuestion(sc).id, 'force', sc);
     expect(out.result.riskRecheck!.outcome).toBe('burned');
-    expect(riskRecheckLabel(out.result.riskRecheck!)).toBe('立ち止まったが気づけなかった');
-    expect(out.playerLine).toContain('見当たりませんでした');
-    expect(out.reaction).not.toContain('確かめたうえでの判断なら');
+    expect(riskRecheckLabel(out.result.riskRecheck!)).toBe('未確認のまま強行した');
     const r = finish(sc, out.state);
-    expect(r.summary.reflection.headline).not.toContain('押し通し');
-    expect(r.stumbles[0]!.headline).toContain('立ち止まったが気づけなかった');
-    expect(r.narrative.verdict).not.toContain('押し通した');
+    expect(r.summary.reflection.headline).toContain('強行');
+    expect(r.stumbles[0]!.headline).toContain('強行');
+  });
+
+  it.runIf(hasDanger)('掘り下げ不足で照合 → 延期を選べば、炎上せず「未確認のため延期」で決着する', () => {
+    const state = playAll(sc, withoutSafeguards(sc), true);
+    const unverified = resolveRiskRecheck(state, firstQuestion(sc).id, 'pause', sc);
+    const out = resolveRiskRecheck(unverified.state, firstQuestion(sc).id, 'defer', sc);
+    expect(out.result.riskRecheck!.outcome).toBe('avoided');
+    expect(riskRecheckLabel(out.result.riskRecheck!)).toBe('未確認のため延期を申し出た');
   });
 });
 

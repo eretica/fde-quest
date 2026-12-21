@@ -1777,7 +1777,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
         'AIが見逃して橋に事故が起きたら、誰がどう責任を取るのですか？ 国交省の法定点検の基準に、この提案が適合すると説明できる根拠を示してください。',
       weaknessHint:
         '「基準上AI単独では代替できない事実」と「最終判定を誰が担うか」を示す証拠を出そう！',
-      counterPanelIds: ['c5_p_hitl', 'c5_p_breakthrough'],
+      counterPanelIds: ['c5_p_hitl', 'c5_p_breakthrough', 'c5_p_budget'],
       requiredEvidenceCount: 1,
       premiseChapters: { approach: ['best'], mvp: ['best', 'accepted'] },
       successCutIn: '基準と責任を押さえた！',
@@ -1828,7 +1828,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
         '構想では全自動化でコスト半減と言っていました。この提案で、どこに狙いを定めて何を変えるのか。役員会で胸を張って報告できる成果になるのか、根拠を示してください。',
       weaknessHint:
         '「点検でいちばん重い内業の実態（P-01）」に加えて、「効果を測れる成功指標（P-02）や、最初の約束（BT-01）」を示し、部長が守りたい役員会での立場に答えよう！',
-      counterPanelIds: ['c5_p_root', 'c5_p_metric', 'c5_p_breakthrough'],
+      counterPanelIds: ['c5_p_root', 'c5_p_metric', 'c5_p_breakthrough', 'c5_p_budget'],
       mustIncludePanelIds: ['c5_p_root'],
       requiredEvidenceCount: 2,
       premiseChapters: { approach: ['best', 'accepted'], kpi: ['best', 'accepted'], mvp: ['best', 'accepted'] },

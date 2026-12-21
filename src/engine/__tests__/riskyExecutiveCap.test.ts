@@ -151,9 +151,12 @@ describe.each(CASES.map((sc) => [sc.id, sc] as const))('危険案の再確認 (%
     expect(summary.reflection.betterMove).toContain('立ち止ま');
   });
 
-  it('掘り下げ不足（根拠が未取得）なら、立ち止まっても条件を付けても炎上する', () => {
-    for (const choice of ['pause', 'conditions'] as const) {
-      const summary = recheck(sc, firstDangerState(sc, withoutSafeguards(sc)), choice);
+  it('掘り下げ不足（根拠が未取得）なら、条件を付けても、照合不明のまま強行しても炎上する', () => {
+    for (const choice of ['force', 'conditions'] as const) {
+      const base = firstDangerState(sc, withoutSafeguards(sc));
+      // 照合（pause）は未取得だと勝手に強行せず再選択待ちになる。強行を選んだときだけ炎上する（P0-1）
+      const state = choice === 'force' ? resolveRiskRecheck(base, firstQuestion(sc).id, 'pause', sc).state : base;
+      const summary = recheck(sc, state, choice);
       expect(summary.decision).toBe('hold');
       expect(['S', 'A', 'B']).not.toContain(summary.rank);
       const view = summary.riskAftermaths[0]!;
@@ -171,6 +174,16 @@ describe.each(CASES.map((sc) => [sc.id, sc] as const))('危険案の再確認 (%
     const burned = recheck(sc, base, 'proceed').score;
     expect(avoided).toBeGreaterThan(mitigated);
     expect(mitigated).toBeGreaterThan(burned);
+  });
+
+  it('掘り下げ不足で照合しても、延期を選べば炎上せず追加調査止まり（C 以下）', () => {
+    const base = firstDangerState(sc, withoutSafeguards(sc));
+    const unverified = resolveRiskRecheck(base, firstQuestion(sc).id, 'pause', sc);
+    expect(unverified.needsDecision).toBe(true);
+    const summary = recheck(sc, unverified.state, 'defer');
+    expect(summary.riskAftermaths[0]!.outcome).toBe('avoided');
+    expect(summary.decision).toBe('investigation');
+    expect(['S', 'A', 'B']).not.toContain(summary.rank);
   });
 
   it('再確認は1回だけ', () => {

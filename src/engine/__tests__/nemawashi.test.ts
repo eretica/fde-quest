@@ -23,6 +23,7 @@ import {
   previewApprovalPercent,
   recoverPanelInNemawashi,
   resolveExecutiveChoice,
+  resolveRiskRecheck,
   resolveStakeholderChoice,
   visitStakeholder,
 } from '@/engine';
@@ -1280,5 +1281,87 @@ describe('Astra監査 回帰: CASE-01（case00_tutorial）の決裁会議', () =
     for (const c of quiz.choices) expect(mainLabels).not.toContain(c.label);
     expect(quiz.prompt).toContain('閲覧');
     expect(quiz.choices.find((c) => c.isCorrect)!.explanation).toContain('閲覧できる');
+  });
+});
+
+
+describe('P0-1: 危険案の再確認で、照合不明のとき自動強行しない (case01)', () => {
+  /** eq2 で危険案を選び、再確認待ちにした状態（必要証言の取得状況は panels で指定） */
+  function dangerPending(panels: Record<string, PanelRevealState>) {
+    const state = createInitialNemawashiState(scenario, panels);
+    return resolveExecutiveChoice(openExecutiveWithoutEvidence(state, 'c1_eq2', scenario), 'c1_eq2', 'c1_eq2_danger', scenario)
+      .state;
+  }
+
+  it('必要証言が未取得で「照合」を選んでも、勝手に強行・炎上させず、延期／強行の再選択待ちになる', () => {
+    const pending = dangerPending(panelStates([], false));
+    expect(pending.pendingRiskRecheckId).toBe('c1_eq2');
+    const out = resolveRiskRecheck(pending, 'c1_eq2', 'pause', scenario);
+    expect(out.needsDecision).toBe(true);
+    expect(out.playerLine).not.toContain('このまま進めさせてください');
+    expect(out.state.unverifiedRiskRecheckId).toBe('c1_eq2');
+    expect(out.state.pendingRiskRecheckId).toBe('c1_eq2');
+    const r = out.state.executiveResults.find((x) => x.questionId === 'c1_eq2')!;
+    expect(r.riskRecheck).toBeUndefined();
+    expect(r.score).toBe(0);
+    expect(out.state.agreements).toEqual(pending.agreements);
+  });
+
+  it('照合不明のあと「延期」を選べば炎上せず、追加調査止まりで決着する', () => {
+    const unverified = resolveRiskRecheck(dangerPending(panelStates([], false)), 'c1_eq2', 'pause', scenario).state;
+    const out = resolveRiskRecheck(unverified, 'c1_eq2', 'defer', scenario);
+    expect(out.needsDecision).toBeUndefined();
+    expect(out.result.riskRecheck?.outcome).toBe('avoided');
+    expect(out.result.riskRecheck?.choiceId).toBe('defer');
+    expect(out.result.scopeKind).toBe('investigation');
+    expect(out.result.grade).toBe('conditional_pass');
+    expect(out.state.pendingRiskRecheckId).toBeUndefined();
+    expect(out.state.unverifiedRiskRecheckId).toBeUndefined();
+    expect(out.state.executiveResults.some((x) => x.riskRecheck?.outcome === 'burned')).toBe(false);
+  });
+
+  it('照合不明のあと「強行」を選んだときだけ炎上する', () => {
+    const unverified = resolveRiskRecheck(dangerPending(panelStates([], false)), 'c1_eq2', 'pause', scenario).state;
+    const out = resolveRiskRecheck(unverified, 'c1_eq2', 'force', scenario);
+    expect(out.result.riskRecheck?.outcome).toBe('burned');
+    expect(out.result.riskRecheck?.choiceId).toBe('force');
+    expect(out.result.grade).toBe('fail');
+    expect(out.state.unverifiedRiskRecheckId).toBeUndefined();
+  });
+
+  it('defer / force は照合不明の再選択待ちでなければ選べない', () => {
+    const pending = dangerPending(panelStates([], false));
+    expect(() => resolveRiskRecheck(pending, 'c1_eq2', 'defer', scenario)).toThrow();
+    expect(() => resolveRiskRecheck(pending, 'c1_eq2', 'force', scenario)).toThrow();
+  });
+
+  it('必要証言が取得済みなら、従来どおり照合1手で取り下げ（avoided）できる', () => {
+    const out = resolveRiskRecheck(dangerPending(panelStates()), 'c1_eq2', 'pause', scenario);
+    expect(out.needsDecision).toBeUndefined();
+    expect(out.result.riskRecheck?.outcome).toBe('avoided');
+    expect(out.result.riskRecheck?.choiceId).toBe('pause');
+  });
+
+  it('再選択に答えないまま決裁を仰いだら、未確認の強行として炎上扱い', () => {
+    const unverified = resolveRiskRecheck(dangerPending(panelStates([], false)), 'c1_eq2', 'pause', scenario).state;
+    const concluded = concludeMeeting(unverified, scenario);
+    expect(concluded.executiveResults.find((x) => x.questionId === 'c1_eq2')?.riskRecheck?.outcome).toBe('burned');
+  });
+});
+
+describe('P1-4: 決裁で根拠を1枚も提示していなければ B 以上（修了）にしない (case01)', () => {
+  it('根拠ゼロで全問を終えても、承認・限定試行にならずランクは C 以下', () => {
+    let state = allyEveryone(createInitialNemawashiState(scenario, panelStates()));
+    for (const [q, p] of [
+      ['c1_eq1', 'c1_eq1_best'],
+      ['c1_eq2', 'c1_eq2_best'],
+      ['c1_eq3', 'c1_eq3_best'],
+    ] as const) {
+      state = resolveExecutiveChoice(openExecutiveWithoutEvidence(state, q, scenario), q, p, scenario).state;
+    }
+    expect(state.executiveResults.every((r) => r.evidenceIds.length === 0)).toBe(true);
+    const summary = buildNemawashiFinalSummary(concludeMeeting(state, scenario), scenario, null);
+    expect(['approved', 'limited_pilot']).not.toContain(summary.decision);
+    expect(['S', 'A', 'B']).not.toContain(summary.rank);
   });
 });

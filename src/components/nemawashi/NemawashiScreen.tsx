@@ -30,6 +30,7 @@ import {
   MAX_EXECUTIVE_EVIDENCE,
   previewApprovalPercent,
   RISK_RECHECK_OPTIONS,
+  RISK_UNVERIFIED_OPTIONS,
   RISK_RECHECK_PROMPT,
   shuffleOptionsDeterministic,
   buildTalkReflection,
@@ -1902,6 +1903,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     sfx.playPlayerSpeak();
     freezeScene();
     const out = answerRiskRecheck(key, choiceId);
+    if (out?.needsDecision) {
+      // 照合したが必要証言が未取得: 勝手に強行させず、延期／強行を選び直させる（決着はまだ）
+      push(key, 'player', quoteLine(out.playerLine));
+      setBusy(true);
+      later(() => {
+        push(key, 'target', quoteLine(out.reaction));
+        push(key, 'coach', `🧭 ${out.coaching}`);
+        react(key, 'guarded');
+        sfx.playPanelHint();
+        setBusy(false);
+      }, 520);
+      return;
+    }
     if (!out?.result.riskRecheck) {
       dropScene();
       return;
@@ -2314,14 +2328,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <h3 className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sticky-coral px-2 py-0.5 text-sm sm:text-base font-black text-ink">
-                ⚠️ 本当に大丈夫か？
+                {nemawashi.unverifiedRiskRecheckId === concernId ? '⚠️ 照合できなかった。どうする？' : '⚠️ 本当に大丈夫か？'}
               </h3>
               <span className="jp-wrap text-xs font-bold text-ink-muted">
-                この方針の前提を崩す事実はないか。聞き込みで掘り下げた話が、ここで効いてくる。
+                {nemawashi.unverifiedRiskRecheckId === concernId
+                  ? '聞き込みでは確かめられていない。「分からない」は「問題ない」ではない。延期して確認し直すか、リスクを承知で強行するか。'
+                  : 'この方針の前提を崩す事実はないか。聞き込みで掘り下げた話が、ここで効いてくる。'}
               </span>
             </div>
             <div className="grid gap-2 grid-cols-1">
-              {RISK_RECHECK_OPTIONS.map((o) => (
+              {(nemawashi.unverifiedRiskRecheckId === concernId ? RISK_UNVERIFIED_OPTIONS : RISK_RECHECK_OPTIONS).map((o) => (
                 <button
                   key={o.id}
                   type="button"
