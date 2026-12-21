@@ -1,5 +1,7 @@
 import {
+  VOICEVOX_LIMITS,
   applyVoicevoxOverrides,
+  shapeChunksForExpression,
   splitIntoSpeechChunks,
   type VoicevoxAudioQuery,
   type VoicevoxProfile,
@@ -70,7 +72,30 @@ export interface VoicevoxPlayback {
   cancel: () => void;
   /** 全チャンク再生完了で resolve。失敗時は reject（呼び出し側でフォールバック） */
   done: Promise<void>;
+  /**
+   * 再生中の速度倍率を変更する（基準合成速度に対する比率。1 = 基準）。
+   * 再生中の <audio>.playbackRate を即時更新し、未合成チャンクは新しい速度で合成する。
+   */
+  setRateMultiplier: (mult: number) => void;
+  getRateMultiplier: () => number;
 }
+
+export const PLAYBACK_RATE_LIMITS = { min: 0.25, max: 4 } as const;
+
+/**
+ * 速度倍率を「合成時の speedScale」と「再生時の playbackRate」へ分配する（純関数）。
+ * speedScale が VOICEVOX の上限/下限に収まる範囲は合成側で吸収し、残りを playbackRate で補う。
+ */
+export function resolveRateSplit(baseSpeedScale: number, mult: number): { speedScale: number; synthMult: number } {
+  const m = Math.min(PLAYBACK_RATE_LIMITS.max, Math.max(PLAYBACK_RATE_LIMITS.min, Number.isFinite(mult) ? mult : 1));
+  if (!(baseSpeedScale > 0)) return { speedScale: baseSpeedScale, synthMult: 1 };
+  const target = Math.round(Math.min(VOICEVOX_LIMITS.speedScale.max, Math.max(VOICEVOX_LIMITS.speedScale.min, baseSpeedScale * m)) * 100) / 100;
+  return { speedScale: target, synthMult: target / baseSpeedScale };
+}
+
+const clampPlayback = (v: number) => Math.min(PLAYBACK_RATE_LIMITS.max, Math.max(PLAYBACK_RATE_LIMITS.min, v));
+
+type PitchPreservingAudio = HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean };
 
 /**
  * テキストをチャンク分割し、先読み合成しながら順に再生する。
@@ -79,20 +104,30 @@ export interface VoicevoxPlayback {
 export function speakWithVoicevox(
   text: string,
   profile: VoicevoxProfile,
-  opts: VoicevoxClientOptions & { onStart?: () => void } = {},
+  opts: VoicevoxClientOptions & { onStart?: () => void; initialRateMultiplier?: number } = {},
 ): VoicevoxPlayback {
-  const chunks = splitIntoSpeechChunks(text);
+  const chunks = shapeChunksForExpression(splitIntoSpeechChunks(text), profile.expression);
   let cancelled = false;
   let current: HTMLAudioElement | null = null;
+  let currentSynthMult = 1;
   let resolveCurrent: (() => void) | null = null;
+  let rateMult = clampPlayback(opts.initialRateMultiplier ?? 1);
   const urls: string[] = [];
 
-  const play = (blob: Blob) =>
+  const applyToCurrent = () => {
+    if (current) current.playbackRate = clampPlayback(rateMult / currentSynthMult);
+  };
+
+  const play = (blob: Blob, synthMult: number) =>
     new Promise<void>((resolve) => {
       const url = URL.createObjectURL(blob);
       urls.push(url);
-      const a = new Audio(url);
+      const a = new Audio(url) as PitchPreservingAudio;
+      a.preservesPitch = true;
+      a.webkitPreservesPitch = true;
       current = a;
+      currentSynthMult = synthMult;
+      applyToCurrent();
       resolveCurrent = resolve;
       a.onended = () => resolve();
       a.onerror = () => resolve();
@@ -101,12 +136,18 @@ export function speakWithVoicevox(
 
   const done = (async () => {
     if (chunks.length === 0) return;
-    const synth = (i: number) => synthesizeVoicevoxChunk(chunks[i]!.text, profile, chunks[i]!, i === 0, opts);
-    let next: Promise<Blob> = synth(0);
+    // 合成時点の速度倍率で speedScale を決める（再生中の変更は以降のチャンクに反映）
+    const synth = async (i: number) => {
+      const split = resolveRateSplit(profile.speedScale, rateMult);
+      const scaled = { ...profile, speedScale: split.speedScale };
+      const blob = await synthesizeVoicevoxChunk(chunks[i]!.text, scaled, chunks[i]!, i === 0, opts);
+      return { blob, synthMult: split.synthMult };
+    };
+    let next = synth(0);
     for (let i = 0; i < chunks.length; i++) {
-      let blob: Blob;
+      let item: { blob: Blob; synthMult: number };
       try {
-        blob = await next;
+        item = await next;
       } catch (e) {
         if (i === 0) throw e;
         return; // 途中失敗は静かに打ち切る
@@ -117,7 +158,7 @@ export function speakWithVoicevox(
         next.catch(() => undefined); // 未処理 rejection 回避
       }
       if (i === 0) opts.onStart?.();
-      await play(blob);
+      await play(item.blob, item.synthMult);
       if (cancelled) return;
     }
   })().finally(() => urls.forEach((u) => URL.revokeObjectURL(u)));
@@ -130,5 +171,11 @@ export function speakWithVoicevox(
       current = null;
       resolveCurrent?.();
     },
+    setRateMultiplier: (mult) => {
+      if (cancelled || !Number.isFinite(mult) || mult <= 0) return;
+      rateMult = clampPlayback(mult);
+      applyToCurrent();
+    },
+    getRateMultiplier: () => rateMult,
   };
 }

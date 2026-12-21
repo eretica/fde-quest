@@ -54,10 +54,11 @@ const PRESET_DELTA: Record<SpeechStylePreset, { pitch: number; rate: number; pau
 
 const EXPRESSION_DELTA: Record<Expression, { pitch: number; rate: number; volume: number }> = {
   neutral: { pitch: 0, rate: 0, volume: 0 },
-  impressed: { pitch: 0.12, rate: 0.06, volume: 0 },
-  guarded: { pitch: -0.08, rate: -0.06, volume: -0.1 },
-  sweating: { pitch: -0.05, rate: -0.12, volume: -0.1 },
-  angry: { pitch: -0.1, rate: 0.04, volume: 0 },
+  impressed: { pitch: 0.12, rate: 0.08, volume: 0 },
+  guarded: { pitch: -0.08, rate: -0.08, volume: -0.1 },
+  // 焦り: 少し早口で声がうわずる（ピッチやや高め）
+  sweating: { pitch: 0.04, rate: 0.04, volume: -0.1 },
+  angry: { pitch: -0.08, rate: 0.06, volume: 0 },
 };
 
 /** 信頼度・表情・キャラ設定から声色/テンポを決定論的に算出する（純関数） */
@@ -151,10 +152,14 @@ const PERSONA_TUNING: Record<PersonaVoiceKind, PersonaTuning> = {
 
 const EMOTION_TUNING: Record<Expression, { speed: number; intonation: number; pitch: number; pause: number }> = {
   neutral: { speed: 0, intonation: 0, pitch: 0, pause: 0 },
-  impressed: { speed: 0.03, intonation: 0.2, pitch: 0.04, pause: -0.1 },
-  guarded: { speed: -0.04, intonation: -0.15, pitch: -0.02, pause: 0.15 },
-  sweating: { speed: -0.08, intonation: -0.05, pitch: 0, pause: 0.2 },
-  angry: { speed: 0.05, intonation: 0.1, pitch: -0.04, pause: -0.05 },
+  // 抑揚強め・少しテンポアップ・明るめ
+  impressed: { speed: 0.05, intonation: 0.25, pitch: 0.05, pause: -0.12 },
+  // 低め・ゆっくり・慎重（語尾下げは shapeChunksForExpression 側）
+  guarded: { speed: -0.06, intonation: -0.2, pitch: -0.03, pause: 0.2 },
+  // 少し早口・ピッチやや高め（不規則な短い間は shapeChunksForExpression 側）
+  sweating: { speed: 0.04, intonation: -0.05, pitch: 0.03, pause: 0.05 },
+  // 抑揚強め・間を詰めてキッパリ
+  angry: { speed: 0.06, intonation: 0.2, pitch: -0.04, pause: -0.15 },
 };
 
 /** seed からペルソナを決定論的に選ぶ（明示指定がなければ使う） */
@@ -170,6 +175,8 @@ export interface PersonaVoiceInput extends VoiceStyleInput {
 
 export interface VoicevoxProfile {
   persona: PersonaVoiceKind;
+  /** チャンク整形（shapeChunksForExpression）に使う感情。未指定は neutral */
+  expression?: Expression;
   speakerId: number;
   speedScale: number;
   pitchScale: number;
@@ -214,6 +221,7 @@ export function computeVoicevoxProfile(input: PersonaVoiceInput): VoicevoxProfil
 
   return {
     persona,
+    expression: input.expression ?? 'neutral',
     speakerId,
     speedScale: round2(clamp(speedScale, VOICEVOX_LIMITS.speedScale.min, VOICEVOX_LIMITS.speedScale.max)),
     pitchScale: round2(clamp(pitchScale, VOICEVOX_LIMITS.pitchScale.min, VOICEVOX_LIMITS.pitchScale.max)),
@@ -239,15 +247,42 @@ export interface SpeechChunk {
   pitchDelta: number;
   rateDelta: number;
   intonationDelta: number;
+  /** 文内での位置（文頭→中盤→文末）。抑揚カーブ付与に使う */
+  position: SentencePosition;
+  /** 「うーん」「ええと」「そうですね…」等のためらい・フィラー */
+  hesitation: boolean;
 }
 
-const CHUNK_TUNING: Record<ChunkKind, Pick<SpeechChunk, 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'>> = {
+export type SentencePosition = 'only' | 'start' | 'middle' | 'end';
+
+/** 人間味のある抑揚カーブの定数（決定論） */
+export const PROSODY_CONTOUR = {
+  /** 文頭はわずかに明るく入る */
+  startPitch: 0.03,
+  /** 平叙文末は自然に落ちる */
+  statementEndPitch: -0.04,
+  /** 疑問文末は上がる */
+  questionEndPitch: 0.08,
+  /** ためらい語の速度倍率 */
+  hesitationRateFactor: 0.86,
+  /** ためらい語の直後の息継ぎ（pauseFactor の下限） */
+  hesitationPauseFactor: 1.6,
+} as const;
+
+type ChunkTuning = Pick<SpeechChunk, 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'>;
+
+const CHUNK_TUNING: Record<ChunkKind, ChunkTuning> = {
   statement: { pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 },
   phrase: { pauseFactor: 0.5, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 },
-  question: { pauseFactor: 1, pitchDelta: 0.1, rateDelta: -0.03, intonationDelta: 0.2 },
+  question: { pauseFactor: 1, pitchDelta: PROSODY_CONTOUR.questionEndPitch, rateDelta: -0.03, intonationDelta: 0.2 },
   exclaim: { pauseFactor: 0.9, pitchDelta: 0.08, rateDelta: 0.04, intonationDelta: 0.3 },
   ellipsis: { pauseFactor: 1.8, pitchDelta: -0.05, rateDelta: -0.1, intonationDelta: -0.1 },
 };
+
+const FILLER = 'うーん|ううん|うーむ|ええと|えーと|えっと|あのう|あのー|あの|まあ|そうですね|そうだなあ|そうだな';
+/** ためらい語（直後が 「…」「、」または文字列末尾）。「そうですね。」は肯定なので対象外 */
+const HESITATION_RE = new RegExp(`^(?:${FILLER})(?:…|\\.{2,}|[、，,]|$)`);
+const FILLER_PREFIX_RE = new RegExp(`^((?:${FILLER})(?:…+|\\.{2,}|[、，,]))(.+)$`);
 
 const LONG_SENTENCE = 18;
 const MIN_PHRASE = 4;
@@ -265,6 +300,8 @@ export function splitIntoSpeechChunks(text: string): SpeechChunk[] {
   if (!clean) return [];
   const sentences = clean.match(/[^。！？!?…]+(?:…+|\.{2,}|[。！？!?]+)?|(?:…+|[。！？!?]+)/g) ?? [clean];
   const out: SpeechChunk[] = [];
+  const groups: number[] = []; // out と並行: 各チャンクが属する文の番号
+  let gid = 0;
   const push = (t: string, kind: ChunkKind) => {
     const s = t.trim();
     if (!s || /^[。！？!?…、，,\s]+$/.test(s)) {
@@ -276,11 +313,19 @@ export function splitIntoSpeechChunks(text: string): SpeechChunk[] {
       }
       return;
     }
-    out.push({ text: s, kind, ...CHUNK_TUNING[kind] });
+    out.push({ text: s, kind, ...CHUNK_TUNING[kind], position: 'only', hesitation: false });
+    groups.push(gid);
   };
   for (const raw of sentences) {
-    const sentence = raw.trim();
+    let sentence = raw.trim();
     if (!sentence) continue;
+    gid++;
+    // 文頭のフィラー（「ええと、」等）は独立チャンクにして息継ぎを入れる
+    const fm = sentence.match(FILLER_PREFIX_RE);
+    if (fm && !/^[。！？!?…、，,\s]+$/.test(fm[2]!)) {
+      push(fm[1]!, /…|\.{2,}/.test(fm[1]!) ? 'ellipsis' : 'phrase');
+      sentence = fm[2]!.trim();
+    }
     const m = sentence.match(/(…+|\.{2,}|[。！？!?]+)$/);
     const kind = m ? kindOfTerminator(m[1]!) : 'statement';
     if (sentence.length <= LONG_SENTENCE || !/[、，,]/.test(sentence)) {
@@ -304,8 +349,89 @@ export function splitIntoSpeechChunks(text: string): SpeechChunk[] {
     }
     merged.forEach((p, i) => push(p, i === merged.length - 1 ? kind : 'phrase'));
   }
+  applyProsodyContour(out, groups);
   if (out.length > 0) out[out.length - 1]!.pauseFactor = 0;
   return out;
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/** 文内位置（文頭→中盤→文末）・文種・ためらい語から抑揚カーブと間を決定論的に付与する */
+function applyProsodyContour(chunks: SpeechChunk[], groups: number[]): void {
+  const C = PROSODY_CONTOUR;
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i]!;
+    const members: number[] = [];
+    groups.forEach((g, j) => {
+      if (g === groups[i]) members.push(j);
+    });
+    const idx = members.indexOf(i);
+    const hes = HESITATION_RE.test(c.text.replace(/\s/g, ''));
+    const firstBody = members.find((j) => !HESITATION_RE.test(chunks[j]!.text.replace(/\s/g, '')));
+    const isEnd = idx === members.length - 1;
+    c.hesitation = hes;
+    c.position = members.length === 1 ? 'only' : idx === 0 ? 'start' : isEnd ? 'end' : 'middle';
+
+    const t = CHUNK_TUNING[c.kind];
+    let pitch = t.pitchDelta;
+    let rate = t.rateDelta;
+    let pause = t.pauseFactor;
+    if (hes) {
+      rate = C.hesitationRateFactor - 1;
+      pause = Math.max(pause, C.hesitationPauseFactor);
+    } else {
+      if (firstBody === i) pitch += C.startPitch;
+      if (isEnd && c.kind === 'statement') pitch += C.statementEndPitch;
+    }
+    c.pitchDelta = r2(pitch);
+    c.rateDelta = r2(rate);
+    c.intonationDelta = t.intonationDelta;
+    c.pauseFactor = r2(pause);
+  }
+}
+
+/* ---------- 感情別のチャンク整形（キャラ差をくっきりさせる） ---------- */
+
+/** 感情に応じて語尾・間・テンポを上乗せした新チャンク列を返す（元は破壊しない・決定論） */
+export function shapeChunksForExpression(chunks: readonly SpeechChunk[], expression: Expression = 'neutral'): SpeechChunk[] {
+  return chunks.map((c, i) => {
+    const o: SpeechChunk = { ...c };
+    if (expression === 'neutral' || c.hesitation) return o;
+    const atEnd = c.position === 'end' || c.position === 'only';
+    const lastChunk = c.pauseFactor === 0;
+    switch (expression) {
+      case 'impressed':
+        o.pitchDelta += 0.02;
+        o.rateDelta += 0.02;
+        o.intonationDelta += 0.05;
+        o.pauseFactor *= 0.9;
+        break;
+      case 'sweating': {
+        // 不規則な短い間（テキストから決定論的に揺らす）
+        const jitter = [0.6, 1.3, 0.8, 1.5][Math.floor(seedUnit(`${c.text}:${i}`) * 4)]!;
+        o.pitchDelta += 0.02;
+        o.rateDelta += 0.02;
+        o.pauseFactor *= jitter;
+        break;
+      }
+      case 'guarded':
+        o.rateDelta -= 0.03;
+        o.pauseFactor *= 1.15;
+        if (atEnd && c.kind === 'statement') o.pitchDelta -= 0.02;
+        break;
+      case 'angry':
+        o.rateDelta += 0.02;
+        o.intonationDelta += 0.1;
+        o.pauseFactor *= 0.7;
+        if (atEnd && c.kind === 'statement') o.pitchDelta -= 0.02;
+        break;
+    }
+    o.pitchDelta = r2(o.pitchDelta);
+    o.rateDelta = r2(o.rateDelta);
+    o.intonationDelta = r2(o.intonationDelta);
+    o.pauseFactor = lastChunk ? 0 : r2(o.pauseFactor);
+    return o;
+  });
 }
 
 /* ---------- VOICEVOX audio_query 上書き ---------- */
@@ -322,6 +448,33 @@ export interface VoicevoxAudioQuery {
   [key: string]: unknown;
 }
 
+/**
+ * 最後のアクセント句を疑問文末として扱う（is_interrogative）。
+ * 末尾モーラのピッチを自然な範囲で微調整（疑問は上げ・平叙/ためらいは僅かに下げ）。
+ * 想定外の構造は壊さず undefined（＝変更なし）を返す。
+ */
+function shapeAccentPhrases(raw: unknown, kind: ChunkKind): unknown[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const lastIdx = raw.length - 1;
+  const last = raw[lastIdx];
+  if (!last || typeof last !== 'object') return undefined;
+  const ap = last as { moras?: unknown; is_interrogative?: unknown };
+  const next: Record<string, unknown> = { ...(last as Record<string, unknown>) };
+  if (kind === 'question') next.is_interrogative = true;
+  if (Array.isArray(ap.moras) && ap.moras.length > 0) {
+    const moras = ap.moras.slice();
+    const m = moras[moras.length - 1] as { pitch?: unknown } | null;
+    if (m && typeof m === 'object' && typeof m.pitch === 'number' && m.pitch > 0) {
+      const shift = kind === 'question' ? 0.15 : kind === 'statement' || kind === 'ellipsis' ? -0.1 : 0;
+      if (shift !== 0) moras[moras.length - 1] = { ...m, pitch: Math.round((m.pitch + shift) * 1000) / 1000 };
+    }
+    next.moras = moras;
+  }
+  const out = raw.slice();
+  out[lastIdx] = next;
+  return out;
+}
+
 /** audio_query をペルソナプロファイル＋チャンク語尾で決定論的に上書きした新オブジェクトを返す */
 export function applyVoicevoxOverrides<T extends VoicevoxAudioQuery>(
   query: T,
@@ -331,8 +484,10 @@ export function applyVoicevoxOverrides<T extends VoicevoxAudioQuery>(
 ): T {
   const L = VOICEVOX_LIMITS;
   const c = chunk ?? { kind: 'statement', pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 };
+  const accentPhrases = shapeAccentPhrases(query.accent_phrases, c.kind);
   return {
     ...query,
+    ...(accentPhrases ? { accent_phrases: accentPhrases } : {}),
     speedScale: round2(clamp(profile.speedScale + c.rateDelta, L.speedScale.min, L.speedScale.max)),
     // Web Speech の pitch 加算(±0.1)を pitchScale(±0.15)へ約 0.3 倍で換算
     pitchScale: round2(clamp(profile.pitchScale + c.pitchDelta * 0.3, L.pitchScale.min, L.pitchScale.max)),
@@ -357,11 +512,14 @@ export interface WebSpeechSegment {
   pauseMs: number;
 }
 
+/** Web Speech で機械的な歪みが出にくい自然なピッチ範囲 */
+export const WEB_SPEECH_NATURAL_PITCH = { min: 0.82, max: 1.22 } as const;
+
 /** チャンク単位で pitch/rate を微調整し、チャンク間に間を入れた再生計画を作る */
-export function buildWebSpeechPlan(text: string, style: VoiceStyle): WebSpeechSegment[] {
-  return splitIntoSpeechChunks(text).map((c) => ({
+export function buildWebSpeechPlan(text: string, style: VoiceStyle, expression?: Expression): WebSpeechSegment[] {
+  return shapeChunksForExpression(splitIntoSpeechChunks(text), expression).map((c) => ({
     text: c.text,
-    pitch: round2(clamp(style.pitch + c.pitchDelta, VOICE_STYLE_LIMITS.pitch.min, VOICE_STYLE_LIMITS.pitch.max)),
+    pitch: round2(clamp(style.pitch + c.pitchDelta, WEB_SPEECH_NATURAL_PITCH.min, WEB_SPEECH_NATURAL_PITCH.max)),
     rate: round2(clamp(style.rate * (1 + c.rateDelta), VOICE_STYLE_LIMITS.rate.min, VOICE_STYLE_LIMITS.rate.max)),
     volume: style.volume,
     pauseMs: Math.round(clamp(style.pauseMs * c.pauseFactor, 0, VOICE_STYLE_LIMITS.pauseMs.max)),
@@ -370,11 +528,14 @@ export function buildWebSpeechPlan(text: string, style: VoiceStyle): WebSpeechSe
 
 /** ロボット感の少ない日本語音声を優先する（先頭ほど高優先） */
 export const PREFERRED_JA_VOICE_PATTERNS: readonly RegExp[] = [
-  /O-?Ren/i,
-  /Kyoko/i,
-  /Nanami/i,
-  /Google.*日本語|Google.*Japanese/i,
-  /Keita/i,
+  /Kyoko/i, // macOS / iOS
+  /Otoya/i, // macOS / iOS
+  /O-?Ren/i, // macOS
+  /Nanami.*(Online|Natural)|(Online|Natural).*Nanami/i, // Edge ニューラル
+  /Keita.*(Online|Natural)|(Online|Natural).*Keita/i,
+  /Nanami/i, // Edge
+  /Google.*日本語|Google.*Japanese/i, // Chrome
+  /Keita/i, // Edge
   /Haruka|Ayumi|Sayaka|Ichiro/i,
 ];
 

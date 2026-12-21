@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   VOICEVOX_LIMITS,
   VOICEVOX_SPEAKERS,
@@ -6,12 +6,15 @@ import {
   buildWebSpeechPlan,
   computeVoiceStyle,
   computeVoicevoxProfile,
+  PROSODY_CONTOUR,
+  WEB_SPEECH_NATURAL_PITCH,
   pickBestJapaneseVoice,
+  shapeChunksForExpression,
   splitIntoSpeechChunks,
   type PersonaVoiceKind,
   type VoicevoxAudioQuery,
 } from '../voiceStyleEngine';
-import { probeVoicevox, synthesizeVoicevoxChunk } from '../voicevoxClient';
+import { probeVoicevox, resolveRateSplit, speakWithVoicevox, synthesizeVoicevoxChunk } from '../voicevoxClient';
 import type { Expression } from '@/types';
 
 const baseQuery: VoicevoxAudioQuery = {
@@ -165,5 +168,213 @@ describe('VOICEVOX クライアント（フォールバック）', () => {
     await expect(
       synthesizeVoicevoxChunk('x', profile, undefined, true, { fetchImpl: async () => ({ ok: false, status: 500 }) as Response }),
     ).rejects.toThrow();
+  });
+});
+
+describe('抑揚カーブ（文内位置・文種・ためらい語）', () => {
+  it('文頭は明るく入り、中盤は安定、平叙文末は落ちる', () => {
+    const c = splitIntoSpeechChunks('現場のデータがまだ整理できていないので、まず棚卸しから始めさせてください。');
+    expect(c.length).toBeGreaterThan(1);
+    expect(c[0]!.position).toBe('start');
+    expect(c[0]!.pitchDelta).toBe(PROSODY_CONTOUR.startPitch);
+    const end = c[c.length - 1]!;
+    expect(end.position).toBe('end');
+    expect(end.pitchDelta).toBe(PROSODY_CONTOUR.statementEndPitch);
+    for (const mid of c.slice(1, -1)) expect(mid.pitchDelta).toBe(0);
+  });
+
+  it('疑問文末は上がる（+0.08）、決定論的に同一結果', () => {
+    const [q] = splitIntoSpeechChunks('本当ですか？');
+    expect(q!.kind).toBe('question');
+    expect(q!.pitchDelta).toBeCloseTo(PROSODY_CONTOUR.questionEndPitch + PROSODY_CONTOUR.startPitch, 2);
+    expect(splitIntoSpeechChunks('本当ですか？')).toEqual(splitIntoSpeechChunks('本当ですか？'));
+  });
+
+  it('「うーん」「そうですね…」は速度 0.86 倍で直後に長めの間', () => {
+    const c = splitIntoSpeechChunks('うーん……そうですね…確かに難しいです。');
+    const hes = c.filter((x) => x.hesitation);
+    expect(hes.map((x) => x.text)).toEqual(['うーん……', 'そうですね…']);
+    for (const h of hes) {
+      expect(1 + h.rateDelta).toBeCloseTo(PROSODY_CONTOUR.hesitationRateFactor, 2);
+      expect(h.pauseFactor).toBeGreaterThanOrEqual(PROSODY_CONTOUR.hesitationPauseFactor);
+    }
+    expect(c[c.length - 1]!.hesitation).toBe(false);
+    expect(c[c.length - 1]!.pauseFactor).toBe(0);
+  });
+
+  it('文頭フィラー「ええと、」は独立チャンクになり、元の文字列は保たれる', () => {
+    const t = 'ええと、まず現状を整理させてください。';
+    const c = splitIntoSpeechChunks(t);
+    expect(c[0]!.text).toBe('ええと、');
+    expect(c[0]!.hesitation).toBe(true);
+    expect(c[1]!.pitchDelta).toBeCloseTo(PROSODY_CONTOUR.startPitch + PROSODY_CONTOUR.statementEndPitch, 2);
+    expect(c.map((x) => x.text).join('')).toBe(t);
+  });
+
+  it('「そうですね。」の肯定はためらい扱いしない', () => {
+    expect(splitIntoSpeechChunks('そうですね。')[0]!.hesitation).toBe(false);
+  });
+
+  it('感情でキャラ差が出る（impressed 抑揚強め / guarded 語尾下げ / angry 間を詰める / sweating 不規則な間）', () => {
+    const chunks = splitIntoSpeechChunks('確認します。進めましょう。次に移ります。もう一度見ます。');
+    const neu = shapeChunksForExpression(chunks, 'neutral');
+    const imp = shapeChunksForExpression(chunks, 'impressed');
+    const grd = shapeChunksForExpression(chunks, 'guarded');
+    const ang = shapeChunksForExpression(chunks, 'angry');
+    const swt = shapeChunksForExpression(chunks, 'sweating');
+    expect(imp[0]!.intonationDelta).toBeGreaterThan(neu[0]!.intonationDelta);
+    expect(grd[0]!.pitchDelta).toBeLessThan(neu[0]!.pitchDelta);
+    expect(ang[0]!.pauseFactor).toBeLessThan(neu[0]!.pauseFactor);
+    const pauses = new Set(swt.slice(0, -1).map((x) => x.pauseFactor));
+    expect(pauses.size).toBeGreaterThan(1);
+    expect(swt[swt.length - 1]!.pauseFactor).toBe(0);
+    expect(chunks[0]!.pitchDelta).toBe(neu[0]!.pitchDelta); // 元は破壊しない
+  });
+
+  it('VOICEVOX は疑問文末の is_interrogative と末尾モーラのピッチを活かし、構造を壊さない', () => {
+    const profile = computeVoicevoxProfile({ avatarSeed: 'x', trust: 50 });
+    const [q] = splitIntoSpeechChunks('本当ですか？');
+    const query = { ...baseQuery, accent_phrases: [{ moras: [{ text: 'ホ', pitch: 5 }], is_interrogative: false }, { moras: [{ text: 'カ', pitch: 5.5 }, { text: '？', pitch: 5.2 }], is_interrogative: false, extra: 1 }] };
+    const out = applyVoicevoxOverrides(query, profile, q);
+    const aps = out.accent_phrases as { moras: { pitch: number }[]; is_interrogative: boolean; extra?: number }[];
+    expect(aps[0]!.is_interrogative).toBe(false);
+    expect(aps[1]!.is_interrogative).toBe(true);
+    expect(aps[1]!.extra).toBe(1);
+    expect(aps[1]!.moras[1]!.pitch).toBeGreaterThan(5.2);
+    expect(aps[1]!.moras[0]!.pitch).toBe(5.5);
+    expect(query.accent_phrases[1]!.is_interrogative).toBe(false); // 元は不変
+  });
+
+  it('Web Speech の pitch は自然レンジ（0.82〜1.22）に収まる', () => {
+    const style = { pitch: 1.4, rate: 1.5, volume: 1, pauseMs: 250, styleLabel: 't' };
+    for (const e of ['impressed', 'guarded', 'sweating', 'angry', 'neutral'] as const) {
+      for (const seg of buildWebSpeechPlan('本当ですか？すごい！うーん……', style, e)) {
+        expect(seg.pitch).toBeLessThanOrEqual(WEB_SPEECH_NATURAL_PITCH.max);
+        expect(seg.pitch).toBeGreaterThanOrEqual(WEB_SPEECH_NATURAL_PITCH.min);
+      }
+    }
+    const low = buildWebSpeechPlan('はい。', { ...style, pitch: 0.5 });
+    expect(low[0]!.pitch).toBe(WEB_SPEECH_NATURAL_PITCH.min);
+  });
+
+  it('自然音声を優先（Kyoko / Otoya / O-Ren / Nanami / Google / Keita）', () => {
+    const v = (name: string) => ({ name, lang: 'ja-JP' });
+    expect(pickBestJapaneseVoice([v('Microsoft Keita'), v('Otoya')])?.name).toBe('Otoya');
+    expect(pickBestJapaneseVoice([v('Google 日本語'), v('O-Ren')])?.name).toBe('O-Ren');
+    expect(pickBestJapaneseVoice([v('Microsoft Nanami'), v('Microsoft Nanami Online (Natural)')])?.name).toBe('Microsoft Nanami Online (Natural)');
+  });
+});
+
+describe('再生中のリアルタイム速度変更（VOICEVOX）', () => {
+  class FakeAudio {
+    static instances: FakeAudio[] = [];
+    playbackRate = 1;
+    preservesPitch = false;
+    webkitPreservesPitch = false;
+    onended: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(public src: string) {
+      FakeAudio.instances.push(this);
+    }
+    play() {
+      return Promise.resolve();
+    }
+    pause() {}
+    end() {
+      this.onended?.();
+    }
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    FakeAudio.instances = [];
+  });
+
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const setup = () => {
+    vi.stubGlobal('Audio', FakeAudio);
+    const bodies: { speedScale: number }[] = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      if (url.includes('/synthesis')) bodies.push(JSON.parse(init!.body as string));
+      return { ok: true, status: 200, json: async () => baseQuery, blob: async () => new Blob(['wav']) } as unknown as Response;
+    };
+    return { bodies, fetchImpl };
+  };
+
+  it('resolveRateSplit: 上限内は合成側で吸収、超過分は playbackRate で補う', () => {
+    expect(resolveRateSplit(1, 1)).toEqual({ speedScale: 1, synthMult: 1 });
+    expect(resolveRateSplit(1, 1.5)).toEqual({ speedScale: 1.5, synthMult: 1.5 });
+    const over = resolveRateSplit(1.4, 2);
+    expect(over.speedScale).toBe(2); // VOICEVOX 上限
+    expect(2 / over.synthMult).toBeCloseTo(1.4, 1); // 残りは playbackRate
+  });
+
+  it('setRateMultiplier で再生中の audio.playbackRate が即時更新され、先読み済みチャンクも補正される', async () => {
+    const { bodies, fetchImpl } = setup();
+    const profile = computeVoicevoxProfile({ avatarSeed: 'x', trust: 50, persona: 'cautious_veteran', speedMultiplier: 1 });
+    const pb = speakWithVoicevox('承知しました。進めましょう。', profile, { fetchImpl });
+    await tick();
+    await tick();
+    const first = FakeAudio.instances[0]!;
+    expect(first.playbackRate).toBe(1);
+    expect(first.preservesPitch).toBe(true);
+
+    pb.setRateMultiplier(1.5);
+    expect(pb.getRateMultiplier()).toBe(1.5);
+    expect(first.playbackRate).toBe(1.5); // 即時反映
+
+    first.end();
+    await tick();
+    await tick();
+    const second = FakeAudio.instances[1]!;
+    expect(second.playbackRate).toBeCloseTo(1.5, 1); // 先読み済み（旧速度）→ 比率補正
+    second.end();
+    await pb.done;
+    expect(bodies).toHaveLength(2);
+  });
+
+  it('未合成チャンクには新しい速度が合成時に適用される', async () => {
+    const { bodies, fetchImpl } = setup();
+    const profile = computeVoicevoxProfile({ avatarSeed: 'x', trust: 50, persona: 'cautious_veteran', speedMultiplier: 1 });
+    const pb = speakWithVoicevox('一つ目です。二つ目です。三つ目です。', profile, { fetchImpl });
+    await tick();
+    await tick();
+    pb.setRateMultiplier(1.5);
+    FakeAudio.instances[0]!.end();
+    await tick();
+    await tick();
+    FakeAudio.instances[1]!.end();
+    await tick();
+    await tick();
+    FakeAudio.instances[2]!.end();
+    await pb.done;
+    expect(bodies).toHaveLength(3);
+    expect(bodies[2]!.speedScale).toBeGreaterThan(bodies[0]!.speedScale * 1.3);
+    expect(FakeAudio.instances[2]!.playbackRate).toBeCloseTo(1, 1);
+  });
+
+  it('cancel 後の setRateMultiplier は無視される', async () => {
+    const { fetchImpl } = setup();
+    const profile = computeVoicevoxProfile({ trust: 50 });
+    const pb = speakWithVoicevox('はい。', profile, { fetchImpl });
+    await tick();
+    await tick();
+    pb.cancel();
+    pb.setRateMultiplier(2);
+    expect(pb.getRateMultiplier()).toBe(1);
+    await pb.done;
+  });
+});
+
+describe('再生中の速度変更（Web Speech: チャンク再スケジュール）', () => {
+  it('速度変更で plan を作り直しても、チャンク境界は不変で rate だけ新速度になる', () => {
+    const text = 'ええと、現状を整理します。本当ですか？では進めましょう。';
+    const mk = (speedMultiplier: number) =>
+      buildWebSpeechPlan(text, computeVoiceStyle({ avatarSeed: 'a', trust: 50, speedMultiplier }), 'neutral');
+    const slow = mk(1);
+    const fast = mk(2);
+    expect(fast.map((x) => x.text)).toEqual(slow.map((x) => x.text)); // index/文字オフセットで再開できる
+    fast.forEach((seg, i) => expect(seg.rate).toBeGreaterThan(slow[i]!.rate));
+    // 残りチャンク列（現在 index 以降）を新 rate で再開できる
+    expect(fast.slice(2).every((seg, i) => seg.rate > slow[i + 2]!.rate)).toBe(true);
   });
 });
