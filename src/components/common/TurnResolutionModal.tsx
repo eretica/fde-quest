@@ -395,11 +395,11 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   const impact = outcome && theme ? getImpact(outcome, theme) : null;
 
   // AP0 で閉じても聞き込み画面に留まり、盤面を見返してから帯のボタンで仲間集めへ進む
-  const confirmLabel = outcome?.isTrustDepleted
-    ? '信頼度0 — 結果を確認する（Enter）'
+  const confirmBaseLabel = outcome?.isTrustDepleted
+    ? '信頼度0 — 結果を確認する'
     : outcome?.shouldAdvanceToProposal
-      ? 'AP使い切り — 閉じて盤面を確認（Enter）'
-      : '確認して商談を続ける（Enter）';
+      ? 'AP使い切り — 閉じて盤面を確認'
+      : '確認して商談を続ける';
 
   return (
     <AnimatePresence>
@@ -459,23 +459,23 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
 
             {/* === 上部インパクトヘッダー === */}
             <div
-              className={`relative shrink-0 h-12 flex items-center border-b-[3px] border-ink px-3 sm:px-4 bg-comic-dots ${theme.headerBg}`}
+              className={`relative shrink-0 min-h-12 py-1.5 flex items-center border-b-[3px] border-ink px-2.5 sm:px-4 bg-comic-dots ${theme.headerBg}`}
             >
-              <div className="flex w-full items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+              <div className="flex w-full items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                   {card && (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 border-ink bg-board-surface px-2 py-0.5 text-xs sm:text-sm font-black text-ink shadow-pop-sm">
+                    <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg border-2 border-ink bg-board-surface px-2 py-0.5 text-xs sm:text-sm font-black text-ink shadow-pop-sm">
                       {card.scope === 'case' && (
                         <Star
                           className="w-3.5 h-3.5 text-sticky-yellow-deep fill-sticky-yellow shrink-0"
                           strokeWidth={2.5}
                         />
                       )}
-                      {card.name}
+                      <span className="truncate">{card.name}</span>
                     </span>
                   )}
 
-                  <span className="inline-flex min-w-0 max-w-[16rem] truncate items-center rounded-lg border-2 border-ink bg-board-subtle px-2 py-0.5 text-xs font-extrabold text-ink">
+                  <span className="hidden sm:inline-flex min-w-0 max-w-[16rem] truncate items-center rounded-lg border-2 border-ink bg-board-subtle px-2 py-0.5 text-xs font-extrabold text-ink">
                     {targetPhrase ? `対象：「${targetPhrase}」` : '対象：盤面全体'}
                   </span>
 
@@ -537,12 +537,12 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
               </div>
             </div>
 
-            {/* === 本文エリア（固定高さ・上端基準。会話ログは Step 進行でも動かさない） === */}
-            <div className="flex-1 min-h-0 flex flex-col">
+            {/* === 本文エリア（PCは上下独立枠、スマホは1本の縦スクロールで返答途切れ・重なりゼロ） === */}
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain md:overflow-hidden">
             {/* 上段：会話ログ（Step 1 / 2） */}
             <div
               ref={dialogueScrollRef}
-              className="shrink-0 min-h-[120px] max-h-[52%] overflow-y-auto px-4 pt-3 pb-1 sm:px-5 space-y-2.5"
+              className="shrink-0 md:min-h-[120px] md:max-h-[52%] md:overflow-y-auto px-3 pt-3 pb-2 sm:px-5 space-y-2.5"
             >
               {/* BEAT 1：あなた（FDE）の質問 */}
               <motion.div
@@ -619,8 +619,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
 
             </div>
 
-            {/* 下段：結果エリア（高さを最初から確保し、Step 3 でフェードイン。md以上は左右2カラム） */}
-            <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden px-4 pb-3 pt-1 sm:px-5">
+            {/* 下段：結果エリア（PCは残り高さ＋左右2カラム、スマホは会話ログの下に自然展開） */}
+            <div className="shrink-0 md:shrink md:flex-1 md:min-h-0 md:overflow-hidden px-3 pb-3 pt-1 sm:px-5">
               {beat < 3 && (
                 <div
                   aria-hidden
@@ -863,8 +863,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
             </div>
 
             {/* === 下部固定アクションフッター === */}
-            <div className="shrink-0 h-14 flex items-center justify-between gap-2 border-t-2 border-ink bg-board-surface px-4 sm:px-5">
-              <div className="text-xs font-bold text-ink-muted">
+            <div className="shrink-0 min-h-14 py-2 sm:py-0 sm:h-14 flex items-center justify-between gap-2 border-t-2 border-ink bg-board-surface px-3 sm:px-5">
+              <div className="hidden sm:block text-xs font-bold text-ink-muted">
                 {beat < 3
                   ? `STEP ${beat} / 3 ・ 自動で進みます（クリックで結果まで飛ばせます）`
                   : '専門用語の下線にホバーすると解説を確認できます'}
@@ -878,23 +878,27 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                     sfx.playClick();
                     handleInput('click');
                   }}
-                  className="btn-pop inline-flex items-center gap-2 rounded-xl bg-sticky-yellow px-4 py-1.5 text-sm sm:text-base font-black text-ink"
+                  className="btn-pop w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 rounded-xl bg-sticky-yellow px-4 py-2 sm:py-1.5 text-sm sm:text-base font-black text-ink whitespace-nowrap"
                 >
-                  <span>クリック / Space で結果へ</span>
-                  <ArrowRight className="w-4 h-4" strokeWidth={2.8} />
+                  <span className="sm:hidden">タップで結果へ</span>
+                  <span className="hidden sm:inline">クリック / Space で結果へ</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" strokeWidth={2.8} />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleConfirmClick}
-                  className={`btn-pop inline-flex items-center gap-2 rounded-xl px-4 py-1.5 text-sm sm:text-base font-black ${
+                  className={`btn-pop w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 sm:py-1.5 text-sm sm:text-base font-black whitespace-nowrap ${
                     outcome.isTrustDepleted
                       ? 'bg-accent-danger text-white'
                       : 'bg-accent-primary text-white'
                   }`}
                 >
-                  <span>{confirmLabel}</span>
-                  <ArrowRight className="w-4 h-4" strokeWidth={2.8} />
+                  <span>
+                    {confirmBaseLabel}
+                    <span className="hidden sm:inline">（Enter）</span>
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" strokeWidth={2.8} />
                 </button>
               )}
             </div>
