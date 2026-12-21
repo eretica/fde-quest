@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { LEVEL_RULES, LIVE_MEETING_SCENARIOS, SCENARIOS_BY_ID } from '@/data';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
@@ -6,23 +6,50 @@ import { useLevelReveal } from '@/components/common/levelReveal';
 import { sfx } from '@/audio/sfx';
 import { bgm, type BgmMood } from '@/audio/bgm';
 import { ErrorBoundary, TopBar } from '@/components/common';
+import { LoadingFallback } from '@/components/common/LoadingFallback';
 import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
-import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
-import { HearingScreen } from '@/components/hearing/HearingScreen';
-import { LiveMeetingScreen } from '@/components/live/LiveMeetingScreen';
-import { LiveMeetingHubScreen } from '@/components/live/LiveMeetingHubScreen';
 import { isLiveMeetingLocked } from '@/components/live/LiveMeetingStagePicker';
 import { navigate, parseHashRoute, useRouteHash } from '@/routing/hashRoute';
-import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen';
-import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
-import { NemawashiScreen } from '@/components/nemawashi/NemawashiScreen';
-import { ExecutiveBossScreen } from '@/components/nemawashi/ExecutiveBossScreen';
-import { ExecutiveResultScreen } from '@/components/nemawashi/ExecutiveResultScreen';
-import { ObjectionBattleScreen } from '@/components/objection/ObjectionBattleScreen';
-import { ResultScreen } from '@/components/result/ResultScreen';
-import { SoundRoomScreen } from '@/components/sound/SoundRoomScreen';
 import { TutorialHost } from '@/components/tutorial/TutorialHost';
 import type { PlayerSettings } from '@/types';
+
+// 重い画面は初回表示に不要なので遅延ロード（TitleBoardScreen のみ即時）
+const BriefingDeckScreen = lazy(() =>
+  import('@/components/briefing/BriefingDeckScreen').then((m) => ({ default: m.BriefingDeckScreen }))
+);
+const HearingScreen = lazy(() =>
+  import('@/components/hearing/HearingScreen').then((m) => ({ default: m.HearingScreen }))
+);
+const LiveMeetingScreen = lazy(() =>
+  import('@/components/live/LiveMeetingScreen').then((m) => ({ default: m.LiveMeetingScreen }))
+);
+const LiveMeetingHubScreen = lazy(() =>
+  import('@/components/live/LiveMeetingHubScreen').then((m) => ({ default: m.LiveMeetingHubScreen }))
+);
+const AiVoiceHearingScreen = lazy(() =>
+  import('@/components/hearing/AiVoiceHearingScreen').then((m) => ({ default: m.AiVoiceHearingScreen }))
+);
+const ProposalBuilderScreen = lazy(() =>
+  import('@/components/proposal/ProposalBuilderScreen').then((m) => ({ default: m.ProposalBuilderScreen }))
+);
+const NemawashiScreen = lazy(() =>
+  import('@/components/nemawashi/NemawashiScreen').then((m) => ({ default: m.NemawashiScreen }))
+);
+const ExecutiveBossScreen = lazy(() =>
+  import('@/components/nemawashi/ExecutiveBossScreen').then((m) => ({ default: m.ExecutiveBossScreen }))
+);
+const ExecutiveResultScreen = lazy(() =>
+  import('@/components/nemawashi/ExecutiveResultScreen').then((m) => ({ default: m.ExecutiveResultScreen }))
+);
+const ObjectionBattleScreen = lazy(() =>
+  import('@/components/objection/ObjectionBattleScreen').then((m) => ({ default: m.ObjectionBattleScreen }))
+);
+const ResultScreen = lazy(() =>
+  import('@/components/result/ResultScreen').then((m) => ({ default: m.ResultScreen }))
+);
+const SoundRoomScreen = lazy(() =>
+  import('@/components/sound/SoundRoomScreen').then((m) => ({ default: m.SoundRoomScreen }))
+);
 
 const TEXT_SPEED_ORDER: PlayerSettings['textSpeed'][] = [
   'normal',
@@ -390,6 +417,7 @@ export default function App() {
               isViewportLockedPhase ? 'lg:h-full lg:min-h-0 lg:flex lg:flex-col' : ''
             }`}
           >
+            <Suspense fallback={<LoadingFallback />}>
             {showSoundRoom ? (
               <SoundRoomScreen
                 activeMood={activeBgmMood}
@@ -407,6 +435,7 @@ export default function App() {
             ) : (
               renderPhaseScreen()
             )}
+            </Suspense>
           </div>
         </ErrorBoundary>
       </main>

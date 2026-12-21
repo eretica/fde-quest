@@ -24,6 +24,23 @@ export default defineConfig({
       '@': resolve(rootDir, 'src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/')) {
+            if (/\/node_modules\/(react|react-dom|scheduler|zustand)\//.test(id)) return 'vendor-react';
+            if (id.includes('/node_modules/framer-motion/') || id.includes('/node_modules/motion-')) return 'vendor-motion';
+            if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+            if (id.includes('/node_modules/zod/')) return 'vendor-zod';
+            return undefined;
+          }
+          if (id.includes('/src/data/cases/')) return 'cases-data';
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     proxy: apiProxy,
   },
