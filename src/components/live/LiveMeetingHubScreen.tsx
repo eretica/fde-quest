@@ -106,17 +106,17 @@ const ARCH_BLOCKS: {
 
 function ArchitectureDiagram() {
   return (
-    <section className="card-pop bg-board-surface p-4 sm:p-5 space-y-3">
-      <h2 className="text-base sm:text-lg font-black text-ink inline-flex items-center gap-2">
+    <section className="card-pop min-w-0 bg-board-surface p-3 sm:p-5 space-y-3">
+      <h2 className="text-base sm:text-lg font-black text-ink inline-flex items-center gap-2 leading-snug">
         <ShieldCheck className="w-5 h-5" />
         このAIモードの3層アーキテクチャ
       </h2>
       <ol className="grid grid-cols-1 md:grid-cols-4 gap-2 md:gap-3">
         {ARCH_BLOCKS.map((b, i) => (
-          <li key={b.no} className="relative flex flex-col">
+          <li key={b.no} className="relative flex min-w-0 flex-col">
             <div className={`flex-1 rounded-xl border-2 border-ink shadow-pop-sm p-3 space-y-1.5 ${b.tone}`}>
               <div className="flex items-center gap-1.5">
-                <span className="px-1.5 py-0.5 rounded bg-ink text-white font-mono text-[11px] font-black">{b.no}</span>
+                <span className="px-1.5 py-0.5 rounded bg-ink text-sticky-yellow font-mono text-[11px] font-black">{b.no}</span>
                 <span className="text-sm font-black text-ink leading-tight">{b.title}</span>
               </div>
               <span
@@ -171,10 +171,10 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
   return (
     <li
       data-live-stage={scenario.id}
-      className={`card-pop p-4 space-y-2 flex flex-col bg-board-surface`}
+      className="card-pop min-w-0 p-3 sm:p-4 space-y-2 flex flex-col bg-board-surface break-words"
     >
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="px-1.5 py-0.5 rounded bg-ink text-white font-mono text-[11px] font-black">
+        <span className="px-1.5 py-0.5 rounded bg-ink text-sticky-yellow font-mono text-[11px] font-black">
           {scenario.stage.code}
         </span>
         <span className="text-xs font-black text-ink">{scenario.stage.label}</span>
@@ -215,7 +215,7 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
           sfx.playClick();
           navigate({ kind: 'ai_stage', stage: scenario.stage.number });
         }}
-        className="btn-pop mt-auto w-full rounded-xl border-2 border-ink bg-sticky-mint px-3 py-2 text-sm font-black text-ink"
+        className="btn-pop mt-auto w-full min-h-[44px] rounded-xl border-2 border-ink bg-sticky-mint px-3 py-2 text-sm font-black text-ink"
       >
         このステージを始める
       </button>
@@ -251,35 +251,35 @@ export function LiveMeetingHubScreen() {
   };
   const noAi = serverOnline === false && browserAi.status !== 'available';
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+    <div className="max-w-5xl mx-auto w-full min-w-0 overflow-x-hidden p-3 sm:p-6 space-y-3 sm:space-y-4">
       {noAi && (
         <div
           data-live-demo-banner
           role="status"
-          className="rounded-xl border-2 border-ink bg-sticky-yellow px-3 py-2 text-xs sm:text-sm font-black text-ink"
+          className="rounded-xl border-2 border-ink bg-sticky-yellow px-3 py-2 text-xs sm:text-sm font-black text-ink leading-snug break-words"
         >
           🧪 現在：デモ応答（AIなし）で動作中 — AI未導入でも全3ステージ体験できます（自由対話AIを使うには設定ガイドへ）
         </div>
       )}
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => {
             sfx.playClick();
             navigate({ kind: 'home' });
           }}
-          className="btn-pop bg-board-surface border-2 border-ink rounded-xl px-3 py-1.5 text-xs font-black text-ink inline-flex items-center gap-1.5"
+          className="btn-pop bg-board-surface border-2 border-ink rounded-xl px-3 py-1.5 max-sm:min-h-[44px] max-sm:w-full max-sm:justify-center text-xs font-black text-ink inline-flex items-center gap-1.5"
         >
           <ArrowLeft className="w-4 h-4" />
           カードモード（タイトル）へ
         </button>
-        <h1 className="text-xl sm:text-2xl font-black text-ink inline-flex items-center gap-2">
+        <h1 className="text-xl sm:text-2xl font-black text-ink inline-flex items-center gap-2 min-w-0">
           <Mic className="w-5 h-5" />
           AI実戦モード
         </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="sm:ml-auto flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
           <span
-            className={`px-2 py-0.5 rounded-full border-2 border-ink text-[11px] font-black text-ink ${
+            className={`max-w-full px-2 py-0.5 rounded-full border-2 border-ink text-[11px] font-black text-ink leading-snug break-words ${
               detected.supportsChromeBuiltInAi ? 'bg-sticky-mint' : 'bg-sticky-coral'
             }`}
           >
@@ -291,7 +291,7 @@ export function LiveMeetingHubScreen() {
               sfx.playClick();
               setGuideOpen(true);
             }}
-            className="btn-pop bg-sticky-yellow border-2 border-ink rounded-xl px-3 py-1.5 text-xs font-black text-ink"
+            className="btn-pop bg-sticky-yellow border-2 border-ink rounded-xl px-3 py-1.5 max-sm:min-h-[44px] max-sm:w-full text-xs font-black text-ink"
           >
             🌐 ブラウザ内蔵AI 設定ガイド
           </button>
@@ -302,7 +302,7 @@ export function LiveMeetingHubScreen() {
         全ステージ最初から選べます（おすすめ順：STAGE-1 → 2 → 3）。カードなし。自分の言葉で聞き、資料を示し、最後は口頭で合意をまとめる。ホワイトボードの「聞くべき項目」が埋まっていく。
       </p>
 
-      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
         {LIVE_MEETING_SCENARIOS.map((sc) => (
           <StageCard key={sc.id} scenario={sc} />
         ))}

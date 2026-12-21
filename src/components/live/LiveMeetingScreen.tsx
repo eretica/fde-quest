@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -39,7 +39,14 @@ import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, GlossaryText, RankSlotReveal, TrustDotMeter } from '@/components/common';
+import {
+  CharacterAvatar,
+  GameStageShell,
+  GlossaryText,
+  RankSlotReveal,
+  TrustDotMeter,
+  type MobileSheetSpec,
+} from '@/components/common';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
 import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
@@ -173,7 +180,10 @@ function FactFlyOverlay({
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const targets = plan.items.map((it) => {
       const t =
-        center(`[data-board-slot="${CSS.escape(it.slotId)}"]`) ?? center('[data-whiteboard-target="true"]');
+        center(`[data-board-slot="${CSS.escape(it.slotId)}"]`) ??
+        center('[data-whiteboard-target="true"]') ??
+        // スマホ：シートが閉じている間は、下部タブバーの「📋 ボード」へ飛ばす
+        center('nav[aria-label="ボードと資料"] button');
       if (!t) return { x: window.innerWidth - 80, y: 80 };
       return { x: t.x, y: Math.min(Math.max(t.y, 32), window.innerHeight - 32) };
     });
@@ -268,7 +278,7 @@ function TalkScriptModal({
       aria-label="お手本トーク台本"
       data-talk-script-modal="true"
     >
-      <div className="card-pop bg-board-surface max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-3">
+      <div className="card-pop bg-board-surface max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-3 sm:p-5 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-black text-ink inline-flex items-center gap-2">
@@ -300,7 +310,7 @@ function TalkScriptModal({
                       sfx.playClick();
                       onPick(sample);
                     }}
-                    className="btn-pop w-full text-left rounded-lg border-2 border-ink bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink leading-snug"
+                    className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink leading-snug"
                   >
                     🗣️ {sample}
                     <span className="ml-1 text-[10px] font-black text-ink-muted">（タップで入力欄へ）</span>
@@ -394,7 +404,7 @@ function MaterialsPane({
                         sfx.playClick();
                         onCite({ materialId: m.id, lineId: line.id, text: line.text });
                       }}
-                      className={`w-full text-left px-2 py-1.5 rounded-lg border text-xs font-bold leading-snug transition ${
+                      className={`w-full text-left px-2 py-1.5 max-lg:min-h-[44px] rounded-lg border text-xs font-bold leading-snug transition ${
                         active
                           ? 'bg-sticky-yellow border-ink text-ink'
                           : 'bg-board-subtle/60 border-transparent hover:border-ink hover:bg-sticky-yellow/50 text-ink/90'
@@ -529,7 +539,7 @@ function WhiteboardPane({
             )}
             {showHints && (scenario.slotHints?.[slot.def.id]?.length ?? 0) > 0 && (
               <details data-slot-hint={slot.def.id} className="rounded-lg border-2 border-dashed border-ink/40 bg-sticky-yellow/20 px-2 py-1">
-                <summary className="cursor-pointer text-[11px] font-black text-ink select-none">💡 質問ヒント</summary>
+                <summary className="cursor-pointer max-lg:py-2 text-[11px] font-black text-ink select-none">💡 質問ヒント</summary>
                 <div className="mt-1 space-y-1">
                   {scenario.slotHints![slot.def.id]!.map((q) => (
                     <button
@@ -539,7 +549,7 @@ function WhiteboardPane({
                         sfx.playClick();
                         onPickSample(q);
                       }}
-                      className="btn-pop w-full text-left rounded-lg border-2 border-ink bg-white px-2 py-1 text-[11px] font-bold text-ink leading-snug"
+                      className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-white px-2 py-1 text-[11px] font-bold text-ink leading-snug"
                     >
                       🗣️ {q}
                     </button>
@@ -607,7 +617,7 @@ function HintToggle({ showHints, onToggle }: { showHints: boolean; onToggle: () 
       type="button"
       onClick={onToggle}
       aria-pressed={showHints}
-      className="w-full rounded-xl border-2 border-ink/40 bg-white px-2.5 py-1 text-[11px] font-black text-ink hover:bg-sticky-yellow/30"
+      className="w-full max-lg:min-h-[44px] rounded-xl border-2 border-ink/40 bg-white px-2.5 py-1 text-[11px] font-black text-ink hover:bg-sticky-yellow/30"
     >
       🧭 ヒント表示: {showHints ? 'ON（クリックで実戦モード＝非表示）' : 'OFF（実戦モード・クリックで再表示）'}
     </button>
@@ -724,12 +734,12 @@ function ReviewView({
   return (
     <div className="flex-1 lg:min-h-0 overflow-y-auto p-3 sm:p-5">
       <div className="max-w-4xl mx-auto space-y-4">
-        <div className="card-pop bg-board-surface p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
+        <div className="card-pop bg-board-surface p-3 sm:p-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <div className="text-xs font-black text-ink-muted">{scenario.title}</div>
-            <h2 className="text-2xl sm:text-3xl font-black text-ink">🎯 決定的な3場面レビュー</h2>
+            <h2 className="text-xl sm:text-3xl font-black text-ink">🎯 決定的な3場面レビュー</h2>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex w-full sm:w-auto items-center justify-around sm:justify-start gap-4">
             <div className="text-center">
               <div className="text-[11px] font-black text-ink-muted">総合スコア</div>
               <div className="text-3xl font-black font-mono text-ink">{review.score}</div>
@@ -742,7 +752,7 @@ function ReviewView({
           {verdict.text}
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs font-black">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2 text-center text-xs font-black">
           {(
             [
               ['信頼', review.breakdown.trust, LIVE_MEETING_SCORE_WEIGHT.trust],
@@ -821,7 +831,7 @@ function ReviewView({
           </div>
         )}
 
-        <div className="flex flex-wrap justify-center gap-3 pt-1">
+        <div className="flex flex-wrap justify-center gap-3 pt-1 pb-2 max-lg:[&>button]:min-h-[44px] max-lg:[&>button]:w-full">
           <button
             type="button"
             onClick={onRetry}
@@ -928,6 +938,11 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useOtelDockOpen();
+  // スマホのボトムシート（board / materials / mentor / otel）。制御モードで開閉する
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [whisperCount, setWhisperCount] = useState(0);
+  // トレース本数（プリミティブ selector なので、本数が変わった時だけ再描画される）
+  const traceCount = useSyncExternalStore(liveTracer.subscribe, () => liveTracer.getSnapshot().traces.length);
   const modeChosenRef = useRef(false);
   // このルームの会話だけを観測する（再挑戦・次ステージでは前の会話のトレースを持ち越さない）
   useEffect(() => {
@@ -1109,6 +1124,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const pushWhisper = useCallback((w: MentorWhisper) => {
     setWhisper(w);
     setWhisperUnread(true);
+    setWhisperCount((n) => n + 1);
   }, []);
   useEffect(() => {
     if (whisperOpen) setWhisperUnread(false);
@@ -1132,6 +1148,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   // 送信後・応答完了後に入力欄へフォーカスを戻す
   useEffect(() => {
     if (busy || listening || review || stamp) return;
+    if (typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 1024px)').matches) return;
     const t = window.setTimeout(() => textareaRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
   }, [busy, listening, review, stamp, mode]);
@@ -1333,11 +1350,13 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setDraft(text);
     setUsedVoice(false);
     setScriptOpen(false);
+    setSheetId(null);
     textareaRef.current?.focus();
   };
 
   const handleCite = (line: CitedMaterialLine) => {
     setCited(line);
+    setSheetId(null);
     textareaRef.current?.focus();
   };
 
@@ -1360,6 +1379,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setWhisper(null);
     setWhisperUnread(false);
     setWhisperOpen(false);
+    setWhisperCount(0);
+    setSheetId(null);
     setHighlightIds([]);
     setFactFlight(null);
     setPopSlotIds([]);
@@ -1411,12 +1432,230 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
+  // 「聞けた事実（開示）＋裏取り済み」の合計。増えるたびにボードタブがバウンスする
+  const boardGainCount = buildLiveBoard(meeting, scenario).reduce(
+    (n, slot) => n + slot.facts.filter((f) => f.revealed).length + slot.facts.filter((f) => f.evidence === 'verified').length,
+    0
+  );
   const canSend = (draft.trim() || interimTranscript.trim()) && !busy && !(mode === 'talk' && atTurnLimit);
   const trustLow = meeting.trust <= 30;
   const playerUtterances = meeting.events.filter((e) => e.kind === 'turn').map((e) => e.utterance);
 
-  return (
-    <div className="relative flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
+  const renderTimeline = (otelOpen: boolean, onOpenOtel: () => void) => (
+    <>
+              {exchanges.map((e, idx) => (
+                <div key={e.id} className="space-y-3">
+                  {e.playerText && (
+                    <div className="flex justify-end">
+                      <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
+                        <div className="text-[11px] font-black text-ink-muted">
+                          {e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
+                        </div>
+                        {e.cited && (
+                          <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
+                            <Quote className="w-3 h-3" />
+                            引用: {e.cited}
+                          </div>
+                        )}
+                        <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                          {e.playerText}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {e.kind === 'silence' && (
+                    <div className="text-center text-[11px] font-black text-ink-muted">…（続きを促した）…</div>
+                  )}
+                  <div
+                    data-live-latest-client={idx === exchanges.length - 1 ? 'true' : undefined}
+                    className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm"
+                  >
+                    <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
+                    <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                      「{e.clientText}」
+                    </p>
+                  </div>
+                </div>
+              ))}
+              {pending && (
+                <div className="flex justify-end">
+                  <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
+                    <div className="text-[11px] font-black text-ink-muted">
+                      {pending.recap ? 'あなたのまとめ' : 'あなた（FDE）'}
+                    </div>
+                    {pending.cited && (
+                      <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
+                        <Quote className="w-3 h-3" />
+                        引用: {pending.cited}
+                      </div>
+                    )}
+                    <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">{pending.text}</p>
+                  </div>
+                </div>
+              )}
+              {busy && (
+                <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
+                  <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
+                  <div className="flex items-center gap-2 text-sm font-black text-ink-muted">
+                    <span className="inline-flex gap-1">
+                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
+                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
+                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
+                    </span>
+                    {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
+                  </div>
+                  <div className="flex justify-end pt-0.5">
+                    <LivePipelineMini
+                      dockOpen={otelOpen}
+                      onOpenDock={onOpenOtel}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* ポロッと伏線カード */}
+              <AnimatePresence>
+                {mode === 'talk' &&
+                  openSlips.map(({ slip, remaining, total }) => (
+                    <motion.button
+                      key={slip.id}
+                      type="button"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0, boxShadow: ['0 0 0 0px #facc15', '0 0 0 4px #facc15', '0 0 0 0px #facc15'] }}
+                      transition={{ boxShadow: { repeat: Infinity, duration: 1.8 } }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => {
+                        sfx.playClick();
+                        handleCite({ lineId: `slip:${slip.id}`, text: slip.text });
+                      }}
+                      className="w-full text-left rounded-2xl border-[3px] border-ink bg-sticky-yellow px-3.5 py-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-black text-ink">
+                        <span>✨ ポロッと一言（クリックで引用して掘り下げ）</span>
+                        <span className="font-mono">回収猶予 あと{remaining}往復</span>
+                      </div>
+                      <p className="text-sm font-bold text-ink">「{slip.text}」</p>
+                      <div className="flex gap-1">
+                        {Array.from({ length: total }).map((_, i) => (
+                          <span
+                            key={i}
+                            className={`h-2 flex-1 rounded-full border border-ink ${i < remaining ? 'bg-ink' : 'bg-white/60'}`}
+                          />
+                        ))}
+                      </div>
+                    </motion.button>
+                  ))}
+              </AnimatePresence>
+
+              {/* 締めモードの観点チップ */}
+              {mode === 'recap' && (
+                <div className="rounded-2xl border-2 border-dashed border-ink bg-sticky-yellow/30 p-3 space-y-2">
+                  <div className="text-sm font-black text-ink">
+                    📝 口頭リキャップ合意：{scenario.closing.requiredTopics.length}観点のうち{scenario.closing.passTopicCount}つ以上（必須は全部）を、今日聞いた事実に沿ってまとめよう
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {scenario.closing.requiredTopics.map((t) => (
+                      <span
+                        key={t.id}
+                        title={t.description}
+                        className={`px-2.5 py-1 rounded-full border-2 border-ink text-xs font-black ${
+                          recapCovered.includes(t.id)
+                            ? 'bg-sticky-mint'
+                            : recapUngrounded.includes(t.id)
+                              ? 'bg-sticky-coral/60'
+                              : 'bg-white'
+                        }`}
+                      >
+                        {recapCovered.includes(t.id) ? '✓ ' : recapUngrounded.includes(t.id) ? '？ ' : ''}
+                        {t.label}
+                        {t.mandatory && <span className="ml-1 text-[10px] text-accent-danger">必須</span>}
+                      </span>
+                    ))}
+                  </div>
+                  {recapObjections.length > 0 && (
+                    <ul className="text-xs font-bold text-accent-danger space-y-0.5">
+                      {recapObjections.map((o, i) => (
+                        <li key={i}>・{o}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {(meeting.recapAttempts > 0 || atTurnLimit) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span
+                        className={`text-[11px] font-bold ${
+                          atTurnLimit && ungroundedMandatoryLabels.length > 0 ? 'text-accent-danger' : 'text-ink-muted'
+                        }`}
+                      >
+                        {atTurnLimit && ungroundedMandatoryLabels.length > 0
+                          ? `必須項目（「${mandatoryLabelText}」）が未確認のため今回は合意に至れません。未確認のまま終える理由を整理して終了してください。`
+                          : '聞けていないことは、まとめに入れず「次回確認」に回して構いません。'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleEndWithoutAgreement}
+                        className="px-2.5 py-1 rounded-lg bg-white border-2 border-ink/50 text-[11px] font-black text-ink hover:bg-sticky-rose/40 disabled:opacity-40"
+                      >
+                        🚪 合意せずに商談を終える
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 自動スクロールの終端（締めモードでは観点チップと異議まで見せる） */}
+              <div ref={timelineEndRef} />
+    </>
+  );
+
+  const inputStatus = (
+    <>
+              {cited && (
+                <div className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-sticky-yellow border-2 border-ink text-xs font-black text-ink">
+                  <span className="truncate">📄 引用: {cited.text}</span>
+                  <button type="button" aria-label="引用を外す" onClick={() => setCited(null)}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+              {speechError && (
+                <div className="text-[11px] font-bold text-accent-danger bg-rose-50 border border-accent-danger/40 rounded-lg px-2.5 py-1">
+                  {speechError}
+                </div>
+              )}
+              {listening && (
+                <div className="flex items-center gap-2 rounded-xl bg-rose-50 border-2 border-accent-danger px-3 py-1.5 text-xs font-black text-accent-danger">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-danger opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-accent-danger" />
+                  </span>
+                  <span className="truncate">
+                    {interimTranscript ? `🎙️ 認識中: 「${interimTranscript}」` : '🎙️ 録音中… 話しかけてください'}
+                  </span>
+                </div>
+              )}
+    </>
+  );
+
+  const limitNotices = (
+    <>
+              {mode === 'talk' && nearTurnLimit && ungroundedMandatoryLabels.length > 0 && (
+                <div className="rounded-xl bg-sticky-coral/40 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
+                  ⚠️ 必須の確認項目（「{mandatoryLabelText}」）がまだ聞けていません。残りの往復で確認しましょう。
+                </div>
+              )}
+              {mode === 'talk' && atTurnLimit && (
+                <div className="rounded-xl bg-sticky-yellow/80 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
+                  商談時間いっぱいです。「📝 今日の整理・合意へ進む」で口頭リキャップに入りましょう。
+                  {ungroundedMandatoryLabels.length > 0 &&
+                    `（必須項目「${mandatoryLabelText}」が未確認のため、今回は合意に至れません。）`}
+                </div>
+              )}
+    </>
+  );
+
+  const overlays = (
+    <>
       {/* カットインフラッシュ */}
       <AnimatePresence>
         {cutIn && (
@@ -1429,7 +1668,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4"
           >
             <div
-              className={`px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${CUTIN_TONE_STYLE[cutIn.tone]}`}
+              className={`max-w-full text-center px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${CUTIN_TONE_STYLE[cutIn.tone]}`}
             >
               {cutIn.text}
             </div>
@@ -1462,7 +1701,32 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           </motion.div>
         )}
       </AnimatePresence>
+      <AnimatePresence>
+        {guideOpen && (
+          <BrowserAiGuideModal
+            status={browserAi.status}
+            detail={browserAi.detail}
+            onClose={() => setGuideOpen(false)}
+            onRecheck={recheckBrowserAi}
+            onUseDemo={() => {
+              modeChosenRef.current = true;
+              setConnectionMode('demo');
+              setFellBack(false);
+              setGuideOpen(false);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {scriptOpen && (
+          <TalkScriptModal scenario={scenario} onPick={handlePickSample} onClose={() => setScriptOpen(false)} />
+        )}
+      </AnimatePresence>
+    </>
+  );
 
+  const desktopLayout = (
+    <div className="relative flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
       {/* 上部バー */}
       <div className="shrink-0 bg-board-manila/95 border-b-2 border-ink px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1619,28 +1883,6 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         </div>
       )}
 
-      <AnimatePresence>
-        {guideOpen && (
-          <BrowserAiGuideModal
-            status={browserAi.status}
-            detail={browserAi.detail}
-            onClose={() => setGuideOpen(false)}
-            onRecheck={recheckBrowserAi}
-            onUseDemo={() => {
-              modeChosenRef.current = true;
-              setConnectionMode('demo');
-              setFellBack(false);
-              setGuideOpen(false);
-            }}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {scriptOpen && (
-          <TalkScriptModal scenario={scenario} onPick={handlePickSample} onClose={() => setScriptOpen(false)} />
-        )}
-      </AnimatePresence>
 
       {review ? (
         <ReviewView
@@ -1731,171 +1973,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
             {/* 会話タイムライン（純粋な会話ログ。コーチングは右ペインのメンター囁き） */}
             <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-pop-sm">
-              {exchanges.map((e, idx) => (
-                <div key={e.id} className="space-y-3">
-                  {e.playerText && (
-                    <div className="flex justify-end">
-                      <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
-                        <div className="text-[11px] font-black text-ink-muted">
-                          {e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
-                        </div>
-                        {e.cited && (
-                          <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
-                            <Quote className="w-3 h-3" />
-                            引用: {e.cited}
-                          </div>
-                        )}
-                        <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
-                          {e.playerText}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {e.kind === 'silence' && (
-                    <div className="text-center text-[11px] font-black text-ink-muted">…（続きを促した）…</div>
-                  )}
-                  <div
-                    data-live-latest-client={idx === exchanges.length - 1 ? 'true' : undefined}
-                    className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm"
-                  >
-                    <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                    <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
-                      「{e.clientText}」
-                    </p>
-                  </div>
-                </div>
-              ))}
-              {pending && (
-                <div className="flex justify-end">
-                  <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
-                    <div className="text-[11px] font-black text-ink-muted">
-                      {pending.recap ? 'あなたのまとめ' : 'あなた（FDE）'}
-                    </div>
-                    {pending.cited && (
-                      <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
-                        <Quote className="w-3 h-3" />
-                        引用: {pending.cited}
-                      </div>
-                    )}
-                    <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">{pending.text}</p>
-                  </div>
-                </div>
-              )}
-              {busy && (
-                <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
-                  <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                  <div className="flex items-center gap-2 text-sm font-black text-ink-muted">
-                    <span className="inline-flex gap-1">
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
-                    </span>
-                    {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
-                  </div>
-                  <div className="flex justify-end pt-0.5">
-                    <LivePipelineMini
-                      dockOpen={traceOpen}
-                      onOpenDock={() => {
-                        sfx.playClick();
-                        setTraceOpen(true);
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* ポロッと伏線カード */}
-              <AnimatePresence>
-                {mode === 'talk' &&
-                  openSlips.map(({ slip, remaining, total }) => (
-                    <motion.button
-                      key={slip.id}
-                      type="button"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0, boxShadow: ['0 0 0 0px #facc15', '0 0 0 4px #facc15', '0 0 0 0px #facc15'] }}
-                      transition={{ boxShadow: { repeat: Infinity, duration: 1.8 } }}
-                      exit={{ opacity: 0 }}
-                      onClick={() => {
-                        sfx.playClick();
-                        handleCite({ lineId: `slip:${slip.id}`, text: slip.text });
-                      }}
-                      className="w-full text-left rounded-2xl border-[3px] border-ink bg-sticky-yellow px-3.5 py-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-black text-ink">
-                        <span>✨ ポロッと一言（クリックで引用して掘り下げ）</span>
-                        <span className="font-mono">回収猶予 あと{remaining}往復</span>
-                      </div>
-                      <p className="text-sm font-bold text-ink">「{slip.text}」</p>
-                      <div className="flex gap-1">
-                        {Array.from({ length: total }).map((_, i) => (
-                          <span
-                            key={i}
-                            className={`h-2 flex-1 rounded-full border border-ink ${i < remaining ? 'bg-ink' : 'bg-white/60'}`}
-                          />
-                        ))}
-                      </div>
-                    </motion.button>
-                  ))}
-              </AnimatePresence>
-
-              {/* 締めモードの観点チップ */}
-              {mode === 'recap' && (
-                <div className="rounded-2xl border-2 border-dashed border-ink bg-sticky-yellow/30 p-3 space-y-2">
-                  <div className="text-sm font-black text-ink">
-                    📝 口頭リキャップ合意：{scenario.closing.requiredTopics.length}観点のうち{scenario.closing.passTopicCount}つ以上（必須は全部）を、今日聞いた事実に沿ってまとめよう
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {scenario.closing.requiredTopics.map((t) => (
-                      <span
-                        key={t.id}
-                        title={t.description}
-                        className={`px-2.5 py-1 rounded-full border-2 border-ink text-xs font-black ${
-                          recapCovered.includes(t.id)
-                            ? 'bg-sticky-mint'
-                            : recapUngrounded.includes(t.id)
-                              ? 'bg-sticky-coral/60'
-                              : 'bg-white'
-                        }`}
-                      >
-                        {recapCovered.includes(t.id) ? '✓ ' : recapUngrounded.includes(t.id) ? '？ ' : ''}
-                        {t.label}
-                        {t.mandatory && <span className="ml-1 text-[10px] text-accent-danger">必須</span>}
-                      </span>
-                    ))}
-                  </div>
-                  {recapObjections.length > 0 && (
-                    <ul className="text-xs font-bold text-accent-danger space-y-0.5">
-                      {recapObjections.map((o, i) => (
-                        <li key={i}>・{o}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {(meeting.recapAttempts > 0 || atTurnLimit) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span
-                        className={`text-[11px] font-bold ${
-                          atTurnLimit && ungroundedMandatoryLabels.length > 0 ? 'text-accent-danger' : 'text-ink-muted'
-                        }`}
-                      >
-                        {atTurnLimit && ungroundedMandatoryLabels.length > 0
-                          ? `必須項目（「${mandatoryLabelText}」）が未確認のため今回は合意に至れません。未確認のまま終える理由を整理して終了してください。`
-                          : '聞けていないことは、まとめに入れず「次回確認」に回して構いません。'}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={handleEndWithoutAgreement}
-                        className="px-2.5 py-1 rounded-lg bg-white border-2 border-ink/50 text-[11px] font-black text-ink hover:bg-sticky-rose/40 disabled:opacity-40"
-                      >
-                        🚪 合意せずに商談を終える
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* 自動スクロールの終端（締めモードでは観点チップと異議まで見せる） */}
-              <div ref={timelineEndRef} />
+              {renderTimeline(traceOpen, () => {
+                sfx.playClick();
+                setTraceOpen(true);
+              })}
             </div>
 
             {/* 入力ドック */}
@@ -1912,42 +1993,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 </div>
               )}
 
-              {cited && (
-                <div className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-sticky-yellow border-2 border-ink text-xs font-black text-ink">
-                  <span className="truncate">📄 引用: {cited.text}</span>
-                  <button type="button" aria-label="引用を外す" onClick={() => setCited(null)}>
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-              {speechError && (
-                <div className="text-[11px] font-bold text-accent-danger bg-rose-50 border border-accent-danger/40 rounded-lg px-2.5 py-1">
-                  {speechError}
-                </div>
-              )}
-              {listening && (
-                <div className="flex items-center gap-2 rounded-xl bg-rose-50 border-2 border-accent-danger px-3 py-1.5 text-xs font-black text-accent-danger">
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-danger opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-accent-danger" />
-                  </span>
-                  <span className="truncate">
-                    {interimTranscript ? `🎙️ 認識中: 「${interimTranscript}」` : '🎙️ 録音中… 話しかけてください'}
-                  </span>
-                </div>
-              )}
-              {mode === 'talk' && nearTurnLimit && ungroundedMandatoryLabels.length > 0 && (
-                <div className="rounded-xl bg-sticky-coral/40 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
-                  ⚠️ 必須の確認項目（「{mandatoryLabelText}」）がまだ聞けていません。残りの往復で確認しましょう。
-                </div>
-              )}
-              {mode === 'talk' && atTurnLimit && (
-                <div className="rounded-xl bg-sticky-yellow/80 border-2 border-ink px-3 py-2 text-xs font-black text-ink">
-                  商談時間いっぱいです。「📝 今日の整理・合意へ進む」で口頭リキャップに入りましょう。
-                  {ungroundedMandatoryLabels.length > 0 &&
-                    `（必須項目「${mandatoryLabelText}」が未確認のため、今回は合意に至れません。）`}
-                </div>
-              )}
+              {inputStatus}
+              {limitNotices}
 
               <div className="flex items-end gap-2">
                 <button
@@ -2085,5 +2132,373 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         />
       )}
     </div>
+  );
+
+  // =====================================================================
+  // スマホ（< lg）：GameStageShell 用の構成（PCレイアウトには一切触れない）
+  // =====================================================================
+  const CONNECTION_MODES = [
+    { id: 'server', icon: '⚡', label: 'AIサーバー連携', on: 'bg-sticky-mint' },
+    { id: 'browser_ai', icon: '🌐', label: 'ブラウザ内蔵AI', on: 'bg-sticky-sky' },
+    { id: 'demo', icon: '🧪', label: 'デモ応答（AIなし）', on: 'bg-sticky-yellow' },
+  ] as const;
+  const chooseConnection = (id: AiConnectionMode) => {
+    sfx.playClick();
+    modeChosenRef.current = true;
+    setConnectionMode(id);
+    setFellBack(false);
+    if (id === 'browser_ai' && browserAi.status !== 'available') setGuideOpen(true);
+  };
+  const currentConnection = CONNECTION_MODES.find((m) => m.id === connectionMode) ?? CONNECTION_MODES[2];
+  const cycleConnection = () => {
+    const idx = CONNECTION_MODES.findIndex((m) => m.id === connectionMode);
+    chooseConnection(CONNECTION_MODES[(idx + 1) % CONNECTION_MODES.length]!.id);
+  };
+
+  const mobileHeader = (
+    <div className="border-b-2 border-ink bg-board-manila px-2.5 py-1.5 space-y-1">
+      <div className="flex items-center gap-2">
+        <div className={shake ? 'animate-shake-hit' : ''}>
+          <CharacterAvatar character={character} expression={latest?.expression ?? 'neutral'} size="sm" speaking={busy} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] font-black leading-none text-sticky-yellow">
+              {scenario.stage.code}
+            </span>
+            <span className="truncate text-sm font-black text-ink">{scenario.persona.name}</span>
+          </div>
+          <div className="truncate text-[11px] font-bold text-ink-muted">
+            {scenario.stage.label} ／ 往復{' '}
+            <span className="font-mono font-black text-ink">
+              {meeting.turn}/{scenario.maxTurns}
+            </span>
+          </div>
+        </div>
+        {!review && mode === 'talk' && (
+          <button
+            type="button"
+            disabled={busy || meeting.turn < 1}
+            onClick={() => {
+              sfx.playClick();
+              setMode('recap');
+            }}
+            className="btn-pop shrink-0 min-h-[44px] rounded-xl bg-sticky-yellow px-2.5 text-xs font-black text-ink inline-flex items-center gap-1 disabled:opacity-40"
+          >
+            📝 まとめへ
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {!review && mode === 'recap' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              sfx.playClick();
+              setMode('talk');
+            }}
+            className="btn-pop shrink-0 min-h-[44px] rounded-xl bg-sticky-sky px-2.5 text-xs font-black text-ink disabled:opacity-40"
+          >
+            ↩ 商談へ
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="shrink-0 text-[11px] font-black text-ink-muted">信頼</span>
+        <div className="min-w-0 flex-1">
+          <TrustDotMeter value={meeting.trust} previousValue={prevTrust} animateKey={meeting.events.length} compact />
+        </div>
+        <span className={`shrink-0 text-xs font-mono font-black ${trustLow ? 'text-accent-danger' : 'text-ink'}`}>
+          {meeting.trust}
+        </span>
+        <span className="relative inline-block h-0 w-0 shrink-0">
+          <AnimatePresence>
+            {trustPop && (
+              <motion.span
+                key={trustPop.key}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.4 }}
+                animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: -4, scale: 1 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -20, scale: 0.9 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 16 }}
+                className={`pointer-events-none absolute -top-3 -left-6 z-10 whitespace-nowrap rounded-full border-2 border-ink px-2 py-0.5 font-mono text-sm font-black text-ink shadow-pop-sm ${
+                  trustPop.delta > 0 ? 'bg-sticky-mint' : 'bg-sticky-rose'
+                }`}
+              >
+                {trustPop.delta > 0 ? `+${trustPop.delta}` : `−${Math.abs(trustPop.delta)}`}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <button
+          type="button"
+          onClick={cycleConnection}
+          aria-label={`AI接続: ${currentConnection.label}（タップで切替）`}
+          className={`btn-pop shrink-0 h-10 min-w-10 rounded-xl text-sm font-black text-ink ${currentConnection.on}`}
+        >
+          {currentConnection.icon}
+        </button>
+        <button
+          type="button"
+          disabled={!tts.supported}
+          onClick={() => {
+            sfx.playClick();
+            tts.toggleEnabled();
+          }}
+          aria-label={`音声 ${tts.supported && tts.enabled ? 'ON' : 'OFF'}`}
+          className="btn-pop shrink-0 h-10 min-w-10 rounded-xl bg-board-surface text-sm font-black text-ink disabled:opacity-40"
+        >
+          {tts.supported && tts.enabled ? '🔊' : '🔇'}
+        </button>
+        <button
+          type="button"
+          disabled={!tts.supported}
+          onClick={() => {
+            sfx.playClick();
+            cycleTtsSpeed();
+          }}
+          aria-label={`読み上げ速度 ${ttsSpeed}倍`}
+          className="btn-pop shrink-0 h-10 min-w-10 rounded-xl bg-board-surface px-1 font-mono text-[11px] font-black text-ink disabled:opacity-40"
+        >
+          {ttsSpeed.toFixed(1)}x
+        </button>
+        {tts.speaking && (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              tts.cancel();
+            }}
+            aria-label="読み上げを停止"
+            className="btn-pop shrink-0 h-10 min-w-10 rounded-xl bg-accent-danger text-sm font-black text-white"
+          >
+            ⏹
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const mobileMain = review ? (
+    <ReviewView
+      review={review}
+      scenario={scenario}
+      nextScenario={nextScenario}
+      onRetry={handleRetry}
+      onNext={handleNextStage}
+      onTitle={handleToTitle}
+    />
+  ) : (
+    <div className="space-y-3 p-2.5">
+      {fellBack && (
+        <div className="rounded-xl border-2 border-ink bg-sticky-coral/40 px-3 py-1.5 text-[11px] font-bold text-ink">
+          {connectionMode === 'server'
+            ? 'AIサーバー未接続のためデモ応答で返しました（右上の接続ボタンで切替／OTelタブにガイド）'
+            : 'ブラウザ内蔵AIの生成に失敗したためデモ応答で返しました'}
+        </div>
+      )}
+      <div className="space-y-3">
+        {renderTimeline(sheetId === 'otel', () => {
+          sfx.playClick();
+          setSheetId('otel');
+        })}
+      </div>
+      {limitNotices}
+    </div>
+  );
+
+  const mobileBottom = review ? undefined : (
+    <div className="space-y-1.5 px-2.5 pt-2">
+      {(cited || (mode === 'talk' && !busy && meeting.turn >= 1 && !atTurnLimit)) && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">{inputStatus}</div>
+          {mode === 'talk' && !busy && meeting.turn >= 1 && !atTurnLimit && (
+            <button
+              type="button"
+              onClick={handleWait}
+              className="btn-pop shrink-0 min-h-[40px] rounded-full bg-board-surface px-3 text-[11px] font-extrabold text-ink"
+            >
+              💬 続きを促す
+            </button>
+          )}
+        </div>
+      )}
+      {!(cited || (mode === 'talk' && !busy && meeting.turn >= 1 && !atTurnLimit)) && inputStatus}
+      <div className="flex items-end gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            sfx.playClick();
+            cancelTts();
+            toggleListening();
+          }}
+          aria-label={listening ? '音声入力を停止' : 'マイクで話しかける'}
+          className={`btn-pop shrink-0 h-12 w-12 rounded-2xl flex items-center justify-center ${
+            listening
+              ? 'bg-accent-danger text-white animate-pulse'
+              : speechSupported
+                ? 'bg-sticky-yellow text-ink'
+                : 'bg-board-subtle text-ink-muted'
+          }`}
+        >
+          {listening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+        </button>
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={draft}
+          disabled={busy || (mode === 'talk' && atTurnLimit)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setUsedVoice(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void handleSend();
+            }
+          }}
+          placeholder={mode === 'recap' ? '今日のまとめを相手に話すように入力' : 'マイクか入力で質問…'}
+          style={{ fontSize: 16 }}
+          className="min-h-[48px] max-h-24 min-w-0 flex-1 resize-none rounded-xl border-2 border-ink bg-board-surface px-3 py-2.5 font-bold text-ink placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-accent-primary"
+        />
+        <button
+          type="button"
+          disabled={!canSend}
+          onClick={() => void handleSend()}
+          aria-label={mode === 'recap' ? '合意を提案' : '送信'}
+          className="btn-pop shrink-0 h-12 min-w-12 rounded-2xl bg-ink px-3 text-sticky-yellow disabled:cursor-not-allowed disabled:opacity-40 inline-flex items-center justify-center gap-1 text-xs font-black"
+        >
+          <Send className="h-5 w-5" />
+          {mode === 'recap' && <span>提案</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  const sheets: MobileSheetSpec[] = review
+    ? []
+    : [
+        {
+          id: 'board',
+          label: 'ボード',
+          icon: <span aria-hidden="true">📋</span>,
+          badge: `${shownConfirmed}/${LIVE_BOARD_SLOT_COUNT}`,
+          pulseKey: boardGainCount,
+          pulseTone: 'yellow',
+          content: (
+            <div className="space-y-2.5">
+              {showHints && (scenario.talkScript?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  data-talk-script-open="true"
+                  onClick={() => {
+                    sfx.playClick();
+                    setScriptOpen(true);
+                  }}
+                  className="btn-pop w-full min-h-[44px] rounded-xl bg-sticky-sky px-3 text-xs font-black text-ink inline-flex items-center justify-center gap-1.5"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  📖 お手本トーク台本（進め方ガイド）
+                </button>
+              )}
+              <div data-whiteboard-target="true">
+                <WhiteboardPane
+                  scenario={scenario}
+                  state={meeting}
+                  highlightIds={highlightIds}
+                  popSlotIds={popSlotIds}
+                  showHints={showHints}
+                  onPickSample={handlePickSample}
+                />
+              </div>
+            </div>
+          ),
+        },
+        {
+          id: 'materials',
+          label: '資料',
+          icon: <span aria-hidden="true">📄</span>,
+          content: <MaterialsPane scenario={scenario} cited={cited} onCite={handleCite} />,
+        },
+        {
+          id: 'mentor',
+          label: 'メンター',
+          icon: <span aria-hidden="true">💡</span>,
+          pulseKey: whisperCount,
+          pulseTone: 'sky',
+          content: (
+            <WhisperPane
+              whisper={whisper}
+              playerUtterances={playerUtterances}
+              showHints={showHints}
+              onToggleHints={toggleHints}
+            />
+          ),
+        },
+        {
+          id: 'otel',
+          label: 'OTel',
+          icon: <span aria-hidden="true">📡</span>,
+          pulseKey: traceCount,
+          pulseTone: 'mint',
+          content: (
+            <div className="space-y-2.5">
+              <div className="rounded-xl border-2 border-ink bg-board-manila p-2 space-y-1.5">
+                <div className="text-[11px] font-black text-ink-muted">AI接続</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CONNECTION_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={connectionMode === m.id}
+                      onClick={() => chooseConnection(m.id)}
+                      className={`btn-pop min-h-[44px] rounded-xl px-1 text-[11px] font-black leading-tight text-ink ${
+                        connectionMode === m.id ? m.on : 'bg-board-surface'
+                      }`}
+                    >
+                      {m.icon}
+                      <br />
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    setGuideOpen(true);
+                  }}
+                  className="btn-pop w-full min-h-[44px] rounded-xl bg-board-surface text-xs font-black text-ink"
+                >
+                  ❓ ガイド（{serverHealth.online ? 'AIサーバー稼働中' : 'AIサーバー未起動'}）
+                </button>
+              </div>
+              <div className="[&>section]:!h-[52dvh] [&_header]:flex-wrap">
+                <OtelBottomDock
+                  onClose={() => setSheetId(null)}
+                  scenario={scenario}
+                  exchanges={exchanges}
+                  connectionMode={connectionMode}
+                />
+              </div>
+            </div>
+          ),
+        },
+      ];
+
+  return (
+    <>
+      {overlays}
+      <GameStageShell
+        desktopLayout={desktopLayout}
+        mobileHeader={mobileHeader}
+        mobileMain={mobileMain}
+        mobileBottom={mobileBottom}
+        sheets={sheets}
+        openSheetId={sheetId}
+        onOpenSheetChange={setSheetId}
+      />
+    </>
   );
 }
