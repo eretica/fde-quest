@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { LEVEL_RULES, SCENARIOS_BY_ID } from '@/data';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LEVEL_RULES, LIVE_MEETING_SCENARIOS, SCENARIOS_BY_ID } from '@/data';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { useLevelReveal } from '@/components/common/levelReveal';
@@ -10,6 +10,9 @@ import { TitleBoardScreen } from '@/components/board/TitleBoardScreen';
 import { BriefingDeckScreen } from '@/components/briefing/BriefingDeckScreen';
 import { HearingScreen } from '@/components/hearing/HearingScreen';
 import { LiveMeetingScreen } from '@/components/live/LiveMeetingScreen';
+import { LiveMeetingHubScreen } from '@/components/live/LiveMeetingHubScreen';
+import { isLiveMeetingLocked } from '@/components/live/LiveMeetingStagePicker';
+import { navigate, parseHashRoute, useRouteHash } from '@/routing/hashRoute';
 import { AiVoiceHearingScreen } from '@/components/hearing/AiVoiceHearingScreen';
 import { ProposalBuilderScreen } from '@/components/proposal/ProposalBuilderScreen';
 import { NemawashiScreen } from '@/components/nemawashi/NemawashiScreen';
@@ -48,6 +51,11 @@ export default function App() {
   const objectionResults = useGameStore((s) => s.objectionResults);
   const result = useGameStore((s) => s.result);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const startLiveMeeting = useGameStore((s) => s.startLiveMeeting);
+  const selectedLiveMeetingId = useGameStore((s) => s.selectedLiveMeetingId);
+  const liveMeetingRecords = useProgressStore((s) => s.liveMeetingRecords);
+  const routeHash = useRouteHash();
+  const route = useMemo(() => parseHashRoute(routeHash), [routeHash]);
 
   const exp = useProgressStore((s) => s.exp);
   const settings = useProgressStore((s) => s.settings);
@@ -57,6 +65,43 @@ export default function App() {
   const [bgmEnabled, setBgmEnabled] = useState<boolean>(loadInitialBgmEnabled);
   const [showSoundRoom, setShowSoundRoom] = useState<boolean>(false);
   const [previewMood, setPreviewMood] = useState<BgmMood | null>(null);
+
+  // ハッシュ → ゲーム状態（直リンク・リロード・戻る/進む）。#/ai/stage/N はそのステージを開始、#/ai と #/ はライブ商談を抜ける
+  useEffect(() => {
+    if (route.kind === 'ai_stage') {
+      const target = LIVE_MEETING_SCENARIOS.find((sc) => sc.stage.number === route.stage);
+      if (!target || isLiveMeetingLocked(target, liveMeetingRecords).locked) {
+        navigate({ kind: 'ai_hub' }, { replace: true });
+        return;
+      }
+      const g = useGameStore.getState();
+      if (g.phase !== 'live_meeting' || g.selectedLiveMeetingId !== target.id) startLiveMeeting(target.id);
+      return;
+    }
+    if (useGameStore.getState().phase === 'live_meeting') returnToTitle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+
+  // ゲーム状態 → ハッシュ（アプリ内の操作でステージに入った／出たとき URL を合わせる）
+  const prevPhaseRef = useRef(phase);
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = phase;
+    if (phase === 'live_meeting') {
+      const sc = LIVE_MEETING_SCENARIOS.find((x) => x.id === selectedLiveMeetingId);
+      if (sc && parseHashRoute(window.location.hash).kind !== 'ai_stage') {
+        navigate({ kind: 'ai_stage', stage: sc.stage.number });
+      } else if (sc) {
+        const cur = parseHashRoute(window.location.hash);
+        if (cur.kind === 'ai_stage' && cur.stage !== sc.stage.number) {
+          navigate({ kind: 'ai_stage', stage: sc.stage.number }, { replace: true });
+        }
+      }
+    } else if (prev === 'live_meeting' && parseHashRoute(window.location.hash).kind === 'ai_stage') {
+      // アプリ内の「戻る」: ステージのURLをハブに置き換える（ブラウザ戻るでステージに再突入しない）
+      navigate({ kind: 'ai_hub' }, { replace: true });
+    }
+  }, [phase, selectedLiveMeetingId]);
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
   // リザルトでレベルアップしたときは、演出（カットイン／成長レポート）と同時にヘッダーの Lv を上げる
@@ -208,6 +253,7 @@ export default function App() {
 
   const handleReturnTitle = () => {
     sfx.playClick();
+    if (route.kind !== 'home' && phase === 'title') navigate({ kind: 'home' });
     setShowSoundRoom(false);
     setPreviewMood(null);
     returnToTitle();
@@ -267,7 +313,7 @@ export default function App() {
   const renderPhaseScreen = () => {
     switch (phase) {
       case 'title':
-        return <TitleBoardScreen />;
+        return route.kind === 'ai_hub' ? <LiveMeetingHubScreen /> : <TitleBoardScreen />;
       case 'briefing':
         return <BriefingDeckScreen />;
       case 'hearing':

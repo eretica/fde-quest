@@ -39,6 +39,8 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { sfx } from '@/audio/sfx';
 import { CharacterAvatar, GlossaryText, TrustDotMeter } from '@/components/common';
 import { isLiveMeetingLocked } from './LiveMeetingStagePicker';
+import { OtelTraceButton, OtelTraceDrawer } from './OtelTraceDrawer';
+import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
 import type {
   CharacterProfile,
   CitedMaterialLine,
@@ -189,7 +191,7 @@ function MaterialsPane({
   const p = scenario.persona;
   const topicGuide = getTopicGuide(scenario);
   return (
-    <div className="flex flex-col lg:h-full lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
+    <div className="flex flex-col lg:h-full lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden">
       <div className="flex-1 lg:min-h-0 overflow-y-auto p-3 space-y-3">
         {topicGuide && (
           <details open className="rounded-xl border-2 border-dashed border-ink/40 bg-white/70 px-2.5 py-1.5">
@@ -595,7 +597,7 @@ function ReviewView({
           ))}
         </div>
 
-        <div className="rounded-2xl border-2 border-ink bg-white p-3 space-y-1.5 shadow-card">
+        <div className="rounded-2xl border-2 border-ink bg-white p-3 space-y-1.5 shadow-pop-sm">
           <div className="text-sm font-black text-ink">📋 確認項目の到達状況</div>
           <div className="flex flex-wrap gap-1.5">
             {review.board.map((b) => (
@@ -617,7 +619,7 @@ function ReviewView({
           {review.scenes.map((scene, i) => (
             <div
               key={`${scene.kind}-${i}`}
-              className={`rounded-2xl border-2 border-ink p-3.5 space-y-1.5 shadow-card ${sceneStyle[scene.kind].tone}`}
+              className={`rounded-2xl border-2 border-ink p-3.5 space-y-1.5 shadow-pop-sm ${sceneStyle[scene.kind].tone}`}
             >
               <div className="flex items-center justify-between gap-2 text-sm font-black text-ink">
                 <span>
@@ -636,7 +638,7 @@ function ReviewView({
         </div>
 
         {review.agreement && (
-          <div className="rounded-2xl border-2 border-ink bg-white p-3.5 space-y-1.5 shadow-card">
+          <div className="rounded-2xl border-2 border-ink bg-white p-3.5 space-y-1.5 shadow-pop-sm">
             <div className="text-sm font-black text-ink">📝 合意メモ一覧</div>
             <ul className="space-y-1">
               {review.agreement.summaryLines.map((line, i) => (
@@ -750,7 +752,12 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     detail: '確認中…',
   });
   const [guideOpen, setGuideOpen] = useState(false);
+  const [traceOpen, setTraceOpen] = useState(false);
   const modeChosenRef = useRef(false);
+  // このルームの会話だけを観測する（再挑戦・次ステージでは前の会話のトレースを持ち越さない）
+  useEffect(() => {
+    liveTracer.clear();
+  }, []);
   const timelineEndRef = useRef<HTMLDivElement>(null);
   const [fellBack, setFellBack] = useState(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(readTtsSpeed);
@@ -825,10 +832,35 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     if (listening) cancelTts();
   }, [listening, cancelTts]);
 
+  // ④ 音声合成。trace を渡したターンは layer4.tts_speak を子Spanとして記録する（VOICEVOX / WebSpeech）
+  const ttsSupported = tts.supported;
+  const ttsEnabled = tts.enabled;
+  const ttsEngineLabel =
+    tts.engine === 'voicevox' ? 'VOICEVOX' : tts.engine === 'webspeech' ? 'WebSpeech' : 'None';
   const speakClient = useCallback(
-    (text: string, expression: Expression, trust: number) =>
-      speakTts(text, { seed: scenario.persona.avatarSeed, expression, trust }),
-    [speakTts, scenario.persona.avatarSeed]
+    (text: string, expression: Expression, trust: number, trace?: SpanContext) => {
+      const span = trace
+        ? liveTracer.startSpan('layer4.tts_speak', {
+            parent: trace,
+            kind: 'CLIENT',
+            attributes: {
+              'fde.layer': 4,
+              'fde.engine': ttsEngineLabel,
+              'fde.tts_chars': text.length,
+              'fde.tts_enabled': ttsSupported && ttsEnabled,
+              'fde.tts_supported': ttsSupported,
+            },
+          })
+        : null;
+      try {
+        speakTts(text, { seed: scenario.persona.avatarSeed, expression, trust });
+        span?.end('OK');
+      } catch (err) {
+        span?.end('ERROR', err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+    },
+    [speakTts, scenario.persona.avatarSeed, ttsSupported, ttsEnabled, ttsEngineLabel]
   );
 
   const showCutIn = useCallback((text: string, tone: 'good' | 'bad') => {
@@ -984,7 +1016,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       // 人格の誘導（案内・主導・話題フック）は liveMeetingClient 側で台詞に反映済み（ADR-0021）
       const clientText = out.clientDialogue;
       const clientExpression = out.expression;
-      speakClient(clientText, clientExpression, out.state.trust);
+      speakClient(clientText, clientExpression, out.state.trust, out.trace);
       setPrevTrust(before.trust);
       setMeeting(out.state);
       setExchanges((prev) => [
@@ -1269,6 +1301,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               ⏹ 停止
             </button>
           )}
+          <OtelTraceButton open={traceOpen} onClick={() => { sfx.playClick(); setTraceOpen((v) => !v); }} />
           <span className="hidden 2xl:inline text-xs font-extrabold text-ink-muted truncate">
             {scenario.companyName}
           </span>
@@ -1341,6 +1374,14 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         )}
       </AnimatePresence>
 
+      <OtelTraceDrawer
+        open={traceOpen}
+        onClose={() => setTraceOpen(false)}
+        scenario={scenario}
+        exchanges={exchanges}
+        connectionMode={connectionMode}
+      />
+
       {review ? (
         <ReviewView
           review={review}
@@ -1374,7 +1415,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           {/* 中央ペイン：会話タイムライン */}
           <div className="lg:col-span-5 flex flex-col lg:min-h-0 gap-2.5">
             {/* クライアントヘッダー */}
-            <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card p-3 flex items-center gap-3">
+            <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm p-3 flex items-center gap-3">
               <CharacterAvatar character={character} expression={latest?.expression ?? 'neutral'} size="lg" speaking={busy} />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">
@@ -1410,7 +1451,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
 
             {/* 会話タイムライン（純粋な会話ログ。コーチングは右ペインのメンター囁き） */}
-            <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-card">
+            <div className="flex-1 lg:min-h-0 overflow-y-auto rounded-2xl border-2 border-ink bg-board-surface p-3 sm:p-4 space-y-3 shadow-pop-sm">
               {exchanges.map((e) => (
                 <div key={e.id} className="space-y-3">
                   {e.playerText && (
@@ -1567,7 +1608,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
 
             {/* 入力ドック */}
-            <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-manila p-3 space-y-2 shadow-card">
+            <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-manila p-3 space-y-2 shadow-pop-sm">
               {mode === 'talk' && !busy && meeting.turn >= 1 && !atTurnLimit && (
                 <div className="flex justify-end">
                   <button
@@ -1673,7 +1714,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           </div>
 
           {/* 右ペイン：ホワイトボード常時表示 ＋ メンター囁きアコーディオン */}
-          <div className="lg:col-span-4 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-card overflow-hidden">
+          <div className="lg:col-span-4 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden">
             <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4" />
               ライブホワイトボード

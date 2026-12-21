@@ -137,6 +137,7 @@ export {
   MAX_EXECUTIVE_EVIDENCE,
   RISK_RECHECK_OPTIONS,
   RISK_RECHECK_PROMPT,
+  RISK_UNVERIFIED_OPTIONS,
   resolveRiskProfile,
   resolveRiskRecheck,
   listRiskAftermaths,

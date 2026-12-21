@@ -24,6 +24,7 @@ import {
 } from './liveMeetingDirector';
 import { resolvePersonaBehavior } from './liveMeetingPolicy';
 import { generateLiveMeetingReplyWithBrowserAi } from './browserAiClient';
+import { liveTracer, type OtelTracer, type SpanContext } from '@/telemetry/otelTracer';
 
 /**
  * 『AIライブ商談ルーム』クライアント通信アダプタ。
@@ -45,6 +46,10 @@ export interface LiveMeetingTurnOutput {
   mentorWhisper: MentorWhisper;
   source: 'llm' | 'offline';
   engine?: string;
+  /** このターンの OTel トレース（UI が layer4.tts_speak を子 Span として足すために使う） */
+  trace?: SpanContext;
+  /** 漏洩ガードの結果（サーバー演技を破棄した／決定論で補足した事実数） */
+  guard?: { leakBlocked: boolean; supplementedFacts: number };
 }
 
 export interface LiveMeetingSilenceOutput {
@@ -291,7 +296,7 @@ function sanitizeWhisper(raw: unknown, fallback: MentorWhisper): MentorWhisper {
 // 公開API
 // ---------------------------------------------------------------------------
 
-export async function runLiveMeetingTurn(params: {
+export interface RunLiveMeetingTurnParams {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   utterance: string;
@@ -299,10 +304,74 @@ export async function runLiveMeetingTurn(params: {
   citedMaterialLine?: CitedMaterialLine | null;
   /** 接続モード（既定 server）。server 以外はサーバーを叩かない */
   connectionMode?: AiConnectionMode;
-}): Promise<LiveMeetingTurnOutput> {
-  const { scenario, state, utterance, inputMode, citedMaterialLine } = params;
+  /** 計装先（既定は共有の liveTracer。テストで差し替える） */
+  tracer?: OtelTracer;
+}
+
+/**
+ * 1ターンを親Span `live_meeting.turn` で包み、各層（入力正規化→意図抽出→決定論Director→演技→漏洩ガード）を子Spanで計測する。
+ * 音声合成（layer4.tts_speak）は UI 側が output.trace を親にして追加する。
+ */
+export async function runLiveMeetingTurn(params: RunLiveMeetingTurnParams): Promise<LiveMeetingTurnOutput> {
+  const tracer = params.tracer ?? liveTracer;
   const connectionMode = params.connectionMode ?? 'server';
+  const root = tracer.startSpan('live_meeting.turn', {
+    attributes: {
+      'fde.stage_id': params.scenario.id,
+      'fde.stage_code': params.scenario.stage.code,
+      'fde.turn': params.state.turn + 1,
+      'fde.connection_mode': connectionMode,
+      'fde.input_mode': params.inputMode,
+      'fde.trust_before': params.state.trust,
+    },
+  });
+  try {
+    const out = await runTurnTraced(params, tracer, root, connectionMode);
+    root.setAttributes({
+      'fde.engine': out.engine ?? (out.source === 'llm' ? 'server' : 'offline-rules'),
+      'fde.reply_source': out.source,
+      'fde.intent': out.classification.intents.join(','),
+      'fde.trust_after': out.state.trust,
+      'fde.trust_delta': out.event.trustDelta,
+      'fde.disclosed_count': out.event.revealedFactIds.length,
+      'fde.disclosed_fact_ids': out.event.revealedFactIds.join(','),
+      'fde.landmine_count': out.event.landmineIds.length,
+      'fde.leak_blocked': out.guard?.leakBlocked ?? false,
+      'fde.utterance': params.utterance.slice(0, 200),
+    });
+    root.end('OK');
+    return { ...out, trace: { traceId: root.traceId, spanId: root.spanId } };
+  } catch (err) {
+    root.end('ERROR', err instanceof Error ? err.message : String(err));
+    throw err;
+  }
+}
+
+async function runTurnTraced(
+  params: RunLiveMeetingTurnParams,
+  tracer: OtelTracer,
+  rootSpan: SpanContext,
+  connectionMode: AiConnectionMode
+): Promise<LiveMeetingTurnOutput> {
+  const { scenario, state, inputMode } = params;
+  const parent = { parent: rootSpan };
   const forceOffline = connectionMode !== 'server';
+
+  // ①-a 入力正規化（全半角・空白の揺れを測る。分類器は内部で同じ正規化をかけるため、渡す文は原文のまま＝挙動は不変）
+  const { utterance, citedMaterialLine } = params;
+  tracer.measureSync(
+    'layer1.input_normalize',
+    { ...parent, attributes: { 'fde.layer': 1, 'fde.input_mode': inputMode } },
+    (span) => {
+      const normalized = utterance.normalize('NFKC').replace(/\s+/g, ' ').trim();
+      span.setAttributes({
+        'fde.chars_in': utterance.length,
+        'fde.chars_out': normalized.length,
+        'fde.normalized_changed': normalized !== utterance,
+        'fde.cited_line': citedMaterialLine?.lineId ?? '',
+      });
+    }
+  );
   const offlineClassification = classifyUtteranceOffline(
     utterance,
     state,
@@ -318,6 +387,12 @@ export async function runLiveMeetingTurn(params: {
     whisper?: MentorWhisper;
     __engine?: string;
   }
+  // ①-b 意図・論点抽出（サーバー分類 or 決定論ルール。サーバー往復はここに計上）
+  const classifySpan = tracer.startSpan('layer1.intent_classify', {
+    ...parent,
+    kind: forceOffline ? 'INTERNAL' : 'CLIENT',
+    attributes: { 'fde.layer': 1, 'fde.stage_id': scenario.id },
+  });
   const server = forceOffline
     ? null
     : await postJson<ServerTurnResult>('/api/live-meeting/turn', {
@@ -341,8 +416,39 @@ export async function runLiveMeetingTurn(params: {
         probedSlipId: serverClassification.probedSlipId ?? offlineClassification.probedSlipId,
       }
     : offlineClassification;
+  classifySpan.setAttributes({
+    'fde.engine': serverClassification ? (server?.__engine ?? 'server') : 'offline-rules',
+    'fde.intent': classification.intents.join(','),
+    'fde.matched_fact_count': classification.matchedFactIds.length,
+    'fde.jargon_count': classification.jargonTerms.length,
+    ...(forceOffline ? {} : { 'fde.server_fallback': !serverClassification }),
+  });
+  classifySpan.end('OK');
 
-  const advanced = advanceMeetingTurn(state, classification, scenario);
+  // ② 決定論Director（開示事実・信頼増減・地雷・伏線。状態の正本）
+  const advanced = tracer.measureSync(
+    'layer2.director_evaluate',
+    { ...parent, attributes: { 'fde.layer': 2, 'fde.engine': 'deterministic-director' } },
+    (span) => {
+      const result = advanceMeetingTurn(state, classification, scenario);
+      const ev = result.event;
+      const requiredTotal = scenario.closing.requiredTopics.length;
+      span.setAttributes({
+        'fde.trust_delta': ev.trustDelta,
+        'fde.disclosed_count': ev.revealedFactIds.length,
+        'fde.disclosed_fact_ids': ev.revealedFactIds.join(','),
+        'fde.verified_count': ev.verifiedFactIds.length,
+        'fde.landmine_count': ev.landmineIds.length,
+        'fde.landmine_ids': ev.landmineIds.join(','),
+        'fde.slip_fired_count': ev.firedSlipIds.length,
+        'fde.slip_recovered_count': ev.recoveredSlipIds.length,
+        'fde.allowed_fact_count': ev.allowedFactIds.length,
+        'fde.required_topics_total': requiredTotal,
+        'fde.pass_topic_count': scenario.closing.passTopicCount,
+      });
+      return result;
+    }
+  );
   const offlineWhisper = buildOfflineMentorWhisper(scenario, advanced.event, utterance);
   const serverDialogue = server?.reply?.dialogue?.trim();
 
@@ -353,12 +459,44 @@ export async function runLiveMeetingTurn(params: {
   const serverLeakRisk =
     serverAllowed !== null && serverAllowed.some((id) => !advanced.event.allowedFactIds.includes(id));
 
+  // ③-b 漏洩ガードの記録（オフライン系は決定論のみ。サーバー演技を捨てた場合は leak_blocked=true）
+  const recordGuard = (attrs: { mode: string; leakBlocked: boolean; supplemented: number; slipsAdded: number }) => {
+    tracer
+      .startSpan('layer3.leak_guard', {
+        ...parent,
+        attributes: {
+          'fde.layer': 3,
+          'fde.guard_mode': attrs.mode,
+          'fde.leak_blocked': attrs.leakBlocked,
+          'fde.supplemented_facts': attrs.supplemented,
+          'fde.supplemented_slips': attrs.slipsAdded,
+          'fde.allowed_fact_count': advanced.event.allowedFactIds.length,
+        },
+      })
+      .end('OK');
+  };
+
   if (server && serverClassification && serverDialogue && !serverLeakRisk) {
-    const dialogue = composeDialogue(
-      serverDialogue,
-      supplementUnspokenFacts(scenario, advanced.event.revealedFactIds, serverDialogue, serverAllowed),
-      missingSlipTexts(slipTexts, serverDialogue)
-    );
+    // ③-a 演技（サーバーLLMの台詞）→ ③-b 10文字漏洩ガード＆語り漏れの決定論補足
+    const replySpan = tracer.startSpan('layer3.persona_reply', {
+      ...parent,
+      kind: 'CLIENT',
+      attributes: { 'fde.layer': 3, 'fde.engine': server.__engine ?? 'server', 'fde.reply_source': 'server' },
+    });
+    replySpan.setAttributes({ 'fde.reply_chars': serverDialogue.length });
+    replySpan.end('OK');
+    const guardSpan = tracer.startSpan('layer3.leak_guard', { ...parent, attributes: { 'fde.layer': 3 } });
+    const factLines = supplementUnspokenFacts(scenario, advanced.event.revealedFactIds, serverDialogue, serverAllowed);
+    const slipLines = missingSlipTexts(slipTexts, serverDialogue);
+    guardSpan.setAttributes({
+      'fde.guard_mode': 'server_reply_checked',
+      'fde.leak_blocked': false,
+      'fde.supplemented_facts': factLines.length,
+      'fde.supplemented_slips': slipLines.length,
+      'fde.allowed_fact_count': advanced.event.allowedFactIds.length,
+    });
+    guardSpan.end('OK');
+    const dialogue = composeDialogue(serverDialogue, factLines, slipLines);
     return {
       state: advanced.state,
       event: advanced.event,
@@ -369,6 +507,7 @@ export async function runLiveMeetingTurn(params: {
       mentorWhisper: sanitizeWhisper(server.whisper, offlineWhisper),
       source: 'llm',
       engine: server.__engine,
+      guard: { leakBlocked: false, supplementedFacts: factLines.length },
     };
   }
 
@@ -381,6 +520,10 @@ export async function runLiveMeetingTurn(params: {
 
   if (connectionMode === 'browser_ai') {
     // 状態・許可事実は決定論 Director が確定済み。ブラウザ内蔵AIは言い回しのみ担当
+    const replySpan = tracer.startSpan('layer3.persona_reply', {
+      ...parent,
+      attributes: { 'fde.layer': 3, 'fde.engine': 'browser-ai', 'fde.reply_source': 'browser_ai' },
+    });
     const generated = await generateLiveMeetingReplyWithBrowserAi({
       scenario,
       state: advanced.state,
@@ -390,27 +533,60 @@ export async function runLiveMeetingTurn(params: {
     });
     const text = generated?.clientDialogue.trim();
     if (generated && text) {
+      replySpan.setAttributes({ 'fde.reply_chars': text.length });
+      replySpan.end('OK');
+      const guardSpan = tracer.startSpan('layer3.leak_guard', { ...parent, attributes: { 'fde.layer': 3 } });
+      const factLines = supplementUnspokenFacts(scenario, advanced.event.revealedFactIds, text);
+      const slipLines = missingSlipTexts(slipTexts, text);
+      guardSpan.setAttributes({
+        'fde.guard_mode': 'browser_ai_reply_checked',
+        'fde.leak_blocked': false,
+        'fde.supplemented_facts': factLines.length,
+        'fde.supplemented_slips': slipLines.length,
+        'fde.allowed_fact_count': advanced.event.allowedFactIds.length,
+      });
+      guardSpan.end('OK');
       return {
         state: advanced.state,
         event: advanced.event,
         classification,
         speakerId: scenario.persona.id,
-        clientDialogue: composeDialogue(
-          text,
-          supplementUnspokenFacts(scenario, advanced.event.revealedFactIds, text),
-          missingSlipTexts(slipTexts, text)
-        ),
+        clientDialogue: composeDialogue(text, factLines, slipLines),
         expression: toExpression(generated.expression, offline.expression),
         mentorWhisper: generated.mentorWhisper
           ? sanitizeWhisper(generated.mentorWhisper, offlineWhisper)
           : offlineWhisper,
         source: 'llm',
         engine: 'browser-ai',
+        guard: { leakBlocked: false, supplementedFacts: factLines.length },
       };
     }
+    replySpan.setAttributes({ 'fde.fallback': 'offline' });
+    replySpan.end('ERROR', 'ブラウザ内蔵AIの応答なし（決定論デモ応答へフォールバック）');
   }
   // オフライン（デモ／サーバー不調／漏洩防御のフォールバック）は人格の誘導まで決定論で仕上げる
-  const guided = applyOfflinePersonaGuidance(scenario, advanced.state, advanced.event, utterance, offline);
+  const guided = tracer.measureSync(
+    'layer3.persona_reply',
+    {
+      ...parent,
+      attributes: {
+        'fde.layer': 3,
+        'fde.engine': serverLeakRisk ? 'leak-guard' : 'offline-demo',
+        'fde.reply_source': 'offline',
+      },
+    },
+    (span) => {
+      const g = applyOfflinePersonaGuidance(scenario, advanced.state, advanced.event, utterance, offline);
+      span.setAttributes({ 'fde.reply_chars': g.dialogue.length });
+      return g;
+    }
+  );
+  recordGuard({
+    mode: serverLeakRisk ? 'server_reply_discarded' : 'deterministic_only',
+    leakBlocked: serverLeakRisk,
+    supplemented: 0,
+    slipsAdded: 0,
+  });
   return {
     state: advanced.state,
     event: advanced.event,
@@ -421,6 +597,7 @@ export async function runLiveMeetingTurn(params: {
     mentorWhisper: offlineWhisper,
     source: 'offline',
     ...(serverLeakRisk ? { engine: 'leak-guard' } : {}),
+    guard: { leakBlocked: serverLeakRisk, supplementedFacts: 0 },
   };
 }
 
@@ -489,7 +666,34 @@ export async function runLiveMeetingRecap(params: {
         }
       : offlineClassification;
 
-  const evaluated = evaluateOralRecap(state, classification, scenario);
+  const recapRoot = liveTracer.startSpan('live_meeting.recap', {
+    attributes: { 'fde.stage_id': scenario.id, 'fde.stage_code': scenario.stage.code, 'fde.trust_before': state.trust },
+  });
+  const evaluated = liveTracer.measureSync(
+    'layer2.director_evaluate',
+    { parent: recapRoot, attributes: { 'fde.layer': 2, 'fde.engine': 'deterministic-director' } },
+    (span) => {
+      const r = evaluateOralRecap(state, classification, scenario);
+      span.setAttributes({
+        'fde.agreed': r.agreed,
+        'fde.covered_topic_count': r.coveredTopicIds.length,
+        'fde.pass_topic_count': scenario.closing.passTopicCount,
+        'fde.ungrounded_topic_count': r.ungroundedTopicIds.length,
+        'fde.violated_promise_count': r.violatedPromises.length,
+      });
+      return r;
+    }
+  );
+  recapRoot.setAttributes({
+    'fde.turn': evaluated.state.turn,
+    'fde.trust_after': evaluated.state.trust,
+    'fde.trust_delta': evaluated.state.trust - state.trust,
+    'fde.intent': 'oral_recap',
+    'fde.engine': server ? 'server+deterministic' : 'offline-rules',
+    'fde.disclosed_count': 0,
+    'fde.leak_blocked': false,
+  });
+  recapRoot.end('OK');
   const { state: nextState, event: _event, ...result } = evaluated;
   void _event;
   const serverReply = server?.clientReply?.trim();
