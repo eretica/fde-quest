@@ -10,6 +10,7 @@ export default {
           subtle: '#efece3',
           grid: '#e3ded1',
           manila: '#f5e6c4',
+          cream: '#fffdf5',
         },
         ink: {
           DEFAULT: '#1f2430',
@@ -18,6 +19,7 @@ export default {
         },
         sticky: {
           yellow: '#ffe566',
+          'yellow-soft': '#fffbe6',
           'yellow-deep': '#d99b00',
           sky: '#7dd3fc',
           'sky-deep': '#0284c7',
@@ -58,6 +60,7 @@ export default {
       boxShadow: {
         'pop-sm': '2px 2px 0px var(--color-ink)',
         pop: '4px 4px 0px var(--color-ink)',
+        card: '2px 2px 0px var(--color-ink)',
         'pop-lg': '6px 6px 0px var(--color-ink)',
         sticky: '2px 2px 0px rgba(31, 36, 48, 0.9)',
       },

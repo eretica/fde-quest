@@ -41,7 +41,7 @@ import {
 } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
-import { CharacterAvatar, FdePlayerAvatar, GlossaryText, type FdePlayerExpression } from '@/components/common';
+import { CharacterAvatar, FdePlayerAvatar, GlossaryText, StatusBadge, type StatusBadgeTone, type FdePlayerExpression } from '@/components/common';
 import {
   decideSnapshot,
   freezeSnapshot,
@@ -111,23 +111,43 @@ const THEME_SHORT: Record<ExecutiveTheme, string> = {
   governance: '統制',
 };
 
-const STANCE_BADGE: Record<MeetingStance, { label: string; cls: string }> = {
-  oppose: { label: '😠 反対', cls: 'bg-rose-200 text-rose-900 border-rose-500' },
+const QUICK_PLAY_KEY = 'fde.quickPlay';
+
+function readQuickPlay(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(QUICK_PLAY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeQuickPlay(on: boolean): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(QUICK_PLAY_KEY, on ? '1' : '0');
+  } catch {
+    /* 保存できなくても動作は続ける */
+  }
+}
+
+type StanceBadge = { label: string; tone: StatusBadgeTone };
+
+const STANCE_BADGE: Record<MeetingStance, StanceBadge> = {
+  oppose: { label: '😠 反対', tone: 'danger' },
   // 正式な条件付き協力。冒頭の「😊 前向き」から下がったように見えない表記にする（ADR-0018 追補）
-  wait: { label: '🙂 条件付き協力', cls: 'bg-amber-200 text-amber-900 border-amber-500' },
-  ally: { label: '🤝 味方', cls: 'bg-emerald-200 text-emerald-900 border-emerald-600' },
+  wait: { label: '🙂 条件付き協力', tone: 'warning' },
+  ally: { label: '🤝 味方', tone: 'success' },
 };
 
 /** 話し合いを打ち切った相手のバッジ（ADR-0019。色だけに頼らず文言で示す） */
-const CLOSED_BADGE = { label: '🛑 打ち切り', cls: 'bg-board-subtle text-ink border-ink' };
+const CLOSED_BADGE: StanceBadge = { label: '🛑 打ち切り', tone: 'neutral' };
 
 /**
  * 仲間集めの冒頭（未訪問のあいだ）の態度バッジ（ADR-0018）。聞き込みからの引き継ぎで決まる表示だけで、
  * 正式な協力（味方数・助け舟・横槍）には数えない。訪問後は STANCE_BADGE（正式な協力）に切り替わる。
  */
-const ENTRY_BADGE: Record<InitialMeetingAttitude, { label: string; cls: string }> = {
-  conditional: { label: '😊 前向き', cls: 'bg-sky-100 text-sky-900 border-sky-500' },
-  undecided: { label: '🤔 未判断', cls: 'bg-slate-100 text-slate-800 border-slate-400' },
+const ENTRY_BADGE: Record<InitialMeetingAttitude, StanceBadge> = {
+  conditional: { label: '😊 前向き', tone: 'info' },
+  undecided: { label: '🤔 未判断', tone: 'neutral' },
   oppose: STANCE_BADGE.oppose,
 };
 
@@ -138,7 +158,7 @@ const ENTRY_EXPRESSION: Record<InitialMeetingAttitude, Expression> = {
 };
 
 /** 相手の立場バッジ（未訪問で引き継ぎがあれば冒頭の態度、それ以外は正式な協力） */
-function stanceBadgeOf(state: NemawashiSessionState, id: string): { label: string; cls: string } {
+function stanceBadgeOf(state: NemawashiSessionState, id: string): StanceBadge {
   // ADR-0019: 話し合いを打ち切った相手（条件付き合意を維持した相手は、協力の表示のまま）
   if (isTopicClosed(state, id) && state.stakeholderStates[id] === 'hold') return CLOSED_BADGE;
   const entry = getStakeholderEntry(state, id);
@@ -408,8 +428,8 @@ function Statement({
           <span
             key={`b-${hook.id}`}
             aria-label={seal ? undefined : '答えた懸念'}
-            className={`text-[10px] sm:text-[11px] font-black rounded-full bg-white border border-emerald-600 px-1.5 py-0.5 whitespace-nowrap ${
-              seal ? 'text-ink' : 'text-emerald-700'
+            className={`text-[10px] sm:text-[11px] font-black rounded-full bg-white border border-accent-success px-1.5 py-0.5 whitespace-nowrap ${
+              seal ? 'text-ink' : 'text-ink-muted'
             }`}
           >
             {seal === 'full' ? '✅ 合意済み' : seal === 'conditional' ? '△ 条件付き合意' : '✓ 答えた'}：
@@ -443,16 +463,18 @@ function Statement({
       「{nodes}」
       {badges.length > 0 && <span className="mt-1 flex flex-wrap gap-1 leading-normal">{badges}</span>}
       {!done && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            skip();
-          }}
-          className="absolute right-2 bottom-1.5 text-[11px] font-black rounded-full border-2 border-ink bg-white px-2 py-0.5 text-ink"
-        >
-          ⏭ 全文表示
-        </button>
+        <div className="mt-1.5 flex justify-end">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              skip();
+            }}
+            className="text-xs font-black rounded-full border-2 border-ink bg-white px-2 py-0.5 leading-snug text-ink"
+          >
+            ⏭ 全文表示
+          </button>
+        </div>
       )}
     </div>
   );
@@ -834,7 +856,7 @@ function StakeholderPickCard({
   statement: string;
   character: CharacterProfile;
   expression: Expression;
-  badge: { label: string; cls: string };
+  badge: StanceBadge;
   /** 反対で始まる理由（1行） */
   opposeReason?: string;
   index: number;
@@ -867,16 +889,16 @@ function StakeholderPickCard({
             {character.name}
           </div>
           <div className="text-xs font-bold text-ink-muted leading-snug">{character.title}</div>
-          <span className={`mt-1 inline-flex whitespace-nowrap text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+          <StatusBadge tone={badge.tone} size="xs" className="mt-1 whitespace-nowrap">
             {badge.label}
-          </span>
+          </StatusBadge>
         </div>
       </div>
       <div className="rounded-xl rounded-tl-sm border-2 border-ink bg-board-bg px-2.5 py-1.5 text-xs font-bold text-ink leading-relaxed">
         <p className="line-clamp-3">「{preview}」</p>
       </div>
       {opposeReason && (
-        <div className="jp-wrap text-[11px] font-bold text-rose-900 leading-snug line-clamp-2" title={opposeReason}>
+        <div className="jp-wrap text-[11px] font-bold text-accent-danger leading-snug line-clamp-2" title={opposeReason}>
           😠 {opposeReason}
         </div>
       )}
@@ -976,6 +998,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const [cardId, setCardId] = useState<string | null>(null);
   /** 「詳細」ボタンで帯に固定表示している手札（もう一度押すと解除。手札から消えたら閉じる） */
   const [pinnedId, setPinnedId] = useState<string | null>(null);
+  /** 1クリック目で選択した手札（2クリック目／詳細帯の「出す」で提出。即出しONのときは使わない） */
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** 即出しモード（ON=従来どおり1クリックで提出）。localStorage に保存。SSR・例外時は OFF */
+  const [quickPlay, setQuickPlay] = useState<boolean>(readQuickPlay);
+  const toggleQuickPlay = () => {
+    setQuickPlay((cur) => {
+      const next = !cur;
+      writeQuickPlay(next);
+      return next;
+    });
+    setSelectedId(null);
+  };
   const [feed, setFeed] = useState<Record<string, Exchange[]>>({});
   const [exprOverride, setExprOverride] = useState<Record<string, Expression>>({});
   const [cutin, setCutin] = useState<Cutin | null>(null);
@@ -1586,6 +1620,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     if (busy || cardsLocked) return;
     const key = targetKey;
     sfx.playPlayerSpeak();
+    setSelectedId(null);
     setCardId(null);
     setNextPrompt(null);
     setArmedKey(null);
@@ -1621,6 +1656,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     }
     const key = targetKey;
     sfx.playCardPlay();
+    setSelectedId(null);
     freezeScene();
     const play = playMeetingCardDirect(isExecutive ? 'executive' : 'stakeholder', key, playId);
     setCardId(null);
@@ -2202,7 +2238,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             {entry?.initialAttitude === 'oppose' && entry.opposeReason && !alreadyVisited && (
               <div
                 data-testid="oppose-reason"
-                className="jp-wrap mt-1.5 rounded-lg border border-rose-400 bg-rose-50 px-2 py-1 text-[11px] font-bold leading-snug text-ink"
+                className="jp-wrap mt-1.5 rounded-lg border border-accent-danger bg-sticky-rose/30 px-2 py-1 text-[11px] font-bold leading-snug text-ink"
               >
                 😠 反対で始まる理由：{entry.opposeReason}
               </div>
@@ -2251,7 +2287,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             animate={{ opacity: 1, scale: 1 }}
             className={`relative overflow-clip rounded-2xl border-[3px] p-3 ${
               boss
-                ? '!rounded-xl !border-2 border-ink bg-[#FFFBE6] shadow-pop'
+                ? '!rounded-xl !border-2 border-ink bg-sticky-yellow-soft shadow-pop'
                 : '!rounded-xl !border-2 border-ink bg-board-surface shadow-pop-sm'
             }`}
           >
@@ -2324,7 +2360,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative overflow-clip rounded-xl border-2 border-ink bg-[#FFFBE6] p-3 shadow-pop"
+            className="relative overflow-clip rounded-xl border-2 border-ink bg-sticky-yellow-soft p-3 shadow-pop"
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <h3 className="inline-flex items-center gap-1 rounded-md border-2 border-ink bg-sticky-coral px-2 py-0.5 text-sm sm:text-base font-black text-ink">
@@ -2448,7 +2484,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     ...(showHand && noEvidenceAvailable ? [NO_EVIDENCE_KEY] : []),
   ];
   const detailPinId = cardsLocked ? null : keepPinInHand(pinnedId, detailVisibleIds);
-  const previewKey = cardsLocked ? null : detailPreviewId(cardId, detailPinId);
+  const selectedActive = cardsLocked ? null : keepPinInHand(selectedId, detailVisibleIds);
+  const previewKey = cardsLocked ? null : (selectedActive ?? detailPreviewId(cardId, detailPinId));
+  /** 手札カードのクリック: 即出しON=すぐ提出／OFF=1回目は選択、同じカードの2回目で提出 */
+  const clickCard = (id: string, play: () => void) => {
+    if (quickPlay || selectedActive === id) {
+      play();
+      return;
+    }
+    sfx.playClick();
+    setSelectedId(id);
+  };
   const noEvidenceEffect = isExecutive
     ? '未確認を明示して決め手へ進む。'
     : alreadyVisited
@@ -2506,12 +2552,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                     ? '予備の1手で今すぐ取りに行く（使うと予備の1手が足りず、この相手への再挑戦はできなくなる）'
                     : `予備の1手で今すぐ取りに行く（残り${nemawashi.spareActionsLeft}回）`
                 }
-                className="btn-pop w-full px-2 py-0.5 rounded-lg bg-sticky-mint text-ink text-[11px] font-black inline-flex items-center justify-center gap-1"
+                className="btn-pop w-full px-2 py-0.5 rounded-lg bg-sticky-mint text-ink text-xs font-black inline-flex items-center justify-center gap-1"
               >
                 <Search className="w-3 h-3" aria-hidden /> 予備の1手で取りに行く
               </button>
             ) : (
-              <span className="text-[10px] font-black text-ink-soft">
+              <span className="text-xs font-black text-ink-soft">
                 {nemawashi.spareActionsLeft < 1
                   ? '予備の1手がなく、今回は取り戻せない'
                   : '前半で聞けていない事実。追加確認では聞けず、今回は取り戻せない'}
@@ -2535,8 +2581,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <motion.button
           type="button"
           disabled={used || busy || cardsLocked || hidden}
-          aria-label={`${face.headline}${face.purpose ? `（${face.purpose}）` : ''}：クリックでこのカードを出す`}
-          onClick={() => handlePlay(id)}
+          aria-label={`${face.headline}${face.purpose ? `（${face.purpose}）` : ''}：${
+            quickPlay ? 'クリックでこのカードを出す' : selectedActive === id ? 'もう一度クリックでこのカードを出す' : 'クリックで選んで詳細を読む（もう一度で出す）'
+          }`}
+          aria-pressed={quickPlay ? undefined : selectedActive === id}
+          onClick={() => clickCard(id, () => handlePlay(id))}
           onFocus={preview}
           onBlur={previewEnd}
           whileTap={{ scale: 0.98 }}
@@ -2544,10 +2593,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         >
           <HandCardFace
             {...face}
-            className={fresh ? 'ring-4 ring-sticky-yellow' : ''}
+            className={
+              selectedActive === id ? 'ring-4 ring-accent-primary' : fresh ? 'ring-4 ring-sticky-yellow' : ''
+            }
             status={
               used ? (
-                <span className="shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-[11px] font-extrabold leading-none bg-board-subtle text-ink-muted">
+                <span className="shrink-0 inline-flex items-center rounded-full border-[1.5px] border-ink px-1.5 py-0.5 text-xs font-extrabold leading-none bg-board-subtle text-ink-muted">
                   ✔ ぶつけ済み
                 </span>
               ) : undefined
@@ -2624,7 +2675,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       <motion.button
         type="button"
         disabled={busy || cardsLocked}
-        onClick={handleNoEvidence}
+        onClick={() => clickCard(NO_EVIDENCE_KEY, handleNoEvidence)}
+        aria-pressed={quickPlay ? undefined : selectedActive === NO_EVIDENCE_KEY}
         onFocus={() => setCardId(NO_EVIDENCE_KEY)}
         onBlur={() => setCardId((cur) => (cur === NO_EVIDENCE_KEY ? null : cur))}
         whileTap={{ scale: 0.98 }}
@@ -2633,7 +2685,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           noEvidenceEmphasis
             ? 'border-[3px] border-ink bg-sticky-yellow shadow-pop-sm'
             : 'border-2 border-dashed border-ink/60 bg-board-surface'
-        }`}
+        } ${selectedActive === NO_EVIDENCE_KEY ? 'ring-4 ring-accent-primary' : ''}`}
       >
         <span
           className={`flex items-center justify-between gap-1 pl-2 pr-11 py-0.5 min-h-[1.75rem] border-b-2 ${
@@ -2642,15 +2694,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         >
           <span className="font-display text-xs font-black text-ink leading-tight whitespace-nowrap">🫥 根拠なし</span>
           {noEvidenceEmphasis && (
-            <span className="shrink-0 rounded-full border-[1.5px] border-ink bg-sticky-coral px-1.5 py-0.5 text-[10px] font-black leading-none text-ink">
+            <span className="shrink-0 rounded-full border-[1.5px] border-ink bg-sticky-coral px-1.5 py-0.5 text-xs font-black leading-none text-ink">
               いまはこれ
             </span>
           )}
         </span>
         <span className="flex flex-1 flex-col gap-0.5 px-2 py-1 min-h-0">
           <span className="font-display text-sm font-black leading-snug text-ink">{NO_EVIDENCE_CARD_TITLE}</span>
-          <span className="text-[11px] font-black leading-snug text-ink-muted">（{NO_EVIDENCE_CARD_SUB}）</span>
-          <span className="jp-wrap mt-auto text-[11px] font-bold leading-snug text-ink">
+          <span className="text-xs font-black leading-snug text-ink-muted">（{NO_EVIDENCE_CARD_SUB}）</span>
+          <span className="jp-wrap mt-auto text-xs font-bold leading-snug text-ink">
             {noEvidenceEffect.replace('進む。', '。')}
             <span className="text-ink-muted">減点なし{tensionOn ? '・余裕も減らない' : ''}</span>
           </span>
@@ -2681,10 +2733,21 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <HandDetailSheet
             detail={previewDetail}
             pinned={detailPinId === previewKey}
+            selected={selectedActive === previewKey}
             used={previewUsed}
+            busy={busy}
+            onPlay={
+              previewKey === NO_EVIDENCE_KEY
+                ? handleNoEvidence
+                : previewKey
+                  ? () => handlePlay(previewKey)
+                  : undefined
+            }
+            playLabel={previewKey === NO_EVIDENCE_KEY ? '🫥 正直に伝える' : '🗣️ このカードを出す'}
             onClose={() => {
               sfx.playClick();
               setPinnedId(null);
+              setSelectedId(null);
             }}
           />
         </div>
@@ -2708,13 +2771,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <span className="text-ink-muted">
                 {stageClosed ? '手札の出番は終わりました。' : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
               </span>
+            ) : previewDetail && selectedActive === previewKey ? (
+              <span data-testid="hand-preview-hint" className="font-black text-ink">
+                ✋ 選択中。もう一度クリック、または上の「{previewKey === NO_EVIDENCE_KEY ? '正直に伝える' : 'このカードを出す'}」で提出。
+              </span>
             ) : previewDetail && cardId === previewKey ? (
               <span data-testid="hand-preview-hint" className="font-black text-ink">
                 {previewUsed
                   ? '✔ 出し済みのカード。上に詳細（わかったこと・言えること）を表示中。'
                   : previewKey === NO_EVIDENCE_KEY
                     ? '🫥 クリックで正直に伝える。言う内容は上の詳細のとおり。'
-                    : '💬 クリックでこのカードを出す。全文は上の詳細で読める。'}
+                    : quickPlay
+                    ? '💬 クリックでこのカードを出す。全文は上の詳細で読める。'
+                    : '💬 クリックで選択（もう一度で出す）。全文は上の詳細で読める。'}
               </span>
             ) : previewDetail ? (
               <span data-testid="hand-preview-hint" className="font-black text-ink">
@@ -2727,7 +2796,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 手札にこの懸念へ答える事実がない。右端の「🫥 {NO_EVIDENCE_CARD_TITLE}」で正直に伝えよう。
               </span>
             ) : (
-              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（クリックですぐ出す／「詳細」で全文）。</span>
+              <span className="text-ink-muted">相手の言葉を聞いて、手札から事実カードを1枚選ぼう（{quickPlay ? 'クリックですぐ出す' : 'クリックで選んで、もう一度で出す'}／「詳細」で全文）。</span>
             )}
           </div>
         </div>
@@ -2735,16 +2804,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           {tensionOn && (
             <TensionGauge spent={tensionSpent} limit={TENSION_LIMIT} closed={topicClosed} />
           )}
-          {isExecutive && (
-            <span className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-board-surface">
-              根拠 {playedIds.length}/{MAX_EXECUTIVE_EVIDENCE}
-            </span>
-          )}
           <span
-            className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-board-surface"
+            className="whitespace-nowrap text-xs font-bold text-ink-soft"
             title="候補＝いま手札に並んでいる事実カード／全＝持っている事実カードの総数"
           >
-            🃏 候補 {candidates.filter((c) => !c.locked).length}／全 {cardIds.length}枚
+            {isExecutive ? `根拠 ${playedIds.length}/${MAX_EXECUTIVE_EVIDENCE}・` : ''}
+            🃏 {candidates.filter((c) => !c.locked).length}／{cardIds.length}枚
           </span>
           <span className="whitespace-nowrap px-2 py-0.5 rounded-full border border-ink bg-sticky-yellow">
             予備の1手 {nemawashi.spareActionsLeft}
@@ -2756,6 +2821,21 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               onRecover={handleRecover}
             />
           )}
+          <button
+            type="button"
+            data-testid="quick-play-toggle"
+            aria-pressed={quickPlay}
+            onClick={() => {
+              sfx.playClick();
+              toggleQuickPlay();
+            }}
+            title="ON: 手札を1クリックですぐ出す／OFF: 1回目で選んで詳細を読み、2回目で出す"
+            className={`whitespace-nowrap rounded-md border border-ink/40 px-1.5 py-0.5 text-xs font-bold ${
+              quickPlay ? 'bg-sticky-yellow text-ink' : 'bg-board-surface text-ink-muted'
+            }`}
+          >
+            ⚡ 即出し: {quickPlay ? 'ON' : 'OFF'}
+          </button>
         </div>
       </div>
 
@@ -2763,7 +2843,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <div
           data-testid="tension-warning"
           role="status"
-          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border-2 border-ink bg-sticky-coral/25 px-2 py-0.5 text-[11px] sm:text-xs font-black text-ink"
+          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border-2 border-ink bg-sticky-coral/25 px-2 py-0.5 text-xs font-black text-ink"
         >
           <span className="jp-wrap min-w-0">
             ⚠️ 話し合いの余裕は残り1回。次もずれたら、この{isExecutive ? '懸念の話し合い' : '相談'}は終了します。
@@ -2787,7 +2867,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         <div
           data-testid="hand-lock-note"
           title={unanswerableNote ?? lockNoteShort}
-          className="truncate rounded-lg border border-ink/40 bg-board-surface px-2 py-0.5 text-[11px] font-black text-ink"
+          className="truncate rounded-lg border border-ink/40 bg-board-surface px-2 py-0.5 text-xs font-black text-ink"
         >
           {lockNoteShort}
         </div>
@@ -3339,7 +3419,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         >
           <motion.div
             aria-hidden
-            className="absolute -inset-x-8 h-[190px] -skew-y-2 bg-sticky-sky border-y-4 border-ink shadow-[0_6px_0_#1F2430]"
+            className="absolute -inset-x-8 h-[190px] -skew-y-2 bg-sticky-sky border-y-4 border-ink shadow-pop-lg"
             initial={{ scaleX: 0, originX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
@@ -3360,7 +3440,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             )}
             <div className="text-left">
               <div className="text-sm font-black tracking-[0.4em] text-ink">{stepCut.eyebrow}</div>
-              <div className="text-3xl sm:text-5xl font-black text-ink drop-shadow-[3px_3px_0_#ffffff]">
+              <div className="text-3xl sm:text-5xl font-black text-ink drop-shadow-[3px_3px_0_theme(colors.board.surface)]">
                 {stepCut.title}
               </div>
               <div className="mt-1 text-sm sm:text-base font-black text-ink">{stepCut.sub}</div>
@@ -3382,7 +3462,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className={`absolute -inset-x-8 h-[230px] -skew-y-2 border-y-4 border-ink shadow-[0_6px_0_#1F2430] ${CUTIN_STYLE[cutin.kind].band}`}
+            className={`absolute -inset-x-8 h-[230px] -skew-y-2 border-y-4 border-ink shadow-pop-lg ${CUTIN_STYLE[cutin.kind].band}`}
             initial={{ scaleY: 0 }}
             animate={{ scaleY: 1 }}
             transition={{ duration: 0.18 }}
@@ -3407,7 +3487,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 initial={{ scale: 1.6, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.25 }}
-                className={`text-3xl sm:text-5xl font-black tracking-wide drop-shadow-[3px_3px_0_#ffffff] ${CUTIN_STYLE[cutin.kind].title}`}
+                className={`text-3xl sm:text-5xl font-black tracking-wide drop-shadow-[3px_3px_0_theme(colors.board.surface)] ${CUTIN_STYLE[cutin.kind].title}`}
               >
                 {cutin.title}
               </motion.div>
@@ -3628,7 +3708,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             >
               <motion.div
                 aria-hidden
-                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-sticky-coral border-y-4 border-ink shadow-[0_8px_0_#1F2430]"
+                className="absolute inset-x-0 h-[230px] -skew-y-3 bg-sticky-coral border-y-4 border-ink shadow-pop-lg"
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
                 transition={{ duration: 0.22 }}
@@ -3640,7 +3720,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 className="relative text-center"
               >
                 <div className="text-sm font-black tracking-[0.5em] text-ink">FINAL BATTLE</div>
-                <div className="mt-2 text-5xl sm:text-7xl font-black text-ink drop-shadow-[4px_4px_0_#ffffff]">
+                <div className="mt-2 text-5xl sm:text-7xl font-black text-ink drop-shadow-[4px_4px_0_theme(colors.board.surface)]">
                   🏛️ 決裁バトル
                 </div>
                 <div className="mt-3 text-base font-black text-ink">
@@ -3792,9 +3872,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                       {/* 1280px 幅でも名前・役職を切らない（バッジは収まらなければ次の行へ） */}
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                         <span className="text-sm font-black whitespace-nowrap">{ch.name}</span>
-                        <span className={`shrink-0 text-[11px] font-black px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+                        <StatusBadge tone={badge.tone} size="xs" className="shrink-0">
                           {badge.label}
-                        </span>
+                        </StatusBadge>
                       </div>
                       <div className="jp-wrap text-[11px] font-bold text-ink-muted leading-snug">{ch.title}</div>
                       {/* 4人案件は一覧を詰めて、スクロールなしで全員が見えるようにする（全文は title） */}
@@ -3826,13 +3906,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <span>作戦会議タイムライン{pickerOpen ? '' : `（${activeCharacter.name}）`}</span>
             </h2>
             {!pickerOpen && (
-              <span
-                className={`shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full border ${
-                  stanceBadgeOf(nemawashi, activeId).cls
-                }`}
-              >
+              <StatusBadge tone={stanceBadgeOf(nemawashi, activeId).tone} size="sm" className="shrink-0">
                 {stanceBadgeOf(nemawashi, activeId).label}
-              </span>
+              </StatusBadge>
             )}
           </div>
           <div

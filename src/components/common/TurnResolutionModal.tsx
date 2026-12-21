@@ -34,8 +34,8 @@ import { resolveTurnDialogInput, type TurnDialogInput } from './turnResolutionIn
 
 const CHOICE_GRADE_BADGE = {
   best: { label: '✨ 刺さる切り出し！', color: 'bg-sticky-mint' },
-  ok: { label: '💬 まずまずの切り出し', color: 'bg-amber-200' },
-  bad: { label: '⚡ 切り出しが噛み合わなかった', color: 'bg-rose-200' },
+  ok: { label: '💬 まずまずの切り出し', color: 'bg-sticky-yellow' },
+  bad: { label: '⚡ 切り出しが噛み合わなかった', color: 'bg-sticky-rose' },
 } as const;
 
 /** 文字送り完了後、次のステップへ自動進行するまでの「読む間」 */
@@ -485,8 +485,8 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                       className={`hidden sm:inline-flex shrink-0 items-center rounded-lg border-2 border-ink px-2 py-0.5 text-xs font-extrabold text-ink ${
                         outcome.recovery
                           ? outcome.recovery.success
-                            ? 'bg-sky-200'
-                            : 'bg-amber-200'
+                            ? 'bg-sticky-sky'
+                            : 'bg-sticky-yellow'
                           : CHOICE_GRADE_BADGE[outcome.questionChoiceGrade].color
                       }`}
                     >
@@ -593,7 +593,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
 
                     <div
                       className={`flex-1 rounded-2xl rounded-tl-sm border-2 border-ink px-3 py-2 shadow-pop-sm ${
-                        theme.isNegative ? 'bg-rose-50' : 'bg-board-surface'
+                        theme.isNegative ? 'bg-sticky-rose/15' : 'bg-board-surface'
                       }`}
                     >
                       <div className="flex flex-wrap items-center gap-2 mb-0.5">
@@ -648,7 +648,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                           className="flex shrink-0 items-center gap-2 rounded-xl border-2 border-ink bg-sticky-coral px-3 py-1.5 shadow-pop-sm"
                         >
                           <Flame
-                            className="w-4 h-4 text-orange-600 fill-orange-400 shrink-0"
+                            className="w-4 h-4 text-sticky-coral-deep fill-sticky-coral shrink-0"
                             strokeWidth={2.5}
                           />
                           <span className="font-display text-xs font-black text-ink">
@@ -737,7 +737,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                             initial={{ scale: 0.92, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ delay: 0.15 }}
-                            className="mt-2 rounded-lg border-2 border-ink bg-amber-100 px-2.5 py-1.5 shadow-pop-sm"
+                            className="mt-2 rounded-lg border-2 border-ink bg-sticky-yellow/40 px-2.5 py-1.5 shadow-pop-sm"
                           >
                             <div className="text-xs font-black text-ink">
                               💡 新たな質問がひらめいた！

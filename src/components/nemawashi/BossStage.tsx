@@ -12,17 +12,17 @@ export type BossAura = 'threat' | 'softened' | 'resolved';
  */
 const AURA_STYLE: Record<BossAura, { frame: string; chip: string; label: string }> = {
   threat: {
-    frame: '!shadow-[0_0_0_6px_#fda4af,8px_8px_0_6px_#1F2430]',
+    frame: '!shadow-[0_0_0_6px_var(--color-sticky-rose),8px_8px_0_6px_var(--color-ink)]',
     chip: 'bg-sticky-rose text-ink',
     label: '威圧',
   },
   softened: {
-    frame: '!shadow-[0_0_0_6px_#7dd3fc,8px_8px_0_6px_#1F2430]',
+    frame: '!shadow-[0_0_0_6px_var(--color-sticky-sky),8px_8px_0_6px_var(--color-ink)]',
     chip: 'bg-sticky-sky text-ink',
     label: '揺らぎ',
   },
   resolved: {
-    frame: '!shadow-[0_0_0_6px_#ffe566,8px_8px_0_6px_#1F2430]',
+    frame: '!shadow-[0_0_0_6px_var(--color-sticky-yellow),8px_8px_0_6px_var(--color-ink)]',
     chip: 'bg-sticky-yellow text-ink',
     label: '決着',
   },

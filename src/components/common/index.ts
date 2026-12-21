@@ -60,3 +60,8 @@ export {
   type RankSlotRevealProps,
 } from './RankSlotReveal';
 export { ErrorBoundary } from './ErrorBoundary';
+export {
+  StatusBadge,
+  type StatusBadgeProps,
+  type StatusBadgeTone,
+} from './StatusBadge';

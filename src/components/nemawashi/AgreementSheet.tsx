@@ -13,8 +13,8 @@ export interface AgreementSheetProps {
 }
 
 const SEAL: Record<MeetingAgreement['seal'], { mark: string; label: string; cls: string }> = {
-  full: { mark: '印', label: '合意', cls: 'border-rose-600 text-rose-600' },
-  conditional: { mark: '△', label: '条件付き', cls: 'border-amber-600 text-amber-700' },
+  full: { mark: '印', label: '合意', cls: 'border-accent-danger text-accent-danger' },
+  conditional: { mark: '△', label: '条件付き', cls: 'border-accent-warning text-accent-warning' },
 };
 
 /** 『📜 プロジェクト合意書』。懸念を1つ解決するたびに、合意条件が赤いハンコ付きで1行ずつ増える */
@@ -22,7 +22,7 @@ export function AgreementSheet({ agreements, totalCount, compact = false, notice
   return (
     <section
       aria-label="プロジェクト合意書"
-      className="rounded-2xl border-[3px] border-ink bg-[#fffdf5] p-3 shadow-[4px_4px_0_#1F2430] flex flex-col gap-2"
+      className="rounded-2xl border-[3px] border-ink bg-board-cream p-3 shadow-pop flex flex-col gap-2"
     >
       <div className="flex items-center justify-between gap-2 border-b-2 border-ink/60 pb-1.5">
         <h2 className="text-base font-black">📜 プロジェクト合意書</h2>

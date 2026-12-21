@@ -1309,7 +1309,7 @@ export function HearingScreen() {
                               initial={{ scale: 0.7 }}
                               animate={{ scale: [1, 1.08, 1] }}
                               transition={{ repeat: Infinity, duration: 1.2 }}
-                              className="px-2 py-0.5 rounded-full bg-orange-500 text-white border-2 border-ink text-xs font-black shadow-pop-sm inline-flex items-center gap-1 shrink-0"
+                              className="px-2 py-0.5 rounded-full bg-sticky-coral-deep text-white border-2 border-ink text-xs font-black shadow-pop-sm inline-flex items-center gap-1 shrink-0"
                             >
                               <Flame className="w-3 h-3" />
                               <span>🔥 このターン限定チャンス！</span>
@@ -1379,7 +1379,7 @@ export function HearingScreen() {
                               : hasOpenFollowUp
                                 ? 'bg-sticky-sky/40 border-accent-primary/50 text-ink-muted'
                                 : isHot
-                              ? 'bg-orange-100 border-orange-500 text-ink ring-2 ring-orange-400'
+                              ? 'bg-sticky-coral/25 border-sticky-coral-deep text-ink ring-2 ring-sticky-coral'
                               : panelState === 'unlocked'
                                 ? 'bg-sticky-mint/70 border-sticky-mint-deep text-ink'
                                 : panelState === 'hinted'
@@ -1446,7 +1446,7 @@ export function HearingScreen() {
                                 {isHot && (
                                   <span
                                     data-testid="hot-badge"
-                                    className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-orange-500 text-white border border-ink text-[11px] leading-4 font-black animate-pulse"
+                                    className="inline-flex items-center gap-0.5 shrink-0 px-1.5 rounded-full bg-sticky-coral-deep text-white border border-ink text-[11px] leading-4 font-black animate-pulse"
                                   >
                                     🔥 今が聞きどき
                                   </span>

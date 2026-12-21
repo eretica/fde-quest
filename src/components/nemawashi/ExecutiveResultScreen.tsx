@@ -52,17 +52,17 @@ const DECISION_STAMP: Record<
   },
   limited_pilot: {
     label: '🟢 限定検証',
-    color: 'text-emerald-600 border-emerald-600',
+    color: 'text-accent-success border-accent-success',
     comment: 'まずは範囲を絞って検証しよう。結果を見て判断する。',
   },
   investigation: {
     label: '🟡 追加調査',
-    color: 'text-amber-600 border-amber-600',
+    color: 'text-accent-warning border-accent-warning',
     comment: '未確認の点を先に調べてくれ。結果次第で決める。',
   },
   hold: {
     label: '🔴 保留',
-    color: 'text-red-600 border-red-600',
+    color: 'text-accent-danger border-accent-danger',
     comment: '今回は保留だ。根拠を固めて出直してくれ。',
   },
 };
@@ -100,7 +100,7 @@ function RiskAftermathSection({ views }: { views: RiskAftermathView[] }) {
               <GlossaryText text={v.aftermathText} />
             </p>
             {v.heldEvidenceTitles.length > 0 && v.outcome !== 'burned' && (
-              <div className="jp-wrap rounded-lg border-2 border-emerald-600 bg-emerald-50 px-2.5 py-1.5 text-xs sm:text-sm font-black">
+              <div className="jp-wrap rounded-lg border-2 border-accent-success bg-sticky-mint/20 px-2.5 py-1.5 text-xs sm:text-sm font-black">
                 🔑 効いた証言：{v.heldEvidenceTitles.map(quoteJa).join('')}
               </div>
             )}
@@ -131,7 +131,7 @@ const RANK_BG: Record<string, string> = {
   A: 'bg-sticky-mint',
   B: 'bg-sticky-sky',
   C: 'bg-sticky-rose/70',
-  F: 'bg-slate-200',
+  F: 'bg-board-subtle',
 };
 
 const STAMP_DELAY_MS = 150;
@@ -593,7 +593,7 @@ export function ExecutiveResultScreen() {
                   transition={{ duration: 0.28, delay: 0.25, ease: 'easeOut' }}
                 />
                 <motion.div
-                  className="relative text-xl sm:text-2xl font-black tracking-wide drop-shadow-[2px_2px_0_#ffffff]"
+                  className="relative text-xl sm:text-2xl font-black tracking-wide drop-shadow-[2px_2px_0_var(--color-board-surface)]"
                   initial={skipped || reduceMotion ? false : { x: 60, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 22, delay: 0.35 }}
@@ -778,7 +778,7 @@ export function ExecutiveResultScreen() {
         <motion.div
           key={`sink-${impact}`}
           aria-hidden
-          className="pointer-events-none fixed inset-0 z-30 bg-slate-500/10"
+          className="pointer-events-none fixed inset-0 z-30 bg-ink-muted/10"
           style={{ backdropFilter: 'grayscale(0.5) brightness(0.96)', WebkitBackdropFilter: 'grayscale(0.5) brightness(0.96)' }}
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 1, 0] }}
@@ -844,7 +844,7 @@ export function ExecutiveResultScreen() {
                       return (
                         <div
                           key={p.id}
-                          className="rounded-lg border-2 border-dashed border-slate-400 bg-slate-100 px-2 py-1.5 text-slate-500"
+                          className="rounded-lg border-2 border-dashed border-ink-soft bg-board-subtle px-2 py-1.5 text-ink-muted"
                         >
                           <div className="text-[10px] font-black">🔒 未発掘</div>
                           <div className="jp-wrap text-xs font-bold leading-snug line-clamp-2">

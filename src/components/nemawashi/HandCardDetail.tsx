@@ -84,7 +84,7 @@ export function HandDetailToggle({
       onFocus={onPreview}
       onMouseLeave={onPreviewEnd}
       onBlur={onPreviewEnd}
-      className={`absolute top-[3px] right-[3px] z-10 inline-flex items-center rounded-md border-[1.5px] border-ink px-1.5 py-[1px] text-[11px] font-black leading-tight text-ink ${
+      className={`absolute top-[3px] right-[3px] z-10 inline-flex items-center rounded-md border-[1.5px] border-ink px-1.5 py-[1px] text-xs font-black leading-tight text-ink ${
         pinned ? 'bg-accent-primary text-white' : 'bg-white hover:bg-sticky-yellow'
       }`}
     >
@@ -100,11 +100,21 @@ export function HandDetailSheet({
   detail,
   pinned,
   used = false,
+  selected = false,
+  busy = false,
+  onPlay,
+  playLabel = '🗣️ このカードを出す',
   onClose,
 }: {
   detail: HandCardDetail;
   pinned: boolean;
   used?: boolean;
+  /** 1クリック目で選択中（「出す」ボタンを目立たせる） */
+  selected?: boolean;
+  busy?: boolean;
+  /** 渡すと詳細帯に提出ボタンを出す（出し済みの札には出さない） */
+  onPlay?: () => void;
+  playLabel?: string;
   onClose?: () => void;
 }) {
   const factsLabel =
@@ -120,7 +130,7 @@ export function HandDetailSheet({
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {detail.source && (
-          <span className="shrink-0 rounded-md border-[1.5px] border-ink bg-sticky-yellow px-1.5 py-0.5 text-[11px] font-black leading-none">
+          <span className="shrink-0 rounded-md border-[1.5px] border-ink bg-sticky-yellow px-1.5 py-0.5 text-xs font-black leading-none">
             出典：{detail.source}
           </span>
         )}
@@ -128,20 +138,33 @@ export function HandDetailSheet({
           <GlossaryText text={detail.headline} interactive={false} />
         </span>
         {used && (
-          <span className="shrink-0 rounded-full border-[1.5px] border-ink bg-board-subtle px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-ink-muted">
+          <span className="shrink-0 rounded-full border-[1.5px] border-ink bg-board-subtle px-1.5 py-0.5 text-xs font-extrabold leading-none text-ink-muted">
             ✔ 出し済み
           </span>
         )}
-        {pinned ? (
+        {onPlay && !used && (
+          <button
+            type="button"
+            data-testid="hand-detail-play"
+            disabled={busy}
+            onClick={onPlay}
+            className={`shrink-0 inline-flex items-center gap-1 rounded-md border-2 border-ink px-2 py-0.5 text-xs font-black leading-tight text-ink disabled:opacity-50 ${
+              selected ? 'bg-sticky-yellow shadow-pop-sm' : 'bg-board-surface hover:bg-sticky-yellow'
+            }`}
+          >
+            {playLabel}
+          </button>
+        )}
+        {pinned || selected ? (
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 inline-flex items-center gap-0.5 rounded-md border-[1.5px] border-ink bg-white px-1.5 py-0.5 text-[11px] font-black leading-none hover:bg-sticky-yellow"
+            className="shrink-0 inline-flex items-center gap-0.5 rounded-md border-[1.5px] border-ink bg-white px-1.5 py-0.5 text-xs font-black leading-none hover:bg-sticky-yellow"
           >
             <X className="w-3 h-3" aria-hidden /> 閉じる
           </button>
         ) : (
-          <span className="shrink-0 text-[11px] font-bold text-ink-muted">「詳細」で固定</span>
+          <span className="shrink-0 text-xs font-bold text-ink-muted">「詳細」で固定</span>
         )}
       </div>
       {detail.purpose && (
