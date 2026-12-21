@@ -9,12 +9,14 @@ import {
   PROSODY_CONTOUR,
   WEB_SPEECH_NATURAL_PITCH,
   pickBestJapaneseVoice,
+  resolveVoicevoxStyleId,
+  type VoicevoxSpeaker,
   shapeChunksForExpression,
   splitIntoSpeechChunks,
   type PersonaVoiceKind,
   type VoicevoxAudioQuery,
 } from '../voiceStyleEngine';
-import { probeVoicevox, resolveRateSplit, speakWithVoicevox, synthesizeVoicevoxChunk } from '../voicevoxClient';
+import { clearVoicevoxSpeakersCache, fetchVoicevoxSpeakers, probeVoicevox, resolveRateSplit, speakWithVoicevox, synthesizeVoicevoxChunk } from '../voicevoxClient';
 import type { Expression } from '@/types';
 
 const baseQuery: VoicevoxAudioQuery = {
@@ -376,5 +378,82 @@ describe('再生中の速度変更（Web Speech: チャンク再スケジュー�
     fast.forEach((seg, i) => expect(seg.rate).toBeGreaterThan(slow[i]!.rate));
     // 残りチャンク列（現在 index 以降）を新 rate で再開できる
     expect(fast.slice(2).every((seg, i) => seg.rate > slow[i + 2]!.rate)).toBe(true);
+  });
+});
+
+describe('resolveVoicevoxStyleId（/speakers 感情スタイル）', () => {
+  const speakers: VoicevoxSpeaker[] = [
+    { name: '四国めたん', styles: [{ id: 2, name: 'ノーマル' }, { id: 0, name: 'あまあま' }, { id: 6, name: 'ツンツン' }, { id: 37, name: 'ささやき' }, { id: 38, name: 'ヒソヒソ' }] },
+    { name: '玄野武宏', styles: [{ id: 11, name: 'ノーマル' }, { id: 39, name: '喜び' }, { id: 40, name: '怒り' }] },
+  ];
+  it('感情に合うスタイルを解決する', () => {
+    expect(resolveVoicevoxStyleId(speakers, 2, 'impressed')).toBe(0);
+    expect(resolveVoicevoxStyleId(speakers, 2, 'angry')).toBe(6);
+    expect(resolveVoicevoxStyleId(speakers, 2, 'guarded')).toBe(38);
+    expect(resolveVoicevoxStyleId(speakers, 11, 'impressed')).toBe(39);
+    expect(resolveVoicevoxStyleId(speakers, 11, 'angry')).toBe(40);
+  });
+  it('該当なし・neutral・話者不明・speakers 無しは baseSpeakerId へフォールバック', () => {
+    expect(resolveVoicevoxStyleId(speakers, 11, 'guarded')).toBe(11);
+    expect(resolveVoicevoxStyleId(speakers, 2, 'neutral')).toBe(2);
+    expect(resolveVoicevoxStyleId(speakers, 999, 'angry')).toBe(999);
+    expect(resolveVoicevoxStyleId(null, 3, 'angry')).toBe(3);
+  });
+});
+
+describe('モーラ彫刻（vowel_length / pause_mora / アクセント核）', () => {
+  const mk = (): VoicevoxAudioQuery => ({
+    ...baseQuery,
+    accent_phrases: [
+      { moras: [{ text: 'ア', vowel_length: 0.1, pitch: 5.5 }], accent: 1, pause_mora: { text: '、', vowel_length: 0.3, pitch: 0 } },
+      { moras: [{ text: 'イ', vowel_length: 0.1, pitch: 5.4 }, { text: 'ウ', vowel_length: 0.2, pitch: 5.6 }], accent: 2, pause_mora: { text: '、', vowel_length: 0.3, pitch: 0 } },
+    ],
+  });
+  type AP = { moras: { vowel_length: number; pitch: number }[]; pause_mora: { vowel_length: number } };
+  const aps = (q: VoicevoxAudioQuery) => q.accent_phrases as AP[];
+  const prof = (expression: Expression) => computeVoicevoxProfile({ avatarSeed: 'x', trust: 50, expression });
+  const stmt = { kind: 'statement' as const, pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 };
+
+  it('ためらいは vowel_length ×1.18 かつ pause_mora を 0.38s 以上へ', () => {
+    const out = applyVoicevoxOverrides(mk(), prof('neutral'), { ...stmt, hesitation: true });
+    expect(aps(out)[0]!.moras[0]!.vowel_length).toBeCloseTo(0.118, 3);
+    expect(aps(out)[1]!.moras[1]!.vowel_length).toBeCloseTo(0.236, 3);
+    expect(aps(out)[0]!.pause_mora.vowel_length).toBeGreaterThanOrEqual(0.38);
+  });
+  it('ためらいでなければ vowel_length は不変', () => {
+    const out = applyVoicevoxOverrides(mk(), prof('neutral'), stmt);
+    expect(aps(out)[0]!.moras[0]!.vowel_length).toBe(0.1);
+    expect(aps(out)[0]!.pause_mora.vowel_length).toBe(0.3);
+  });
+  it('感嘆はアクセント核の pitch が +0.12', () => {
+    const out = applyVoicevoxOverrides(mk(), prof('neutral'), { ...stmt, kind: 'exclaim' });
+    expect(aps(out)[1]!.moras[1]!.pitch).toBeCloseTo(5.72, 3);
+    expect(aps(out)[1]!.moras[0]!.pitch).toBe(5.4);
+  });
+  it('pause_mora は guarded ×1.2、angry/sweating ×0.85', () => {
+    expect(aps(applyVoicevoxOverrides(mk(), prof('guarded'), stmt))[0]!.pause_mora.vowel_length).toBeCloseTo(0.36, 3);
+    expect(aps(applyVoicevoxOverrides(mk(), prof('angry'), stmt))[0]!.pause_mora.vowel_length).toBeCloseTo(0.255, 3);
+    expect(aps(applyVoicevoxOverrides(mk(), prof('sweating'), stmt))[0]!.pause_mora.vowel_length).toBeCloseTo(0.255, 3);
+  });
+});
+
+describe('/speakers 取得と synthesis パラメータ', () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, blob: async () => new Blob(['wav']) }) as unknown as Response;
+  afterEach(() => clearVoicevoxSpeakersCache());
+
+  it('失敗時は静かに null、成功時はキャッシュされ感情スタイルで合成し enable_interrogative_upspeak=true を付ける', async () => {
+    expect(await fetchVoicevoxSpeakers({ fetchImpl: async () => { throw new Error('x'); } })).toBeNull();
+    const speakers = [{ name: '四国めたん', styles: [{ id: 2, name: 'ノーマル' }, { id: 6, name: 'ツンツン' }] }];
+    expect(await fetchVoicevoxSpeakers({ fetchImpl: async () => ok(speakers) })).toEqual(speakers);
+    const urls: string[] = [];
+    const fetchImpl = async (url: string) => {
+      urls.push(url);
+      return url.includes('/audio_query') ? ok(baseQuery) : ok(null);
+    };
+    const profile = { ...computeVoicevoxProfile({ trust: 50, expression: 'angry' }), speakerId: 2 };
+    await synthesizeVoicevoxChunk('はい', profile, undefined, true, { fetchImpl });
+    expect(urls[0]).toContain('speaker=6');
+    expect(urls[1]).toContain('speaker=6');
+    expect(urls[1]).toContain('enable_interrogative_upspeak=true');
   });
 });

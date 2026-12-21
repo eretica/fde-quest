@@ -3,7 +3,9 @@ import {
   applyVoicevoxOverrides,
   shapeChunksForExpression,
   splitIntoSpeechChunks,
+  resolveVoicevoxStyleId,
   type VoicevoxAudioQuery,
+  type VoicevoxSpeaker,
   type VoicevoxProfile,
 } from './voiceStyleEngine';
 
@@ -35,11 +37,37 @@ export async function probeVoicevox(opts: VoicevoxClientOptions = {}): Promise<b
         setTimeout(() => rej(new Error('timeout')), opts.probeTimeoutMs ?? VOICEVOX_PROBE_TIMEOUT_MS),
       ),
     ]);
+    if (res.ok) await fetchVoicevoxSpeakers(opts);
     return res.ok;
   } catch {
     return false;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+const speakersCache = new Map<string, VoicevoxSpeaker[]>();
+
+export function clearVoicevoxSpeakersCache(): void {
+  speakersCache.clear();
+}
+
+/** /speakers を取得してキャッシュ。失敗時は静かに null（固定話者IDで継続） */
+export async function fetchVoicevoxSpeakers(opts: VoicevoxClientOptions = {}): Promise<VoicevoxSpeaker[] | null> {
+  const base = opts.baseUrl ?? VOICEVOX_BASE_URL;
+  const cached = speakersCache.get(base);
+  if (cached) return cached;
+  const f = opts.fetchImpl ?? defaultFetch();
+  if (!f) return null;
+  try {
+    const res = await f(`${base}/speakers`);
+    if (!res.ok) return null;
+    const json = (await res.json()) as unknown;
+    if (!Array.isArray(json)) return null;
+    speakersCache.set(base, json as VoicevoxSpeaker[]);
+    return json as VoicevoxSpeaker[];
+  } catch {
+    return null;
   }
 }
 
@@ -54,12 +82,13 @@ export async function synthesizeVoicevoxChunk(
   const f = opts.fetchImpl ?? defaultFetch();
   if (!f) throw new Error('fetch unavailable');
   const base = opts.baseUrl ?? VOICEVOX_BASE_URL;
-  const qs = `text=${encodeURIComponent(text)}&speaker=${profile.speakerId}`;
+  const speakerId = resolveVoicevoxStyleId(speakersCache.get(base), profile.speakerId, profile.expression ?? 'neutral');
+  const qs = `text=${encodeURIComponent(text)}&speaker=${speakerId}`;
   const qRes = await f(`${base}/audio_query?${qs}`, { method: 'POST' });
   if (!qRes.ok) throw new Error(`audio_query ${qRes.status}`);
   const query = (await qRes.json()) as VoicevoxAudioQuery;
   const overridden = applyVoicevoxOverrides(query, profile, chunk, isFirst);
-  const sRes = await f(`${base}/synthesis?speaker=${profile.speakerId}`, {
+  const sRes = await f(`${base}/synthesis?speaker=${speakerId}&enable_interrogative_upspeak=true`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(overridden),

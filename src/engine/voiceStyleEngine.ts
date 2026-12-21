@@ -448,43 +448,89 @@ export interface VoicevoxAudioQuery {
   [key: string]: unknown;
 }
 
+/** モーラ彫刻の定数（決定論） */
+export const MORA_SCULPT = {
+  hesitationVowelFactor: 1.18,
+  hesitationPauseMin: 0.38,
+  exclaimNucleusPitch: 0.12,
+  guardedPauseFactor: 1.2,
+  urgentPauseFactor: 0.85,
+} as const;
+
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
 /**
- * 最後のアクセント句を疑問文末として扱う（is_interrogative）。
- * 末尾モーラのピッチを自然な範囲で微調整（疑問は上げ・平叙/ためらいは僅かに下げ）。
+ * accent_phrases を彫刻する。
+ * - 最後のアクセント句: is_interrogative と末尾モーラ pitch（疑問は上げ・平叙/ためらいは僅かに下げ）
+ * - 感嘆: 最後のアクセント句のアクセント核モーラ pitch を +0.12
+ * - ためらい: 全母音 vowel_length ×1.18、pause_mora.vowel_length を 0.38s 以上
+ * - 感情: pause_mora.vowel_length を guarded ×1.2 / angry・sweating ×0.85
  * 想定外の構造は壊さず undefined（＝変更なし）を返す。
  */
-function shapeAccentPhrases(raw: unknown, kind: ChunkKind): unknown[] | undefined {
+function shapeAccentPhrases(
+  raw: unknown,
+  kind: ChunkKind,
+  hesitation: boolean,
+  expression: Expression,
+): unknown[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const lastIdx = raw.length - 1;
-  const last = raw[lastIdx];
-  if (!last || typeof last !== 'object') return undefined;
-  const ap = last as { moras?: unknown; is_interrogative?: unknown };
-  const next: Record<string, unknown> = { ...(last as Record<string, unknown>) };
-  if (kind === 'question') next.is_interrogative = true;
-  if (Array.isArray(ap.moras) && ap.moras.length > 0) {
-    const moras = ap.moras.slice();
-    const m = moras[moras.length - 1] as { pitch?: unknown } | null;
-    if (m && typeof m === 'object' && typeof m.pitch === 'number' && m.pitch > 0) {
-      const shift = kind === 'question' ? 0.15 : kind === 'statement' || kind === 'ellipsis' ? -0.1 : 0;
-      if (shift !== 0) moras[moras.length - 1] = { ...m, pitch: Math.round((m.pitch + shift) * 1000) / 1000 };
+  if (!raw[lastIdx] || typeof raw[lastIdx] !== 'object') return undefined;
+  const pauseFactor =
+    expression === 'guarded'
+      ? MORA_SCULPT.guardedPauseFactor
+      : expression === 'angry' || expression === 'sweating'
+        ? MORA_SCULPT.urgentPauseFactor
+        : 1;
+  return raw.map((phrase, idx) => {
+    if (!phrase || typeof phrase !== 'object') return phrase;
+    const ap = phrase as { moras?: unknown; accent?: unknown; pause_mora?: unknown };
+    const next: Record<string, unknown> = { ...(phrase as Record<string, unknown>) };
+    const isLast = idx === lastIdx;
+    if (isLast && kind === 'question') next.is_interrogative = true;
+    if (Array.isArray(ap.moras) && ap.moras.length > 0) {
+      const moras = ap.moras.map((m) => {
+        if (hesitation && m && typeof m === 'object' && typeof (m as { vowel_length?: unknown }).vowel_length === 'number') {
+          const mm = m as { vowel_length: number };
+          return { ...mm, vowel_length: r3(mm.vowel_length * MORA_SCULPT.hesitationVowelFactor) };
+        }
+        return m;
+      });
+      if (isLast) {
+        const lastM = moras[moras.length - 1] as { pitch?: unknown } | null;
+        if (lastM && typeof lastM === 'object' && typeof lastM.pitch === 'number' && lastM.pitch > 0) {
+          const shift = kind === 'question' ? 0.15 : kind === 'statement' || kind === 'ellipsis' ? -0.1 : 0;
+          if (shift !== 0) moras[moras.length - 1] = { ...lastM, pitch: r3(lastM.pitch + shift) };
+        }
+        if (kind === 'exclaim' && typeof ap.accent === 'number' && ap.accent >= 1 && ap.accent <= moras.length) {
+          const n = moras[ap.accent - 1] as { pitch?: unknown } | null;
+          if (n && typeof n === 'object' && typeof n.pitch === 'number' && n.pitch > 0) {
+            moras[ap.accent - 1] = { ...n, pitch: r3(n.pitch + MORA_SCULPT.exclaimNucleusPitch) };
+          }
+        }
+      }
+      next.moras = moras;
     }
-    next.moras = moras;
-  }
-  const out = raw.slice();
-  out[lastIdx] = next;
-  return out;
+    const pm = ap.pause_mora as { vowel_length?: unknown } | null | undefined;
+    if (pm && typeof pm === 'object' && typeof pm.vowel_length === 'number') {
+      let v = pm.vowel_length * pauseFactor;
+      if (hesitation) v = Math.max(v, MORA_SCULPT.hesitationPauseMin);
+      next.pause_mora = { ...pm, vowel_length: r3(v) };
+    }
+    return next;
+  });
 }
 
 /** audio_query をペルソナプロファイル＋チャンク語尾で決定論的に上書きした新オブジェクトを返す */
 export function applyVoicevoxOverrides<T extends VoicevoxAudioQuery>(
   query: T,
   profile: VoicevoxProfile,
-  chunk?: Pick<SpeechChunk, 'kind' | 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'>,
+  chunk?: Pick<SpeechChunk, 'kind' | 'pauseFactor' | 'pitchDelta' | 'rateDelta' | 'intonationDelta'> & { hesitation?: boolean },
   isFirst = true,
 ): T {
   const L = VOICEVOX_LIMITS;
-  const c = chunk ?? { kind: 'statement', pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0 };
-  const accentPhrases = shapeAccentPhrases(query.accent_phrases, c.kind);
+  const c = chunk ?? { kind: 'statement' as const, pauseFactor: 1, pitchDelta: 0, rateDelta: 0, intonationDelta: 0, hesitation: false };
+  const accentPhrases = shapeAccentPhrases(query.accent_phrases, c.kind, c.hesitation === true, profile.expression ?? 'neutral');
   return {
     ...query,
     ...(accentPhrases ? { accent_phrases: accentPhrases } : {}),
@@ -553,4 +599,44 @@ export function pickBestJapaneseVoice<T extends VoiceLike>(voices: readonly T[],
     if (hit) return hit;
   }
   return ja[Math.floor(seedUnit(seed ?? '') * ja.length)] ?? ja[0] ?? null;
+}
+
+/* ---------- VOICEVOX /speakers 感情スタイル解決 ---------- */
+
+export interface VoicevoxSpeakerStyle {
+  id: number;
+  name: string;
+}
+export interface VoicevoxSpeaker {
+  name: string;
+  styles: VoicevoxSpeakerStyle[];
+}
+
+/** 感情ごとのスタイル名の優先順（先頭ほど優先） */
+export const EXPRESSION_STYLE_PREFERENCE: Record<Expression, readonly string[]> = {
+  neutral: [],
+  impressed: ['喜び', 'あまあま'],
+  angry: ['怒り', 'ツンツン'],
+  sweating: ['悲しみ', 'ヒソヒソ'],
+  guarded: ['ヒソヒソ', 'ささやき', 'ツンツン'],
+};
+
+/**
+ * baseSpeakerId を持つ話者の中から expression に合う感情スタイルIDを返す（純関数）。
+ * 該当なし・話者不明・不正な入力は baseSpeakerId へフォールバック。
+ */
+export function resolveVoicevoxStyleId(
+  speakers: readonly VoicevoxSpeaker[] | null | undefined,
+  baseSpeakerId: number,
+  expression: Expression = 'neutral',
+): number {
+  const prefs = EXPRESSION_STYLE_PREFERENCE[expression] ?? [];
+  if (!Array.isArray(speakers) || prefs.length === 0) return baseSpeakerId;
+  const owner = speakers.find((sp) => Array.isArray(sp?.styles) && sp.styles.some((st: VoicevoxSpeakerStyle) => st?.id === baseSpeakerId));
+  if (!owner) return baseSpeakerId;
+  for (const want of prefs) {
+    const hit = owner.styles.find((st: VoicevoxSpeakerStyle) => typeof st?.id === 'number' && st.name === want);
+    if (hit) return hit.id;
+  }
+  return baseSpeakerId;
 }
