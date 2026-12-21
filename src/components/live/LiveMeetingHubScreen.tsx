@@ -106,11 +106,23 @@ const ARCH_BLOCKS: {
 
 function ArchitectureDiagram() {
   return (
-    <section className="card-pop min-w-0 bg-board-surface p-3 sm:p-5 space-y-3">
-      <h2 className="text-base sm:text-lg font-black text-ink inline-flex items-center gap-2 leading-snug">
-        <ShieldCheck className="w-5 h-5" />
-        このAIモードの3層アーキテクチャ
-      </h2>
+    <details
+      open={typeof window !== 'undefined' && window.innerWidth >= 768}
+      className="card-pop min-w-0 bg-board-surface p-3 sm:p-5 group"
+    >
+      <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+        <h2 className="text-sm sm:text-lg font-black text-ink inline-flex items-center gap-2 leading-snug">
+          <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+          このAIモードの3層アーキテクチャ
+        </h2>
+        <span className="md:hidden text-[11px] font-black text-accent-primary shrink-0 group-open:hidden">
+          開く ▼
+        </span>
+        <span className="md:hidden text-[11px] font-black text-ink-muted shrink-0 hidden group-open:inline">
+          閉じる ▲
+        </span>
+      </summary>
+      <div className="mt-3 space-y-3">
       <ol className="grid grid-cols-1 md:grid-cols-4 gap-2 md:gap-3">
         {ARCH_BLOCKS.map((b, i) => (
           <li key={b.no} className="relative flex min-w-0 flex-col">
@@ -157,7 +169,8 @@ function ArchitectureDiagram() {
           プレイ中は右上の「📡 OTelトレース/デバッグ」で、この流れ（入力→判定→生成→ガード）をリアルタイムに観測できます。
         </p>
       </div>
-    </section>
+      </div>
+    </details>
   );
 }
 

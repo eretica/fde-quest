@@ -109,12 +109,12 @@ export function TitleBoardScreen() {
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {/* 現在のモードの見出し（押せる見た目にしない。案件一覧はこの下に続く） */}
         <div
-          className="text-left rounded-2xl border-l-[6px] border-ink bg-sticky-yellow/40 text-ink px-5 py-4 space-y-1"
+          className="text-left rounded-2xl border-l-[6px] border-ink bg-sticky-yellow/40 text-ink px-3.5 py-2.5 sm:px-5 sm:py-4 space-y-0.5 sm:space-y-1"
           aria-current="page"
         >
-          <h2 className="text-base sm:text-lg font-black">🃏 カードモード（全{SCENARIOS.length}案件・基礎＆戦略）</h2>
-          <p className="text-xs sm:text-sm font-bold text-ink/80">
-            いま選んでいる基本の遊び方。下の案件ボードから案件を選び、カードでヒアリング・提案を組み立てます。
+          <h2 className="text-sm sm:text-lg font-black">🃏 カードモード（全{SCENARIOS.length}案件・基礎＆戦略）</h2>
+          <p className="text-[11px] sm:text-sm font-bold text-ink/80 leading-snug">
+            いま選んでいる基本の遊び方。下の案件ボードから選んで挑戦します。
           </p>
         </div>
         {/* AI実戦モード: ステージ（案件の段階）を選ぶ（ADR-0020） */}
@@ -122,45 +122,45 @@ export function TitleBoardScreen() {
       </section>
 
       {/* ヒーロー＆FDEステータスボード */}
-      <section className="card-pop bg-board-surface p-5 sm:p-7 relative overflow-hidden">
+      <section className="card-pop bg-board-surface p-3.5 sm:p-7 relative overflow-hidden">
         <div
           aria-hidden
-          className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-sticky-yellow/35 pointer-events-none"
+          className="hidden sm:block absolute -right-8 -top-8 w-44 h-44 rounded-full bg-sticky-yellow/35 pointer-events-none"
         />
         <div
           aria-hidden
-          className="absolute right-24 -bottom-12 w-36 h-36 rounded-full bg-sticky-sky/25 pointer-events-none"
+          className="hidden sm:block absolute right-24 -bottom-12 w-36 h-36 rounded-full bg-sticky-sky/25 pointer-events-none"
         />
 
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-center">
           {/* ロゴ＆キャッチ */}
-          <div className="lg:col-span-7 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sticky-yellow border-2 border-ink shadow-pop-sm text-xs font-extrabold tracking-wide">
-              <Sparkles className="w-3.5 h-3.5" />
+          <div className="lg:col-span-7 space-y-2 sm:space-y-3">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-sticky-yellow border-2 border-ink shadow-pop-sm text-[11px] sm:text-xs font-extrabold tracking-wide">
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               <span>FIELD DEPLOYMENT ENGINEER SIM</span>
             </div>
 
             <div>
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-ink leading-tight">
+              <h1 className="text-2xl sm:text-5xl font-black tracking-tight text-ink leading-tight">
                 {APP_META.title}
               </h1>
-              <p className="text-lg sm:text-2xl font-extrabold text-accent-primary mt-1">
+              <p className="text-sm sm:text-2xl font-extrabold text-accent-primary mt-0.5 sm:mt-1">
                 {APP_META.subtitle}
               </p>
             </div>
 
-            <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-2xl font-medium">
+            <p className="hidden sm:block text-sm sm:text-base text-ink-muted leading-relaxed max-w-2xl font-medium">
               <GlossaryText text={APP_META.tagline} />
             </p>
 
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-2 sm:gap-3 pt-0.5 sm:pt-1">
               <button
                 type="button"
                 onClick={() => {
                   sfx.playClick();
                   setShowGuide((prev) => !prev);
                 }}
-                className="btn-pop inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-board-subtle font-extrabold text-sm text-ink"
+                className="btn-pop inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-xl bg-board-subtle font-extrabold text-xs sm:text-sm text-ink"
               >
                 <HelpCircle className="w-4 h-4" />
                 <span>遊び方ガイド</span>
@@ -175,32 +175,32 @@ export function TitleBoardScreen() {
 
           {/* FDEステータス付箋 */}
           <div className="lg:col-span-5">
-            <div className="sticky-note bg-board-manila p-5 space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
+            <div className="sticky-note bg-board-manila p-3 sm:p-5 space-y-2 sm:space-y-3.5">
+              <div className="flex items-center sm:items-start justify-between gap-2 sm:gap-3">
                 <div>
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">
+                  <div className="hidden sm:block text-xs font-extrabold uppercase tracking-wider text-ink-muted">
                     FDE PROFILE
                   </div>
-                  <div className="flex items-baseline gap-2.5 mt-0.5">
-                    <span className="text-3xl sm:text-4xl font-black text-ink">
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-xl sm:text-4xl font-black text-ink">
                       Lv.{levelInfo.level}
                     </span>
-                    <span className="text-base sm:text-lg font-extrabold text-accent-primary">
+                    <span className="text-sm sm:text-lg font-extrabold text-accent-primary">
                       {levelInfo.currentRule.title}
                     </span>
                   </div>
                 </div>
-                <div className="px-3 py-1.5 rounded-lg bg-board-surface border-2 border-ink text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shrink-0">
-                  <Layers className="w-4 h-4 text-accent-primary" />
+                <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-board-surface border-2 border-ink text-[11px] sm:text-sm font-extrabold flex items-center gap-1 sm:gap-1.5 shrink-0">
+                  <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent-primary" />
                   <span>
-                    挑戦 {growth.attempts}回・クリア {growth.cleared}/{SCENARIOS.length}件
+                    クリア {growth.cleared}/{SCENARIOS.length}
                   </span>
                 </div>
               </div>
 
               {/* EXP バー */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-ink">
+              <div className="space-y-1 sm:space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] sm:text-sm font-bold text-ink">
                   <span>経験値 (EXP)</span>
                   <span className="font-mono">
                     {levelInfo.nextRule
@@ -208,7 +208,7 @@ export function TitleBoardScreen() {
                       : `MAX (${exp} EXP)`}
                   </span>
                 </div>
-                <div className="h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
+                <div className="h-3 sm:h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
                   <motion.div
                     className="h-full bg-sticky-mint"
                     initial={{ width: 0 }}
@@ -218,8 +218,8 @@ export function TitleBoardScreen() {
                 </div>
               </div>
 
-              {/* 次レベル報酬プレビュー */}
-              <div className="text-xs sm:text-sm text-ink-muted bg-board-surface/85 rounded-lg border border-ink/20 px-3 py-2 flex items-center justify-between gap-2">
+              {/* 次レベル報酬プレビュー（PC・タブレット表示） */}
+              <div className="hidden sm:flex text-xs sm:text-sm text-ink-muted bg-board-surface/85 rounded-lg border border-ink/20 px-3 py-2 items-center justify-between gap-2">
                 {levelInfo.nextRule ? (
                   <>
                     <span className="font-bold text-ink">
@@ -280,29 +280,29 @@ export function TitleBoardScreen() {
         </AnimatePresence>
       </section>
 
-      {/* 案件選択ボード（5案件グリッド） */}
-      <section id="case-board" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sticky-yellow border-2 border-ink shadow-pop-sm flex items-center justify-center">
-              <Briefcase className="w-5 h-5 text-ink" />
+      {/* 案件選択ボード */}
+      <section id="case-board" className="space-y-3 sm:space-y-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-sticky-yellow border-2 border-ink shadow-pop-sm flex items-center justify-center shrink-0">
+              <Briefcase className="w-4 h-4 sm:w-5 sm:h-5 text-ink" />
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-black text-ink">
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-2xl font-black text-ink">
                 案件ファイルボード
               </h2>
-              <p className="text-xs sm:text-sm text-ink-muted font-bold">
+              <p className="hidden sm:block text-xs sm:text-sm text-ink-muted font-bold">
                 担当するクライアント案件を選んで商談ブリーフィングへ進もう（点線付きの専門用語はホバーで解説が見られます）
               </p>
             </div>
           </div>
 
-          <span className="text-xs sm:text-sm font-extrabold px-3.5 py-1.5 rounded-full bg-board-surface border-2 border-ink">
-            全 {SCENARIOS.length} 案件 収録
+          <span className="text-[11px] sm:text-sm font-extrabold px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-board-surface border-2 border-ink shrink-0">
+            全 {SCENARIOS.length} 案件
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-5">
           {SCENARIOS.map((scenario) => {
             const record = stageRecords[scenario.id];
             const isTutorial = scenario.stageNumber === 1;
@@ -319,15 +319,15 @@ export function TitleBoardScreen() {
                 key={scenario.id}
                 data-tutorial={isTutorial ? 'case-card-tutorial' : undefined}
                 whileHover={{ y: -3 }}
-                className="relative pt-5 flex flex-col"
+                className="relative pt-4 md:pt-5 flex flex-col"
               >
                 {/* マニラフォルダ風タブ */}
                 <div
-                  className={`absolute top-0 left-4 px-3.5 py-1 rounded-t-xl border-2 border-b-0 border-ink text-xs sm:text-sm font-black tracking-wide text-ink flex items-center gap-1.5 ${
+                  className={`absolute top-0 left-3 md:left-4 px-2.5 md:px-3.5 py-0.5 md:py-1 rounded-t-xl border-2 border-b-0 border-ink text-[11px] sm:text-sm font-black tracking-wide text-ink flex items-center gap-1 md:gap-1.5 ${
                     isTutorial ? 'bg-sticky-mint' : 'bg-board-manila'
                   }`}
                 >
-                  <FolderOpen className="w-4 h-4" />
+                  <FolderOpen className="w-3.5 h-3.5 md:w-4 md:h-4" />
                   <span>{scenario.brief.caseCode}</span>
                   <span className="text-ink-muted font-bold truncate max-w-[140px]">
                     / {scenario.brief.industry}
@@ -335,29 +335,29 @@ export function TitleBoardScreen() {
                 </div>
 
                 <div
-                  className={`card-pop p-5 space-y-4 flex-1 flex flex-col justify-between ${
+                  className={`card-pop p-3 md:p-5 space-y-2 md:space-y-4 flex-1 flex flex-col justify-between ${
                     isTutorial
                       ? 'bg-board-surface ring-2 ring-accent-success/40'
                       : 'bg-board-surface'
                   }`}
                 >
-                  <div className="space-y-3.5">
+                  <div className="space-y-1.5 md:space-y-3.5">
                     {isTutorial && (
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sticky-mint border-2 border-ink shadow-pop-sm text-xs font-black text-ink">
-                        <GraduationCap className="w-4 h-4 text-accent-success" />
+                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 md:px-3 md:py-1 rounded-full bg-sticky-mint border-2 border-ink shadow-pop-sm text-[11px] md:text-xs font-black text-ink">
+                        <GraduationCap className="w-3.5 h-3.5 md:w-4 md:h-4 text-accent-success" />
                         <span>初心者おすすめ・チュートリアル</span>
                       </div>
                     )}
 
                     {/* ヘッダー行 */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-sticky-yellow border border-ink">
+                    <div className="flex items-start justify-between gap-2 md:gap-3">
+                      <div className="space-y-1 md:space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] md:text-xs font-extrabold">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 md:px-2 py-0.5 rounded-md bg-sticky-yellow border border-ink">
                             {Array.from({ length: 3 }).map((_, idx) => (
                               <Star
                                 key={idx}
-                                className={`w-3.5 h-3.5 ${
+                                className={`w-3 h-3 md:w-3.5 md:h-3.5 ${
                                   idx < scenario.difficulty
                                     ? 'fill-ink text-ink'
                                     : 'text-ink/25'
@@ -365,14 +365,17 @@ export function TitleBoardScreen() {
                               />
                             ))}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-sticky-rose/50 border border-ink/30 text-ink">
+                          <span className="px-1.5 md:px-2 py-0.5 rounded-md bg-sticky-rose/50 border border-ink/30 text-ink">
                             地雷 {landmineCount}件
                           </span>
+                          <span className="md:hidden text-ink-muted font-bold">
+                            AP {scenario.maxAp}
+                          </span>
                         </div>
-                        <h3 className="text-lg sm:text-xl font-black text-ink leading-snug">
+                        <h3 className="text-base md:text-xl font-black text-ink leading-snug">
                           <GlossaryText text={scenario.title} caseId={scenario.id} />
                         </h3>
-                        <p className="text-xs sm:text-sm font-bold text-ink-muted">
+                        <p className="text-[11px] md:text-sm font-bold text-ink-muted line-clamp-1 md:line-clamp-none">
                           <GlossaryText
                             text={`${scenario.subtitle} — ${scenario.brief.clientName}`}
                             caseId={scenario.id}
@@ -383,26 +386,26 @@ export function TitleBoardScreen() {
                       {/* ベストランクハンコ */}
                       {record ? (
                         <div
-                          className={`w-14 h-14 rounded-xl border-2 shadow-pop-sm flex flex-col items-center justify-center shrink-0 rotate-3 ${
+                          className={`w-11 h-11 md:w-14 md:h-14 rounded-xl border-2 shadow-pop-sm flex flex-col items-center justify-center shrink-0 rotate-3 ${
                             RANK_STYLE[record.bestRank]
                           }`}
                         >
-                          <span className="text-xs font-black leading-none">
+                          <span className="text-[10px] md:text-xs font-black leading-none">
                             BEST
                           </span>
-                          <span className="text-2xl font-black leading-none mt-0.5">
+                          <span className="text-lg md:text-2xl font-black leading-none mt-0.5">
                             {record.bestRank}
                           </span>
                         </div>
                       ) : (
-                        <div className="px-2.5 py-1 rounded-xl border-2 border-dashed border-ink/40 text-xs font-extrabold text-ink-muted shrink-0">
+                        <div className="px-2 py-0.5 md:px-2.5 md:py-1 rounded-lg md:rounded-xl border-2 border-dashed border-ink/40 text-[11px] md:text-xs font-extrabold text-ink-muted shrink-0">
                           未着手
                         </div>
                       )}
                     </div>
 
-                    {/* 案件メモ抜粋 */}
-                    <div className="bg-board-bg rounded-xl border-2 border-ink/15 p-3 space-y-1.5 text-xs sm:text-sm">
+                    {/* 案件メモ抜粋（PC・タブレットは全表示、スマホは1行要約のみ） */}
+                    <div className="hidden md:block bg-board-bg rounded-xl border-2 border-ink/15 p-3 space-y-1.5 text-xs sm:text-sm">
                       <div className="flex items-start gap-2">
                         <Target className="w-4 h-4 text-accent-primary shrink-0 mt-0.5" />
                         <span className="font-bold text-ink leading-relaxed">
@@ -416,9 +419,9 @@ export function TitleBoardScreen() {
                     </div>
                   </div>
 
-                  <div className="space-y-3 pt-1">
-                    {/* 進捗バー＆実績 */}
-                    <div className="space-y-1.5">
+                  <div className="space-y-2 md:space-y-3 pt-0.5 md:pt-1">
+                    {/* 進捗バー＆実績（PCはバー上段、スマホはボタンと横並びコンパクト） */}
+                    <div className="hidden md:block space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-ink-muted">
                           要件発見（{discoveredCount}/{totalPanels}）
@@ -447,16 +450,30 @@ export function TitleBoardScreen() {
                     </div>
 
                     {/* アクションボタン */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs text-ink-muted font-bold">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="hidden md:block text-xs text-ink-muted font-bold">
                         AP <span className="font-mono text-ink">{scenario.maxAp}</span> / 信頼{' '}
                         <span className="font-mono text-ink">{scenario.initialTrust}</span>
+                      </div>
+                      <div className="md:hidden flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted">
+                          <span>発見 {discoveredCount}/{totalPanels}</span>
+                          {record?.cleared && (
+                            <span className="text-accent-success font-black">✓ CLEAR</span>
+                          )}
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-board-subtle border border-ink/40 overflow-hidden">
+                          <div
+                            className="h-full bg-sticky-sky transition-all duration-300"
+                            style={{ width: `${discoveryPct}%` }}
+                          />
+                        </div>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handleSelectScenario(scenario.id)}
-                        className={`btn-pop px-5 py-2 rounded-xl font-black text-sm text-ink inline-flex items-center gap-2 ${
+                        className={`btn-pop px-3.5 py-1.5 md:px-5 md:py-2 rounded-xl font-black text-xs md:text-sm text-ink inline-flex items-center gap-1.5 shrink-0 ${
                           isTutorial ? 'bg-sticky-mint' : 'bg-sticky-yellow'
                         }`}
                       >

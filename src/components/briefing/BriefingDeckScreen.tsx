@@ -79,6 +79,7 @@ export function BriefingDeckScreen() {
   const returnToTitle = useGameStore((s) => s.returnToTitle);
 
   const [aiHealth, setAiHealth] = useState<AiServerHealth>({ online: false });
+  const [mobileTab, setMobileTab] = useState<'brief' | 'cards'>('brief');
   useEffect(() => {
     let active = true;
     checkAiServerHealth().then((h) => {
@@ -151,7 +152,7 @@ export function BriefingDeckScreen() {
   return (
     <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-3 pb-24 lg:pb-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden flex flex-col gap-3">
       {/* 上段ヘッダーバー（固定） */}
-      <header className="shrink-0 card-pop-sm bg-board-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <header className="shrink-0 card-pop-sm bg-board-surface px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -165,38 +166,84 @@ export function BriefingDeckScreen() {
             <span>案件ボード</span>
           </button>
           <div className="min-w-0">
-            <div className="text-xs font-black uppercase tracking-wider text-accent-primary">
-              BRIEFING &amp; CARDS — {scenario.brief.caseCode}
+            <div className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-accent-primary">
+              {scenario.brief.caseCode} — BRIEFING
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-ink truncate">
+            <h1 className="text-base sm:text-xl font-black text-ink truncate">
               {scenario.title}
             </h1>
           </div>
         </div>
 
         {/* 会議パラメータバッジ */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="card-pop-sm px-3 py-1.5 bg-sticky-sky/40 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
-            <Clock className="w-4 h-4 text-sticky-sky-deep" />
-            <span>会議AP：{scenario.maxAp}</span>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="card-pop-sm px-2 sm:px-3 py-1 sm:py-1.5 bg-sticky-sky/40 flex items-center gap-1 text-[11px] sm:text-sm font-extrabold">
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sticky-sky-deep" />
+            <span>AP {scenario.maxAp}</span>
           </div>
-          <div className="card-pop-sm px-3 py-1.5 bg-sticky-mint/50 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
-            <HeartHandshake className="w-4 h-4 text-sticky-mint-deep" />
+          <div className="card-pop-sm px-2 sm:px-3 py-1 sm:py-1.5 bg-sticky-mint/50 flex items-center gap-1 text-[11px] sm:text-sm font-extrabold">
+            <HeartHandshake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sticky-mint-deep" />
             <span>
-              初期信頼度：{scenario.initialTrust}/{scenario.maxTrust}
+              信頼 {scenario.initialTrust}/{scenario.maxTrust}
             </span>
           </div>
-          <div className="card-pop-sm px-3 py-1.5 bg-sticky-yellow/60 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
-            <Target className="w-4 h-4 text-ink" />
-            <span>隠れた要件：{scenario.panels.length}件</span>
+          <div className="card-pop-sm px-2 sm:px-3 py-1 sm:py-1.5 bg-sticky-yellow/60 flex items-center gap-1 text-[11px] sm:text-sm font-extrabold">
+            <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-ink" />
+            <span>要件 {scenario.panels.length}件</span>
           </div>
         </div>
       </header>
 
-      {/* メイン2カラム（PC 1画面収束・各カラム独立スクロール） */}
-      <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      {/* モバイル専用：案件詳細 / 持ち込みカード の2タブ切替（縦スクロール大幅削減） */}
+      <div
+        role="tablist"
+        aria-label="ブリーフィング表示切替"
+        className="lg:hidden grid grid-cols-2 gap-1.5 shrink-0"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'brief'}
+          onClick={() => {
+            sfx.playClick();
+            setMobileTab('brief');
+          }}
+          className={`btn-pop py-2 px-2 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 ${
+            mobileTab === 'brief'
+              ? 'bg-sticky-yellow text-ink'
+              : 'bg-board-surface text-ink-muted'
+          }`}
+        >
+          <Mail className="w-3.5 h-3.5" />
+          <span>案件・資料・相手</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'cards'}
+          onClick={() => {
+            sfx.playClick();
+            setMobileTab('cards');
+          }}
+          className={`btn-pop py-2 px-2 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 ${
+            mobileTab === 'cards'
+              ? 'bg-sticky-yellow text-ink'
+              : 'bg-board-surface text-ink-muted'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>持ち込みカード ({deckCards.length})</span>
+        </button>
+      </div>
+
+      {/* メイン2カラム（PC 1画面収束・各カラム独立スクロール / モバイルは選択タブのみ描画） */}
+      <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4">
         {/* 左カラム：依頼メール＆同席メンバー（内部スクロール） */}
-        <div className="lg:col-span-5 flex flex-col lg:min-h-0">
+        <div
+          className={`${
+            mobileTab === 'brief' ? 'flex' : 'hidden'
+          } lg:flex lg:col-span-5 flex-col lg:min-h-0`}
+        >
           <div data-tutorial="briefing-mail" className="flex-1 lg:min-h-0 lg:overflow-y-auto pr-1 space-y-3.5 pb-1">
             {/* 依頼メールUI */}
             <div className="card-pop bg-board-surface overflow-hidden">
@@ -265,34 +312,58 @@ export function BriefingDeckScreen() {
               </div>
             </div>
 
-            {/* 事前共有資料 */}
+            {/* 事前共有資料（スマホは折りたたみアコーディオン、PCは展開） */}
             {(scenario.brief.preSharedMaterials?.length ?? 0) > 0 && (
-              <div className="card-pop bg-board-surface p-4 space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-accent-primary" />
-                  <h2 className="text-sm sm:text-base font-black text-ink">
-                    📄 事前共有資料（{scenario.brief.preSharedMaterials?.length ?? 0}件）
-                  </h2>
+              <details
+                open={typeof window !== 'undefined' && window.innerWidth >= 1024}
+                className="card-pop bg-board-surface p-3 sm:p-4 group"
+              >
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-accent-primary" />
+                    <h2 className="text-sm sm:text-base font-black text-ink">
+                      📄 事前共有資料（{scenario.brief.preSharedMaterials?.length ?? 0}件）
+                    </h2>
+                  </div>
+                  <span className="lg:hidden text-[11px] font-black text-accent-primary group-open:hidden">
+                    タップして開く ▼
+                  </span>
+                  <span className="lg:hidden text-[11px] font-black text-ink-muted hidden group-open:inline">
+                    閉じる ▲
+                  </span>
+                </summary>
+                <div className="mt-2.5 space-y-2">
+                  <p className="text-xs font-bold text-ink-muted">
+                    商談前にクライアントから共有済みの資料です。商談中も「📄 事前資料」から読み返せます。
+                  </p>
+                  <PreSharedMaterialsList
+                    materials={scenario.brief.preSharedMaterials ?? []}
+                  />
                 </div>
-                <p className="text-xs font-bold text-ink-muted">
-                  商談前にクライアントから共有済みの資料です。商談中も「📄 事前資料」ボタンから読み返せます。
-                </p>
-                <PreSharedMaterialsList
-                  materials={scenario.brief.preSharedMaterials ?? []}
-                />
-              </div>
+              </details>
             )}
 
-            {/* 商談相手一覧 */}
-            <div className="card-pop bg-board-surface p-4 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-accent-primary" />
-                <h2 className="text-sm sm:text-base font-black text-ink">
-                  商談同席メンバー（{scenario.characters.length}名）
-                </h2>
-              </div>
+            {/* 商談相手一覧（スマホは折りたたみアコーディオン、PCは展開） */}
+            <details
+              open={typeof window !== 'undefined' && window.innerWidth >= 1024}
+              className="card-pop bg-board-surface p-3 sm:p-4 group"
+            >
+              <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-accent-primary" />
+                  <h2 className="text-sm sm:text-base font-black text-ink">
+                    商談同席メンバー（{scenario.characters.length}名）
+                  </h2>
+                </div>
+                <span className="lg:hidden text-[11px] font-black text-accent-primary group-open:hidden">
+                  タップして開く ▼
+                </span>
+                <span className="lg:hidden text-[11px] font-black text-ink-muted hidden group-open:inline">
+                  閉じる ▲
+                </span>
+              </summary>
 
-              <div className="space-y-2">
+              <div className="mt-2.5 space-y-2">
                 {scenario.characters.map((char) => {
                   const roleInfo = ROLE_BADGE[char.role];
                   return (
@@ -327,12 +398,16 @@ export function BriefingDeckScreen() {
                   );
                 })}
               </div>
-            </div>
+            </details>
           </div>
         </div>
 
         {/* 右カラム：モード切替（カード基礎 vs AI×音声プロ）＋持ち込みカードの確認／AIモード案内＋下部固定「商談スタート！」フッター */}
-        <div className="lg:col-span-7 flex flex-col lg:min-h-0">
+        <div
+          className={`${
+            mobileTab === 'cards' ? 'flex' : 'hidden'
+          } lg:flex lg:col-span-7 flex-col lg:min-h-0`}
+        >
           <div className="flex-1 lg:min-h-0 card-pop bg-board-surface flex flex-col overflow-hidden">
             {/* モード切替タブ（固定最上段） */}
             <div className="shrink-0 px-4 pt-3 pb-2.5 bg-board-manila border-b-2 border-ink flex flex-wrap items-center justify-between gap-2">
@@ -443,8 +518,8 @@ export function BriefingDeckScreen() {
             ) : (
               <>
             {/* 持ち込みカードの見出し（固定） */}
-            <div data-tutorial="briefing-cards" className="shrink-0 p-4 pb-3 border-b-2 border-ink/15 space-y-2.5 bg-board-surface">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div data-tutorial="briefing-cards" className="shrink-0 p-2.5 sm:p-4 sm:pb-3 border-b-2 border-ink/15 space-y-1.5 sm:space-y-2.5 bg-board-surface">
+              <div className="hidden sm:flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-ink flex items-center gap-2">
                     <Layers className="w-5 h-5 text-accent-primary" />
@@ -462,14 +537,14 @@ export function BriefingDeckScreen() {
               </div>
 
               {/* カテゴリ構成ピル */}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
                 {(Object.keys(CATEGORY_META) as CardCategory[]).map((cat) => (
                   <span
                     key={cat}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-ink text-xs font-extrabold ${CATEGORY_META[cat].color}`}
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-ink text-[11px] sm:text-xs font-extrabold ${CATEGORY_META[cat].color}`}
                   >
                     <span>{CATEGORY_META[cat].label}</span>
-                    <span className="font-mono bg-board-surface px-1.5 rounded-full border border-ink/40">
+                    <span className="font-mono bg-board-surface px-1 sm:px-1.5 rounded-full border border-ink/40">
                       {categoryCounts[cat]}
                     </span>
                   </span>
@@ -478,22 +553,27 @@ export function BriefingDeckScreen() {
             </div>
 
             {/* 持ち込みカード一覧（初期手札セクション＋💡ひらめき待機セクション） */}
-            <div className="flex-1 lg:min-h-0 lg:overflow-y-auto p-4 space-y-5">
+            <div className="flex-1 lg:min-h-0 lg:overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-5">
               {initialHandCards.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 border-2 border-ink text-xs font-black text-ink">
                       <Star className="w-3.5 h-3.5 fill-ink" />
                       <span>初期手札（{initialHandCards.length}枚）</span>
                     </span>
-                    <span className="text-xs font-bold text-ink-muted">
+                    <span className="hidden sm:inline text-xs font-bold text-ink-muted">
                       商談の最初から手札に並ぶカード。使っても手札に残ります
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
                     {initialHandCards.map((card) => (
-                      <div key={card.id} className="min-w-0">
-                        <SkillCardView card={card} />
+                      <div key={card.id} className="min-w-0 flex flex-col">
+                        <div className="sm:hidden flex-1 flex flex-col">
+                          <SkillCardView card={card} variant="grid" compact dense />
+                        </div>
+                        <div className="hidden sm:block">
+                          <SkillCardView card={card} />
+                        </div>
                         <InspireBadge card={card} />
                       </div>
                     ))}
@@ -502,20 +582,25 @@ export function BriefingDeckScreen() {
               )}
 
               {inspireCards.length > 0 && (
-                <div className="pt-3 border-t-2 border-dashed border-ink/15 space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="pt-3 border-t-2 border-dashed border-ink/15 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-200 border-2 border-ink text-xs font-black text-ink">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>💡ひらめき待機（{inspireCards.length}枚）</span>
                     </span>
-                    <span className="text-xs font-bold text-ink-muted">
+                    <span className="hidden sm:inline text-xs font-bold text-ink-muted">
                       {scenario.brief.caseCode} ならではの切り口。条件を満たすと商談中に手札へ加わります
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
                     {inspireCards.map((card) => (
-                      <div key={card.id} className="min-w-0">
-                        <SkillCardView card={card} />
+                      <div key={card.id} className="min-w-0 flex flex-col">
+                        <div className="sm:hidden flex-1 flex flex-col">
+                          <SkillCardView card={card} variant="grid" compact dense />
+                        </div>
+                        <div className="hidden sm:block">
+                          <SkillCardView card={card} />
+                        </div>
                         <InspireBadge card={card} />
                       </div>
                     ))}
