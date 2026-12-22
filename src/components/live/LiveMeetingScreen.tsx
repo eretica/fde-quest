@@ -16,6 +16,7 @@ import {
 import { getLiveMeetingScenario, getNextLiveMeetingScenario } from '@/data';
 import {
   buildLiveBoard,
+  applyFinalCheckOption,
   buildLiveMeetingReview,
   endMeetingWithoutAgreement,
   LIVE_BOARD_SLOTS,
@@ -55,6 +56,7 @@ import type {
   CharacterProfile,
   CitedMaterialLine,
   Expression,
+  FinalCheckOption,
   LiveMeetingReview,
   LiveMeetingScenario,
   LiveBoardSlotStatus,
@@ -1008,6 +1010,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [mode, setMode] = useState<'talk' | 'recap'>('talk');
   const [recapCovered, setRecapCovered] = useState<string[]>([]);
   const [recapObjections, setRecapObjections] = useState<string[]>([]);
+  const [finalCheckFeedback, setFinalCheckFeedback] = useState<{ tone: 'bad' | 'ok'; text: string } | null>(null);
+  const [finalCheckTriedIds, setFinalCheckTriedIds] = useState<string[]>([]);
   const [recapUngrounded, setRecapUngrounded] = useState<string[]>([]);
   const [stamp, setStamp] = useState(false);
   const [review, setReview] = useState<LiveMeetingReview | null>(null);
@@ -1492,6 +1496,47 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     finishWithReview(ended);
   };
 
+  /** 案2: 「最後の1球（うっかり確認）」の3択切り返しを処理 */
+  const handlePickFinalCheck = (option: FinalCheckOption) => {
+    if (busy) return;
+    cancelTts();
+    const res = applyFinalCheckOption(meetingRef.current, option, scenario);
+    meetingRef.current = res.state;
+    setMeeting(res.state);
+    setExchanges((prev) => [
+      ...prev,
+      {
+        id: `fc-${Date.now()}`,
+        turn: res.state.turn,
+        playerText: option.label,
+        cited: null,
+        clientText: res.clientReply,
+        expression: option.expression,
+        kind: 'recap',
+      },
+    ]);
+    popTrust(res.event.trustDelta);
+    speakClient(res.clientReply, option.expression, res.state.trust);
+
+    if (!res.agreed) {
+      sfx.playBadHit();
+      triggerShake();
+      setFinalCheckTriedIds((ids) => (ids.includes(option.id) ? ids : [...ids, option.id]));
+      setFinalCheckFeedback({ tone: 'bad', text: res.feedback });
+      return;
+    }
+
+    sfx.playPanelFanfare();
+    setFinalCheckFeedback({ tone: 'ok', text: res.feedback });
+    showCutIn(
+      option.grade === 'good' ? '🤝 合意成立！ナイスな締め！' : '🤝 条件つきで合意成立！',
+      'goal'
+    );
+    window.setTimeout(() => {
+      finishWithReview(res.state);
+    }, 1100);
+  };
+
   const handleNextStage = () => {
     if (!nextScenario) return;
     sfx.playClick();
@@ -1630,8 +1675,99 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   ))}
               </AnimatePresence>
 
-              {/* 締めモードの観点チップ */}
+              {/* ゴール枠がすべて揃ったときの「最後の確認へ進む」案内バナー */}
+              {mode === 'talk' &&
+                !busy &&
+                meeting.turn >= 1 &&
+                buildLiveBoard(meeting, scenario)
+                  .filter((s) => s.goal)
+                  .every((s) => s.status !== 'unconfirmed') && (
+                  <div className="rounded-2xl border-2 border-ink bg-sticky-mint/60 p-3 flex flex-wrap items-center justify-between gap-2 shadow-pop-sm">
+                    <div className="text-xs sm:text-sm font-black text-ink">
+                      ✨ 聞くべきポイントが揃いました！このまま最後の確認へ進めます
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.playClick();
+                        setMode('recap');
+                      }}
+                      className="btn-pop px-3.5 py-2 rounded-xl bg-sticky-yellow text-xs sm:text-sm font-black text-ink shrink-0"
+                    >
+                      🎯 最後の確認へ進む →
+                    </button>
+                  </div>
+                )}
+
+              {/* 締めモード：案2「相手の最後の1球（うっかり確認）」＋スキップ可（未定義時は従来リキャップ） */}
               {mode === 'recap' && (
+                scenario.closing.finalCheck ? (
+                  <div
+                    data-final-check="true"
+                    className="rounded-2xl border-[3px] border-ink bg-sticky-yellow/35 p-3 sm:p-4 space-y-2.5 shadow-pop-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-black text-ink">
+                        🎯 最後のひと押し確認（ひとこと返して合意しよう！）
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleEndWithoutAgreement}
+                        className="btn-pop px-2.5 py-1 rounded-lg bg-white text-[11px] font-black text-ink shrink-0"
+                      >
+                        ⏭️ スキップして総評へ
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl border-2 border-ink bg-white px-3 py-2 space-y-1">
+                      <div className="text-[11px] font-black text-accent-primary">
+                        {scenario.persona.name}からの確認
+                      </div>
+                      <p className="text-xs sm:text-sm font-black text-ink leading-relaxed">
+                        「{scenario.closing.finalCheck.clientPrompt}」
+                      </p>
+                    </div>
+
+                    {finalCheckFeedback && (
+                      <div
+                        className={`rounded-xl border-2 border-ink px-3 py-2 text-xs font-black text-ink ${
+                          finalCheckFeedback.tone === 'bad' ? 'bg-sticky-coral/60' : 'bg-sticky-mint/70'
+                        }`}
+                      >
+                        {finalCheckFeedback.tone === 'bad' ? '⚠️ ' : '✅ '}
+                        {finalCheckFeedback.text}
+                        {finalCheckFeedback.tone === 'bad' && '（別の切り返しで言い直してみよう！）'}
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      {scenario.closing.finalCheck.options.map((opt) => {
+                        const tried = finalCheckTriedIds.includes(opt.id);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={busy || tried}
+                            data-final-check-option={opt.id}
+                            onClick={() => handlePickFinalCheck(opt)}
+                            className={`btn-pop w-full text-left min-h-[44px] rounded-xl border-2 border-ink px-3 py-2 text-xs sm:text-sm font-bold leading-snug ${
+                              tried
+                                ? 'bg-board-subtle text-ink-muted line-through opacity-60'
+                                : 'bg-white text-ink hover:bg-sticky-sky/30'
+                            }`}
+                          >
+                            🗣️ 「{opt.label}」
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[11px] font-bold text-ink-muted">
+                      ※ 自分の言葉でまとめて返したい場合は、下の入力欄（音声／テキスト）からもそのまま送れます。
+                    </p>
+                  </div>
+                ) : (
                 <div className="rounded-2xl border-2 border-dashed border-ink bg-sticky-yellow/30 p-3 space-y-2">
                   <div className="text-sm font-black text-ink">
                     📝 口頭リキャップ合意：{scenario.closing.requiredTopics.length}観点のうち{scenario.closing.passTopicCount}つ以上（必須は全部）を、今日聞いた事実に沿ってまとめよう
@@ -1684,6 +1820,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                     </div>
                   )}
                 </div>
+                )
               )}
 
               {/* 自動スクロールの終端（締めモードでは観点チップと異議まで見せる） */}

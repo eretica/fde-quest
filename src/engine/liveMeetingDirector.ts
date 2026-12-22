@@ -9,6 +9,7 @@ import type {
   AllowedFact,
   ClosingTopic,
   CitedMaterialLine,
+  FinalCheckOption,
   LiveMeetingRank,
   LiveMeetingReview,
   LiveMeetingScenario,
@@ -917,6 +918,90 @@ export function evaluateOralRecap(
       status: agreed ? 'agreed' : state.status,
       recapAttempts: state.recapAttempts + 1,
       hadRecapObjection: state.hadRecapObjection || objected,
+      agreement: agreed ? agreement : state.agreement,
+      events: [...state.events, event],
+    },
+  };
+}
+
+/**
+ * 案2: 「相手の最後の1球（うっかり確認）」に対する切り返し選択を評価し、状態を更新する（決定論・純粋関数）。
+ * - good: 誠実に止めて一発合意（+6）
+ * - soft: 条件つき合意（+2、correctedAfterObjection=true 扱い）
+ * - bad: 安請け合い（-6、合意せず言い直しへ）
+ */
+export function applyFinalCheckOption(
+  state: LiveMeetingState,
+  option: FinalCheckOption,
+  scenario: LiveMeetingScenario
+): {
+  agreed: boolean;
+  grade: FinalCheckOption['grade'];
+  clientReply: string;
+  feedback: string;
+  state: LiveMeetingState;
+  event: LiveMeetingTurnEvent;
+} {
+  const turn = state.turn + 1;
+  const agreed = option.grade !== 'bad';
+  const trustDelta = option.grade === 'good' ? RECAP_AGREEMENT_TRUST : option.grade === 'soft' ? 2 : -6;
+  const trustAfter = clamp(state.trust + trustDelta, 0, 100);
+  const correctedAfterObjection = agreed && (state.hadRecapObjection || option.grade === 'soft');
+
+  const groundedTopics = scenario.closing.requiredTopics.filter((t) => isTopicGrounded(t, state));
+  const openTopics = scenario.closing.requiredTopics.filter((t) => !isTopicGrounded(t, state));
+  const agreement: AgreementMemo | null = agreed
+    ? {
+        agreedAtTurn: turn,
+        coveredTopicIds: groundedTopics.map((t) => t.id),
+        summaryLines: [
+          `最後の確認: ${option.label}`,
+          ...groundedTopics.map((t) => `${t.label}: ${t.description}`),
+        ],
+        openItems: openTopics.map((t) => t.label),
+        correctedAfterObjection,
+      }
+    : null;
+
+  const event: LiveMeetingTurnEvent = {
+    id: `ev-${turn}-final-check`,
+    kind: 'recap',
+    turn,
+    utterance: option.label,
+    intents: ['confirm_understanding'],
+    trustBefore: state.trust,
+    trustAfter,
+    trustDelta: trustAfter - state.trust,
+    revealedFactIds: [],
+    verifiedFactIds: [],
+    firedSlipIds: [],
+    recoveredSlipIds: [],
+    immediateSlipIds: [],
+    missedSlipIds: [],
+    landmineIds: [],
+    allowedFactIds: state.revealedFactIds,
+    notes: [
+      option.grade === 'good'
+        ? '最後の確認で誠実に止めて合意成立'
+        : option.grade === 'soft'
+          ? '最後の確認で条件つき合意'
+          : '最後の確認で安請け合い（やり直し）',
+    ],
+  };
+
+  return {
+    agreed,
+    grade: option.grade,
+    clientReply: option.clientReply,
+    feedback: option.feedback,
+    event,
+    state: {
+      ...state,
+      turn,
+      trust: trustAfter,
+      status: agreed ? 'agreed' : state.status,
+      recapAttempts: state.recapAttempts + 1,
+      hadRecapObjection: state.hadRecapObjection || option.grade === 'bad',
       agreement: agreed ? agreement : state.agreement,
       events: [...state.events, event],
     },

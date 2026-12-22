@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIVE_MEETING_SCENARIOS } from '@/data';
 import {
   advanceMeetingTurn,
+  applyFinalCheckOption,
   buildLiveMeetingReview,
   classifyRecapOffline,
   classifyUtteranceOffline,
@@ -43,6 +44,26 @@ describe('AI実戦モード: 全ステージお手本台本（talkScript）の�
       expect(review.conversationFeedback.goodPoints.length).toBeGreaterThan(0);
       expect(review.conversationFeedback.nextTips.length).toBeGreaterThan(0);
       expect(review.conversationFeedback.idealFlowHint).toContain('おすすめの流れ');
+    });
+
+    it(`${sc.stage.code} (${sc.id}) の最後の1球（finalCheck）で bad→やり直し / good→合意成立 が正しく機能する`, () => {
+      const fc = sc.closing.finalCheck;
+      expect(fc).toBeDefined();
+      expect(fc?.options.length).toBe(3);
+      const bad = fc!.options.find((o) => o.grade === 'bad')!;
+      const good = fc!.options.find((o) => o.grade === 'good')!;
+      expect(bad).toBeDefined();
+      expect(good).toBeDefined();
+
+      const s0 = createInitialLiveMeetingState(sc);
+      const resBad = applyFinalCheckOption(s0, bad, sc);
+      expect(resBad.agreed).toBe(false);
+      expect(resBad.state.hadRecapObjection).toBe(true);
+
+      const resGood = applyFinalCheckOption(resBad.state, good, sc);
+      expect(resGood.agreed).toBe(true);
+      expect(resGood.state.agreement).not.toBeNull();
+      expect(resGood.state.agreement?.correctedAfterObjection).toBe(true);
     });
   }
 });

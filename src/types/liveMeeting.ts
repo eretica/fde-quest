@@ -216,6 +216,26 @@ export interface ClosingTopic {
   mandatory?: boolean;
 }
 
+export interface FinalCheckOption {
+  id: string;
+  /** プレイヤーが返すひとこと */
+  label: string;
+  /** good=誠実に止めて合意 / soft=条件つき合意 / bad=安請け合い（やり直し） */
+  grade: 'good' | 'soft' | 'bad';
+  /** 相手の返答 */
+  clientReply: string;
+  expression: 'neutral' | 'guarded' | 'sweating' | 'impressed' | 'angry';
+  /** なぜ良いか／危ないかの短い1行フィードバック */
+  feedback: string;
+}
+
+export interface FinalCheckChallenge {
+  /** 相手が最後に投げてくる「うっかり確認」の台詞 */
+  clientPrompt: string;
+  /** 3択の切り返し */
+  options: FinalCheckOption[];
+}
+
 export interface ClosingAgreementSpec {
   requiredTopics: ClosingTopic[];
   /** 未確認のまま約束するとクライアントが訂正・異議を出すNG事項 */
@@ -223,6 +243,8 @@ export interface ClosingAgreementSpec {
   /** forbiddenPromises と同順の正規表現ソース（オフライン判定用。否定文は除外される） */
   forbiddenPromisePatterns?: string[];
   passTopicCount: number;
+  /** 案2: 長文リキャップの代わりに相手が最後に投げる「うっかり確認」への1ターン返し */
+  finalCheck?: FinalCheckChallenge;
 }
 
 export interface MentorWhisper {

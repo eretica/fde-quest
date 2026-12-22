@@ -53,6 +53,7 @@ export {
   advanceMeetingTurn,
   handleSilenceTrigger,
   evaluateOralRecap,
+  applyFinalCheckOption,
   buildLiveMeetingReview,
   buildAllowedFacts,
   endMeetingWithoutAgreement,
