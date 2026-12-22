@@ -542,18 +542,18 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
             {/* 上段：会話ログ（Step 1 / 2） */}
             <div
               ref={dialogueScrollRef}
-              className="shrink-0 md:min-h-[120px] md:max-h-[52%] md:overflow-y-auto px-3 pt-3 pb-2 sm:px-5 space-y-2.5"
+              className="shrink-0 md:min-h-[120px] md:max-h-[52%] md:overflow-y-auto px-2.5 pt-2 pb-1.5 sm:px-5 sm:pt-3 sm:pb-2 space-y-1.5 sm:space-y-2.5"
             >
               {/* BEAT 1：あなた（FDE）の質問 */}
               <motion.div
                 initial={{ opacity: 0, x: 24, scale: 0.96 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-                className="flex items-start justify-end gap-2.5"
+                className="flex items-start justify-end gap-2 sm:gap-2.5"
               >
-                <div className="max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/25 px-3 py-2 shadow-pop-sm">
+                <div className="max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/25 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-pop-sm">
                   <div className="flex items-center justify-end gap-1.5 mb-0.5">
-                    <span className="rounded-md border border-ink/30 bg-white px-2 py-0.5 text-xs font-extrabold text-accent-primary">
+                    <span className="rounded-md border border-ink/30 bg-white px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-xs font-extrabold text-accent-primary">
                       あなた（FDE）の質問
                     </span>
                   </div>
@@ -563,7 +563,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                     speed={lineSpeed}
                     speakerPitch={1}
                     onComplete={() => handleTypingDone(1)}
-                    className="text-sm sm:text-[15px] font-bold text-ink"
+                    className="text-xs sm:text-[15px] leading-snug sm:leading-normal font-bold text-ink"
                   />
                 </div>
 
@@ -571,6 +571,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                   expression={beat >= 2 ? theme.playerExpression : 'confident'}
                   size="md"
                   speaking={beat === 1}
+                  className="!w-10 !h-10 sm:!w-14 sm:!h-14"
                 />
               </motion.div>
 
@@ -582,25 +583,26 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                     initial={{ opacity: 0, x: -26, scale: 0.94 }}
                     animate={{ opacity: 1, x: 0, scale: 1 }}
                     transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-                    className="flex items-start gap-2.5"
+                    className="flex items-start gap-2 sm:gap-2.5"
                   >
                     <CharacterAvatar
                       character={speaker}
                       expression={outcome.clientReply.expression}
                       size="md"
                       speaking={beat === 2}
+                      className="!w-10 !h-10 sm:!w-14 sm:!h-14"
                     />
 
                     <div
-                      className={`flex-1 rounded-2xl rounded-tl-sm border-2 border-ink px-3 py-2 shadow-pop-sm ${
+                      className={`flex-1 rounded-2xl rounded-tl-sm border-2 border-ink px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-pop-sm ${
                         theme.isNegative ? 'bg-sticky-rose/15' : 'bg-board-surface'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                        <span className="font-display text-sm font-black text-ink">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-0.5">
+                        <span className="font-display text-xs sm:text-sm font-black text-ink">
                           {speaker.name}
                         </span>
-                        <span className="text-xs font-bold text-ink-muted">
+                        <span className="text-[10px] sm:text-xs font-bold text-ink-muted">
                           {speaker.title}
                         </span>
                       </div>
@@ -610,7 +612,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                         speed={lineSpeed}
                         speakerPitch={speaker?.role === 'executive' ? 0.85 : 1}
                         onComplete={() => handleTypingDone(2)}
-                        className="text-sm sm:text-base font-bold text-ink"
+                        className="text-xs sm:text-base leading-snug sm:leading-normal font-bold text-ink"
                       />
                     </div>
                   </motion.div>

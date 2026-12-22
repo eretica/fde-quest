@@ -153,9 +153,9 @@ export function BriefingDeckScreen() {
   };
 
   return (
-    <div className="max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-3 pb-24 lg:pb-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden flex flex-col gap-3">
+    <div className="max-w-[1680px] w-full mx-auto px-2.5 sm:px-6 py-2 lg:py-3 pb-20 lg:pb-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden flex flex-col gap-2 lg:gap-3">
       {/* 上段ヘッダーバー（固定） */}
-      <header className="shrink-0 card-pop-sm bg-board-surface px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <header className="shrink-0 card-pop-sm bg-board-surface px-2.5 sm:px-4 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -201,17 +201,10 @@ export function BriefingDeckScreen() {
       <div
         role="radiogroup"
         aria-label="この案件の遊び方"
-        className="lg:hidden card-pop-sm bg-board-manila p-2 space-y-1.5 shrink-0"
+        className="lg:hidden card-pop-sm bg-board-manila p-1.5 flex items-center gap-1.5 shrink-0"
       >
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-[11px] font-black text-ink">この案件の遊び方</span>
-          {hearingAdapterMode === 'ai_voice' && (
-            <span className="text-[10px] font-black text-ink-muted">
-              {aiHealth.online ? `LLM接続OK (${aiHealth.engine})` : 'オフライン厳格体験'}
-            </span>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <span className="text-[10px] font-black text-ink shrink-0 px-0.5">遊び方</span>
+        <div className="grid grid-cols-2 gap-1 flex-1">
           <button
             type="button"
             role="radio"
@@ -220,14 +213,14 @@ export function BriefingDeckScreen() {
               sfx.playClick();
               setHearingAdapterMode('card');
             }}
-            className={`min-h-[40px] px-2 py-1.5 rounded-xl border-2 border-ink text-xs font-black inline-flex items-center justify-center gap-1 ${
+            className={`min-h-[34px] px-2 py-1 rounded-lg border-2 border-ink text-[11px] font-black inline-flex items-center justify-center gap-1 ${
               hearingAdapterMode === 'card'
                 ? 'bg-sticky-yellow text-ink shadow-pop-sm'
                 : 'bg-board-surface text-ink-muted'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span>カードで聞き込み</span>
+            <Layers className="w-3 h-3 shrink-0" />
+            <span>カード</span>
           </button>
           <button
             type="button"
@@ -237,14 +230,14 @@ export function BriefingDeckScreen() {
               sfx.playClick();
               setHearingAdapterMode('ai_voice');
             }}
-            className={`min-h-[40px] px-2 py-1.5 rounded-xl border-2 border-ink text-xs font-black inline-flex items-center justify-center gap-1 ${
+            className={`min-h-[34px] px-2 py-1 rounded-lg border-2 border-ink text-[11px] font-black inline-flex items-center justify-center gap-1 ${
               hearingAdapterMode === 'ai_voice'
                 ? 'bg-ink text-sticky-yellow shadow-pop-sm'
                 : 'bg-board-surface text-ink-muted'
             }`}
           >
-            <Mic className="w-3.5 h-3.5 shrink-0" />
-            <span>AIと聞き込み</span>
+            <Mic className="w-3 h-3 shrink-0" />
+            <span>AI×音声</span>
           </button>
         </div>
       </div>

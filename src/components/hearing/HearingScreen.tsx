@@ -994,27 +994,27 @@ export function HearingScreen() {
                         />
                       )}
                       <div
-                        className={`rounded-xl border-2 px-3 py-2.5 space-y-1.5 relative transition-colors ${
+                        className={`rounded-xl border-2 px-2 py-1.5 lg:px-3 lg:py-2.5 space-y-1 lg:space-y-1.5 relative transition-colors ${
                           isNewlyInserted
                             ? 'border-ink/25 bg-sticky-yellow/35 ring-2 ring-accent-secondary border-l-[6px] border-l-accent-secondary'
                             : 'border-ink/25 bg-board-bg'
                         }`}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-1 lg:gap-1.5">
+                          <div className="flex items-center gap-1 lg:gap-1.5 min-w-0">
                             {speaker && (
                               <span
-                                className="w-2.5 h-2.5 rounded-full border border-ink shrink-0"
+                                className="w-2 h-2 lg:w-2.5 lg:h-2.5 rounded-full border border-ink shrink-0"
                                 style={{ backgroundColor: speaker.accentColor }}
                               />
                             )}
                             {isChild && (
-                              <span aria-hidden className="text-xs font-black text-ink-muted">↳</span>
+                              <span aria-hidden className="text-[11px] lg:text-xs font-black text-ink-muted">↳</span>
                             )}
-                            <span className="text-xs font-black text-ink truncate">
+                            <span className="text-[11px] lg:text-xs font-black text-ink truncate">
                               {speaker?.name ?? statement.speakerId}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-board-surface border border-ink/20 text-xs font-extrabold text-ink-muted">
+                            <span className="px-1 py-0 lg:px-1.5 lg:py-0.5 rounded bg-board-surface border border-ink/20 text-[10px] lg:text-xs font-extrabold text-ink-muted truncate">
                               {statement.topicLabel}
                             </span>
                           </div>
@@ -1044,7 +1044,7 @@ export function HearingScreen() {
                           )}
                         </div>
 
-                        <p className="text-sm leading-loose text-ink font-medium">
+                        <p className="text-xs leading-relaxed lg:text-sm lg:leading-loose text-ink font-medium">
                           {segments.map((seg, idx) => {
                             if (seg.type === 'text' || !seg.target) {
                               return (
@@ -1424,68 +1424,59 @@ export function HearingScreen() {
   const nextLabel = scenario?.nemawashi ? '🤝 次へ進む' : '📝 次へ進む';
 
   const mobileHeader = (
-    <header className="card-pop-sm bg-board-surface px-2 py-1 flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 min-w-0">
-        <span className="px-1.5 py-0.5 rounded bg-board-manila border-2 border-ink text-[11px] font-black shrink-0">
-          {scenario.brief.caseCode}
-        </span>
-        <span className="text-[11px] font-mono font-black px-1.5 py-0.5 rounded bg-board-subtle border border-ink/25 shrink-0">
-          T{hearing.turn}
-        </span>
-        <span className="px-1.5 py-0.5 rounded-full border border-ink bg-sticky-mint/60 text-[11px] font-black shrink-0">
-          📋 {panelStats.unlocked}/{panelStats.total}
-        </span>
-        <span
-          className={`px-1.5 py-0.5 rounded-full border border-ink text-[11px] font-black shrink-0 ${
-            displayTrust <= 1 ? 'bg-sticky-rose' : 'bg-board-surface'
-          }`}
+    <header className="border-b-2 border-ink bg-board-surface px-2 py-1 flex items-center gap-1.5 min-w-0">
+      <span className="px-1.5 py-0.5 rounded bg-board-manila border border-ink text-[10px] font-black shrink-0">
+        {scenario.brief.caseCode}
+      </span>
+      <span className="text-[10px] font-mono font-black px-1 py-0.5 rounded bg-board-subtle border border-ink/25 shrink-0">
+        T{hearing.turn}
+      </span>
+      <span className="px-1.5 py-0.5 rounded-full border border-ink bg-sticky-mint/60 text-[10px] font-black shrink-0">
+        📋 {panelStats.unlocked}/{panelStats.total}
+      </span>
+      <span
+        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-ink text-[10px] font-mono font-black shrink-0 ${
+          hearing.remainingAp <= 1 ? 'bg-sticky-rose text-ink' : 'bg-sticky-sky/60 text-ink'
+        }`}
+        aria-label={`残りAP ${hearing.remainingAp}/${hearing.maxAp}`}
+      >
+        <Zap className="w-3 h-3 shrink-0" />
+        AP {hearing.remainingAp}/{hearing.maxAp}
+      </span>
+      <div className="flex-1" />
+      {isTrustZero ? (
+        <button
+          type="button"
+          onClick={() => {
+            sfx.playClick();
+            abortByTrustDepleted();
+          }}
+          className="btn-pop min-h-[32px] px-2.5 rounded-lg bg-sticky-rose font-black text-[11px] text-ink shrink-0"
         >
-          🤝 {displayTrust}/{hearing.maxTrust}
-        </span>
-        <div className="flex-1" />
-        {isTrustZero ? (
-          <button
+          結果を見る
+        </button>
+      ) : (
+        showMobileNext && (
+          <motion.button
             type="button"
+            disabled={modalBusy}
             onClick={() => {
-              sfx.playClick();
-              abortByTrustDepleted();
+              sfx.playStamp();
+              proceedToProposal();
             }}
-            className="btn-pop min-h-[36px] px-2.5 rounded-lg bg-sticky-rose font-black text-xs text-ink shrink-0"
+            animate={isAllPanelsUnlocked ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+            transition={{ repeat: isAllPanelsUnlocked ? Infinity : 0, duration: 1.2 }}
+            className="btn-pop min-h-[32px] px-2.5 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-[11px] text-ink shrink-0"
           >
-            結果を見る
-          </button>
-        ) : (
-          showMobileNext && (
-            <motion.button
-              type="button"
-              disabled={modalBusy}
-              onClick={() => {
-                sfx.playStamp();
-                proceedToProposal();
-              }}
-              animate={isAllPanelsUnlocked ? { scale: [1, 1.06, 1] } : { scale: 1 }}
-              transition={{ repeat: isAllPanelsUnlocked ? Infinity : 0, duration: 1.2 }}
-              className="btn-pop min-h-[36px] px-2.5 rounded-lg bg-sticky-yellow disabled:opacity-50 font-black text-xs text-ink shrink-0"
-            >
-              {nextLabel}
-            </motion.button>
-          )
-        )}
-      </div>
-      <ResourceBars
-        compact
-        hideTrust
-        remainingAp={hearing.remainingAp}
-        maxAp={hearing.maxAp}
-        trust={hearing.trust}
-        maxTrust={hearing.maxTrust}
-        comboStreak={hearing.comboStreak}
-      />
+            {nextLabel}
+          </motion.button>
+        )
+      )}
     </header>
   );
 
   const mobileMain = (
-    <div className="px-2 py-1.5 space-y-1.5">
+    <div className="px-1.5 py-1 space-y-1">
       <motion.div
         animate={{ x: isFaceHit ? [0, -7, 6, -4, 3, 0] : 0 }}
         transition={{ duration: 0.14 }}
@@ -1551,13 +1542,13 @@ export function HearingScreen() {
         </div>
       )}
 
-      {/* 証言ツリー（光る語句をタップ→下の手札をタップで即実行） */}
-      <div className="card-pop-sm bg-board-surface p-2 space-y-1.5">
-        <h2 className="text-xs font-black text-ink flex items-center gap-1.5">
-          <MessageSquare className="w-3.5 h-3.5 text-accent-primary" />
+      {/* 証言ツリー（光る語句をタップ→下の手札をタップで確認へ） */}
+      <div className="card-pop-sm bg-board-surface p-1.5 space-y-1">
+        <h2 className="text-[11px] font-black text-ink flex items-center gap-1 px-0.5">
+          <MessageSquare className="w-3 h-3 text-accent-primary" />
           <span>証言（光る語句をタップ）</span>
         </h2>
-        <div ref={topicsScrollRef} className="space-y-1.5">
+        <div ref={topicsScrollRef} className="space-y-1">
           {statementNodes}
         </div>
       </div>
@@ -1637,7 +1628,7 @@ export function HearingScreen() {
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-1.5 bg-board-surface border-2 border-ink rounded-lg px-2 py-1 min-h-[36px] text-[11px] font-bold text-ink">
+          <div className="flex items-center gap-1.5 bg-board-surface border-2 border-ink rounded-lg px-2 py-0.5 min-h-[28px] text-[10px] font-bold text-ink">
             {previewCard || selectedTarget ? (
               <>
                 <Search className="w-3.5 h-3.5 text-accent-primary shrink-0" />
@@ -1707,7 +1698,7 @@ export function HearingScreen() {
               return (
                 <div
                   key={card.id}
-                  className={`relative w-[156px] shrink-0 snap-start flex flex-col rounded-xl ${
+                  className={`relative w-[142px] shrink-0 snap-start flex flex-col rounded-xl ${
                     inspired ? 'animate-bounce ring-4 ring-sticky-yellow shadow-pop' : ''
                   }`}
                 >

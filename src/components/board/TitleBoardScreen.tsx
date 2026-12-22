@@ -438,7 +438,7 @@ export function TitleBoardScreen() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 md:gap-5">
           {filteredScenarios.length === 0 ? (
             <div className="col-span-full card-pop-sm bg-board-surface p-6 text-center text-sm font-bold text-ink-muted">
               該当する案件はまだありません。
@@ -459,15 +459,15 @@ export function TitleBoardScreen() {
                 key={scenario.id}
                 data-tutorial={isTutorial ? 'case-card-tutorial' : undefined}
                 whileHover={{ y: -3 }}
-                className="relative pt-4 md:pt-5 flex flex-col"
+                className="relative md:pt-5 flex flex-col"
               >
-                {/* マニラフォルダ風タブ */}
+                {/* マニラフォルダ風タブ（PC・タブレット表示。スマホはカード内1行目にインライン統合） */}
                 <div
-                  className={`absolute top-0 left-3 md:left-4 px-2.5 md:px-3.5 py-0.5 md:py-1 rounded-t-xl border-2 border-b-0 border-ink text-[11px] sm:text-sm font-black tracking-wide text-ink flex items-center gap-1 md:gap-1.5 ${
+                  className={`hidden md:flex absolute top-0 left-4 px-3.5 py-1 rounded-t-xl border-2 border-b-0 border-ink text-sm font-black tracking-wide text-ink items-center gap-1.5 ${
                     isTutorial ? 'bg-sticky-mint' : 'bg-board-manila'
                   }`}
                 >
-                  <FolderOpen className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                  <FolderOpen className="w-4 h-4" />
                   <span>{scenario.brief.caseCode}</span>
                   <span className="text-ink-muted font-bold truncate max-w-[140px]">
                     / {scenario.brief.industry}
@@ -475,29 +475,36 @@ export function TitleBoardScreen() {
                 </div>
 
                 <div
-                  className={`card-pop p-3 md:p-5 space-y-2 md:space-y-4 flex-1 flex flex-col justify-between ${
+                  className={`card-pop p-2.5 md:p-5 space-y-1.5 md:space-y-4 flex-1 flex flex-col justify-between ${
                     isTutorial
                       ? 'bg-board-surface ring-2 ring-accent-success/40'
                       : 'bg-board-surface'
                   }`}
                 >
-                  <div className="space-y-1.5 md:space-y-3.5">
+                  <div className="space-y-1 md:space-y-3.5">
                     {isTutorial && (
-                      <div className="inline-flex items-center gap-1 px-2.5 py-0.5 md:px-3 md:py-1 rounded-full bg-sticky-mint border-2 border-ink shadow-pop-sm text-[11px] md:text-xs font-black text-ink">
-                        <GraduationCap className="w-3.5 h-3.5 md:w-4 md:h-4 text-accent-success" />
+                      <div className="hidden md:inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sticky-mint border-2 border-ink shadow-pop-sm text-xs font-black text-ink">
+                        <GraduationCap className="w-4 h-4 text-accent-success" />
                         <span>初心者おすすめ・チュートリアル</span>
                       </div>
                     )}
 
                     {/* ヘッダー行 */}
                     <div className="flex items-start justify-between gap-2 md:gap-3">
-                      <div className="space-y-1 md:space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] md:text-xs font-extrabold">
-                          <span className="inline-flex items-center gap-0.5 px-1.5 md:px-2 py-0.5 rounded-md bg-sticky-yellow border border-ink">
+                      <div className="space-y-0.5 md:space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1 md:gap-1.5 text-[10px] md:text-xs font-extrabold">
+                          <span
+                            className={`md:hidden px-1.5 py-0.5 rounded border border-ink font-black ${
+                              isTutorial ? 'bg-sticky-mint' : 'bg-board-manila'
+                            }`}
+                          >
+                            {scenario.brief.caseCode}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 px-1 md:px-2 py-0.5 rounded-md bg-sticky-yellow border border-ink">
                             {Array.from({ length: 3 }).map((_, idx) => (
                               <Star
                                 key={idx}
-                                className={`w-3 h-3 md:w-3.5 md:h-3.5 ${
+                                className={`w-2.5 h-2.5 md:w-3.5 md:h-3.5 ${
                                   idx < scenario.difficulty
                                     ? 'fill-ink text-ink'
                                     : 'text-ink/25'
@@ -506,13 +513,18 @@ export function TitleBoardScreen() {
                             ))}
                           </span>
                           <span className="px-1.5 md:px-2 py-0.5 rounded-md bg-sticky-rose/50 border border-ink/30 text-ink">
-                            地雷 {landmineCount}件
+                            地雷{landmineCount}
                           </span>
+                          {isTutorial && (
+                            <span className="md:hidden px-1.5 py-0.5 rounded-full bg-sticky-mint border border-ink text-ink font-black">
+                              🔰入門
+                            </span>
+                          )}
                           <span className="md:hidden text-ink-muted font-bold">
-                            AP {scenario.maxAp}
+                            AP{scenario.maxAp}
                           </span>
                         </div>
-                        <h3 className="text-base md:text-xl font-black text-ink leading-snug">
+                        <h3 className="text-sm md:text-xl font-black text-ink leading-snug">
                           <GlossaryText text={scenario.title} caseId={scenario.id} />
                         </h3>
                         <p className="text-[11px] md:text-sm font-bold text-ink-muted line-clamp-1 md:line-clamp-none">

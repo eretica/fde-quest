@@ -43,6 +43,7 @@ import {
   CharacterAvatar,
   GameStageShell,
   GlossaryText,
+  useMediaQuery,
   RankSlotReveal,
   TrustDotMeter,
   type MobileSheetSpec,
@@ -256,70 +257,109 @@ function toCharacter(scenario: LiveMeetingScenario): CharacterProfile {
   };
 }
 
-/** 📖 お手本トーク台本（信頼獲得→状況整理→KPI→合意の王道FDEフロー）。一言例をタップすると入力欄へ入る */
+/** 📖 お手本トーク台本（PC>=lgは右サイドパネルでメイン画面を操作可能、小画面はモーダルダイアログ） */
 function TalkScriptModal({
   scenario,
   onPick,
   onClose,
 }: {
   scenario: LiveMeetingScenario;
-  onPick: (text: string) => void;
+  onPick: (text: string, keepOpen?: boolean) => void;
   onClose: () => void;
 }) {
+  const isWide = useMediaQuery('(min-width: 1024px)');
   const steps = scenario.talkScript ?? [];
+
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-base sm:text-lg font-black text-ink inline-flex items-center gap-1.5">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span className="truncate">お手本トーク台本（{scenario.stage.code}）</span>
+          </h2>
+          <p className="text-[11px] sm:text-xs font-bold text-ink/80 leading-snug mt-0.5">
+            ①信頼→②数字→③制約→④KPI・基準→⑤まとめの順が王道。一言例をクリックで入力欄に入ります。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="閉じる"
+          className="btn-pop min-h-[36px] min-w-[36px] p-1 rounded-lg bg-white inline-flex items-center justify-center shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <ol className="space-y-2 list-none flex-1 min-h-0 overflow-y-auto pr-0.5">
+        {steps.map((step) => (
+          <li
+            key={step.id}
+            data-talk-step={step.id}
+            className="rounded-xl border-2 border-ink bg-white p-2.5 space-y-1.5"
+          >
+            <div className="text-xs sm:text-sm font-black text-ink">{step.title}</div>
+            <p className="text-[11px] font-bold text-ink/80 leading-snug">
+              <span className="font-black">狙い: </span>
+              {step.aim}
+            </p>
+            <div className="space-y-1">
+              {step.samples.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => {
+                    sfx.playClick();
+                    onPick(sample, isWide);
+                  }}
+                  className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink leading-snug"
+                >
+                  🗣️ {sample}
+                  <span className="ml-1 text-[10px] font-black text-ink-muted">
+                    （{isWide ? 'クリックで入力欄へ' : 'タップで入力欄へ'}）
+                  </span>
+                </button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+
+  // PC（フルサイズ）: 右端から生える非モーダルサイドパネル（左のチャット・入力欄をそのまま操作可能）
+  if (isWide) {
+    return (
+      <motion.aside
+        initial={{ x: '100%', opacity: 0.7 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: '100%', opacity: 0.7 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+        aria-label="お手本トーク台本"
+        data-talk-script-modal="true"
+        data-talk-script-mode="side-panel"
+        className="fixed top-12 right-0 bottom-0 z-40 w-[390px] max-w-[36vw] border-l-[3px] border-ink bg-board-surface shadow-pop-lg p-3.5 flex flex-col gap-2.5"
+      >
+        {body}
+      </motion.aside>
+    );
+  }
+
+  // 小画面（スマホ・タブレット）: モーダルダイアログ
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/50 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="お手本トーク台本"
       data-talk-script-modal="true"
+      data-talk-script-mode="modal"
     >
-      <div className="card-pop bg-board-surface max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-3 sm:p-5 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-ink inline-flex items-center gap-2">
-              <BookOpen className="w-5 h-5" />
-              お手本トーク台本（{scenario.stage.code}）
-            </h2>
-            <p className="text-xs font-bold text-ink/80 leading-snug">
-              いきなりKPIを詰めず、①信頼→②数字→③制約→④KPI・成功基準→⑤口頭まとめの順に進めるのが王道です。一言例をタップすると入力欄に入ります。
-            </p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="閉じる" className="btn-pop p-1 rounded-lg bg-white">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <ol className="space-y-2.5 list-none">
-          {steps.map((step) => (
-            <li key={step.id} data-talk-step={step.id} className="rounded-xl border-2 border-ink bg-white p-2.5 space-y-1.5">
-              <div className="text-sm font-black text-ink">{step.title}</div>
-              <p className="text-[11px] font-bold text-ink/80 leading-snug">
-                <span className="font-black">狙い: </span>
-                {step.aim}
-              </p>
-              <div className="space-y-1">
-                {step.samples.map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => {
-                      sfx.playClick();
-                      onPick(sample);
-                    }}
-                    className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-sticky-sky/40 px-2.5 py-1.5 text-xs font-bold text-ink leading-snug"
-                  >
-                    🗣️ {sample}
-                    <span className="ml-1 text-[10px] font-black text-ink-muted">（タップで入力欄へ）</span>
-                  </button>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ol>
+      <div className="card-pop bg-board-surface max-w-2xl w-full max-h-[90dvh] flex flex-col gap-3 p-3 sm:p-5 overflow-hidden">
+        {body}
       </div>
     </motion.div>
   );
@@ -1388,11 +1428,11 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     void fireSilence();
   };
 
-  /** 質問ヒント／お手本台本の一言例を入力欄へ入れる（送信はしない） */
-  const handlePickSample = (text: string) => {
+  /** 質問ヒント／お手本台本の一言例を入力欄へ入れる（送信はしない。PCサイドパネル時は開いたままにする） */
+  const handlePickSample = (text: string, keepOpen = false) => {
     setDraft(text);
     setUsedVoice(false);
-    setScriptOpen(false);
+    if (!keepOpen) setScriptOpen(false);
     setSheetId(null);
     textareaRef.current?.focus();
   };
@@ -1490,17 +1530,17 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 <div key={e.id} className="space-y-3">
                   {e.playerText && (
                     <div className="flex justify-end">
-                      <div className="max-w-[90%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-4 py-2.5 space-y-1">
-                        <div className="text-[11px] font-black text-ink-muted">
+                      <div className="max-w-[92%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-3 py-2 sm:px-4 sm:py-2.5 space-y-0.5 sm:space-y-1">
+                        <div className="text-[10px] sm:text-[11px] font-black text-ink-muted">
                           {e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
                         </div>
                         {e.cited && (
-                          <div className="text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
+                          <div className="text-[10px] sm:text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">
                             <Quote className="w-3 h-3" />
                             引用: {e.cited}
                           </div>
                         )}
-                        <p className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                        <p className="text-xs sm:text-base font-bold text-ink leading-snug sm:leading-relaxed whitespace-pre-wrap">
                           {e.playerText}
                         </p>
                       </div>
@@ -1511,10 +1551,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   )}
                   <div
                     data-live-latest-client={idx === exchanges.length - 1 ? 'true' : undefined}
-                    className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm"
+                    className="rounded-2xl rounded-tl-sm border-2 sm:border-[3px] border-ink bg-white px-3 py-2 sm:px-4 sm:py-3.5 space-y-1 sm:space-y-1.5 shadow-pop-sm"
                   >
-                    <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                    <p className="text-base sm:text-lg font-bold text-ink leading-relaxed whitespace-pre-wrap">
+                    <div className="text-[11px] sm:text-xs font-black text-ink">{scenario.persona.name}</div>
+                    <p className="text-sm sm:text-lg font-bold text-ink leading-snug sm:leading-relaxed whitespace-pre-wrap">
                       「{e.clientText}」
                     </p>
                   </div>
