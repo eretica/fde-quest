@@ -1,6 +1,6 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-22 18:05**（スマホ対応完遂・AI台本自然化＆疎通保証・最後の1球3択＆霧→付箋ボード統一・会話総評・ローカルLLM/ブラウザ内蔵AI高速化まで完了）
+**最終更新日時: 2026-12-22 20:10**（ローカルLLM4段階高速化・SSEストリーミング＆1文目先行読上・10ターン品質AB検証・AIボードをカードモード完全統一デザインへ刷新）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
@@ -12,12 +12,13 @@
   - 3ステージ（課題把握／検証設計／役員決裁交渉）全解放。自然な話し言葉の5ステップお手本トーク台本（PCは右サイドパネル非モーダル・スマホはモーダル）＆全ステージDirector疎通回帰テスト（`liveMeetingTalkScript.test.ts`）完備。
   - 締めフェーズを **「🎯 最後のひと押し確認（うっかり確認への3択切り返し＋スキップして総評＋合意カットイン）」** へ刷新。ライブホワイトボードもカードモードと同じ **霧ロック→マスキングテープ付きカラー付箋** へ統一。
   - 終了後に **「💬 会話の総評＆流れのフィードバック」**（序盤・裏取り・制約タイミング・改善提案）を表示。
-  - **応答高速化**：ローカルAIサーバー（`server/aiHearingServer.mjs`）は既定モデルを `haiku`＋`--no-session-persistence --tools ""`＋会話専任極小JSON出力へ最適化（メンター囁きはクライアント即時補完）。ブラウザ内蔵AI（`browserAiClient.ts`）は `LanguageModel` セッションキャッシュ＆`clone()` 再利用＋壊れたJSON救出パース強化（`browserAiClient.test.ts`）。
+  - **応答高速化（4段階・10ターン品質AB検証済み）**：①`haiku`＋極小JSON出力、②ハイブリッド分類で通常ターンLLM 1回化（`shouldSendOfflineClassification`）、③軽量フラグ＋`stream-json`常駐ワーカー（8ターン自動リサイクル＆単発フォールバック）、④`POST /api/live-meeting/turn-stream` SSEストリーミング＋`LIVE応答中…`逐次描画＋1文目先行読み上げ（`useSpeechSynthesis` `onEnd`連結）。10ターン同条件比較で平均TTFT **9,829ms → 3,471ms（-64.7%）**、漏洩0件・平均文字数138字完全一致。
+  - **ライブホワイトボード完全統一**：`WhiteboardPane` をカードモード `RequirementPanelCard` の `PANEL_CATEGORY_VISUALS`（ミント/イエロー/スカイ/ローズ/ラベンダー/コーラル）・`sticky-note`・`sticky-tape`・`bg-fog-pattern`・アイコン付きコードバッジへ完全統一（PC/iPhone SE `375px` 横はみ出し `0px` 目視確認済み）。
   - **5タブブラウザ内蔵AI導入ガイダンス**（Chrome/Edge/Firefox/Safari/スマホ自動判定）・**OpenTelemetry下部常時ドック**・**VOICEVOX/WebSpeech決定論音声合成** 完備。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
 ## 2. 最新の検証状態（2026-12-22）
-- `npm run verify`: **5/5 PASS**（全41テストファイル・1,061テスト PASS・コード分割ビルド PASS）
+- `npm run verify`: **5/5 PASS**（全41テストファイル・1,062テスト PASS・コード分割ビルド PASS）
 - 実画面スクショ検証済み（Playwright）：iPhone SE (`375x667`)・iPhone標準 (`390x844`)・PC (`1280x720`) 全主要画面で横はみ出し `0px`・崩れなし。
 
 ## 3. 残課題・今後の候補

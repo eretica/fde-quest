@@ -100,6 +100,83 @@ async function postJson<T>(path: string, body: unknown): Promise<T | null> {
   }
 }
 
+async function postSse<T>(
+  path: string,
+  body: unknown,
+  onDialogue: (partialDialogue: string) => void
+): Promise<{ data: T; ttftMs: number | null } | null> {
+  if (typeof fetch === 'undefined') return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  let ttftMs: number | null = null;
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('text/event-stream')) return null;
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let donePayload: { ok?: boolean; engine?: string; ttftMs?: number | null; result?: T } | null = null;
+
+    const processEventBlock = (block: string) => {
+      let eventName = 'message';
+      const dataLines: string[] = [];
+      for (const rawLine of block.split('\n')) {
+        const line = rawLine.trimEnd();
+        if (line.startsWith('event:')) eventName = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+      }
+      if (dataLines.length === 0) return;
+      try {
+        const parsed = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
+        if (eventName === 'delta' && typeof parsed.dialogue === 'string') {
+          if (ttftMs === null) {
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            ttftMs = Math.round(now - startedAt);
+          }
+          onDialogue(parsed.dialogue);
+        } else if (eventName === 'done') {
+          donePayload = parsed as { ok?: boolean; engine?: string; ttftMs?: number | null; result?: T };
+        }
+      } catch {
+        // ignore malformed SSE chunk
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIdx: number;
+      while ((sepIdx = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, sepIdx);
+        buffer = buffer.slice(sepIdx + 2);
+        if (block.trim()) processEventBlock(block);
+      }
+    }
+    if (buffer.trim()) processEventBlock(buffer);
+    if (!donePayload) return null;
+    const dp = donePayload as { ok?: boolean; engine?: string; ttftMs?: number | null; result?: T };
+    if (!dp.ok || !dp.result) return null;
+    return {
+      data: Object.assign({}, dp.result, { __engine: dp.engine }) as T,
+      ttftMs: ttftMs ?? dp.ttftMs ?? null,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // オフライン演技（サーバー未起動時）
 // ---------------------------------------------------------------------------
@@ -344,12 +421,29 @@ export interface RunLiveMeetingTurnParams {
   connectionMode?: AiConnectionMode;
   /** 計装先（既定は共有の liveTracer。テストで差し替える） */
   tracer?: OtelTracer;
+  /** SSE ストリーミング中の部分返答テキストを受け取るコールバック */
+  onDialogueStream?: (partialDialogue: string) => void;
 }
 
 /**
  * 1ターンを親Span `live_meeting.turn` で包み、各層（入力正規化→意図抽出→決定論Director→演技→漏洩ガード）を子Spanで計測する。
  * 音声合成（layer4.tts_speak）は UI 側が output.trace を親にして追加する。
  */
+/**
+ * クライアント決定論分類が具体的な意図または事実キーワードを捉えているかを判定する。
+ * true の場合は /api/live-meeting/turn に classification を同梱し、
+ * サーバー側の意図分類LLM呼び出しをスキップして 1回（演技LLMのみ）に短縮する。
+ * false（辞書外の言い換え・曖昧文）の場合のみサーバー分類LLMへフォールバックする。
+ */
+export function shouldSendOfflineClassification(
+  classification: UtteranceClassification
+): boolean {
+  const hasSpecificIntent = classification.intents.some(
+    (intent) => intent !== 'vague_open'
+  );
+  return hasSpecificIntent || classification.matchedFactIds.length > 0;
+}
+
 export async function runLiveMeetingTurn(params: RunLiveMeetingTurnParams): Promise<LiveMeetingTurnOutput> {
   const tracer = params.tracer ?? liveTracer;
   const connectionMode = params.connectionMode ?? 'server';
@@ -425,23 +519,52 @@ async function runTurnTraced(
     whisper?: MentorWhisper;
     __engine?: string;
   }
-  // ①-b 意図・論点抽出（サーバー分類 or 決定論ルール。サーバー往復はここに計上）
+  // ①-b 意図・論点抽出（ハイブリッド: 決定論で意図・事実を捉えた通常発話は分類済みとして送り1回化）
+  const useClientClassifyFastPath = shouldSendOfflineClassification(offlineClassification);
   const classifySpan = tracer.startSpan('layer1.intent_classify', {
     ...parent,
     kind: forceOffline ? 'INTERNAL' : 'CLIENT',
-    attributes: { 'fde.layer': 1, 'fde.stage_id': scenario.id },
+    attributes: {
+      'fde.layer': 1,
+      'fde.stage_id': scenario.id,
+      'fde.classify_mode': forceOffline
+        ? 'offline-only'
+        : useClientClassifyFastPath
+          ? 'client-fastpath'
+          : 'server-llm',
+    },
   });
-  const server = forceOffline
-    ? null
-    : await postJson<ServerTurnResult>('/api/live-meeting/turn', {
-        scenario,
-        state,
-        utterance,
-        inputMode,
-        citedMaterialLine: citedMaterialLine ?? null,
-        // ADR-0022: クライアント Director が事前計算できる制約。サーバー演技LLMはこの範囲外の事実を選ばない
-        directorHints: buildDirectorHints(scenario, state),
-      });
+  const requestBody = {
+    scenario,
+    state,
+    utterance,
+    inputMode,
+    citedMaterialLine: citedMaterialLine ?? null,
+    ...(useClientClassifyFastPath ? { classification: offlineClassification } : {}),
+    // ADR-0022: クライアント Director が事前計算できる制約。サーバー演技LLMはこの範囲外の事実を選ばない
+    directorHints: buildDirectorHints(scenario, state),
+  };
+
+  let streamTtftMs: number | null = null;
+  let usedStreaming = false;
+  let server: ServerTurnResult | null = null;
+  if (!forceOffline) {
+    if (params.onDialogueStream) {
+      const streamed = await postSse<ServerTurnResult>(
+        '/api/live-meeting/turn-stream',
+        requestBody,
+        params.onDialogueStream
+      );
+      if (streamed) {
+        server = streamed.data;
+        streamTtftMs = streamed.ttftMs;
+        usedStreaming = true;
+      }
+    }
+    if (!server) {
+      server = await postJson<ServerTurnResult>('/api/live-meeting/turn', requestBody);
+    }
+  }
 
   const serverClassification =
     server?.classification && Array.isArray(server.classification.intents)
@@ -461,6 +584,8 @@ async function runTurnTraced(
     'fde.intent': classification.intents.join(','),
     'fde.matched_fact_count': classification.matchedFactIds.length,
     'fde.jargon_count': classification.jargonTerms.length,
+    ...(usedStreaming ? { 'fde.streaming': true } : {}),
+    ...(streamTtftMs !== null ? { 'fde.ttft_ms': streamTtftMs } : {}),
     ...(forceOffline ? {} : { 'fde.server_fallback': !serverClassification }),
   });
   classifySpan.end('OK');

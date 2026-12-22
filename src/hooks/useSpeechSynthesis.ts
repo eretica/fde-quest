@@ -24,6 +24,8 @@ export interface SpeakOptions {
   speedMultiplier?: number;
   /** 話し方ペルソナ（未指定は seed から決定論的に選ぶ） */
   persona?: PersonaVoiceKind;
+  /** 発話が最後まで完了したときに呼ばれる（キャンセル時は呼ばれない） */
+  onEnd?: () => void;
 }
 
 /** キャラ（seed）・感情・信頼度から pitch / rate / volume を決める（純関数） */
@@ -114,6 +116,7 @@ export function useSpeechSynthesis(speedMultiplier?: number) {
       if (i >= plan.length - 1) {
         setSpeaking(false);
         rateCtlRef.current = null;
+        opts.onEnd?.();
         return;
       }
       // チャンク間に人間らしい短い間を入れる（間の最中に速度が変わっても plan は最新を参照）
@@ -202,6 +205,7 @@ export function useSpeechSynthesis(speedMultiplier?: number) {
             if (token === tokenRef.current) {
               setSpeaking(false);
               rateCtlRef.current = null;
+              opts.onEnd?.();
             }
           },
           () => {

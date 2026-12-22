@@ -127,21 +127,32 @@ flowchart LR
 
 ---
 
-### 6. ハーネス分離を活かした低レイテンシ化と実測ベンチマーク
+### 6. OTel 実測起点の 4 段階低レイテンシ化と 10 ターン品質比較ベンチマーク
 
-**課題**：ローカルCLI経由のLLMやブラウザ内蔵AI（Gemini Nano）は1ターンの待ち時間が長くなりやすく、会話トレーニングのテンポを損ないます。  
-**判断**：3層ハーネスで「状態の判定・漏洩防止（決定論 Director）」と「台詞の演技（LLM）」を分離しているため、**モデルの軽量化・出力の極小化・セッション再利用**を行っても学習評価の厳格さと安全性が落ちない設計にしました。
+**課題**：ローカルCLI経由のLLMやブラウザ内蔵AI（Gemini Nano）は 1 ターンに 9〜14 秒かかりやすく、会話トレーニングのテンポを損ないます。  
+**判断**：3層ハーネスで「状態の判定・漏洩防止（決定論 Director）」と「台詞の演技（LLM）」を分離しているため、**プロンプトを削って品質を落とすのではなく、OTel でボトルネックを特定し 4 段階の構造最適化**で品質劣化ゼロのまま高速化しました。
 
-| モデル（ローカルAIサーバー・同条件） | T1 事実開示ターン | T2 確認ターン | JSONパース | 漏洩ガード発火 | 事実カバー |
-|---|---:|---:|:---:|:---:|:---:|
-| **`claude:haiku`（既定・最適化後）** | **4,039 ms** | **3,703 ms** | 100% | 0 件 | 100% |
-| `claude:sonnet`（最適化後） | 6,244 ms | 4,508 ms | 100% | 0 件 | 100% |
+#### Before → After 実測比較（ステージ 1・2 横断 10 ターン同条件・計 20 ターン）
 
-*※計測条件：STAGE-1（`meeting00_hr_onboarding`）実サーバー経由、`--no-session-persistence --tools ""`・`reply` 専用極小JSON出力。`AI_HEARING_CLAUDE_MODEL` 環境変数で任意のモデルへ切替可能。*
+| 指標 | Before（単発 `spawn`・2回直列・非SSE） | After（常駐ワーカー・ハイブリッド・SSE） | 変化 |
+|---|---:|---:|---|
+| **平均 TTFT（最初の1文字）** | 9,829 ms | **3,471 ms**（最速 **1,893 ms**） | **-64.7%（約 2.8 倍高速）** |
+| **平均 完了時間** | 9,829 ms | **3,913 ms**（最速 **2,501 ms**） | **-60.2%（約 2.5 倍高速）** |
+| **最悪ターン（最大完了時間）** | 12,274 ms | **7,577 ms**（※8ターン自動リサイクル時） | **-38.3% 短縮** |
+| **JSON パース成功率** | 10 / 10（100%） | **10 / 10（100%）** | 劣化なし |
+| **漏洩ガード発火（ネタバレ）** | 0 件 | **0 件** | 劣化なし |
+| **自然な日本語終端率** | 10 / 10（100%） | **10 / 10（100%）** | 劣化なし |
+| **平均返答文字数** | 138 字 | **138 字** | 完全一致（質・量とも不変） |
+| **事実開示数（Stage 1 / Stage 2）** | 4 件 / 4 件 | **4 件 / 5 件** | 同等以上 |
 
-- **演技専用モデル＋極小JSON出力**（[`server/aiHearingServer.mjs`](server/aiHearingServer.mjs)）：既定モデルを `haiku` とし、ツール定義ロードとセッション永続化を無効化。さらにメンター囁きをサーバー出力から分離（クライアント側の決定論で即時補完）することで出力トークンを約 1/3 へ削減し、**`sonnet` 比で約 35% 高速化**しました。
-- **ブラウザ内蔵AI のセッション再利用＆救出パーサー**（[`src/engine/browserAiClient.ts`](src/engine/browserAiClient.ts)）：同一シナリオ中は `LanguageModel.create()` のベースセッションをキャッシュし、2ターン目以降は `clone()` で起動・System Prompt プリフィルを省略。軽量モデル特有の途中切れJSONやコードフェンス崩れも安全に台詞救出します。
-- **体感待ち時間の設計**：応答待機バブルには相手ペルソナの自然な相槌（「えっと、少々お待ちくださいね……」等）とリアルタイムの実行層表示を出し、待っている間のストレスとブラックボックス感を抑えています。
+*※計測条件：STAGE-1（6 ターン：通常 4・専門用語地雷 1・自由言い換え 1）＋ STAGE-2（4 ターン：通常 3・自由言い換え 1）を同一スクリプトで比較。`claude:haiku` 既定（`AI_HEARING_CLAUDE_MODEL` で任意切替可）。なお初期 `sonnet` 2回直列時は 11.7〜14.3 秒。*
+
+#### 実施した 4 段階のボトルネック解消
+1. **モデル軽量化＋出力 JSON 極小化**（[`server/aiHearingServer.mjs`](server/aiHearingServer.mjs)）：既定モデルを `haiku` とし、メンター囁きをサーバー出力から分離（クライアント決定論で 0ms 補完）して出力トークンを約 1/3 へ削減。
+2. **ハイブリッド意図分類で「2回直列 → 1回化」**（[`src/engine/liveMeetingClient.ts`](src/engine/liveMeetingClient.ts)）：クライアント決定論で具体的な意図・事実キーワードを拾えた通常発話は `classification` を同梱してサーバー側の分類 LLM をスキップ。辞書外の自由な言い換えだけサーバー分類へフォールバック。
+3. **CLI 起動オーバーヘッドの撤廃：`stream-json` 常駐ワーカー**（[`server/aiHearingServer.mjs`](server/aiHearingServer.mjs)）：軽量フラグ（`--disable-slash-commands --strict-mcp-config --setting-sources ""`）＋ `/tmp` 実行に加え、`--input-format stream-json --output-format stream-json` の常駐ワーカーをサーバー起動時にプリウォーム（毎ターンのプロセス起動 1.5〜2.5 秒 → **0ms**、CLI 単体平均 3,337ms → **879ms**）。8 ターンごとの自動リサイクル＆異常時の単発 `spawn` フォールバックで履歴汚染を防止。
+4. **JSON スキーマ非破壊の SSE ストリーミング＋1文目先行 TTS**（[`server/aiHearingServer.mjs`](server/aiHearingServer.mjs) / [`src/components/live/LiveMeetingScreen.tsx`](src/components/live/LiveMeetingScreen.tsx) / [`src/hooks/useSpeechSynthesis.ts`](src/hooks/useSpeechSynthesis.ts)）：`--include-partial-messages` で届く生成途中 JSON から `"dialogue"` の増分だけをリアルタイム抽出し `POST /api/live-meeting/turn-stream` で逐次配信。最初の 1 文字で **`LIVE応答中…`** 描画を開始し、最初の 1 文（`。`/`！`/`？`）確定と同時に音声読み上げを先行開始（漏洩ガード発火時は即時キャンセル差し替え）。
+- **ブラウザ内蔵 AI の最適化**（[`src/engine/browserAiClient.ts`](src/engine/browserAiClient.ts)）：同一シナリオ中は `LanguageModel.create()` のベースセッションをキャッシュし `clone()` 再利用＋壊れた JSON 救出パーサーで軽量モデルでも安定動作。
 
 ---
 

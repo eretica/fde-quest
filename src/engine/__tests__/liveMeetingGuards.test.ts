@@ -22,6 +22,7 @@ import {
   isFactLikelySpoken,
   runLiveMeetingRecap,
   runLiveMeetingTurn,
+  shouldSendOfflineClassification,
 } from '../liveMeetingClient';
 
 function mockServer(result: unknown) {
@@ -273,5 +274,43 @@ describe('通常ターン: directorHints（開示済み・開示可能候補）�
     const fetchMock = vi.mocked(globalThis.fetch as unknown as ReturnType<typeof vi.fn>);
     const body = JSON.parse((fetchMock.mock.calls.at(-1) as [string, { body: string }])[1].body);
     expect(body.directorHints).toEqual(hints);
+    // 具体的な意図(ask_workflow)が決定論で拾えているため classification を同梱し、サーバー側分類LLMをスキップする
+    expect(body.classification).toBeDefined();
+    expect(body.classification.intents).toContain('ask_workflow');
+  });
+
+  it('ルールで意図・事実を拾えない自由表現のときだけ classification を省略しサーバー分類LLMへ委譲する', async () => {
+    const state = createInitialLiveMeetingState(S1);
+    expect(
+      shouldSendOfflineClassification({
+        utterance: 'なるほど',
+        intents: ['vague_open'],
+        matchedFactIds: [],
+        probedSlipId: null,
+        citedLineId: null,
+        jargonTerms: [],
+      })
+    ).toBe(false);
+    expect(
+      shouldSendOfflineClassification({
+        utterance: 'もう少しお話を伺えますか',
+        intents: [],
+        matchedFactIds: [],
+        probedSlipId: null,
+        citedLineId: null,
+        jargonTerms: [],
+      })
+    ).toBe(false);
+
+    mockServer({ classification: F01_CLS, allowedFactIds: ['F-01'], reply: { dialogue: 'はい、もう少し詳しくお話ししますね。' } });
+    await runLiveMeetingTurn({
+      scenario: S1,
+      state,
+      utterance: 'なるほど、もう少し背景を教えていただけますか',
+      inputMode: 'free_text',
+    });
+    const fetchMock = vi.mocked(globalThis.fetch as unknown as ReturnType<typeof vi.fn>);
+    const body = JSON.parse((fetchMock.mock.calls.at(-1) as [string, { body: string }])[1].body);
+    expect(body.classification).toBeUndefined();
   });
 });

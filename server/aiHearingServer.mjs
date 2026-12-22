@@ -11,6 +11,7 @@
  */
 
 import http from 'node:http';
+import { tmpdir } from 'node:os';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,31 @@ const CLAUDE_FAST_ARGS = [
   '--no-session-persistence',
   '--tools',
   '',
+  '--disable-slash-commands',
+  '--strict-mcp-config',
+  '--setting-sources',
+  '',
 ];
+const CLAUDE_STREAM_ARGS = [
+  '-p',
+  '--model',
+  CLAUDE_MODEL,
+  '--input-format',
+  'stream-json',
+  '--output-format',
+  'stream-json',
+  '--include-partial-messages',
+  '--verbose',
+  '--no-session-persistence',
+  '--tools',
+  '',
+  '--disable-slash-commands',
+  '--strict-mcp-config',
+  '--setting-sources',
+  '',
+];
+const USE_PERSISTENT_WORKER = process.env.AI_HEARING_PERSISTENT_WORKER !== '0';
+const WORKER_MAX_TURNS = Number(process.env.AI_HEARING_WORKER_MAX_TURNS || 8);
 const REQUEST_TIMEOUT_MS = Number(process.env.AI_HEARING_TIMEOUT_MS || 45000);
 
 function findClaudeBin() {
@@ -316,11 +341,12 @@ ${recentLogs}
 }`;
 }
 
-function runCli(bin, args, stdinText) {
+function runCli(bin, args, stdinText, opts = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env },
+      ...(opts.cwd ? { cwd: opts.cwd } : {}),
     });
 
     let stdout = '';
@@ -389,15 +415,244 @@ function extractJsonObject(rawText) {
   }
 }
 
-async function callLocalLlm(prompt, requestedEngine) {
+/**
+ * Claude CLI 常駐ワーカー（--input-format stream-json / --output-format stream-json）。
+ * 毎ターンの OS プロセス起動・CLI 初期化コスト（約1.5〜2.5秒）を 0ms にし、
+ * コンテキスト肥大化・履歴汚染を防ぐため WORKER_MAX_TURNS 回ごとに自動リサイクルする。
+ */
+class ClaudePersistentWorker {
+  constructor(bin, args, maxTurns = WORKER_MAX_TURNS) {
+    this.bin = bin;
+    this.args = args;
+    this.maxTurns = maxTurns;
+    this.child = null;
+    this.buf = '';
+    this.turns = 0;
+    this.reqSeq = 0;
+    this.active = null;
+    this.queue = Promise.resolve();
+  }
+
+  ensureSpawned() {
+    if (this.child && !this.child.killed && this.child.exitCode === null) {
+      return;
+    }
+    this.buf = '';
+    this.turns = 0;
+    const child = spawn(this.bin, this.args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: tmpdir(),
+      env: { ...process.env },
+    });
+    this.child = child;
+
+    child.stdout.on('data', (chunk) => {
+      if (this.child !== child) return;
+      this.buf += chunk.toString('utf8');
+      let idx;
+      while ((idx = this.buf.indexOf('\n')) >= 0) {
+        const line = this.buf.slice(0, idx).trim();
+        this.buf = this.buf.slice(idx + 1);
+        if (!line) continue;
+        let ev;
+        try {
+          ev = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (
+          ev.type === 'stream_event' &&
+          ev.event?.type === 'content_block_delta' &&
+          ev.event?.delta?.type === 'text_delta' &&
+          this.active?.onDelta
+        ) {
+          const textDelta = ev.event.delta.text;
+          if (typeof textDelta === 'string' && textDelta.length > 0) {
+            try {
+              this.active.onDelta(textDelta);
+            } catch {
+              // ignore stream callback error
+            }
+          }
+        }
+        if (ev.type === 'result' && this.active) {
+          const cur = this.active;
+          this.active = null;
+          clearTimeout(cur.timer);
+          if (ev.is_error) {
+            cur.reject(new Error(String(ev.result || 'Claude stream-json error')));
+          } else {
+            cur.resolve(String(ev.result || ''));
+          }
+        }
+      }
+    });
+
+    child.stderr.on('data', () => {
+      // stderr noise ignored unless process exits abnormally
+    });
+
+    const handleExit = (errMsg) => {
+      if (this.child === child) {
+        this.child = null;
+      }
+      if (this.active) {
+        const cur = this.active;
+        this.active = null;
+        clearTimeout(cur.timer);
+        cur.reject(new Error(errMsg));
+      }
+    };
+
+    child.on('error', (err) => handleExit(`Claude worker spawn error: ${err.message}`));
+    child.on('close', (code) => handleExit(`Claude worker exited unexpectedly (code=${code})`));
+  }
+
+  warmup() {
+    if (!this.bin) return;
+    try {
+      this.ensureSpawned();
+    } catch {
+      // ignore warmup errors
+    }
+  }
+
+  dispose() {
+    if (this.child) {
+      const c = this.child;
+      this.child = null;
+      try {
+        c.stdin.end();
+      } catch {
+        // ignore
+      }
+      try {
+        c.kill('SIGTERM');
+      } catch {
+        // ignore
+      }
+    }
+    this.turns = 0;
+  }
+
+  ask(prompt, onDelta) {
+    const run = async () => {
+      this.ensureSpawned();
+      this.reqSeq += 1;
+      const isolatedPrompt = `[独立リクエスト #${this.reqSeq}: 直前までのメッセージは一切無視し、このリクエストの指示だけに従って純粋なJSONのみを返してください]\n\n${prompt}`;
+
+      const out = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (this.active && this.active.resolve === resolve) {
+            this.active = null;
+            this.dispose();
+            reject(new Error(`Claude persistent worker timed out after ${REQUEST_TIMEOUT_MS}ms`));
+          }
+        }, REQUEST_TIMEOUT_MS);
+
+        this.active = { resolve, reject, timer, onDelta: typeof onDelta === 'function' ? onDelta : null };
+        const payload = JSON.stringify({
+          type: 'user',
+          message: { role: 'user', content: isolatedPrompt },
+        });
+        try {
+          this.child.stdin.write(`${payload}\n`);
+        } catch (err) {
+          clearTimeout(timer);
+          this.active = null;
+          this.dispose();
+          reject(err);
+        }
+      });
+
+      this.turns += 1;
+      if (this.turns >= this.maxTurns) {
+        this.dispose();
+        // 次ターンのために裏でプリウォーム
+        this.warmup();
+      }
+      return out;
+    };
+
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+}
+
+const claudeWorker =
+  USE_PERSISTENT_WORKER && CLAUDE_BIN
+    ? new ClaudePersistentWorker(CLAUDE_BIN, CLAUDE_STREAM_ARGS, WORKER_MAX_TURNS)
+    : null;
+
+/**
+ * 生成途中の JSON 文字列から "dialogue": "..." の値だけをリアルタイム抽出する。
+ * プロンプトや JSON スキーマを変更せずに、クライアント返答テキストだけを逐次配信できる。
+ */
+function extractStreamingDialogue(rawJsonText) {
+  const m = /"dialogue"\s*:\s*"/.exec(rawJsonText);
+  if (!m) return '';
+  let i = m.index + m[0].length;
+  let out = '';
+  while (i < rawJsonText.length) {
+    const ch = rawJsonText[i];
+    if (ch === '"') break;
+    if (ch === '\\') {
+      if (i + 1 >= rawJsonText.length) break;
+      const next = rawJsonText[i + 1];
+      if (next === 'n') {
+        out += '\n';
+        i += 2;
+      } else if (next === 't') {
+        out += '\t';
+        i += 2;
+      } else if (next === 'r') {
+        i += 2;
+      } else if (next === '"' || next === '\\' || next === '/') {
+        out += next;
+        i += 2;
+      } else if (next === 'u') {
+        if (i + 6 > rawJsonText.length) break;
+        const hex = rawJsonText.slice(i + 2, i + 6);
+        const code = Number.parseInt(hex, 16);
+        if (!Number.isNaN(code)) out += String.fromCharCode(code);
+        i += 6;
+      } else {
+        out += next;
+        i += 2;
+      }
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+async function callClaudeFast(prompt, onDelta) {
+  if (claudeWorker) {
+    try {
+      const out = await claudeWorker.ask(prompt, onDelta);
+      return { engine: `claude:${CLAUDE_MODEL}:warm`, parsed: extractJsonObject(out) };
+    } catch (err) {
+      console.warn(
+        `[ai-hearing-server] persistent worker fallback to one-shot: ${err instanceof Error ? err.message : err}`
+      );
+      claudeWorker.dispose();
+    }
+  }
+  const out = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt, { cwd: tmpdir() });
+  return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
+}
+
+async function callLocalLlm(prompt, requestedEngine, onDelta) {
   const preferred =
     requestedEngine === 'codex' || requestedEngine === 'claude'
       ? requestedEngine
       : DEFAULT_ENGINE;
 
   if (preferred === 'claude' && CLAUDE_BIN) {
-    const out = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt);
-    return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
+    return callClaudeFast(prompt, onDelta);
   }
 
   if (preferred === 'codex' && CODEX_BIN) {
@@ -411,8 +666,7 @@ async function callLocalLlm(prompt, requestedEngine) {
 
   // Fallback to whichever CLI exists
   if (CLAUDE_BIN) {
-    const out = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt);
-    return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
+    return callClaudeFast(prompt, onDelta);
   }
 
   if (CODEX_BIN) {
@@ -911,7 +1165,7 @@ function appendLiveLog(kind, body, outcome) {
   }
 }
 
-async function handleLiveMeetingTurn(body) {
+async function handleLiveMeetingTurn(body, opts = {}) {
   const scenario = body?.scenario;
   if (!lmValidateScenario(scenario)) throw lmBadRequest('scenario is required');
   const rawUtterance = String(body?.utterance || '').trim();
@@ -944,10 +1198,32 @@ async function handleLiveMeetingTurn(body) {
   resolved.hints = hints;
   const allowedFacts = scenario.facts.filter((f) => resolved.allowedFactIds.includes(f.id));
 
+  // 迷ったら主導する人格の丸投げ時は固定案内で差し替えるため、ストリーミング送信は抑止する
+  const willOverrideNavigation =
+    Boolean(lmNavigationReply(scenario)) &&
+    classification.intents.length === 1 &&
+    classification.intents[0] === 'vague_open';
+
+  let rawAcc = '';
+  let emittedDialogue = '';
+  const onActingDelta =
+    typeof opts.onDialogueDelta === 'function' && !willOverrideNavigation
+      ? (textDelta) => {
+          rawAcc += textDelta;
+          const extracted = extractStreamingDialogue(rawAcc);
+          if (extracted.length > emittedDialogue.length) {
+            const delta = extracted.slice(emittedDialogue.length);
+            emittedDialogue = extracted;
+            opts.onDialogueDelta(delta, emittedDialogue);
+          }
+        }
+      : undefined;
+
   // ③ 演技＆メンター囁き
   const acting = await callLocalLlm(
     lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts),
-    body.engine
+    body.engine,
+    onActingDelta
   );
   engine = engine ? `${engine}+${acting.engine}` : acting.engine;
 
@@ -1203,6 +1479,66 @@ async function routeLiveMeeting(req, res, pathname) {
   }
 }
 
+async function routeLiveMeetingTurnStream(req, res) {
+  const allowedOrigin = resolveAllowedOrigin(req);
+  if (!allowedOrigin) {
+    res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, error: 'Forbidden origin' }));
+    return;
+  }
+
+  const startedAt = Date.now();
+  let body = null;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    sendJson(res, 400, { ok: false, error: message, latencyMs: Date.now() - startedAt }, req);
+    return;
+  }
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    'Access-Control-Allow-Origin': allowedOrigin,
+    Vary: 'Origin',
+  });
+
+  const writeSse = (event, data) => {
+    if (res.writableEnded) return;
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  let ttftMs = null;
+  try {
+    const out = await handleLiveMeetingTurn(body, {
+      onDialogueDelta: (delta, dialogue) => {
+        if (ttftMs === null) ttftMs = Date.now() - startedAt;
+        writeSse('delta', { delta, dialogue, ttftMs });
+      },
+    });
+    const latencyMs = Date.now() - startedAt;
+    appendLiveLog('turn', body, { ok: true, engine: out.engine, latencyMs, result: out.result });
+    writeSse('done', {
+      ok: true,
+      engine: out.engine,
+      latencyMs,
+      ttftMs,
+      result: out.result,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (body) {
+      appendLiveLog('turn', body, { ok: false, latencyMs: Date.now() - startedAt, error: message });
+    }
+    writeSse('error', { ok: false, error: message, latencyMs: Date.now() - startedAt });
+  } finally {
+    if (!res.writableEnded) res.end();
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     const allowedOrigin = resolveAllowedOrigin(req);
@@ -1299,6 +1635,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/live-meeting/turn-stream') {
+    await routeLiveMeetingTurnStream(req, res);
+    return;
+  }
+
   if (
     req.method === 'POST' &&
     [
@@ -1315,7 +1656,15 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
+  if (claudeWorker) claudeWorker.warmup();
   console.log(
-    `[ai-hearing-server] listening on http://${HOST}:${PORT} (default=${DEFAULT_ENGINE}, claude=${Boolean(CLAUDE_BIN)}, codex=${Boolean(CODEX_BIN)})`
+    `[ai-hearing-server] listening on http://${HOST}:${PORT} (default=${DEFAULT_ENGINE}, claude=${Boolean(CLAUDE_BIN)}, model=${CLAUDE_MODEL}, warmWorker=${Boolean(claudeWorker)}, codex=${Boolean(CODEX_BIN)})`
   );
 });
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    if (claudeWorker) claudeWorker.dispose();
+    process.exit(0);
+  });
+}

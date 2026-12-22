@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  AlertTriangle,
   ArrowRight,
   ClipboardList,
   BookOpen,
   Lightbulb,
+  Lock,
   Mic,
   MicOff,
   Quote,
@@ -44,6 +46,7 @@ import {
   CharacterAvatar,
   GameStageShell,
   GlossaryText,
+  PANEL_CATEGORY_VISUALS,
   useMediaQuery,
   RankSlotReveal,
   TrustDotMeter,
@@ -57,12 +60,14 @@ import type {
   CitedMaterialLine,
   Expression,
   FinalCheckOption,
+  LiveBoardSlotId,
   LiveMeetingReview,
   LiveMeetingScenario,
   LiveBoardSlotStatus,
   LiveMeetingRank,
   LiveMeetingState,
   MentorWhisper,
+  PanelCategory,
   TechLiteracy,
 } from '@/types';
 
@@ -477,7 +482,17 @@ const EVIDENCE_BADGE: Record<Exclude<LiveBoardFactEvidence, 'fog'>, { label: str
   verified: { label: '裏取り済み', tone: 'bg-sticky-mint', card: 'bg-sticky-mint/30' },
 };
 
-/** 確認項目ボード（ADR-0020）: カードモードの RequirementPanelCard と同じ「霧ロック → 獲得で付箋が晴れる」デザイン */
+/** AIモードの各スロットをカードモード（RequirementPanelCard）のカラーカテゴリへ1対1マッピング */
+const SLOT_TO_PANEL_CATEGORY: Record<LiveBoardSlotId, PanelCategory> = {
+  kpi: 'metric',
+  success_criteria: 'root_cause',
+  scope_budget: 'constraint',
+  data_access: 'landmine',
+  approval: 'stakeholder',
+  operation: 'past_failure',
+};
+
+/** 確認項目ボード（ADR-0020）: カードモードの RequirementPanelCard と完全統一した「マスキングテープ付きカラー付箋＋霧カード」 */
 function WhiteboardPane({
   scenario,
   state,
@@ -496,24 +511,15 @@ function WhiteboardPane({
   const reduceMotion = useReducedMotion() ?? false;
   const board = buildLiveBoard(state, scenario);
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {board.map((slot) => {
         const opened = slot.facts.filter((f) => f.revealed);
         const fog = slot.facts.filter((f) => !f.revealed);
         const isPopped = popSlotIds.includes(slot.def.id);
         const isConfirmed = slot.status !== 'unconfirmed';
         const isVerified = slot.status === 'verified';
-        const hasLandmineOpened = opened.some(({ fact }) => fact.layer === 'landmine');
-
-        const slotSurface = isPopped
-          ? 'sticky-note border-ink bg-sticky-yellow ring-4 ring-sticky-yellow/60 shadow-pop'
-          : !isConfirmed
-            ? 'rounded-xl border-2 border-dashed border-ink/40 bg-fog-pattern'
-            : hasLandmineOpened
-              ? 'sticky-note border-ink bg-sticky-rose/25 shadow-pop-sm'
-              : isVerified
-                ? 'sticky-note border-ink bg-sticky-mint/30 shadow-pop-sm'
-                : 'sticky-note border-ink bg-sticky-yellow/25 shadow-pop-sm';
+        const slotCategory = SLOT_TO_PANEL_CATEGORY[slot.def.id];
+        const slotVisual = PANEL_CATEGORY_VISUALS[slotCategory];
 
         return (
           <motion.section
@@ -521,115 +527,160 @@ function WhiteboardPane({
             data-board-slot={slot.def.id}
             animate={
               isPopped && !reduceMotion
-                ? { scale: [0.95, 1.05, 0.98, 1], rotate: [-1.5, 1, -0.4, 0] }
-                : { scale: 1, rotate: 0 }
+                ? { scale: [0.96, 1.03, 0.99, 1] }
+                : { scale: 1 }
             }
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className={`relative overflow-hidden px-2.5 py-2 space-y-1.5 transition-colors ${slotSurface}`}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-2"
           >
-            {/* 獲得済みスロットのみ上部マスキングテープ装飾（カードモードの RequirementPanelCard 準拠） */}
-            {isConfirmed && (
-              <div
-                aria-hidden="true"
-                className="sticky-tape pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-10 h-2 rounded-sm"
-              />
-            )}
-
+            {/* カードモードのジャンル見出しと同等のすっきりしたヘッダー行 */}
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-black text-ink inline-flex items-center gap-1 min-w-0">
-                <span aria-hidden="true">
-                  {isVerified ? '✅' : isConfirmed ? '✨' : '🔒'}
-                </span>
-                <span className="truncate">
-                  <GlossaryText text={slot.def.label} />
-                </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border-2 border-ink px-1.5 py-0.5 text-[10px] font-black text-ink shrink-0 ${slotVisual.headerBg}`}
+              >
+                {slotVisual.icon}
+                <GlossaryText text={slot.def.label} />
               </span>
               {slot.goal && (
-                <span className="px-1.5 rounded bg-ink text-sticky-yellow text-[10px] font-black shrink-0">
+                <span className="px-1.5 py-0.5 rounded-full border border-ink bg-ink text-sticky-yellow text-[10px] font-black leading-none shrink-0">
                   ゴール
                 </span>
               )}
+              <span className="h-px flex-1 bg-ink/15 min-w-[8px]" />
               <span
-                className={`ml-auto shrink-0 px-2 py-0.5 rounded-full border-2 border-ink text-[10px] font-black ${
+                className={`shrink-0 px-2 py-0.5 rounded-full border-2 border-ink text-[10px] font-black leading-none ${
                   SLOT_STATUS_STYLE[slot.status]
                 }`}
               >
-                {isVerified ? '✅ ' : isConfirmed ? '★ ' : '🔒 '}
+                {isVerified ? '✅ ' : isConfirmed ? '★ ' : ''}
                 {LIVE_BOARD_STATUS_LABEL[slot.status]}
               </span>
             </div>
 
-            {/* 獲得済みの事実：くっきりした黒枠カラー付箋＋チェック／地雷アイコン */}
-            {opened.map(({ fact, evidence }) => {
-              const base = EVIDENCE_BADGE[evidence as Exclude<LiveBoardFactEvidence, 'fog'>];
-              // 体感値が記録と突き合わさった場合は「体感値そのものが確定した」とは見せない
-              const badge =
-                evidence === 'verified' && fact.estimate ? { ...base, label: '記録と照合済み' } : base;
-              const isLandmine = fact.layer === 'landmine';
-              const isHighlighted = highlightIds.includes(fact.id);
-              const factCardBg = isLandmine
-                ? 'bg-sticky-rose/45'
-                : evidence === 'verified'
-                  ? 'bg-sticky-mint/50'
-                  : 'bg-sticky-yellow/55';
-              return (
-                <motion.div
-                  key={fact.id}
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: -4 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                  className={`rounded-xl border-2 border-ink px-2.5 py-1.5 space-y-0.5 shadow-pop-sm ${factCardBg} ${
-                    isHighlighted ? 'ring-4 ring-sticky-yellow' : ''
-                  }`}
-                >
-                  <div className="flex items-start gap-1.5">
-                    <span className="text-xs font-black text-ink leading-snug flex-1 min-w-0">
-                      <span aria-hidden="true" className="mr-1">
-                        {isLandmine ? '🔥' : '✅'}
+            {/* 獲得済み事実カード：カードモードの RequirementPanelCard (unlocked) と同一トークン */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+              {opened.map(({ fact, evidence }) => {
+                const base = EVIDENCE_BADGE[evidence as Exclude<LiveBoardFactEvidence, 'fog'>];
+                // 体感値が記録と突き合わさった場合は「体感値そのものが確定した」とは見せない
+                const badge =
+                  evidence === 'verified' && fact.estimate ? { ...base, label: '記録と照合済み' } : base;
+                const isLandmine = fact.layer === 'landmine';
+                const isHighlighted = highlightIds.includes(fact.id);
+                const visual = isLandmine ? PANEL_CATEGORY_VISUALS.landmine : slotVisual;
+
+                return (
+                  <motion.div
+                    key={fact.id}
+                    layout
+                    initial={reduceMotion ? false : { opacity: 0, scale: 0.92, rotate: -1.5 }}
+                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    className={`sticky-note relative overflow-hidden px-2.5 py-2 text-left border-ink ${visual.bodyBg} ${
+                      isHighlighted ? 'ring-4 ring-sticky-yellow shadow-pop' : ''
+                    }`}
+                  >
+                    {/* 上部マスキングテープ装飾 */}
+                    <div
+                      aria-hidden="true"
+                      className="sticky-tape pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-12 h-2.5 rounded-sm"
+                    />
+
+                    {/* 新規獲得時のキラッと黄色フラッシュ */}
+                    {isHighlighted && !reduceMotion && (
+                      <motion.div
+                        initial={{ opacity: 0.8 }}
+                        animate={{ opacity: 0 }}
+                        transition={{ duration: 0.65 }}
+                        className="pointer-events-none absolute inset-0 bg-sticky-yellow/60 z-10"
+                      />
+                    )}
+
+                    {/* 右上 NEW! ピル（カードモード準拠） */}
+                    {isHighlighted && (
+                      <div className="absolute top-1.5 right-1.5 z-10">
+                        <span className="inline-flex items-center rounded-full border-2 border-ink bg-sticky-yellow px-1.5 py-0.5 text-[10px] font-extrabold text-ink shadow-pop-sm leading-none">
+                          NEW!
+                        </span>
+                      </div>
+                    )}
+
+                    {/* ヘッダータグ行（アイコン付きコードバッジ＋地雷ピル＋裏取りバッジ） */}
+                    <div className={`flex flex-wrap items-center gap-1.5 mb-1 ${isHighlighted ? 'pr-11' : ''}`}>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md border-2 border-ink px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-ink leading-none ${visual.headerBg}`}
+                      >
+                        {visual.icon}
+                        {fact.code}
                       </span>
-                      {fact.title}
-                    </span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {isHighlighted && (
-                        <span className="px-1.5 py-px rounded-full border border-ink bg-ink text-sticky-yellow text-[9px] font-black">
-                          NEW
+                      <span className={`text-[11px] font-extrabold ${visual.accentText}`}>
+                        {visual.label}
+                      </span>
+                      {isLandmine && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full border-2 border-ink bg-accent-danger px-1.5 py-0.5 text-[10px] font-extrabold text-white leading-none">
+                          <AlertTriangle className="w-3 h-3" strokeWidth={2.6} />
+                          地雷
                         </span>
                       )}
                       <span
-                        className={`px-1.5 py-px rounded-full border border-ink text-[10px] font-black text-ink ${badge.tone}`}
+                        className={`ml-auto px-1.5 py-0.5 rounded-full border border-ink text-[10px] font-extrabold text-ink leading-none ${badge.tone}`}
                       >
                         {badge.label}
                       </span>
                     </div>
-                  </div>
-                  <div className="text-[11px] font-bold text-ink/90 leading-snug">{fact.content}</div>
-                </motion.div>
-              );
-            })}
 
-            {/* 未発掘の霧チップ */}
-            {fog.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {fog.map(({ fact }) => (
-                  <span
-                    key={fact.id}
-                    className="px-2 py-0.5 rounded-lg border-2 border-dashed border-ink/35 bg-board-subtle/80 text-[11px] font-bold text-ink-muted"
-                  >
-                    🔒 {fact.fogHint}
-                  </span>
-                ))}
-              </div>
-            )}
+                    {/* 正式タイトル */}
+                    <h4 className="font-display font-black text-sm text-ink leading-snug">
+                      <GlossaryText text={fact.title} />
+                    </h4>
+
+                    {/* 本文 */}
+                    <p className="mt-1 text-xs font-medium text-ink-muted leading-snug">
+                      <GlossaryText text={fact.content} />
+                    </p>
+                  </motion.div>
+                );
+              })}
+
+              {/* 未発掘の霧カード：カードモードの RequirementPanelCard (locked) と同一トークン */}
+              {fog.map(({ fact }) => (
+                <div
+                  key={fact.id}
+                  className="sticky-note relative overflow-hidden px-2.5 py-2 text-left bg-fog-pattern border-ink"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="sticky-tape pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-12 h-2.5 rounded-sm"
+                  />
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-ink/30 bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink-muted leading-none">
+                      <Lock className="w-3 h-3" strokeWidth={2.4} />
+                      {fact.code}
+                    </span>
+                    <span className="text-[11px] font-bold text-ink-soft tracking-wide">
+                      未発掘
+                    </span>
+                  </div>
+                  <p className="font-display font-bold text-xs sm:text-[13px] text-ink-muted leading-snug">
+                    {fact.fogHint}
+                  </p>
+                </div>
+              ))}
+            </div>
 
             {showHints && opened.length === 0 && (
-              <p className="text-[11px] font-bold text-ink-muted leading-snug">
+              <p className="text-[11px] font-bold text-ink-muted leading-snug px-1">
                 🔎 <GlossaryText text={slot.hint} />
               </p>
             )}
             {showHints && (scenario.slotHints?.[slot.def.id]?.length ?? 0) > 0 && (
-              <details data-slot-hint={slot.def.id} className="rounded-lg border-2 border-dashed border-ink/40 bg-white/75 px-2 py-1">
-                <summary className="cursor-pointer max-lg:py-2 text-[11px] font-black text-ink select-none">💡 質問ヒント</summary>
-                <div className="mt-1 space-y-1">
+              <details
+                data-slot-hint={slot.def.id}
+                className={`rounded-xl border-2 border-dashed border-ink/40 px-2.5 py-1.5 ${slotVisual.bodyBg}`}
+              >
+                <summary className="cursor-pointer max-lg:py-1.5 text-[11px] font-black text-ink select-none">
+                  💡 質問ヒント
+                </summary>
+                <div className="mt-1.5 space-y-1.5">
                   {scenario.slotHints![slot.def.id]!.map((q) => (
                     <button
                       key={q}
@@ -638,7 +689,7 @@ function WhiteboardPane({
                         sfx.playClick();
                         onPickSample(q);
                       }}
-                      className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-white px-2 py-1 text-[11px] font-bold text-ink leading-snug"
+                      className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink leading-snug"
                     >
                       🗣️ {q}
                     </button>
@@ -1064,6 +1115,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [review, setReview] = useState<LiveMeetingReview | null>(null);
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
   const [pending, setPending] = useState<{ text: string; cited: string | null; recap: boolean } | null>(null);
+  const [streamingDialogue, setStreamingDialogue] = useState('');
   const [connectionMode, setConnectionMode] = useState<AiConnectionMode>('demo');
   const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
     status: 'unavailable',
@@ -1386,6 +1438,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         return;
       }
 
+      // ストリーミング中のリアルタイム表示＋1文目先行読み上げ状態
+      const streamVoice = {
+        started: false,
+        firstSentence: '',
+        firstEnded: false,
+        restToSpeak: null as { text: string; expression: Expression; trust: number } | null,
+      };
+      setStreamingDialogue('');
+
       const out = await runLiveMeetingTurn({
         scenario,
         state: before,
@@ -1393,12 +1454,54 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         inputMode,
         citedMaterialLine: citation,
         connectionMode: connectionModeRef.current,
+        onDialogueStream: (partial) => {
+          setStreamingDialogue(partial);
+          // 1文目（句点・感嘆符・疑問符）が10文字以上で確定したら即座に先行読み上げ開始
+          if (!streamVoice.started && ttsSupported && ttsEnabled) {
+            const match = /^(.{8,}?[。！？])/.exec(partial);
+            if (match && match[1]) {
+              streamVoice.started = true;
+              streamVoice.firstSentence = match[1];
+              speakTts(match[1], {
+                seed: scenario.persona.avatarSeed,
+                expression: 'neutral',
+                trust: before.trust,
+                onEnd: () => {
+                  streamVoice.firstEnded = true;
+                  if (streamVoice.restToSpeak) {
+                    const next = streamVoice.restToSpeak;
+                    streamVoice.restToSpeak = null;
+                    speakTts(next.text, {
+                      seed: scenario.persona.avatarSeed,
+                      expression: next.expression,
+                      trust: next.trust,
+                    });
+                  }
+                },
+              });
+            }
+          }
+        },
       });
+      setStreamingDialogue('');
       setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
       // 人格の誘導（案内・主導・話題フック）は liveMeetingClient 側で台詞に反映済み（ADR-0021）
       const clientText = out.clientDialogue;
       const clientExpression = out.expression;
-      speakClient(clientText, clientExpression, out.state.trust, out.trace);
+      if (streamVoice.started && clientText.startsWith(streamVoice.firstSentence)) {
+        const rest = clientText.slice(streamVoice.firstSentence.length).trim();
+        if (rest) {
+          if (streamVoice.firstEnded) {
+            speakClient(rest, clientExpression, out.state.trust, out.trace);
+          } else {
+            streamVoice.restToSpeak = { text: rest, expression: clientExpression, trust: out.state.trust };
+          }
+        }
+      } else {
+        // 先行読み上げ未発火、または漏洩ガード等で差し替わった場合は確定テキストを頭から再生
+        if (streamVoice.started) cancelTts();
+        speakClient(clientText, clientExpression, out.state.trust, out.trace);
+      }
       setPrevTrust(before.trust);
       setMeeting(out.state);
       const trustDelta = out.state.trust - before.trust;
@@ -1451,6 +1554,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         }
       }
     } finally {
+      setStreamingDialogue('');
       setPending(null);
       setBusy(false);
     }
@@ -1469,6 +1573,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     triggerShake,
     pushWhisper,
     cancelTts,
+    speakTts,
+    ttsSupported,
+    ttsEnabled,
     speakClient,
     finishWithReview,
   ]);
@@ -1670,21 +1777,38 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               )}
               {busy && (
                 <div className="rounded-2xl rounded-tl-sm border-2 sm:border-[3px] border-ink bg-white px-3 py-2.5 sm:px-4 sm:py-3.5 space-y-1.5 shadow-pop-sm">
-                  <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                  <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
-                    <span className="inline-flex gap-1 shrink-0">
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
-                      <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
-                    </span>
-                    <span>
-                      {pending
-                        ? scenario.persona.techLiteracy === 'high'
-                          ? '「なるほど、少し整理しますね……」'
-                          : '「えっと、少々お待ちくださいね……」'
-                        : '考えています…'}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
+                    {streamingDialogue && (
+                      <span className="text-[10px] font-black text-emerald-700 bg-emerald-100 border border-emerald-400 rounded-full px-2 py-0.5">
+                        LIVE応答中…
+                      </span>
+                    )}
                   </div>
+                  {streamingDialogue ? (
+                    <p
+                      data-streaming-dialogue="true"
+                      className="text-sm sm:text-base font-bold text-ink leading-relaxed whitespace-pre-wrap"
+                    >
+                      「{streamingDialogue}
+                      <span className="inline-block w-1.5 h-4 ml-0.5 align-middle bg-ink/70 animate-pulse" />
+                    </p>
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                      <span className="inline-flex gap-1 shrink-0">
+                        <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
+                        <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
+                        <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
+                      </span>
+                      <span>
+                        {pending
+                          ? scenario.persona.techLiteracy === 'high'
+                            ? '「なるほど、少し整理しますね……」'
+                            : '「えっと、少々お待ちくださいね……」'
+                          : '考えています…'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-end pt-0.5">
                     <LivePipelineMini
                       dockOpen={otelOpen}
