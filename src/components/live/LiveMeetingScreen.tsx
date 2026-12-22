@@ -477,7 +477,7 @@ const EVIDENCE_BADGE: Record<Exclude<LiveBoardFactEvidence, 'fog'>, { label: str
   verified: { label: '裏取り済み', tone: 'bg-sticky-mint', card: 'bg-sticky-mint/30' },
 };
 
-/** 確認項目ボード（ADR-0020）: FDEが必ず探る6枠。未取得の事実は霧カードで枠内に残し、観点ヒントを出す */
+/** 確認項目ボード（ADR-0020）: カードモードの RequirementPanelCard と同じ「霧ロック → 獲得で付箋が晴れる」デザイン */
 function WhiteboardPane({
   scenario,
   state,
@@ -496,91 +496,138 @@ function WhiteboardPane({
   const reduceMotion = useReducedMotion() ?? false;
   const board = buildLiveBoard(state, scenario);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {board.map((slot) => {
         const opened = slot.facts.filter((f) => f.revealed);
         const fog = slot.facts.filter((f) => !f.revealed);
+        const isPopped = popSlotIds.includes(slot.def.id);
+        const isConfirmed = slot.status !== 'unconfirmed';
+        const isVerified = slot.status === 'verified';
+        const hasLandmineOpened = opened.some(({ fact }) => fact.layer === 'landmine');
+
+        const slotSurface = isPopped
+          ? 'sticky-note border-ink bg-sticky-yellow ring-4 ring-sticky-yellow/60 shadow-pop'
+          : !isConfirmed
+            ? 'rounded-xl border-2 border-dashed border-ink/40 bg-fog-pattern'
+            : hasLandmineOpened
+              ? 'sticky-note border-ink bg-sticky-rose/25 shadow-pop-sm'
+              : isVerified
+                ? 'sticky-note border-ink bg-sticky-mint/30 shadow-pop-sm'
+                : 'sticky-note border-ink bg-sticky-yellow/25 shadow-pop-sm';
+
         return (
           <motion.section
             key={slot.def.id}
             data-board-slot={slot.def.id}
             animate={
-              popSlotIds.includes(slot.def.id) && !reduceMotion
-                ? { scale: [1, 1.05, 0.98, 1], rotate: [0, -1, 0.6, 0] }
+              isPopped && !reduceMotion
+                ? { scale: [0.95, 1.05, 0.98, 1], rotate: [-1.5, 1, -0.4, 0] }
                 : { scale: 1, rotate: 0 }
             }
-            transition={{ duration: 0.5 }}
-            className={`rounded-xl border-2 px-2.5 py-2 space-y-1.5 transition-colors ${
-              popSlotIds.includes(slot.def.id)
-                ? 'border-ink bg-sticky-yellow ring-2 ring-ink'
-                : slot.goal
-                  ? 'border-ink bg-white'
-                  : 'border-ink/30 bg-white/60'
-            }`}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className={`relative overflow-hidden px-2.5 py-2 space-y-1.5 transition-colors ${slotSurface}`}
           >
+            {/* 獲得済みスロットのみ上部マスキングテープ装飾（カードモードの RequirementPanelCard 準拠） */}
+            {isConfirmed && (
+              <div
+                aria-hidden="true"
+                className="sticky-tape pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 w-10 h-2 rounded-sm"
+              />
+            )}
+
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-black text-ink">
-                <GlossaryText text={slot.def.label} />
+              <span className="text-xs font-black text-ink inline-flex items-center gap-1 min-w-0">
+                <span aria-hidden="true">
+                  {isVerified ? '✅' : isConfirmed ? '✨' : '🔒'}
+                </span>
+                <span className="truncate">
+                  <GlossaryText text={slot.def.label} />
+                </span>
               </span>
               {slot.goal && (
-                <span className="px-1.5 rounded bg-ink text-white text-[10px] font-black">ゴール</span>
+                <span className="px-1.5 rounded bg-ink text-sticky-yellow text-[10px] font-black shrink-0">
+                  ゴール
+                </span>
               )}
               <span
-                className={`ml-auto shrink-0 px-1.5 py-px rounded-full border border-ink text-[10px] font-black ${
+                className={`ml-auto shrink-0 px-2 py-0.5 rounded-full border-2 border-ink text-[10px] font-black ${
                   SLOT_STATUS_STYLE[slot.status]
                 }`}
               >
+                {isVerified ? '✅ ' : isConfirmed ? '★ ' : '🔒 '}
                 {LIVE_BOARD_STATUS_LABEL[slot.status]}
               </span>
             </div>
+
+            {/* 獲得済みの事実：くっきりした黒枠カラー付箋＋チェック／地雷アイコン */}
             {opened.map(({ fact, evidence }) => {
               const base = EVIDENCE_BADGE[evidence as Exclude<LiveBoardFactEvidence, 'fog'>];
               // 体感値が記録と突き合わさった場合は「体感値そのものが確定した」とは見せない
               const badge =
                 evidence === 'verified' && fact.estimate ? { ...base, label: '記録と照合済み' } : base;
+              const isLandmine = fact.layer === 'landmine';
+              const isHighlighted = highlightIds.includes(fact.id);
+              const factCardBg = isLandmine
+                ? 'bg-sticky-rose/45'
+                : evidence === 'verified'
+                  ? 'bg-sticky-mint/50'
+                  : 'bg-sticky-yellow/55';
               return (
                 <motion.div
                   key={fact.id}
-                  initial={{ opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className={`rounded-lg border-2 border-ink/40 px-2 py-1.5 space-y-0.5 ${badge.card} ${
-                    highlightIds.includes(fact.id) ? 'ring-4 ring-sticky-yellow border-ink' : ''
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                  className={`rounded-xl border-2 border-ink px-2.5 py-1.5 space-y-0.5 shadow-pop-sm ${factCardBg} ${
+                    isHighlighted ? 'ring-4 ring-sticky-yellow' : ''
                   }`}
                 >
                   <div className="flex items-start gap-1.5">
                     <span className="text-xs font-black text-ink leading-snug flex-1 min-w-0">
-                      <span className="font-mono text-[10px] text-ink-muted mr-1">{fact.code}</span>
+                      <span aria-hidden="true" className="mr-1">
+                        {isLandmine ? '🔥' : '✅'}
+                      </span>
                       {fact.title}
                     </span>
-                    <span
-                      className={`shrink-0 px-1.5 py-px rounded border border-ink/60 text-[10px] font-black text-ink ${badge.tone}`}
-                    >
-                      {badge.label}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isHighlighted && (
+                        <span className="px-1.5 py-px rounded-full border border-ink bg-ink text-sticky-yellow text-[9px] font-black">
+                          NEW
+                        </span>
+                      )}
+                      <span
+                        className={`px-1.5 py-px rounded-full border border-ink text-[10px] font-black text-ink ${badge.tone}`}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-[11px] font-bold text-ink/85 leading-snug">{fact.content}</div>
+                  <div className="text-[11px] font-bold text-ink/90 leading-snug">{fact.content}</div>
                 </motion.div>
               );
             })}
+
+            {/* 未発掘の霧チップ */}
             {fog.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {fog.map(({ fact }) => (
                   <span
                     key={fact.id}
-                    className="px-2 py-0.5 rounded-lg border-2 border-dashed border-ink/30 bg-board-subtle/60 text-[11px] font-bold text-ink-muted"
+                    className="px-2 py-0.5 rounded-lg border-2 border-dashed border-ink/35 bg-board-subtle/80 text-[11px] font-bold text-ink-muted"
                   >
-                    ？ {fact.fogHint}
+                    🔒 {fact.fogHint}
                   </span>
                 ))}
               </div>
             )}
+
             {showHints && opened.length === 0 && (
               <p className="text-[11px] font-bold text-ink-muted leading-snug">
                 🔎 <GlossaryText text={slot.hint} />
               </p>
             )}
             {showHints && (scenario.slotHints?.[slot.def.id]?.length ?? 0) > 0 && (
-              <details data-slot-hint={slot.def.id} className="rounded-lg border-2 border-dashed border-ink/40 bg-sticky-yellow/20 px-2 py-1">
+              <details data-slot-hint={slot.def.id} className="rounded-lg border-2 border-dashed border-ink/40 bg-white/75 px-2 py-1">
                 <summary className="cursor-pointer max-lg:py-2 text-[11px] font-black text-ink select-none">💡 質問ヒント</summary>
                 <div className="mt-1 space-y-1">
                   {scenario.slotHints![slot.def.id]!.map((q) => (
