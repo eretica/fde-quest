@@ -1669,15 +1669,21 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 </div>
               )}
               {busy && (
-                <div className="rounded-2xl rounded-tl-sm border-[3px] border-ink bg-white px-4 py-3.5 space-y-1.5 shadow-pop-sm">
+                <div className="rounded-2xl rounded-tl-sm border-2 sm:border-[3px] border-ink bg-white px-3 py-2.5 sm:px-4 sm:py-3.5 space-y-1.5 shadow-pop-sm">
                   <div className="text-xs font-black text-ink">{scenario.persona.name}</div>
-                  <div className="flex items-center gap-2 text-sm font-black text-ink-muted">
-                    <span className="inline-flex gap-1">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
+                    <span className="inline-flex gap-1 shrink-0">
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" />
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '120ms' }} />
                       <span className="w-2 h-2 rounded-full bg-ink animate-bounce" style={{ animationDelay: '240ms' }} />
                     </span>
-                    {pending ? `${scenario.persona.name}が返答を考えています…` : '考えています…'}
+                    <span>
+                      {pending
+                        ? scenario.persona.techLiteracy === 'high'
+                          ? '「なるほど、少し整理しますね……」'
+                          : '「えっと、少々お待ちくださいね……」'
+                        : '考えています…'}
+                    </span>
                   </div>
                   <div className="flex justify-end pt-0.5">
                     <LivePipelineMini
@@ -1923,7 +1929,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
   const overlays = (
     <>
-      {/* カットインフラッシュ */}
+      {/* カットインフラッシュ（スマホヘッダー被りを避け画面中央寄りに表示） */}
       <AnimatePresence>
         {cutIn && (
           <motion.div
@@ -1932,7 +1938,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 1.08, y: -24 }}
             transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-            className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 top-1/3 lg:top-24 z-50 flex justify-center px-4"
           >
             <div
               className={`max-w-full text-center px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${CUTIN_TONE_STYLE[cutIn.tone]}`}

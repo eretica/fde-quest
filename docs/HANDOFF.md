@@ -1,35 +1,27 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-21 19:10**（全11案件新フロー・コード分割・GitHub Actions v5対応・GitHubリンク・AI実戦3ステージ＋右6枠ヒント＆通し台本・クライアント正本/サーバー演技専念 ADR-0022 まで完了＆push済み）
+**最終更新日時: 2026-12-22 18:05**（スマホ対応完遂・AI台本自然化＆疎通保証・最後の1球3択＆霧→付箋ボード統一・会話総評・ローカルLLM/ブラウザ内蔵AI高速化まで完了）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
-- **11案件**（`case00_tutorial`〜`case10_agri_grading`）：全案件「聞き込み → 仲間集め → 決裁バトル → リザルト」統一。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / WARN 0 / FAIL 0**。
-- **ゲーム性品質（2026-12-21 監査対応済み）**：
-  - 危険案再確認で必要証言未取得時に自動強行せず「延期／強行」を再選択（P0-1）。
-  - 決裁で有効根拠ゼロなら B 以上にせず最大 C 止まり、リザルトで到達点とスキル評価を併記（P1-4）。
-  - 案件09〜11の選択肢リライト（最長文＝best を 11/12→2/12 へ解消、前半コピペ廃止）。
-  - AI実戦の口頭まとめに節単位の否定文ガード追加（P0-2）＆必須論点未取得時の時間切れ案内を整合（P1-5）。
-- **UI＆デザイントークン統一**：
-  - 未定義 `shadow-card`・`board-cream`・`sticky-yellow-soft` を定義追加、共通 `StatusBadge` 新設、後半UIの生Tailwind色・生Hexを0件へ統一。
-  - 仲間集め・決裁バトルの手札を **2クリック確定（誤爆防止）＋「⚡ 即出し: OFF/ON」トグル** へ改修。「全文表示」ボタンの本文被りも解消。
+- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放（ロック撤廃）。「聞き込み → 仲間集め → 決裁バトル → リザルト」統一、チェックポイント・リトライ（決裁／仲間集めから再開）＆全要件揃い切り上げバナー実装済み。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
+- **スマートフォン完全対応（iPhone SE `375x667` / 標準 `390x844`・PC `>= 1024px` 非破壊）**：
+  - 共通シェル `GameStageShell.tsx`（`100dvh` 1画面固定・下部2段タブ＋ボトムシート＋獲得バウンス＆フォーカス管理）と `useMediaQuery.tsx` / `ResponsiveDisclosure` を基盤化。
+  - タイトルは1画面目から `CASE-01`〜`03` 表示＋単一フィルタ。ブリーフィングは遊び方選択を独立（二重タブ解消）＋カードタップ全文シート。聞き込みはHUD1段化・証言一覧1画面収束・スマホ確認カード（うっかり即実行防止）。仲間集め/リザルト/応答モーダルも375px検証済み。
 - **AI実戦モード（`#/ai`, `#/ai/stage/1..3`）**：
-  - 専用ハッシュルーティング（`src/routing/hashRoute.ts`）＆3ステージ一覧・3層図解ハブ（`LiveMeetingHubScreen.tsx`）。ステージ3（`meeting02_exec_budget_approval`：役員決裁交渉）＋全ステージ右6枠ヒント＆5ステップお手本トーク台本を実装。
-  - **クライアント正本・サーバー演技専念（ADR-0022）**：リキャップ判定（`recapDecision`）と開示候補（`directorHints`）をクライアントが決定論で確定してサーバーへ渡し、サーバーの独自合否ミラーを廃止。
-  - **OpenTelemetry（OTLP/JSON準拠）**：`src/telemetry/otelTracer.ts` で実行中 Span をリアルタイム追跡。下部フル横幅常時ドック（`OtelBottomDock.tsx`）と待機バブル（`LivePipelineMini`）で6層パイプラインをライブ表示、OTLP JSON＆会話デバッグMarkdownをワンクリックコピー。
-  - **決定論音声合成**：`voicevoxClient.ts`＋`voiceStyleEngine.ts`＋`useSpeechSynthesis.ts` でローカル VOICEVOX Engine（`/speakers` 感情スタイル切替・`/audio_query` モーラピッチ/母音長/ポーズ加工・`enable_interrogative_upspeak`・再生中リアルタイム速度変更）へ自動連携、未接続時は強化 Web Speech API へ自動フォールバック。
-- **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。`README.md` をポートフォリオ向けに全面刷新（Mermaid図＋プレイGIF＋OTel実画面スクショ）。
+  - 3ステージ（課題把握／検証設計／役員決裁交渉）全解放。自然な話し言葉の5ステップお手本トーク台本（PCは右サイドパネル非モーダル・スマホはモーダル）＆全ステージDirector疎通回帰テスト（`liveMeetingTalkScript.test.ts`）完備。
+  - 締めフェーズを **「🎯 最後のひと押し確認（うっかり確認への3択切り返し＋スキップして総評＋合意カットイン）」** へ刷新。ライブホワイトボードもカードモードと同じ **霧ロック→マスキングテープ付きカラー付箋** へ統一。
+  - 終了後に **「💬 会話の総評＆流れのフィードバック」**（序盤・裏取り・制約タイミング・改善提案）を表示。
+  - **応答高速化**：ローカルAIサーバー（`server/aiHearingServer.mjs`）は既定モデルを `haiku`＋`--no-session-persistence --tools ""`＋会話専任極小JSON出力へ最適化（メンター囁きはクライアント即時補完）。ブラウザ内蔵AI（`browserAiClient.ts`）は `LanguageModel` セッションキャッシュ＆`clone()` 再利用＋壊れたJSON救出パース強化（`browserAiClient.test.ts`）。
+  - **5タブブラウザ内蔵AI導入ガイダンス**（Chrome/Edge/Firefox/Safari/スマホ自動判定）・**OpenTelemetry下部常時ドック**・**VOICEVOX/WebSpeech決定論音声合成** 完備。
+- **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
-## 2. 最新の検証状態（2026-12-21）
-- `npm run verify`: **5/5 PASS**（全37テストファイル・1,030テスト超 PASS・コード分割ビルド PASS）
-- `npm run check:semantic`: **FAIL 0 / ALLOWED 0 / WARN 0**
-- `npm run qa:paths -- --all`: **PASS 66 / WARN 0 / FAIL 0**
-- 目視確認済み（Playwright 1280x720 / 1440x900）：OTel下部常時ドック（実行中・完了・ワイド）。
+## 2. 最新の検証状態（2026-12-22）
+- `npm run verify`: **5/5 PASS**（全41テストファイル・1,061テスト PASS・コード分割ビルド PASS）
+- 実画面スクショ検証済み（Playwright）：iPhone SE (`375x667`)・iPhone標準 (`390x844`)・PC (`1280x720`) 全主要画面で横はみ出し `0px`・崩れなし。
 
 ## 3. 残課題・今後の候補
-- 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替・再生中速度変更、2クリック確定の手触り）。
-- AI実戦のサーバー側ミラー（`server/aiHearingServer.mjs`）への根拠照合・必須論点同期（現状はクライアントが正本として再判定し安全性を担保）。
-- `docs/*-mock.html`（開発検討用モック）の整理可否判断。
+- 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替、ローカル `haiku` サーバーおよび Chrome 内蔵AI の応答速度体感）。
 - 案件側の保留データ課題（CASE-01 `c0_t5`/`c0_t6`、CASE-04 `c3_t5`/`c3_t6`、CASE-05 ROIと仲間集めの噛み合い）。
 
 ## 4. 新規セッション開始時のチェックリスト

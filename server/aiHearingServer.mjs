@@ -20,7 +20,17 @@ const PORT = Number(process.env.AI_HEARING_PORT || 8787);
 const HOST = process.env.AI_HEARING_HOST || '127.0.0.1';
 const DEFAULT_ENGINE =
   process.env.AI_HEARING_ENGINE === 'codex' ? 'codex' : 'claude';
-const CLAUDE_MODEL = process.env.AI_HEARING_CLAUDE_MODEL || 'sonnet';
+const CLAUDE_MODEL = process.env.AI_HEARING_CLAUDE_MODEL || 'haiku';
+const CLAUDE_FAST_ARGS = [
+  '-p',
+  '--model',
+  CLAUDE_MODEL,
+  '--output-format',
+  'text',
+  '--no-session-persistence',
+  '--tools',
+  '',
+];
 const REQUEST_TIMEOUT_MS = Number(process.env.AI_HEARING_TIMEOUT_MS || 45000);
 
 function findClaudeBin() {
@@ -386,11 +396,7 @@ async function callLocalLlm(prompt, requestedEngine) {
       : DEFAULT_ENGINE;
 
   if (preferred === 'claude' && CLAUDE_BIN) {
-    const out = await runCli(
-      CLAUDE_BIN,
-      ['-p', '--model', CLAUDE_MODEL, '--output-format', 'text'],
-      prompt
-    );
+    const out = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt);
     return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
   }
 
@@ -405,11 +411,7 @@ async function callLocalLlm(prompt, requestedEngine) {
 
   // Fallback to whichever CLI exists
   if (CLAUDE_BIN) {
-    const out = await runCli(
-      CLAUDE_BIN,
-      ['-p', '--model', CLAUDE_MODEL, '--output-format', 'text'],
-      prompt
-    );
+    const out = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt);
     return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
   }
 
@@ -830,25 +832,12 @@ ${recentReplies ? `\n# 直近のあなたの返答（言い回しを重複させ
 「${utterance}」
 （意味抽出: intents=${classification.intents.join(',') || 'なし'}）
 
-# メンター囁きのルール
-- clientImpression: 今の発話でクライアントが受けた印象を1行。
-- rephraseOptions: プレイヤーの直前発話を、プロFDEならどう言うかの言い換え。style "soft"（相手の言葉で柔らかく）と "structured"（目的→質問の構造化）の2例。未開示の事実の内容は入れない。
-- focusHint: 次に見るべき観点を1行。答え（未開示の事実の中身）を直接言わない。
-
-# 出力JSON
+# 出力JSON（会話の応答速度を最優先するため、reply のみ簡潔に出力する。メンター囁きはクライアント側で即時補完）
 {
   "reply": {
     "speakerId": "${p.id}",
-    "dialogue": "クライアントの返答（2〜4文）",
+    "dialogue": "クライアントの返答（2〜3文・自然な話し言葉）",
     "expression": "neutral | guarded | sweating | impressed | angry のいずれか"
-  },
-  "whisper": {
-    "clientImpression": "...",
-    "rephraseOptions": [
-      {"style": "soft", "label": "やわらかく", "text": "..."},
-      {"style": "structured", "label": "構造化して", "text": "..."}
-    ],
-    "focusHint": "..."
   }
 }`;
 }

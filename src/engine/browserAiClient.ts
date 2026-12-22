@@ -34,6 +34,7 @@ export interface BrowserAiAvailabilityResult {
 
 interface LanguageModelSession {
   prompt(input: string, options?: { signal?: AbortSignal }): Promise<string>;
+  clone?: (options?: { signal?: AbortSignal }) => Promise<LanguageModelSession>;
   destroy?: () => void;
 }
 
@@ -168,18 +169,32 @@ function buildUserPrompt(params: {
 }
 
 function extractJson(text: string): Record<string, unknown> | null {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
+  const cleaned = text
+    .replace(/```(?:json)?\s*/gi, '')
+    .replace(/```/g, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
+  const raw = cleaned.slice(start, end + 1);
   try {
-    const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+    const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
   } catch {
-    return null;
+    // 軽量モデルが出しがちな末尾カンマ・制御文字を修復して再試行
+    try {
+      const repaired = raw
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/\r?\n/g, '\\n');
+      const parsed: unknown = JSON.parse(repaired);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
   }
 }
 
-/** 応答テキストを安全に解釈。JSON失敗時はプレーンテキストをそのまま台詞として活かす */
+/** 応答テキストを安全に解釈。JSON失敗時は壊れたJSONや前置きを取り除いて自然な台詞を救出する */
 export function parseBrowserAiReply(
   text: string
 ): { clientDialogue: string; expression?: Expression; mentorWhisper?: MentorWhisper } | null {
@@ -195,13 +210,32 @@ export function parseBrowserAiReply(
       return { clientDialogue: dialogue, expression };
     }
   }
-  // JSON でない／壊れている場合は、コードフェンス等を除いたプレーンテキストを採用
+  // 途中切れ JSON から clientDialogue の値だけ救出を試みる
+  const partialMatch = trimmed.match(/"clientDialogue"\s*:\s*"([^"\n]{4,})/);
+  if (partialMatch?.[1]) {
+    return { clientDialogue: partialMatch[1].trim().slice(0, 400) };
+  }
+  // JSON でない／壊れている場合は、コードフェンスや前置きを除いたプレーンテキストを採用
   const plain = trimmed
     .replace(/```[a-z]*\n?/gi, '')
     .replace(/```/g, '')
+    .replace(/^(?:はい、?.*?(?:返答|出力|JSON).*?[:：]\s*)/i, '')
     .trim();
   if (!plain || plain.startsWith('{')) return null;
   return { clientDialogue: plain.slice(0, 400) };
+}
+
+/** 同一シナリオの System Prompt をキャッシュして2ターン目以降の起動を高速化（clone で履歴汚染を防ぐ） */
+let cachedBaseSession: { scenarioId: string; session: LanguageModelSession } | null = null;
+
+/** テスト・画面切替時のセッション破棄用 */
+export function resetBrowserAiSessionCache(): void {
+  try {
+    cachedBaseSession?.session.destroy?.();
+  } catch {
+    /* noop */
+  }
+  cachedBaseSession = null;
 }
 
 export async function generateLiveMeetingReplyWithBrowserAi(params: {
@@ -219,25 +253,46 @@ export async function generateLiveMeetingReplyWithBrowserAi(params: {
   }
   const api = getLanguageModelApi();
   if (!api) return null;
-  let session: LanguageModelSession | null = null;
+  let turnSession: LanguageModelSession | null = null;
+  let shouldDestroyTurnSession = true;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
   try {
-    session = await api.create({
-      initialPrompts: [{ role: 'system', content: buildSystemPrompt(params.scenario) }],
-      expectedOutputs: [{ type: 'text', languages: ['ja'] }],
-      signal: controller.signal,
-    });
-    const text = await session.prompt(buildUserPrompt(params), { signal: controller.signal });
+    // シナリオが変わったら古いベースセッションを破棄
+    if (cachedBaseSession && cachedBaseSession.scenarioId !== params.scenario.id) {
+      resetBrowserAiSessionCache();
+    }
+    if (!cachedBaseSession) {
+      const base = await api.create({
+        initialPrompts: [{ role: 'system', content: buildSystemPrompt(params.scenario) }],
+        expectedOutputs: [{ type: 'text', languages: ['ja'] }],
+        signal: controller.signal,
+      });
+      if (typeof base.clone === 'function') {
+        cachedBaseSession = { scenarioId: params.scenario.id, session: base };
+      } else {
+        turnSession = base;
+      }
+    }
+    if (!turnSession && cachedBaseSession?.session.clone) {
+      turnSession = await cachedBaseSession.session.clone({ signal: controller.signal });
+    }
+    if (!turnSession) return null;
+    const text = await turnSession.prompt(buildUserPrompt(params), { signal: controller.signal });
     return parseBrowserAiReply(text);
   } catch {
+    // ベースセッション自体が破損した可能性もあるためキャッシュをクリア
+    resetBrowserAiSessionCache();
+    shouldDestroyTurnSession = false;
     return null;
   } finally {
     clearTimeout(timer);
-    try {
-      session?.destroy?.();
-    } catch {
-      /* noop */
+    if (shouldDestroyTurnSession) {
+      try {
+        turnSession?.destroy?.();
+      } catch {
+        /* noop */
+      }
     }
   }
 }
