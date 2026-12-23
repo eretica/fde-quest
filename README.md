@@ -205,8 +205,23 @@ npm run build        # 本番ビルド（dist/）
 
 ---
 
+## 主要な技術マイルストーン（リリースノート）
+
+大きな設計判断と改善を「**課題（Before）→ 設計・実装（After）→ 定量結果**」でまとめています（詳細アーカイブ：[`docs/CHANGELOG.md`](docs/CHANGELOG.md) ／ 公開アプリ内のヘッダー **`v0.6`** ボタンからも閲覧可能）。
+
+| Version | 領域 | 課題（Before）→ 設計判断・実装（After） | 定量効果・検証結果 |
+|---|---|---|---|
+| **v0.6** | Performance / AI | ローカル AI 応答 9〜14 秒の遅延と 1.88MB 一括バンドル → OTel 実測起点で **4段階最適化（常駐ワーカー＋商談単位差分セッション＋SSE＆1文目先行TTS）**、11 案件動的 `import()` 分割、What-If 1ターンやり直し、FDE 5軸診断＆30秒弱点ドリルを実装 | 差分時 TTFT **0.57〜1.22秒**（最大 11 倍高速化）／10 ターン A/B で品質劣化ゼロ／初回 `cases-data` **1,882kB → 0kB**（500kB超え警告ゼロ） |
+| **v0.5** | UX / Mobile | PC 前提レイアウトのスマホ崩れ・AI ボードのデザイン乖離 → `GameStageShell`（`100dvh`＋ボトムシート）共通化、自然な話し言葉台本＋疎通テスト、3 択の最後の確認、マスキングテープ付箋ボード統一 | iPhone SE (`375px`) 含む全主要画面で横はみ出し **0px**／タイトル高さ `7,130px → 2,143px` |
+| **v0.4** | Observability | AI 判断のブラックボックス化 → ブラウザ完結の OTel ライブ計装＆3層ハーネス解剖ドック、Chrome 内蔵 AI `clone()` 再利用＆5タブ導入ガイド、VOICEVOX 決定論プロソディ制御を実装 | 通信・Director・LeakGuard・TTS を **0.1ms 精度**でリアルタイム可視化／API キー不要で Pages 動作 |
+| **v0.3** | Architecture | LLM 丸投げによるネタバレ・評価ブレ → 決定論 Director へ状態の正本を完全分離（ADR-0022）、5段階 `verify` ゲートとゴールデンセット校正済み 5 軸 LLM-as-a-Judge を整備 | 全 11 案件・**43 テストファイル / 1,065 テスト**・66 経路網羅再生で不整合 **0 件** |
+| **v0.2** | Learning | 単調な質問消化 → 共通＋特化カード体系、証言ツリー・リカバリー・仲間集め・決裁バトルの 4 フェーズを確立し 11 業種シナリオを拡充 | 11 業種全解放・一貫した FDE 判断軸の学習体験を実現 |
+
+---
+
 ## 設計資料・現在の制約
 
+- **開発マイルストーン（詳細）**：[`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 - **設計判断（ADR）**：[`docs/adr/INDEX.md`](docs/adr/INDEX.md)
 - **案件制作ルール**：[`docs/CONTENT_AUTHORING_RULES.md`](docs/CONTENT_AUTHORING_RULES.md)
 - **開発ワークフロー**：[`docs/AI_DEV_WORKFLOW.md`](docs/AI_DEV_WORKFLOW.md)

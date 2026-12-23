@@ -5,6 +5,7 @@ import {
   Disc3,
   FastForward,
   Gauge,
+  History,
   Menu,
   Music,
   Volume2,
@@ -14,7 +15,9 @@ import {
 import type { BgmMood } from '@/audio/bgm';
 import { APP_META } from '@/config/appMeta';
 import { masterVolume, percentToVolume, volumeToPercent } from '@/audio/volume';
+import { APP_VERSION } from '@/data/releaseNotes';
 import { MasterVolumeControl } from './MasterVolumeControl';
+import { ReleaseNotesModal } from './ReleaseNotesModal';
 import type { PlayerSettings } from '@/types';
 
 export interface TopBarProps {
@@ -95,6 +98,7 @@ const MobileMenu: React.FC<{
   onToggleBgm?: () => void;
   isSoundRoomOpen: boolean;
   onToggleSoundRoom?: () => void;
+  onOpenReleaseNotes: () => void;
 }> = ({
   muted,
   textSpeed,
@@ -104,6 +108,7 @@ const MobileMenu: React.FC<{
   onToggleBgm,
   isSoundRoomOpen,
   onToggleSoundRoom,
+  onOpenReleaseNotes,
 }) => {
   const [open, setOpen] = useState(false);
   const [percent, setPercent] = useState<number>(() =>
@@ -206,6 +211,18 @@ const MobileMenu: React.FC<{
               aria-label="全体音量"
             />
           </div>
+          <button
+            type="button"
+            data-open-release-notes="true"
+            onClick={() => {
+              setOpen(false);
+              onOpenReleaseNotes();
+            }}
+            className={`${rowCls} bg-sticky-sky`}
+          >
+            <History className="w-3.5 h-3.5" strokeWidth={2.5} />
+            更新履歴（{APP_VERSION}）
+          </button>
           <a
             href={GITHUB_URL}
             target="_blank"
@@ -238,8 +255,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const speedInfo = SPEED_META[textSpeed];
   const moodInfo = BGM_MOOD_STYLE[bgmMood];
+  const [releaseOpen, setReleaseOpen] = useState(false);
 
   return (
+    <>
     <header className="sticky top-0 z-30 h-12 border-b-2 border-ink bg-board-surface">
       <div className="mx-auto flex h-full max-w-[1680px] w-full items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-5">
         {/* 左：ロゴ＋案件ボードへ戻る */}
@@ -372,6 +391,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </button>
 
+          {/* 開発マイルストーン / リリースノート */}
+          <button
+            type="button"
+            data-open-release-notes="true"
+            onClick={() => setReleaseOpen(true)}
+            className="btn-pop inline-flex items-center gap-1 rounded-lg bg-sticky-sky px-2 py-1 text-xs font-extrabold text-ink shrink-0"
+            title="開発マイルストーン・リリースノート（課題→設計→定量効果）を見る"
+            aria-label="リリースノートを開く"
+          >
+            <History className="w-3.5 h-3.5" strokeWidth={2.5} />
+            <span className="font-mono">{APP_VERSION}</span>
+          </button>
+
           {/* GitHub リポジトリ（製作者・設計資料） */}
           <a
             href={GITHUB_URL}
@@ -411,9 +443,12 @@ export const TopBar: React.FC<TopBarProps> = ({
             onToggleBgm={onToggleBgm}
             isSoundRoomOpen={isSoundRoomOpen}
             onToggleSoundRoom={onToggleSoundRoom}
+            onOpenReleaseNotes={() => setReleaseOpen(true)}
           />
         </div>
       </div>
     </header>
+    <ReleaseNotesModal open={releaseOpen} onClose={() => setReleaseOpen(false)} />
+    </>
   );
 };
