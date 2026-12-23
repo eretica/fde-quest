@@ -1,31 +1,28 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-23 12:03**（cases-data案件別動的ロード化・商談セッション分離型差分プロトコル・詳細OTel通信トレース＆ハーネス解剖ビュー・What-If 1ターンやり直し・FDEクセ診断カルテ＆30秒マイクロドリル実装完了）
+**最終更新日時: 2026-12-23 23:45**（v0.7：入室プリウォーム・PC4カラム常時メンター囁き＆非同期AI質問提案・最終結果の非同期AI詳細総評・GitHub Pages 404/405完全ガード・ドキュメントSSOT/鮮度ハーネス整備完了）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
-- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放（ロック撤廃）。「聞き込み → 仲間集め → 決裁バトル → リザルト」統一、チェックポイント・リトライ（決裁／仲間集めから再開）＆全要件揃い切り上げバナー実装済み。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
-- **スマートフォン完全対応（iPhone SE `375x667` / 標準 `390x844`・PC `>= 1024px` 非破壊）**：
-  - 共通シェル `GameStageShell.tsx`（`100dvh` 1画面固定・下部2段タブ＋ボトムシート＋獲得バウンス＆フォーカス管理）と `useMediaQuery.tsx` / `ResponsiveDisclosure` を基盤化。
-  - タイトルは1画面目から `CASE-01`〜`03` 表示＋単一フィルタ。ブリーフィングは遊び方選択を独立（二重タブ解消）＋カードタップ全文シート。聞き込みはHUD1段化・証言一覧1画面収束・スマホ確認カード（うっかり即実行防止）。仲間集め/リザルト/応答モーダルも375px検証済み。
+- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。`case01` の `workload` は撤去済み（ADR-0011 Deprecated）。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
+- **スマートフォン完全対応（iPhone SE `375x667` / PC `>= 1024px` 非破壊）**：`GameStageShell.tsx`（`100dvh` 固定＋ボトムシート）・`ResponsiveDisclosure` を基盤化。全主要画面で横はみ出し `0px` 検証済み。
 - **AI実戦モード（`#/ai`, `#/ai/stage/1..3`）**：
-  - 3ステージ（課題把握／検証設計／役員決裁交渉）全解放。自然な話し言葉の5ステップお手本トーク台本（PCは右サイドパネル非モーダル・スマホはモーダル）＆全ステージDirector疎通回帰テスト（`liveMeetingTalkScript.test.ts`）完備。
-  - 締めフェーズを **「🎯 最後のひと押し確認（うっかり確認への3択切り返し＋スキップして総評＋合意カットイン）」** へ刷新。ライブホワイトボードもカードモードと同じ **霧ロック→マスキングテープ付きカラー付箋** へ統一。
-  - 終了後に **「💬 会話の総評＆流れのフィードバック」**（序盤・裏取り・制約タイミング・改善提案）を表示。
-  - **応答高速化（4段階＋差分セッションプロトコル）**：①`haiku`＋極小JSON、②ハイブリッド分類で通常ターンLLM 1回化、③軽量フラグ＋`stream-json`常駐ワーカー＋**商談 `sessionKey` 分離型の差分プロトコル**（2ターン目以降のTTFT **574〜1,226ms**、ステージ切替・クリア・やり直し・What-If巻き戻し時は `/api/live-meeting/session-reset` で確実リセット）、④SSEストリーミング＋1文目先行TTS。
-  - **学習＆観測の新機能**：AIモードに **What-If 1ターンやり直し（`↩ 別表現で試す`）**、**FDEクセ診断カルテ（5軸SVGレーダー）× 30秒弱点ドリル（実験）**（`FdeDiagnosisModal.tsx` / `fdeDiagnosis.ts`）、**詳細OTel通信Span（`net.http_connect` / `net.sse_ttft` / `net.sse_stream`）＋ 🔬 ハーネス解剖ビュー** を追加。
-  - **初回ロード軽量化（`caseCatalog.ts`）**：`cases-data`（1,882kB）を全11案件の個別チャンク（各 ~40kB gzip）へオンデマンド動的ロード化。500kB超えビルド警告ゼロ。
-  - **ライブホワイトボード完全統一**：`WhiteboardPane` をカードモード `RequirementPanelCard` の `PANEL_CATEGORY_VISUALS`・`sticky-note`・`sticky-tape`・`bg-fog-pattern` へ完全統一。
-  - **5タブブラウザ内蔵AI導入ガイダンス**（Chrome/Edge/Firefox/Safari/スマホ自動判定）・**OpenTelemetry下部常時ドック**・**VOICEVOX/WebSpeech決定論音声合成** 完備。
+  - 3ステージ全解放。5ステップお手本トーク台本（回帰テスト完備）、3択「最後のひと押し確認」、カードモード統一のマスキングテープ付箋ホワイトボード。
+  - **応答高速化＆入室プリウォーム**：①`haiku`＋極小JSON、②ハイブリッド分類、③`stream-json`常駐ワーカー＋商談 `sessionKey` 分離差分プロトコル＋入室時プリウォーム（`/session-init`：ターン1 TTFT **537ms** / 完了 **1,105ms**）、④SSEストリーミング＋1文目先行TTS。ブラウザ内蔵AIも `initialPrompts` プリウォーム＆`clone()` 再利用＋直近6往復履歴＋伏せ字禁止を実装。
+  - **PC 4カラム常時メンター囁き＆非同期AI支援**：PC広幅（`xl`以上）右端に「💡 メンター囁き」を常時独立表示。メイン応答を一切ブロックせず、0ms決定論提案の後に独立エンドポイント（`/mentor-hint`）で具体的な質問案＆言い換えを非同期更新（明確なローディングカード付き）。
+  - **最終結果の非同期AI詳細総評**：0msでスコア・ランク・決定論3視点（良かった点／悪かった点／次回アクション）を即表示しつつ、裏で会話ログ全体からAI詳細総評を生成（ローカル `/review-feedback`＋Chrome内蔵AI両対応）。
+  - **学習＆観測**：What-If 1ターンやり直し、FDE 5軸SVGレーダー診断＆30秒ドリル、詳細OTel通信Span＋🔬ハーネス解剖ビュー、VOICEVOX/WebSpeech決定論音声合成。
+  - **静的ホスト完全ガード**：`src/engine/localHost.ts`（`isLocalServerHost()`）により、GitHub Pages 上で `/api/*` やローカル VOICEVOX へ一切 `fetch` せず 404/405/接続拒否 0 件。
+- **初回ロード＆CI・ハーネス**：11案件を動的 `import()` 分割（500kB超え警告ゼロ）。GitHub Actions CI（`.github/workflows/ci.yml`）整備。`src/data/releaseNotes.ts` を単一正本とする `npm run docs:sync` / `docs:check` を `verify` に統合。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
-## 2. 最新の検証状態（2026-12-22）
-- `npm run verify`: **5/5 PASS**（全43テストファイル・1,065テスト PASS・コード分割ビルド PASS・500kB超え警告ゼロ）
-- 実画面スクショ検証済み（Playwright）：iPhone SE (`375x667`)・iPhone標準 (`390x844`)・PC (`1280x720`) 全主要画面で横はみ出し `0px`・崩れなし。
+## 2. 最新の検証状態（2026-12-23）
+- `npm run verify`: **5/5 PASS**（全44テストファイル・1,070テスト PASS・ドキュメントSSOT＆参照パスチェック PASS・本番ビルド PASS）
+- プロンプトインジェクション6パターン耐性検証済み（漏洩 0/6）。
 
 ## 3. 残課題・今後の候補
-- 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替、ローカル `haiku` 差分セッションおよび Chrome 内蔵AI の応答速度体感）。
-- 今後の拡張候補：カードモード結果の FDE 5軸診断カルテ統合、GitHub Actions CI バッジ整備。（※CASE-01/04/05 の保留データ課題は解消済み）
+- 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替、Chrome 内蔵AI のプリウォーム後のターン1速度体感）。
+- 今後の拡張候補：カードモード結果の FDE 5軸診断カルテ統合。
 
 ## 4. 新規セッション開始時のチェックリスト
 1. `AGENTS.md` と本ファイルの更新日時を確認し、`docs/adr/INDEX.md` から変更対象パスに該当するADRだけ読む
@@ -35,7 +32,8 @@
 ## 5. 主要コマンド
 | コマンド | 用途 |
 |---|---|
-| `npm run verify` | 決定論5段階ゲート（構造/型/テスト/EVAL/ビルド） |
+| `npm run verify` | 決定論ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド） |
+| `npm run docs:sync` / `docs:check` | `releaseNotes.ts` から `CHANGELOG.md`/`README.md` を自動同期・参照パス＆鮮度検査 |
 | `npm run qa:paths [-- --all\|--case <id>]` | 代表6経路＋危険案再確認の再生 |
 | `npm run check:semantic [-- --verbose\|--case <id>]` | 決定論の意味整合検査 |
 | `npm run eval:llm -- --case <id> --engine claude` | LLM-as-a-Judge 5軸意味EVAL |

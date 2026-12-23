@@ -9,12 +9,28 @@ export interface ReleaseMilestone {
   impact: string[];
 }
 
-export const APP_VERSION = 'v0.6';
+export const APP_VERSION = 'v0.7';
 
 /**
  * 職務経歴・ポートフォリオ観点で「課題 → 設計判断と実装 → 定量効果」を整理した技術マイルストーン
  */
 export const RELEASE_MILESTONES: readonly ReleaseMilestone[] = [
+  {
+    version: 'v0.7',
+    date: '2026-12-23',
+    title: '入室プリウォーム・PC常時メンター囁き（非同期AI提案）・AI詳細総評・ドキュメントハーネス',
+    category: 'Performance / AI',
+    tone: 'sky',
+    problem:
+      'ターン1のみセッション初期化で遅延が残り、メンター囁きはボード下部に隠れて見づらく、最終総評も決定論のみだった。また静的ホスティング時の404/405やドキュメント陳腐化リスクも残っていた。',
+    solution:
+      '入室時プリウォーム（ローカルLLM `/session-init`＋ブラウザ内蔵AI `initialPrompts` 修正）を導入。PC広幅（xl以上）は4カラム化して右端に「💡 メンター囁き」を常時表示し、メイン応答をブロックしない独立非同期エンドポイントで具体的質問提案（`/mentor-hint`）と会話ログ全体のAI詳細総評（`/review-feedback`＋Chrome内蔵AI対応）を実装。さらに `isLocalServerHost()` で静的ホストの API/VOICEVOX 呼び出しを完全抑止し、`releaseNotes.ts` 単一ソース同期＋参照パス/鮮度検証ハーネス（`docs:sync` / `docs:check`）を整備。',
+    impact: [
+      '入室プリウォーム後のターン1 TTFT: 537ms（完了 1,105ms）／ブラウザ内蔵AIの初回初期化待ちを解消',
+      'GitHub Pages 公開時の /api/* 404・405 および VOICEVOX 接続拒否エラーを 0 件化',
+      '全 44 テストファイル・1,070 テスト PASS＋ドキュメント SSOT 同期＆リンク切れ検知を verify へ統合',
+    ],
+  },
   {
     version: 'v0.6',
     date: '2026-12-23',

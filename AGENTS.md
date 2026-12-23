@@ -3,7 +3,8 @@
 コードから推測できる事項は書かない。迷ったら実コードを正とする。
 
 ## 必須コマンド
-- `npm run verify` — 決定論5段階ゲート（構造/型/テスト/EVAL/ビルド）。案件・エンジン変更後は必ず実行
+- `npm run verify` — 決定論ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド）。案件・エンジン変更後は必ず実行
+- `npm run docs:sync` / `npm run docs:check` — `src/data/releaseNotes.ts` から `CHANGELOG.md`/`README.md` を単一ソース同期＆参照パス・鮮度検査
 - `npm run eval:llm -- --case <id>` — 5軸意味EVAL（Judge）
 - `npm run eval:calibrate` — Judge/EVALプロンプト/スキル変更時の校正（`--check-hash-only` はコスト0）
 - `./scripts/run-claude-task.sh` / `./scripts/run-codex-task.sh` — ローカルCLIへ実装・監査を委譲

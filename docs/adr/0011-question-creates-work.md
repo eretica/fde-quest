@@ -1,6 +1,6 @@
 # ADR-0011: 質問すると相手に仕事が発生する（試作）
 
-- ステータス: Proposed（`case01` = CASE-02 のみで試作。遊んで面白さを判断する）
+- ステータス: **Deprecated**（2026-12-23 廃止。`case01` での試遊の結果、確認項目が増えてゲーム性のテンポを損ねるため実案件から撤去。エンジン・型テストはフィクスチャ分離で維持）
 - 対象: `src/types/workload.ts`, `src/engine/workloadEngine.ts`, `src/engine/nemawashiEngine.ts`（任意フィールドの参照のみ）, `src/data/cases/case01/scenario.ts`（`workload`）, `src/components/hearing/{WorkloadBoard,WorkOfferModal}.tsx`, `src/components/nemawashi/WorkloadAftermath.tsx`
 
 ## 背景

@@ -20,6 +20,8 @@
     "check:semantic": "node scripts/check-semantic-cli.mjs",
     "qa:audit": "bash scripts/qa-audit.sh",
     "qa:personas": "node scripts/qa-personas.mjs",
+    "docs:sync": "node scripts/sync-docs.mjs",
+    "docs:check": "node scripts/sync-docs.mjs --check",
     "verify": "bash scripts/verify-content.sh",
     "audit:claude": "bash scripts/claude-audit.sh",
     "eval:llm": "bash scripts/llm-eval.sh",

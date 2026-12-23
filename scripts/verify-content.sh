@@ -72,6 +72,10 @@ fi
 
 ok "全 ${CASE_COUNT} 案件のディレクトリ構造・レジストリ登録を確認しました。"
 
+# Step 1.5: ドキュメント単一ソース同期・参照パス・鮮度ハーネスチェック
+step "[1.5/5] ドキュメント整合性＆鮮度チェック (npm run docs:check)"
+npm run docs:check || fail "ドキュメント整合性チェックに失敗しました（npm run docs:sync で同期、またはリンク切れを修正してください）。"
+
 # Step 2: TypeScript 型チェック
 step "[2/5] TypeScript 厳格型チェック (npm run typecheck)"
 npm run typecheck || fail "TypeScript 型チェックに失敗しました。"
