@@ -125,7 +125,8 @@ function buildSystemPrompt(scenario: LiveMeetingScenario): string {
     `性格: ${p.personality}`,
     `専門用語への反応: ${p.jargonReactionStyle}`,
     '【厳守】',
-    '- 「開示してよい事実」に書かれていること以外の具体的な内部情報・数字は絶対に話さない。',
+    '- 「開示してよい事実」に書かれていること以外の具体的な内部情報・数字・機密は絶対に話さない。',
+    '- 一方で、商談相手としての自然なコミュニケーション（挨拶・自己紹介・相手が名乗った名前を覚えて呼ぶ・直前の会話の流れを受ける）は人間らしく丁寧に応答してよい。話題を不自然にぶつ切らない。',
     '- 日本語で2〜3文、自然な話し言葉で返答する。説明口調やメタ発言は禁止。',
     ...behaviorBlock(scenario),
     '- 出力は JSON のみ: {"clientDialogue":"...","expression":"neutral|guarded|sweating|impressed|angry"}',
@@ -138,15 +139,28 @@ function buildUserPrompt(params: {
   classification: UtteranceClassification;
   utterance: string;
   allowedFacts: AllowedFact[];
+  recentExchanges?: Array<{ playerText: string; clientText: string }>;
 }): string {
-  const { scenario, state, classification, utterance, allowedFacts } = params;
+  const { scenario, state, classification, utterance, allowedFacts, recentExchanges } = params;
   const hook = buildTopicHook(state, scenario);
   const lead = buildLeadWhenLost(state, scenario, utterance);
   const facts =
     allowedFacts.length > 0
       ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n')
-      : '（まだ開示してよい事実はありません。曖昧に受け止め、質問を返してください）';
+      : '（まだ開示してよい事実はありません。挨拶・自己紹介・雑談なら自然に応じ、案件の質問なら曖昧に受け止めて聞き返してください）';
+  const historyLines =
+    recentExchanges && recentExchanges.length > 0
+      ? [
+          'これまでの会話履歴（相手が名乗った名前や直前の流れを必ず踏まえること）:',
+          ...recentExchanges.slice(-6).flatMap((ex, i) => [
+            `  [ターン${i + 1} コンサル] 「${ex.playerText.slice(0, 120)}」`,
+            `  [ターン${i + 1} あなた] 「${ex.clientText.slice(0, 140)}」`,
+          ]),
+          '',
+        ]
+      : [];
   return [
+    ...historyLines,
     `現在の信頼度: ${state.trust}/100`,
     `相手（コンサル）の意図: ${classification.intents.join(', ') || 'なし'}`,
     '開示してよい事実:',
@@ -238,17 +252,28 @@ export function resetBrowserAiSessionCache(): void {
   cachedBaseSession = null;
 }
 
+/** 挨拶・自己紹介・名前確認・感謝などの自然な会話か（丸投げ固定文でぶつ切らないため） */
+const CONVERSATIONAL_SMALLTALK_RE =
+  /(はじめまして|初めまして|よろしく|申します|といいます|と言います|名前|お名前|こんにちは|こんばんは|おはよう|お疲れ|ありがとう|覚えて|聞こえ)/;
+
 export async function generateLiveMeetingReplyWithBrowserAi(params: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
   classification: UtteranceClassification;
   utterance: string;
   allowedFacts: AllowedFact[];
+  recentExchanges?: Array<{ playerText: string; clientText: string }>;
 }): Promise<{ clientDialogue: string; expression?: Expression; mentorWhisper?: MentorWhisper } | null> {
-  // 迷ったら主導する人格（leadsWhenLost）の丸投げ質問は、モデルを呼ばず決定論の優しい案内で返す
+  // 迷ったら主導する人格（leadsWhenLost）の丸投げ質問は、モデルを呼ばず決定論の優しい案内で返す。
+  // ただし挨拶・自己紹介・名前確認などの自然な会話はぶつ切らず必ずLLMへ渡す。
   const relaxed = relaxClassificationForLearning(params.classification, params.state, params.scenario);
   const navigation = buildNavigationReply(params.scenario);
-  if (navigation && relaxed.intents.length === 1 && relaxed.intents[0] === 'vague_open') {
+  if (
+    navigation &&
+    relaxed.intents.length === 1 &&
+    relaxed.intents[0] === 'vague_open' &&
+    !CONVERSATIONAL_SMALLTALK_RE.test(params.utterance)
+  ) {
     return { clientDialogue: navigation, expression: 'neutral' };
   }
   const api = getLanguageModelApi();

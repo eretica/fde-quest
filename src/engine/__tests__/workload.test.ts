@@ -1,6 +1,171 @@
 import { describe, expect, it } from 'vitest';
-import { CASE_01_SCENARIO as scenario } from '@/data/cases/case01';
+import { CASE_01_SCENARIO as baseCase01 } from '@/data/cases/case01';
 import { CASE_00_TUTORIAL_SCENARIO } from '@/data/cases/case00_tutorial';
+import type { CaseScenario } from '@/types';
+
+/** workload エンジン単体テスト用のフィクスチャ（実ゲーム CASE-02 からは UI 簡素化のため撤去済み） */
+const scenario: CaseScenario = {
+  ...baseCase01,
+  workload: {
+    memberIds: ['c1_it_staff', 'c1_veteran'],
+    tasks: [
+      { id: 'c1_task_folder', ownerId: 'c1_it_staff', label: '鈴木課長向け 検証用フォルダの準備', dueLabel: '今日 15時' },
+      { id: 'c1_task_vet_check', ownerId: 'c1_veteran', label: '検証用フォルダで値引き例を確認', dueLabel: '今日 16時', waitsForTaskId: 'c1_task_folder' },
+      { id: 'c1_task_vet_quotes', ownerId: 'c1_veteran', label: '得意先への見積回答 3件', dueLabel: '今週金曜' },
+    ],
+    offers: [
+      {
+        id: 'c1_wo_count',
+        trigger: [
+          { targetId: 'c1_t3', cardIds: ['c01_pdf_scan'] },
+          { targetId: 'c1_t9', cardIds: ['c01_pdf_scan', 'card_summarize', 'card_concrete'] },
+        ],
+        speakerId: 'c1_it_staff',
+        title: '件数、きちんと数えますか？',
+        dialogue: '件数、きちんと数えましょうか？',
+        options: [
+          {
+            id: 'c1_wo_count_ask',
+            label: '田村さんに全件集計をお願いする',
+            utterance: '全件集計をお願いします',
+            reply: '1,184件でした。フォルダは明日になります。',
+            replyExpression: 'impressed',
+            precision: 'exact',
+            delays: [{ taskId: 'c1_task_folder', newDueLabel: '明日' }],
+            costTags: ['フォルダ準備 今日→明日'],
+            gainTags: ['全件の件数'],
+            providesFactIds: ['c1_f_count_exact'],
+            notice: {
+              id: 'c1_wn_vet_waiting',
+              afterTurns: 2,
+              speakerId: 'c1_veteran',
+              dialogue: '検証用フォルダはまだか？ 確認対象がまだ届いていないんだが。',
+              expression: 'guarded',
+              trustDelta: -3,
+              coaching: '予定が空振りしました。',
+            },
+            nemawashi: {
+              stakeholderDelays: [
+                { stakeholderId: 'c1_nm_veteran', dialogue: 'フォルダがまだ届いていない。', coaching: '様子見に留まった。' },
+              ],
+            },
+            coaching: '正確に答えられます。',
+            retro: '手戻りを防げたが1日遅れた。',
+          },
+          {
+            id: 'c1_wo_count_rough',
+            label: '概数のまま進む',
+            utterance: '概数で十分です',
+            reply: 'ざっくり千件くらいです。',
+            replyExpression: 'neutral',
+            precision: 'rough',
+            costTags: ['概数回答になる'],
+            gainTags: ['予定が動かない'],
+            nemawashi: {
+              executiveCaps: [
+                { questionId: 'c1_eq2', maxGrade: 'good', dialogue: '千件くらいでは判断できん。', coaching: '満点を保留した。' },
+              ],
+            },
+            coaching: '予定を守る選び方です。',
+            retro: '整形に数日の手戻りが出た。',
+          },
+          {
+            id: 'c1_wo_count_sample',
+            label: '標本20件だけ確認',
+            utterance: '20件だけ開いてください',
+            reply: '主な書式は3種類です。',
+            replyExpression: 'impressed',
+            precision: 'sample',
+            apCost: 1,
+            costTags: ['AP-1'],
+            gainTags: ['標本20件'],
+            providesFactIds: ['c1_f_count_sample'],
+            coaching: '標本で確認しました。',
+            retro: '標本で根拠を示せた。',
+          },
+          {
+            id: 'c1_wo_count_self',
+            label: '集計は自分が引き取る',
+            utterance: 'こちらで引き取ります',
+            reply: '助かります！',
+            replyExpression: 'impressed',
+            precision: 'exact',
+            addedTask: { id: 'c1_task_player_count', ownerId: 'player', label: '過去見積の全件集計', dueLabel: '今夜' },
+            costTags: ['予備1手 -1'],
+            gainTags: ['全件集計'],
+            providesFactIds: ['c1_f_count_exact'],
+            nemawashi: { spareActionsDelta: -1 },
+            coaching: '自分の時間を差し出しました。',
+            retro: '予備1手を使っていた。',
+          },
+        ],
+      },
+      {
+        id: 'c1_wo_veteran',
+        trigger: [{ targetId: 'c1_t5', cardIds: ['card_concrete'] }],
+        speakerId: 'c1_sales_mgr',
+        title: '鈴木課長に書き出しを頼みますか？',
+        dialogue: '書き出してもらいましょうか。',
+        options: [
+          {
+            id: 'c1_wo_vet_ask',
+            label: '書き出しをお願いする',
+            utterance: 'お願いします',
+            reply: '分かりました。',
+            replyExpression: 'impressed',
+            trustDelta: 6,
+            precision: 'sample',
+            delays: [{ taskId: 'c1_task_vet_quotes', newDueLabel: '一部来週' }],
+            costTags: ['見積回答 一部来週'],
+            gainTags: ['信頼 +6'],
+            notice: {
+              id: 'c1_wn_vet_memo',
+              afterTurns: 2,
+              speakerId: 'c1_sales_mgr',
+              dialogue: '書き出しが届きました。',
+              expression: 'sweating',
+              coaching: '建前しか返ってきませんでした。',
+            },
+            nemawashi: {
+              stakeholderDelays: [
+                { stakeholderId: 'c1_nm_sales', dialogue: '見積が遅れて催促が来ています。', coaching: '条件付きに留まった。' },
+              ],
+            },
+            coaching: '信頼につながります。',
+            retro: '調整が1回増えた。',
+          },
+          {
+            id: 'c1_wo_vet_wait',
+            label: '今は頼まない',
+            utterance: '今日はお願いしません',
+            reply: '助かります。',
+            replyExpression: 'neutral',
+            precision: 'rough',
+            costTags: ['本音は未確認'],
+            gainTags: ['予定が動かない'],
+            coaching: '本業を守る選び方です。',
+            retro: '見積を止めずに済んだ。',
+          },
+          {
+            id: 'c1_wo_vet_short',
+            label: '昼休みに5分だけ聞く',
+            utterance: '5分だけ伺えますか',
+            reply: '5分だけだぞ。',
+            replyExpression: 'guarded',
+            replySpeakerId: 'c1_veteran',
+            precision: 'sample',
+            apCost: 1,
+            trustDelta: 4,
+            costTags: ['AP-1'],
+            gainTags: ['信頼 +4'],
+            coaching: '顔をつなげました。',
+            retro: '顔をつなげた。',
+          },
+        ],
+      },
+    ],
+  },
+};
 import {
   buildNemawashiFinalSummary,
   concludeMeeting,

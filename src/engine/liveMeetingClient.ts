@@ -509,6 +509,8 @@ export interface RunLiveMeetingTurnParams {
   sessionKey?: string;
   /** SSE ストリーミング中の部分返答テキストを受け取るコールバック */
   onDialogueStream?: (partialDialogue: string) => void;
+  /** 直近の会話履歴（ブラウザ内蔵AI・ローカルAI双方が名前や文脈を記憶するため） */
+  recentExchanges?: Array<{ playerText: string; clientText: string }>;
 }
 
 /**
@@ -646,6 +648,7 @@ async function runTurnTraced(
     inputMode,
     citedMaterialLine: citedMaterialLine ?? null,
     ...(params.sessionKey ? { sessionKey: params.sessionKey } : {}),
+    ...(params.recentExchanges?.length ? { recentExchanges: params.recentExchanges.slice(-6) } : {}),
     ...(useClientClassifyFastPath ? { classification: offlineClassification } : {}),
     // ADR-0022: クライアント Director が事前計算できる制約。サーバー演技LLMはこの範囲外の事実を選ばない
     directorHints: buildDirectorHints(scenario, state),
@@ -822,6 +825,7 @@ async function runTurnTraced(
       classification,
       utterance,
       allowedFacts: advanced.allowedFacts,
+      recentExchanges: params.recentExchanges,
     });
     const text = generated?.clientDialogue.trim();
     if (generated && text) {

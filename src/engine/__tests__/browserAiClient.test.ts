@@ -79,4 +79,38 @@ describe('browserAiClient: 応答パース耐性とセッション再利用', ()
     expect(cloneMock).toHaveBeenCalledTimes(2);
     expect(cloneDestroyMock).toHaveBeenCalledTimes(2);
   });
+
+  it('自己紹介・名前確認は固定案内でぶつ切られず、直近の会話履歴（名前）がプロンプトへ渡される', async () => {
+    const promptMock = vi
+      .fn()
+      .mockResolvedValue('{"clientDialogue":"はい、田中さんですね！よろしくお願いします。","expression":"neutral"}');
+    const createMock = vi.fn().mockResolvedValue({
+      prompt: promptMock,
+      clone: vi.fn().mockResolvedValue({ prompt: promptMock, destroy: vi.fn() }),
+      destroy: vi.fn(),
+    });
+    (globalThis as { LanguageModel?: unknown }).LanguageModel = { create: createMock };
+
+    const state = createInitialLiveMeetingState(MEETING_00_HR_ONBOARDING);
+    const askNameCls = classifyUtteranceOffline('私の名前を覚えていますか？', state, MEETING_00_HR_ONBOARDING);
+
+    const res = await generateLiveMeetingReplyWithBrowserAi({
+      scenario: MEETING_00_HR_ONBOARDING,
+      state,
+      classification: askNameCls,
+      utterance: '私の名前を覚えていますか？',
+      allowedFacts: [],
+      recentExchanges: [
+        {
+          playerText: 'はじめまして、田中と申します！よろしくお願いします。',
+          clientText: 'はじめまして、田中さん！本日はよろしくお願いいたします。',
+        },
+      ],
+    });
+    expect(res?.clientDialogue).toContain('田中');
+    expect(promptMock).toHaveBeenCalledTimes(1);
+    const sentPrompt = String(promptMock.mock.calls[0]?.[0] ?? '');
+    expect(sentPrompt).toContain('田中と申します');
+    expect(sentPrompt).toContain('これまでの会話履歴');
+  });
 });

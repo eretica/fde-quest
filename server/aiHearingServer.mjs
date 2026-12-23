@@ -1079,11 +1079,20 @@ ${lmLearning(scenario).classification === 'broad' ? `- ${LM_PRESETS.prompt.class
 function lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts) {
   const p = scenario.persona;
   const state = body.state || {};
-  const recent = (state.events || [])
-    .filter((e) => e.kind === 'turn' && e.utterance)
-    .slice(-6)
-    .map((e) => `Turn ${e.turn}: [FDE] 「${e.utterance}」`)
-    .join('\n');
+  const recent =
+    Array.isArray(body.recentExchanges) && body.recentExchanges.length > 0
+      ? body.recentExchanges
+          .slice(-6)
+          .map(
+            (ex, idx) =>
+              `Turn ${idx + 1}: [FDE] 「${String(ex.playerText || '').slice(0, 140)}」 -> [あなた] 「${String(ex.clientText || '').slice(0, 160)}」`
+          )
+          .join('\n')
+      : (state.events || [])
+          .filter((e) => e.kind === 'turn' && e.utterance)
+          .slice(-6)
+          .map((e) => `Turn ${e.turn}: [FDE] 「${e.utterance}」`)
+          .join('\n');
   const recentReplies = Array.isArray(body.recentReplies)
     ? body.recentReplies
         .slice(-4)
@@ -1117,8 +1126,8 @@ ${leadWhenLost ? `- 【担当者からの主導】今回、相手は迷ってい
 ${topicHook && !leadWhenLost ? (behavior.hookStyle === 'explicit' ? `- 会話が止まらないよう、返答の最後に次の話題フックを自然に1つ添える（ほぼそのまま）: 「${topicHook}」` : `- 次の話題フック（会話が自然に続くときだけ添えてよい）: 「${topicHook}」`) : leadWhenLost || behavior.hookStyle === 'none' ? '' : '- 話題フックは今回は不要。'}
 
 ` : ''}# 絶対ルール（情報の境界）
-1. 返答で語ってよい事実は、下の「開示許可済みの事実」だけです。ここに無い内容（数字・制約・本音・機密の存在など）を推測・示唆・先回りして話してはいけません。
-2. 聞かれていないことは話さない。質問に直接答える範囲で、2〜4文の自然な話し言葉にする。
+1. 返答で語ってよい案件事実は、下の「開示許可済みの事実」だけです。ここに無い内部情報（数字・制約・本音・機密の存在など）を推測・示唆・先回りして話してはいけません。
+2. 一方で、商談相手としての自然なコミュニケーション（挨拶・自己紹介・相手が名乗った名前を覚えて呼ぶ・直前の会話の流れを受ける）は人間らしく丁寧に応答し、話題を不自然にぶつ切らない。
 3. 「事実」「パネル」「開示」「ゲーム」などメタ表現は禁止。
 4. techLiteracy に応じて、専門用語には自然に反応する（分かったふりはしない）。
 
@@ -1250,7 +1259,7 @@ function lmBuildDeltaActingPrompt(
         : `- 次の話題フック（自然なときだけ添えてよい）: 「${topicHook}」`
       : '';
 
-  return `同じ商談の続きです。これまでの会話の流れと最初にお伝えしたペルソナ・情報境界ルールをそのまま引き継ぎ、今回のFDE発話へ2〜3文の自然な話し言葉で応答し、純粋なJSONのみを返してください。
+  return `同じ商談の続きです。これまでの会話の流れ（相手が名乗った名前や直前のやり取りを含む）と最初にお伝えしたペルソナ・情報境界ルールを引き継ぎ、今回のFDE発話へ2〜3文の自然な話し言葉で応答し、純粋なJSONのみを返してください。挨拶・自己紹介・名前確認などの自然な会話には人間らしく応じ、未開示の案件事実・数字だけを話さないこと。
 
 # 今回のFDE発話
 「${utterance}」
@@ -1314,10 +1323,16 @@ async function handleLiveMeetingTurn(body, opts = {}) {
   const directorMs = Date.now() - directorStart;
 
   // 迷ったら主導する人格の丸投げ時は固定案内で差し替えるため、ストリーミング送信は抑止する
+  // ただし挨拶・自己紹介・名前確認などの自然な会話はぶつ切らずLLMに自然応答させる
+  const isConversationalSmalltalk =
+    /(はじめまして|初めまして|よろしく|申します|といいます|と言います|名前|お名前|こんにちは|こんばんは|おはよう|お疲れ|ありがとう|覚えて|聞こえ)/.test(
+      utterance
+    );
   const willOverrideNavigation =
     Boolean(lmNavigationReply(scenario)) &&
     classification.intents.length === 1 &&
-    classification.intents[0] === 'vague_open';
+    classification.intents[0] === 'vague_open' &&
+    !isConversationalSmalltalk;
 
   // ③ 商談セッション再利用可否を判定（同一商談2ターン目以降のみ差分プロンプト）
   const canReuse = Boolean(
@@ -1386,11 +1401,13 @@ async function handleLiveMeetingTurn(body, opts = {}) {
   }
   if (!dialogue) dialogue = LM_SAFE_REPLY;
   // 迷ったら主導する人格（leadsWhenLost）の丸投げは、LLMの出来に関わらず決定論の優しい案内を返す
+  // ただし挨拶・自己紹介・名前確認などの自然な会話は上書きしない
   const navigationReply = lmNavigationReply(scenario);
   if (
     navigationReply &&
     classification.intents.length === 1 &&
-    classification.intents[0] === 'vague_open'
+    classification.intents[0] === 'vague_open' &&
+    !isConversationalSmalltalk
   ) {
     dialogue = navigationReply;
   }

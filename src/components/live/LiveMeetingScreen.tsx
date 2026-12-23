@@ -1486,6 +1486,11 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       };
       setStreamingDialogue('');
 
+      const recentExchanges = exchanges
+        .filter((e) => e.playerText && e.clientText)
+        .slice(-6)
+        .map((e) => ({ playerText: e.playerText!, clientText: e.clientText }));
+
       const out = await runLiveMeetingTurn({
         scenario,
         state: before,
@@ -1494,6 +1499,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         citedMaterialLine: citation,
         connectionMode: connectionModeRef.current,
         sessionKey: sessionKeyRef.current,
+        recentExchanges,
         onDialogueStream: (partial) => {
           setStreamingDialogue(partial);
           // 1文目（句点・感嘆符・疑問符）が10文字以上で確定したら即座に先行読み上げ開始
@@ -1608,6 +1614,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     stopListening,
     usedVoice,
     cited,
+    exchanges,
     mode,
     scenario,
     showCutIn,
