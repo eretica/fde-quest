@@ -1,3 +1,4 @@
+import { isLocalServerHost } from './localHost';
 import {
   VOICEVOX_LIMITS,
   applyVoicevoxOverrides,
@@ -26,6 +27,7 @@ const defaultFetch = (): FetchLike | null =>
 
 /** /version を短タイムアウトでプローブ。起動していれば true（失敗は例外にせず false） */
 export async function probeVoicevox(opts: VoicevoxClientOptions = {}): Promise<boolean> {
+  if (!opts.fetchImpl && !isLocalServerHost()) return false;
   const f = opts.fetchImpl ?? defaultFetch();
   if (!f) return false;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -54,6 +56,7 @@ export function clearVoicevoxSpeakersCache(): void {
 
 /** /speakers を取得してキャッシュ。失敗時は静かに null（固定話者IDで継続） */
 export async function fetchVoicevoxSpeakers(opts: VoicevoxClientOptions = {}): Promise<VoicevoxSpeaker[] | null> {
+  if (!opts.fetchImpl && !isLocalServerHost()) return null;
   const base = opts.baseUrl ?? VOICEVOX_BASE_URL;
   const cached = speakersCache.get(base);
   if (cached) return cached;

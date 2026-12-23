@@ -2,15 +2,19 @@ import type {
   CitedMaterialLine,
   MeetingFact,
   Expression,
+  LiveBoardSlotId,
   LiveMeetingScenario,
   LiveMeetingState,
   LiveMeetingTurnEvent,
+  MentorNextQuestion,
   MentorWhisper,
   OralRecapResult,
   RecapClassification,
   SilenceResult,
   UtteranceClassification,
 } from '@/types';
+import { LIVE_BOARD_SLOTS, summarizeLiveBoard } from './liveMeetingBoard';
+import { isLocalServerHost } from './localHost';
 import {
   advanceMeetingTurn,
   buildLeadWhenLost,
@@ -79,7 +83,7 @@ const toExpression = (v: unknown, fallback: Expression): Expression =>
   VALID_EXPRESSIONS.includes(v as Expression) ? (v as Expression) : fallback;
 
 async function postJson<T>(path: string, body: unknown): Promise<T | null> {
-  if (typeof fetch === 'undefined') return null;
+  if (typeof fetch === 'undefined' || !isLocalServerHost()) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -113,7 +117,7 @@ async function postSse<T>(
   sseChunks: number;
   sseBytes: number;
 } | null> {
-  if (typeof fetch === 'undefined') return null;
+  if (typeof fetch === 'undefined' || !isLocalServerHost()) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const nowFn = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -247,12 +251,6 @@ async function postSse<T>(
   }
 }
 
-function isLocalServerHost(): boolean {
-  if (typeof window === 'undefined') return true;
-  const h = window.location.hostname;
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
-}
-
 /** ステージ入室時に裏でセッションへペルソナ・事前資料を先読みし、1ターン目から差分プロトコルで爆速応答できるようにする */
 export async function warmupLiveMeetingSession(
   scenario: LiveMeetingScenario,
@@ -325,11 +323,30 @@ export function buildOfflineClientDialogue(
   return { dialogue: parts.join('\n'), expression };
 }
 
-/** サーバー囁きが無いときの、決定論オフライン MentorWhisper（2言い換え例つき） */
+const SLOT_NEXT_REASON: Record<LiveBoardSlotId, string> = {
+  kpi: '具体的な数字（件数・時間・金額）を押さえると、優先順位と効果の合意が一気に取りやすくなります。',
+  success_criteria: '「何をもって成功とするか」の判定基準を先に揃えると、後工程での認識ズレを防げます。',
+  scope_budget: '期限・予算・対象範囲の制約を早めに聞くと、現実的なスコープ提案につながります。',
+  data_access: 'データの置き場所・形式・権限を確認すると、実現可能性とリスクを具体化できます。',
+  approval: '決裁者や関係部署の合意プロセスを押さえると、導入直前のストップを防げます。',
+  operation: '現場の運用フローと負担を聞くと、「使われない仕組み」になる落とし穴を避けられます。',
+};
+
+const SLOT_FALLBACK_QUESTION: Record<LiveBoardSlotId, string> = {
+  kpi: '今いちばん負担になっている作業は、月に何件くらい・どのくらい時間がかかっていますか？',
+  success_criteria: '今回の取り組みが「うまくいった」と判断できる具体的な目安はありますか？',
+  scope_budget: 'いつ頃までに動き始めたいかや、今回対象にする範囲・ご予算の目安を教えていただけますか？',
+  data_access: 'いま使われているデータや帳票は、どのシステム・ファイルにあって、誰が見られる状態ですか？',
+  approval: '実際に進めることになった場合、最終的に確認や承認が必要な方や部署はいらっしゃいますか？',
+  operation: '普段の現場では、誰がどのタイミングでこの作業を担当されていますか？',
+};
+
+/** サーバー囁きが無いときの、決定論オフライン MentorWhisper（2言い換え例＋具体的質問提案つき） */
 export function buildOfflineMentorWhisper(
   scenario: LiveMeetingScenario,
   event: LiveMeetingTurnEvent,
-  utterance: string
+  utterance: string,
+  stateAfter?: LiveMeetingState
 ): MentorWhisper {
   const hasLandmine = event.landmineIds.length > 0;
   const gotSlip = event.recoveredSlipIds.length > 0;
@@ -343,6 +360,55 @@ export function buildOfflineMentorWhisper(
 
   const base = utterance.trim().replace(/[。！？!?]+$/, '');
   const subject = base.length > 30 ? `${base.slice(0, 30)}…` : base;
+
+  const nextQuestions: MentorNextQuestion[] = [];
+  let focusHint = '資料や相手の一言のうち、まだ触れていない箇所はありませんか？';
+
+  if (stateAfter) {
+    // ① 未回収の伏線があれば最優先で深掘り質問を提案
+    const openSlipRec = stateAfter.slips.find((s) => s.status === 'open');
+    const openSlipDef = openSlipRec
+      ? scenario.slips.find((def) => def.id === openSlipRec.slipId)
+      : undefined;
+    if (openSlipDef) {
+      const snippet = openSlipDef.text.replace(/[。！？!?]+$/, '').slice(0, 26);
+      nextQuestions.push({
+        text: `先ほど「${snippet}…」とおっしゃっていましたが、もう少し詳しく伺ってもよろしいでしょうか？`,
+        reason: '相手のポロリ一言（伏線）をすぐ拾うと、本音や隠れた制約が一気に引き出せます。',
+        slotLabel: '伏線の深掘り',
+      });
+    }
+
+    // ② 未確認のゴール枠→その他の未確認枠から具体質問をピックアップ
+    const summary = summarizeLiveBoard(stateAfter, scenario);
+    const orderedSlots = [
+      ...summary.filter((s) => s.goal && s.status === 'unconfirmed'),
+      ...summary.filter((s) => !s.goal && s.status === 'unconfirmed'),
+      ...summary.filter((s) => s.goal && s.status === 'testimony'),
+    ];
+    for (const slot of orderedSlots) {
+      if (nextQuestions.length >= 3) break;
+      const def = LIVE_BOARD_SLOTS.find((d) => d.id === slot.slotId);
+      const hints = scenario.slotHints?.[slot.slotId] ?? [];
+      const picked = hints[stateAfter.turn % Math.max(1, hints.length)] ?? SLOT_FALLBACK_QUESTION[slot.slotId];
+      if (!picked || nextQuestions.some((q) => q.text === picked)) continue;
+      nextQuestions.push({
+        text: picked,
+        reason: SLOT_NEXT_REASON[slot.slotId],
+        slotLabel: def?.label ?? slot.label,
+      });
+    }
+
+    const firstUnconfirmedGoal = summary.find((s) => s.goal && s.status === 'unconfirmed');
+    if (openSlipDef) {
+      focusHint = '相手がポロッと漏らした一言に、核心につながるヒントが隠れています。まずそこを掘り下げましょう。';
+    } else if (firstUnconfirmedGoal) {
+      focusHint = `次は必須枠「${firstUnconfirmedGoal.label}」の具体像を押さえると、合意に向けた土台が固まります。`;
+    } else {
+      focusHint = '主要な確認枠が揃ってきました。認識合わせや口頭リキャップで合意をまとめるタイミングです。';
+    }
+  }
+
   return {
     clientImpression: impression,
     rephraseOptions: [
@@ -357,7 +423,8 @@ export function buildOfflineMentorWhisper(
         text: `「${subject || 'そのお話'}」を、①誰が ②何を ③月にどのくらい、の3点に分けて、分かる範囲で教えてください。`,
       },
     ],
-    focusHint: '資料や相手の一言のうち、まだ触れていない箇所はありませんか？',
+    nextQuestions: nextQuestions.length > 0 ? nextQuestions : undefined,
+    focusHint,
   };
 }
 
@@ -508,11 +575,76 @@ function sanitizeWhisper(raw: unknown, fallback: MentorWhisper): MentorWhisper {
   const rephraseOptions = [pick('soft'), pick('structured')].filter(
     (o): o is NonNullable<typeof o> => Boolean(o)
   );
+  const rawNext = Array.isArray(w.nextQuestions) ? w.nextQuestions : [];
+  const nextQuestions = rawNext
+    .filter(
+      (q): q is MentorNextQuestion =>
+        Boolean(q && typeof q.text === 'string' && q.text.trim() && typeof q.reason === 'string' && q.reason.trim())
+    )
+    .slice(0, 3)
+    .map((q) => ({
+      text: q.text.trim(),
+      reason: q.reason.trim(),
+      ...(typeof q.slotLabel === 'string' && q.slotLabel.trim() ? { slotLabel: q.slotLabel.trim() } : {}),
+    }));
   return {
     clientImpression: w.clientImpression?.trim() || fallback.clientImpression,
     rephraseOptions,
+    nextQuestions: nextQuestions.length > 0 ? nextQuestions : fallback.nextQuestions,
+    enhancedByAi: Boolean(w.enhancedByAi),
     focusHint: w.focusHint?.trim() || fallback.focusHint,
   };
+}
+
+export interface FetchAsyncMentorHintParams {
+  scenario: LiveMeetingScenario;
+  stateAfter: LiveMeetingState;
+  utterance: string;
+  clientDialogue: string;
+  fallbackWhisper: MentorWhisper;
+  connectionMode: AiConnectionMode;
+}
+
+/**
+ * メインのクライアント応答とは完全に切り離して、裏でメンターの詳細提案（言い換え＋次に効く質問案）を取得する。
+ * ローカルAIサーバー接続時のみ呼び出し、静的ホストや未接続時・エラー時は静かに null を返す。
+ */
+export async function fetchAsyncMentorHint(
+  params: FetchAsyncMentorHintParams
+): Promise<MentorWhisper | null> {
+  if (params.connectionMode !== 'server' || !isLocalServerHost() || typeof fetch === 'undefined') {
+    return null;
+  }
+  const summary = summarizeLiveBoard(params.stateAfter, params.scenario);
+  const unconfirmedSlots = summary
+    .filter((s) => s.status === 'unconfirmed')
+    .map((s) => ({
+      id: s.slotId,
+      label: s.label,
+      goal: s.goal,
+      sample: params.scenario.slotHints?.[s.slotId]?.[0] ?? '',
+    }));
+  const openSlips = params.stateAfter.slips
+    .filter((s) => s.status === 'open')
+    .map((s) => params.scenario.slips.find((def) => def.id === s.slipId)?.text)
+    .filter((t): t is string => Boolean(t));
+
+  const res = await postJson<MentorWhisper>('/api/live-meeting/mentor-hint', {
+    persona: {
+      name: params.scenario.persona.name,
+      title: params.scenario.persona.title,
+      department: params.scenario.persona.department,
+    },
+    utterance: params.utterance,
+    clientDialogue: params.clientDialogue,
+    trust: params.stateAfter.trust,
+    turn: params.stateAfter.turn,
+    maxTurns: params.scenario.maxTurns,
+    unconfirmedSlots,
+    openSlips,
+  });
+  if (!res) return null;
+  return sanitizeWhisper({ ...res, enhancedByAi: true }, params.fallbackWhisper);
 }
 
 // ---------------------------------------------------------------------------
@@ -768,7 +900,7 @@ async function runTurnTraced(
       return result;
     }
   );
-  const offlineWhisper = buildOfflineMentorWhisper(scenario, advanced.event, utterance);
+  const offlineWhisper = buildOfflineMentorWhisper(scenario, advanced.event, utterance, advanced.state);
   const serverDialogue = server?.reply?.dialogue?.trim();
 
   const slipTexts = advanced.firedSlips.map((s) => s.text);

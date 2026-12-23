@@ -1,3 +1,4 @@
+import { isLocalServerHost } from './localHost';
 import type {
   AiCoachingMeta,
   CaseScenario,
@@ -606,7 +607,7 @@ export function resolveAiTurnFallback(
 }
 
 export async function checkAiServerHealth(): Promise<AiServerHealth> {
-  if (typeof fetch === 'undefined') {
+  if (typeof fetch === 'undefined' || !isLocalServerHost()) {
     return { online: false };
   }
   const controller = new AbortController();
@@ -669,7 +670,7 @@ export const aiHearingEngine: HearingEngineAdapter = {
       })
       .join('\n');
 
-    if (typeof fetch !== 'undefined') {
+    if (typeof fetch !== 'undefined' && isLocalServerHost()) {
       try {
         const res = await fetch('/api/ai-hearing/turn', {
           method: 'POST',

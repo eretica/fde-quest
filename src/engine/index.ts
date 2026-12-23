@@ -101,9 +101,11 @@ export {
   resolveLearningPolicy,
   listPolicyProblems,
 } from './liveMeetingPolicy';
+export { isLocalServerHost } from './localHost';
 export {
   resetLiveMeetingSession,
   warmupLiveMeetingSession,
+  fetchAsyncMentorHint,
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,

@@ -1628,6 +1628,71 @@ async function handleLiveMeetingRecap(body) {
   };
 }
 
+/** メンター囁き専用の独立非同期生成（商談の claudeWorker セッションには一切触れず並列実行） */
+async function handleLiveMeetingMentorHint(body) {
+  const utterance = typeof body?.utterance === 'string' ? body.utterance.trim() : '';
+  const clientDialogue = typeof body?.clientDialogue === 'string' ? body.clientDialogue.trim() : '';
+  if (!utterance) throw lmBadRequest('utterance is required');
+  const persona = body?.persona || {};
+  const unconfirmedSlots = Array.isArray(body?.unconfirmedSlots) ? body.unconfirmedSlots : [];
+  const openSlips = Array.isArray(body?.openSlips) ? body.openSlips : [];
+
+  const slotLines =
+    unconfirmedSlots.length > 0
+      ? unconfirmedSlots
+          .slice(0, 4)
+          .map((s) => `- ${s.label}${s.goal ? '（必須）' : ''}${s.sample ? ` / 参考例: ${s.sample}` : ''}`)
+          .join('\n')
+      : '- 主要枠はほぼ確認済み（合意のまとめ・認識合わせへ）';
+  const slipLines = openSlips.length > 0 ? openSlips.map((t) => `- 「${t}」`).join('\n') : 'なし';
+
+  const prompt = `あなたはFDE（現場に入り込んで要件定義するプロエンジニア）の専属メンターです。
+商談の直前1往復を見て、プレイヤーの質問力を高める実践的なフィードバックと「次に投げると効果的な具体的な質問案」を提案してください。
+【厳守】まだ相手が話していない内部事実を捏造・ネタバレしないこと。
+
+# 相手プロフィール
+- ${persona.name || 'クライアント'}（${persona.department || ''} ${persona.title || ''}）
+- 現在の信頼度: ${body?.trust ?? 50}/100（ターン ${body?.turn ?? 1}/${body?.maxTurns ?? 12}）
+
+# 直前の1往復
+- プレイヤーの発話: 「${utterance}」
+- 相手の返答: 「${clientDialogue}」
+
+# まだ確認できていない重要枠
+${slotLines}
+
+# 相手の未回収の気になる一言（伏線）
+${slipLines}
+
+# 出力形式（純粋なJSONのみ。前後に説明やコードフェンスを絶対に付けない）
+{
+  "clientImpression": "相手が今どう受け止めたか（1文・50字以内）",
+  "rephraseOptions": [
+    { "style": "soft", "text": "直前のプレイヤー発話を柔らかく共感型に言い換えた自然な話し言葉（1〜2文）" },
+    { "style": "structured", "text": "直前のプレイヤー発話を切り分け・構造化して聞きやすく言い換えた話し言葉（1〜2文）" }
+  ],
+  "nextQuestions": [
+    { "slotLabel": "狙う枠名（例: 数値・KPI / 伏線の深掘り）", "text": "次にそのまま投げて使える自然な話し言葉の質問（1〜2文）", "reason": "なぜ今この質問が効くかの理由（1文・50字以内）" },
+    { "slotLabel": "狙う枠名", "text": "もう1つの切り口の具体的な質問（1〜2文）", "reason": "なぜ効くかの理由（1文・50字以内）" }
+  ],
+  "focusHint": "次の1手で意識すべき観点（1文・50字以内）"
+}`;
+
+  let rawOut = '';
+  let engine = 'offline';
+  if (CLAUDE_BIN) {
+    rawOut = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt, { cwd: tmpdir() });
+    engine = `claude:${CLAUDE_MODEL}`;
+  } else if (CODEX_BIN) {
+    rawOut = await runCli(CODEX_BIN, ['exec', '--skip-git-repo-check', '-'], prompt);
+    engine = 'codex';
+  } else {
+    throw new Error('No local LLM CLI available for mentor hint');
+  }
+  const parsed = extractJsonObject(rawOut);
+  return { engine, result: parsed };
+}
+
 /** 沈黙: LLM不要の決定論。未発火の伏線 → 締め催促 → 逆質問（Director の handleSilenceTrigger のミラー） */
 function handleLiveMeetingSilence(body) {
   const scenario = body?.scenario;
@@ -1886,6 +1951,25 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/live-meeting/session-reset') {
     if (claudeWorker) claudeWorker.resetSession();
     sendJson(res, 200, { ok: true, reset: true }, req);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/live-meeting/mentor-hint') {
+    const startedAt = Date.now();
+    try {
+      const body = await readJsonBody(req);
+      const out = await handleLiveMeetingMentorHint(body);
+      sendJson(
+        res,
+        200,
+        { ok: true, engine: out.engine, latencyMs: Date.now() - startedAt, result: out.result },
+        req
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const status = err && typeof err === 'object' && err.status === 400 ? 400 : 502;
+      sendJson(res, status, { ok: false, error: message, latencyMs: Date.now() - startedAt }, req);
+    }
     return;
   }
 

@@ -247,6 +247,15 @@ export interface ClosingAgreementSpec {
   finalCheck?: FinalCheckChallenge;
 }
 
+export interface MentorNextQuestion {
+  /** そのまま入力欄に入れて使える具体的な質問文 */
+  text: string;
+  /** なぜ今この質問を投げると効果的かの1行理由 */
+  reason: string;
+  /** 狙う確認枠のラベル（例: 数値・KPI） */
+  slotLabel?: string;
+}
+
 export interface MentorWhisper {
   /** 今クライアントが受けた印象1行 */
   clientImpression: string;
@@ -256,6 +265,10 @@ export interface MentorWhisper {
     label: string;
     text: string;
   }>;
+  /** 次に投げると効果的な具体的な質問提案（タップで入力欄へコピー） */
+  nextQuestions?: MentorNextQuestion[];
+  /** 非同期AIメンターで強化済みかどうか */
+  enhancedByAi?: boolean;
   /** ネタバレなしの次観点1行 */
   focusHint?: string;
 }

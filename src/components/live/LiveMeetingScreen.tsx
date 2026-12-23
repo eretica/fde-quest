@@ -15,6 +15,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { APP_META } from '@/config/appMeta';
 import { getLiveMeetingScenario, getNextLiveMeetingScenario } from '@/data/liveMeetings';
 import {
   buildLiveBoard,
@@ -33,6 +34,7 @@ import {
   detectPhraseHabits,
   resetLiveMeetingSession,
   warmupLiveMeetingSession,
+  fetchAsyncMentorHint,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
@@ -776,18 +778,22 @@ function WhisperPane({
   playerUtterances,
   showHints,
   onToggleHints,
+  onPickSample,
+  enhancing,
 }: {
   whisper: MentorWhisper | null;
   playerUtterances: string[];
   showHints: boolean;
   onToggleHints: () => void;
+  onPickSample?: (text: string) => void;
+  enhancing?: boolean;
 }) {
   if (!whisper) {
     return (
       <div className="space-y-3">
         <HintToggle showHints={showHints} onToggle={onToggleHints} />
         <div className="text-xs font-bold text-ink-muted p-2">
-          最初の発話をすると、メンターの囁きがここに届きます。
+          最初の発話をすると、メンターの囁き（印象・言い換え・次に効く質問案）がここに届きます。
         </div>
         <HabitCheck playerUtterances={playerUtterances} />
       </div>
@@ -795,8 +801,51 @@ function WhisperPane({
   }
   return (
     <div className="space-y-3">
-      <HintToggle showHints={showHints} onToggle={onToggleHints} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex-1 min-w-0">
+          <HintToggle showHints={showHints} onToggle={onToggleHints} />
+        </div>
+        {enhancing && (
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-sticky-sky border border-ink px-2 py-0.5 text-[10px] font-black text-ink animate-pulse">
+            🤖 AIメンター分析中…
+          </span>
+        )}
+        {!enhancing && whisper.enhancedByAi && (
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-sticky-mint border border-ink px-2 py-0.5 text-[10px] font-black text-ink">
+            ✨ AIメンター提案
+          </span>
+        )}
+      </div>
       <HabitCheck playerUtterances={playerUtterances} />
+      {whisper.nextQuestions && whisper.nextQuestions.length > 0 && showHints && (
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-black text-ink-muted">
+            ✨ 次に投げると効く質問（タップで入力欄へ）
+          </div>
+          <div className="space-y-1.5">
+            {whisper.nextQuestions.map((q, idx) => (
+              <button
+                key={`${idx}-${q.text.slice(0, 12)}`}
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  onPickSample?.(q.text);
+                }}
+                className="w-full text-left rounded-xl border-2 border-ink bg-sticky-yellow/35 hover:bg-sticky-yellow/65 active:scale-[0.99] transition-colors px-2.5 py-2 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-block rounded-full bg-white border border-ink/50 px-2 py-0.5 text-[10px] font-black text-ink">
+                    {q.slotLabel ?? '次の一手'}
+                  </span>
+                  <span className="text-[10px] font-black text-accent-primary">📥 入力欄へコピー</span>
+                </div>
+                <p className="text-xs font-extrabold text-ink leading-snug">「{q.text}」</p>
+                <p className="text-[11px] font-bold text-ink/75 leading-snug">💡 {q.reason}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="space-y-1">
         <div className="text-[11px] font-black text-ink-muted">👀 今クライアントが受けた印象</div>
         <p className="rounded-xl bg-white border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
@@ -804,22 +853,32 @@ function WhisperPane({
         </p>
       </div>
       <div className="space-y-1.5">
-        <div className="text-[11px] font-black text-ink-muted">🗣️ プロFDEの言い換え幅（2パターン）</div>
+        <div className="text-[11px] font-black text-ink-muted">
+          🗣️ プロFDEの言い換え幅（2パターン・タップで入力欄へ）
+        </div>
         {whisper.rephraseOptions.length === 0 && (
           <div className="text-[11px] font-bold text-ink-muted">（今回は言い換え例なし）</div>
         )}
         {whisper.rephraseOptions.map((o) => (
-          <div
+          <button
             key={o.style}
-            className={`rounded-xl border-2 border-ink/40 px-2.5 py-1.5 space-y-0.5 ${
-              o.style === 'soft' ? 'bg-sticky-coral/25' : 'bg-sticky-sky/30'
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              onPickSample?.(o.text);
+            }}
+            className={`w-full text-left rounded-xl border-2 border-ink/40 hover:border-ink px-2.5 py-1.5 space-y-0.5 transition-colors ${
+              o.style === 'soft'
+                ? 'bg-sticky-coral/25 hover:bg-sticky-coral/40'
+                : 'bg-sticky-sky/30 hover:bg-sticky-sky/50'
             }`}
           >
-            <div className="text-[11px] font-black text-ink">
-              {o.style === 'soft' ? '柔らかめ（共感型）' : '構造化（切り分け型）'}
+            <div className="flex items-center justify-between gap-1 text-[11px] font-black text-ink">
+              <span>{o.style === 'soft' ? '柔らかめ（共感型）' : '構造化（切り分け型）'}</span>
+              <span className="text-[10px] text-ink-muted">📥 コピー</span>
             </div>
             <p className="text-xs font-bold text-ink/90 leading-snug">{o.text}</p>
-          </div>
+          </button>
         ))}
       </div>
       {whisper.focusHint && showHints && (
@@ -1114,6 +1173,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [whisper, setWhisper] = useState<MentorWhisper | null>(null);
   const [whisperUnread, setWhisperUnread] = useState(false);
   const [whisperOpen, setWhisperOpen] = useState(false);
+  const [whisperEnhancing, setWhisperEnhancing] = useState(false);
+  const whisperTurnRef = useRef(0);
   const [leftOpen, setLeftOpen] = useState(false);
   const [highlightIds, setHighlightIds] = useState<string[]>([]);
   const [cutIn, setCutIn] = useState<CutIn | null>(null);
@@ -1607,6 +1668,35 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       pushWhisper(out.mentorWhisper);
       if (out.source === 'llm') setServerHealth((h) => ({ ...h, online: true }));
 
+      // メイン応答を一切ブロックせず、裏でAIメンターの詳細提案（具体的質問案＆言い換え）を非同期生成する
+      const targetTurn = out.state.turn;
+      whisperTurnRef.current = targetTurn;
+      if (connectionModeRef.current === 'server') {
+        setWhisperEnhancing(true);
+        void fetchAsyncMentorHint({
+          scenario,
+          stateAfter: out.state,
+          utterance: text,
+          clientDialogue: clientText,
+          fallbackWhisper: out.mentorWhisper,
+          connectionMode: connectionModeRef.current,
+        })
+          .then((enhanced) => {
+            if (whisperTurnRef.current !== targetTurn) return;
+            if (enhanced) {
+              setWhisper(enhanced);
+              setWhisperUnread(true);
+            }
+          })
+          .finally(() => {
+            if (whisperTurnRef.current === targetTurn) {
+              setWhisperEnhancing(false);
+            }
+          });
+      } else {
+        setWhisperEnhancing(false);
+      }
+
       const ev = out.event;
       const newlyOpened = scenario.facts.filter((f) => ev.revealedFactIds.includes(f.id));
       setHighlightIds([...newlyOpened.map((f) => f.id), ...ev.verifiedFactIds]);
@@ -1707,6 +1797,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setWhisper(null);
     setWhisperUnread(false);
     setWhisperOpen(false);
+    setWhisperEnhancing(false);
+    whisperTurnRef.current = 0;
     setWhisperCount(0);
     setSheetId(null);
     setHighlightIds([]);
@@ -2611,6 +2703,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                     playerUtterances={playerUtterances}
                     showHints={showHints}
                     onToggleHints={toggleHints}
+                    onPickSample={(t) => handlePickSample(t, true)}
+                    enhancing={whisperEnhancing}
                   />
                 </div>
               )}
@@ -2626,6 +2720,23 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           connectionMode={connectionMode}
         />
       )}
+      <footer className="shrink-0 pt-1 border-t border-dashed border-ink/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+        <span>
+          <span className="font-extrabold text-ink">{APP_META.title}</span>{' '}
+          <span className="font-mono">{APP_META.version}</span>
+        </span>
+        <a
+          href="https://github.com/eretica/fde-quest"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-extrabold text-accent-primary hover:underline"
+        >
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18.92-.26 1.9-.38 2.88-.39.98.01 1.96.13 2.88.39 2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+          </svg>
+          <span>Created by @eretica（GitHub / 設計を見る）</span>
+        </a>
+      </footer>
     </div>
   );
 
@@ -2805,6 +2916,23 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         })}
       </div>
       {limitNotices}
+      <footer className="pt-2 border-t border-dashed border-ink/15 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-ink-muted">
+        <span>
+          <span className="font-extrabold text-ink">{APP_META.title}</span>{' '}
+          <span className="font-mono">{APP_META.version}</span>
+        </span>
+        <a
+          href="https://github.com/eretica/fde-quest"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-extrabold text-accent-primary hover:underline"
+        >
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18.92-.26 1.9-.38 2.88-.39.98.01 1.96.13 2.88.39 2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+          </svg>
+          <span>Created by @eretica</span>
+        </a>
+      </footer>
     </div>
   );
 
@@ -2935,6 +3063,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               playerUtterances={playerUtterances}
               showHints={showHints}
               onToggleHints={toggleHints}
+              onPickSample={handlePickSample}
+              enhancing={whisperEnhancing}
             />
           ),
         },
