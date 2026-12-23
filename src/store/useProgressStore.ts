@@ -5,12 +5,12 @@ import {
   type StateStorage,
 } from 'zustand/middleware';
 import { APP_META } from '@/config/appMeta';
+import { ALL_COMMON_CARDS } from '@/data/commonCards';
+import { LEVEL_RULES } from '@/data/levels';
 import {
-  INITIAL_UNLOCKED_CARD_IDS,
-  LEVEL_RULES,
-  SCENARIOS_BY_ID,
-  getAvailableScenarioCards,
-} from '@/data';
+  getLoadedCaseScenario,
+  getScenarioCardsFromScenario,
+} from '@/data/caseCatalog';
 import { getLevelInfo } from '@/engine';
 import {
   createEmptyTutorialProgress,
@@ -91,9 +91,9 @@ function createSafeStorage(): StateStorage {
 
 /** 案件の持ち込みカード（ADR-0016: レベル・枠による絞り込みはなく、案件の全カード） */
 function buildStageDeck(scenarioId: string): string[] {
-  const scenario = SCENARIOS_BY_ID[scenarioId];
+  const scenario = getLoadedCaseScenario(scenarioId);
   if (!scenario) return [];
-  return getAvailableScenarioCards(scenario).map((c) => c.id);
+  return getScenarioCardsFromScenario(scenario).map((c) => c.id);
 }
 
 function createInitialProgress(): PlayerProgress {
@@ -105,7 +105,7 @@ function createInitialProgress(): PlayerProgress {
     exp: 0,
     // 以下3つは旧仕様（持ち込みデッキ枠・カード解放）の名残。保存形式の互換のため値だけ持つ
     deckCapacity: levelInfo.currentRule.deckCapacity,
-    unlockedCardIds: [...INITIAL_UNLOCKED_CARD_IDS],
+    unlockedCardIds: ALL_COMMON_CARDS.map((c) => c.id),
     deckCardIds: [],
     stageDecks: {},
     stageRecords: {},
@@ -295,7 +295,7 @@ export const useProgressStore = create<ProgressStore>()(
           ...persistedState,
           level: getLevelInfo(exp, LEVEL_RULES).level,
           deckCapacity: getLevelInfo(exp, LEVEL_RULES).currentRule.deckCapacity,
-          unlockedCardIds: [...INITIAL_UNLOCKED_CARD_IDS],
+          unlockedCardIds: ALL_COMMON_CARDS.map((c) => c.id),
           deckCardIds: [],
           stageDecks: {},
           // 任意フィールド。無い旧セーブは未見扱い（schemaVersion は据え置き）

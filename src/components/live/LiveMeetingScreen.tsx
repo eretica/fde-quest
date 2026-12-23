@@ -15,7 +15,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { getLiveMeetingScenario, getNextLiveMeetingScenario } from '@/data';
+import { getLiveMeetingScenario, getNextLiveMeetingScenario } from '@/data/liveMeetings';
 import {
   buildLiveBoard,
   applyFinalCheckOption,
@@ -30,6 +30,7 @@ import {
   buildHabitRephrases,
   createInitialLiveMeetingState,
   detectPhraseHabits,
+  resetLiveMeetingSession,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
@@ -38,6 +39,7 @@ import {
   type BrowserAiAvailability,
 } from '@/engine';
 import { getTopicGuide, isTopicGrounded } from '@/engine/liveMeetingDirector';
+import { recordDiagnosisTurn } from '@/engine/fdeDiagnosis';
 import { useGameStore, useProgressStore } from '@/store';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
@@ -86,6 +88,8 @@ interface Exchange {
   cited: string | null;
   clientText: string;
   expression: Expression;
+  /** What-If 1ターンやり直し用：このターン実行直前の商談状態スナップショット */
+  stateBefore?: LiveMeetingState;
 }
 
 interface CutIn {
@@ -1130,10 +1134,20 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   // トレース本数（プリミティブ selector なので、本数が変わった時だけ再描画される）
   const traceCount = useSyncExternalStore(liveTracer.subscribe, () => liveTracer.getSnapshot().traces.length);
   const modeChosenRef = useRef(false);
-  // このルームの会話だけを観測する（再挑戦・次ステージでは前の会話のトレースを持ち越さない）
+  const newSessionKey = useCallback(
+    () => `${scenario.id}:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    [scenario.id]
+  );
+  const sessionKeyRef = useRef<string>(`${scenario.id}:${Date.now()}`);
+  // このルームの会話だけを観測・セッション管理する（再挑戦・次ステージでは前の会話のトレースもサーバーセッションも持ち越さない）
   useEffect(() => {
     liveTracer.clear();
-  }, []);
+    sessionKeyRef.current = newSessionKey();
+    void resetLiveMeetingSession();
+    return () => {
+      void resetLiveMeetingSession();
+    };
+  }, [newSessionKey]);
   const timelineEndRef = useRef<HTMLDivElement>(null);
   const [fellBack, setFellBack] = useState(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(readTtsSpeed);
@@ -1297,14 +1311,39 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     []
   );
 
-  /** レビューを確定し、ステージ記録へ保存（ADR-0020） */
+  /** レビューを確定し、ステージ記録へ保存（ADR-0020）。クリア・終了時はサーバーセッションも必ずリセット */
   const finishWithReview = useCallback(
     (final: LiveMeetingState) => {
       const rv = buildLiveMeetingReview(final, scenario);
       setReview(rv);
       applyLiveMeetingResult(scenario.id, { rank: rv.rank, score: rv.score, cleared: rv.cleared });
+      sessionKeyRef.current = newSessionKey();
+      void resetLiveMeetingSession();
     },
-    [scenario, applyLiveMeetingResult]
+    [scenario, applyLiveMeetingResult, newSessionKey]
+  );
+
+  /** What-If 1ターンやり直し：指定ターン直前の決定論状態へ巻き戻し、元の発話を入力欄へ戻す */
+  const handleRewindToTurn = useCallback(
+    (exchangeIndex: number) => {
+      if (busy || mode !== 'talk') return;
+      const target = exchanges[exchangeIndex];
+      if (!target || target.kind !== 'turn' || !target.stateBefore) return;
+      sfx.playClick();
+      cancelTts();
+      setMeeting(target.stateBefore);
+      setPrevTrust(target.stateBefore.trust);
+      setExchanges((prev) => prev.slice(0, exchangeIndex));
+      setDraft(target.playerText ?? '');
+      setCited(null);
+      setHighlightIds([]);
+      setPopSlotIds([]);
+      sessionKeyRef.current = newSessionKey();
+      void resetLiveMeetingSession();
+      showCutIn('↩ タイムリープ！別表現で聞き直そう', 'good');
+      window.setTimeout(() => textareaRef.current?.focus(), 60);
+    },
+    [busy, mode, exchanges, cancelTts, newSessionKey, showCutIn]
   );
 
   const pushWhisper = useCallback((w: MentorWhisper) => {
@@ -1454,6 +1493,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         inputMode,
         citedMaterialLine: citation,
         connectionMode: connectionModeRef.current,
+        sessionKey: sessionKeyRef.current,
         onDialogueStream: (partial) => {
           setStreamingDialogue(partial);
           // 1文目（句点・感嘆符・疑問符）が10文字以上で確定したら即座に先行読み上げ開始
@@ -1484,6 +1524,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         },
       });
       setStreamingDialogue('');
+      recordDiagnosisTurn(out.classification);
       setFellBack(connectionModeRef.current !== 'demo' && out.source === 'offline');
       // 人格の誘導（案内・主導・話題フック）は liveMeetingClient 側で台詞に反映済み（ADR-0021）
       const clientText = out.clientDialogue;
@@ -1516,6 +1557,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           cited: citation?.text ?? null,
           clientText,
           expression: clientExpression,
+          stateBefore: before,
         },
       ]);
       pushWhisper(out.mentorWhisper);
@@ -1730,8 +1772,19 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   {e.playerText && (
                     <div className="flex justify-end">
                       <div className="max-w-[92%] rounded-2xl rounded-tr-sm border-2 border-ink bg-sticky-sky/50 px-3 py-2 sm:px-4 sm:py-2.5 space-y-0.5 sm:space-y-1">
-                        <div className="text-[10px] sm:text-[11px] font-black text-ink-muted">
-                          {e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}
+                        <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-black text-ink-muted">
+                          <span>{e.kind === 'recap' ? 'あなたのまとめ' : 'あなた（FDE）'}</span>
+                          {e.kind === 'turn' && e.stateBefore && !busy && mode === 'talk' && (
+                            <button
+                              type="button"
+                              data-whatif-rewind={e.turn}
+                              onClick={() => handleRewindToTurn(idx)}
+                              className="px-1.5 py-0.5 rounded-full border border-ink/50 bg-white/85 hover:bg-sticky-yellow text-[10px] font-black text-ink leading-none transition-colors"
+                              title="このターンの直前に戻って別の言い方で試す（What-If）"
+                            >
+                              ↩ 別表現で試す
+                            </button>
+                          )}
                         </div>
                         {e.cited && (
                           <div className="text-[10px] sm:text-[11px] font-bold text-ink/70 inline-flex items-center gap-1">

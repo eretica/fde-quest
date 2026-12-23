@@ -55,7 +55,7 @@ const CLAUDE_STREAM_ARGS = [
   '',
 ];
 const USE_PERSISTENT_WORKER = process.env.AI_HEARING_PERSISTENT_WORKER !== '0';
-const WORKER_MAX_TURNS = Number(process.env.AI_HEARING_WORKER_MAX_TURNS || 8);
+const WORKER_MAX_TURNS = Number(process.env.AI_HEARING_WORKER_MAX_TURNS || 16);
 const REQUEST_TIMEOUT_MS = Number(process.env.AI_HEARING_TIMEOUT_MS || 45000);
 
 function findClaudeBin() {
@@ -430,7 +430,31 @@ class ClaudePersistentWorker {
     this.turns = 0;
     this.reqSeq = 0;
     this.active = null;
+    this.activeSessionKey = null;
+    this.initializedSessionKey = null;
+    this.sentFactIds = new Set();
     this.queue = Promise.resolve();
+  }
+
+  canReuseSession(sessionKey) {
+    return Boolean(
+      sessionKey &&
+        this.initializedSessionKey === sessionKey &&
+        this.child &&
+        !this.child.killed &&
+        this.child.exitCode === null &&
+        this.turns < this.maxTurns
+    );
+  }
+
+  getSentFactIds(sessionKey) {
+    if (!this.canReuseSession(sessionKey)) return new Set();
+    return new Set(this.sentFactIds);
+  }
+
+  resetSession() {
+    this.dispose();
+    this.warmup();
   }
 
   ensureSpawned() {
@@ -493,9 +517,8 @@ class ClaudePersistentWorker {
     });
 
     const handleExit = (errMsg) => {
-      if (this.child === child) {
-        this.child = null;
-      }
+      if (this.child !== child) return;
+      this.child = null;
       if (this.active) {
         const cur = this.active;
         this.active = null;
@@ -533,13 +556,28 @@ class ClaudePersistentWorker {
       }
     }
     this.turns = 0;
+    this.activeSessionKey = null;
+    this.initializedSessionKey = null;
+    this.sentFactIds = new Set();
   }
 
-  ask(prompt, onDelta) {
+  ask(prompt, onDelta, sessionOpts = {}) {
+    const { sessionKey = null, isSessionInit = false, allowedFactIds = [] } = sessionOpts || {};
     const run = async () => {
+      // 別商談・別ステージ・やり直し等で sessionKey が変わった場合は、必ず旧プロセスを破棄してコンテキスト汚染をゼロにする
+      if (sessionKey) {
+        if (this.activeSessionKey && this.activeSessionKey !== sessionKey) {
+          this.dispose();
+        }
+      } else if (this.activeSessionKey) {
+        this.dispose();
+      }
+
       this.ensureSpawned();
       this.reqSeq += 1;
-      const isolatedPrompt = `[独立リクエスト #${this.reqSeq}: 直前までのメッセージは一切無視し、このリクエストの指示だけに従って純粋なJSONのみを返してください]\n\n${prompt}`;
+      const content = sessionKey
+        ? prompt
+        : `[独立リクエスト #${this.reqSeq}: 直前までのメッセージは一切無視し、このリクエストの指示だけに従って純粋なJSONのみを返してください]\n\n${prompt}`;
 
       const out = await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -553,7 +591,7 @@ class ClaudePersistentWorker {
         this.active = { resolve, reject, timer, onDelta: typeof onDelta === 'function' ? onDelta : null };
         const payload = JSON.stringify({
           type: 'user',
-          message: { role: 'user', content: isolatedPrompt },
+          message: { role: 'user', content },
         });
         try {
           this.child.stdin.write(`${payload}\n`);
@@ -566,6 +604,15 @@ class ClaudePersistentWorker {
       });
 
       this.turns += 1;
+      if (sessionKey) {
+        this.activeSessionKey = sessionKey;
+        if (isSessionInit) {
+          this.initializedSessionKey = sessionKey;
+          this.sentFactIds = new Set(allowedFactIds);
+        } else {
+          for (const id of allowedFactIds) this.sentFactIds.add(id);
+        }
+      }
       if (this.turns >= this.maxTurns) {
         this.dispose();
         // 次ターンのために裏でプリウォーム
@@ -629,11 +676,17 @@ function extractStreamingDialogue(rawJsonText) {
   return out;
 }
 
-async function callClaudeFast(prompt, onDelta) {
-  if (claudeWorker) {
+async function callClaudeFast(prompt, onDelta, opts = {}) {
+  const { isolated = false, sessionKey = null, isSessionInit = false, allowedFactIds = [] } = opts || {};
+  if (claudeWorker && !isolated) {
     try {
-      const out = await claudeWorker.ask(prompt, onDelta);
-      return { engine: `claude:${CLAUDE_MODEL}:warm`, parsed: extractJsonObject(out) };
+      const out = await claudeWorker.ask(prompt, onDelta, {
+        sessionKey,
+        isSessionInit,
+        allowedFactIds,
+      });
+      const tag = sessionKey && !isSessionInit ? 'delta' : 'warm';
+      return { engine: `claude:${CLAUDE_MODEL}:${tag}`, parsed: extractJsonObject(out) };
     } catch (err) {
       console.warn(
         `[ai-hearing-server] persistent worker fallback to one-shot: ${err instanceof Error ? err.message : err}`
@@ -645,14 +698,14 @@ async function callClaudeFast(prompt, onDelta) {
   return { engine: `claude:${CLAUDE_MODEL}`, parsed: extractJsonObject(out) };
 }
 
-async function callLocalLlm(prompt, requestedEngine, onDelta) {
+async function callLocalLlm(prompt, requestedEngine, onDelta, opts = {}) {
   const preferred =
     requestedEngine === 'codex' || requestedEngine === 'claude'
       ? requestedEngine
       : DEFAULT_ENGINE;
 
   if (preferred === 'claude' && CLAUDE_BIN) {
-    return callClaudeFast(prompt, onDelta);
+    return callClaudeFast(prompt, onDelta, opts);
   }
 
   if (preferred === 'codex' && CODEX_BIN) {
@@ -666,7 +719,7 @@ async function callLocalLlm(prompt, requestedEngine, onDelta) {
 
   // Fallback to whichever CLI exists
   if (CLAUDE_BIN) {
-    return callClaudeFast(prompt, onDelta);
+    return callClaudeFast(prompt, onDelta, opts);
   }
 
   if (CODEX_BIN) {
@@ -1165,6 +1218,54 @@ function appendLiveLog(kind, body, outcome) {
   }
 }
 
+/**
+ * 同一商談セッションの2ターン目以降に送る超軽量差分プロンプト。
+ * ペルソナ設定・事前資料・絶対ルールは初回ターンで既にセッション文脈に入っているため再送せず、
+ * 今回の発話・増分の許可事実・話題フック/伏線だけを渡す（会話の自然な繋がり＋Prefill大幅短縮）。
+ */
+function lmBuildDeltaActingPrompt(
+  body,
+  scenario,
+  utterance,
+  classification,
+  resolved,
+  allowedFacts,
+  alreadySentFactIds
+) {
+  const p = scenario.persona;
+  const behavior = lmBehavior(scenario);
+  const topicHook = lmTopicHook(scenario, resolved.allowedFactIds);
+  const leadWhenLost = lmLeadWhenLost(
+    scenario,
+    resolved.allowedFactIds,
+    utterance,
+    Number(resolved.trust ?? body?.state?.trust ?? 50)
+  );
+  const newlyAllowed = allowedFacts.filter((f) => !alreadySentFactIds.has(f.id));
+  const hookLine = leadWhenLost
+    ? `- 【担当者からの主導】相手は迷っている。返答の最後に自然に添える: 「${leadWhenLost}」`
+    : topicHook
+      ? behavior.hookStyle === 'explicit'
+        ? `- 次の話題フックを返答の最後に自然に1つ添える: 「${topicHook}」`
+        : `- 次の話題フック（自然なときだけ添えてよい）: 「${topicHook}」`
+      : '';
+
+  return `同じ商談の続きです。これまでの会話の流れと最初にお伝えしたペルソナ・情報境界ルールをそのまま引き継ぎ、今回のFDE発話へ2〜3文の自然な話し言葉で応答し、純粋なJSONのみを返してください。
+
+# 今回のFDE発話
+「${utterance}」
+（intents=${classification.intents.join(',') || 'なし'} / 専門用語=${classification.jargonTerms.join(',') || 'なし'} / 状況=${resolved.landmineFired ? '専門用語連発や早計な約束により戸惑い・警戒している' : '通常'}）
+
+# 開示許可の境界（この範囲外の事実は語らない）
+- 現在の開示許可ID: ${resolved.allowedFactIds.join(', ') || 'なし'}
+${newlyAllowed.length ? newlyAllowed.map((f) => `- 【今回新たに開示許可】[${f.code}] ${f.title}: ${f.content}`).join('\n') : '- 今回新たに追加された事実なし（既に開示許可済みの事実と事前資料の範囲で自然に答える）'}
+${resolved.dueSlip ? `- 【ポロッと一言】返答の最後に自然に添える: 「${resolved.dueSlip.text}」` : ''}
+${hookLine}
+
+# 出力JSON
+{"reply":{"speakerId":"${p.id}","dialogue":"クライアントの返答（2〜3文・自然な話し言葉）","expression":"neutral | guarded | sweating | impressed | angry"}}`;
+}
+
 async function handleLiveMeetingTurn(body, opts = {}) {
   const scenario = body?.scenario;
   if (!lmValidateScenario(scenario)) throw lmBadRequest('scenario is required');
@@ -1172,19 +1273,32 @@ async function handleLiveMeetingTurn(body, opts = {}) {
   if (!rawUtterance) throw lmBadRequest('utterance is required');
   const utterance = normalizeVoiceUtterance(rawUtterance);
   const state = body.state || {};
+  const sessionKey =
+    typeof body.sessionKey === 'string' && body.sessionKey.trim()
+      ? body.sessionKey.trim().slice(0, 120)
+      : null;
 
   // ① 意味抽出（クライアントが分類済みならLLM呼び出しを省略 → 全体で1回）
+  const classifyStart = Date.now();
   let engine = null;
   let classification;
   if (body.classification && Array.isArray(body.classification.intents)) {
     classification = lmSanitizeClassification(body.classification, scenario, utterance);
   } else {
-    const out = await callLocalLlm(lmBuildClassifyPrompt(body, scenario, utterance), body.engine);
+    // 演技セッションを汚さないよう、分類LLMは独立単発プロセスで実行
+    const out = await callLocalLlm(
+      lmBuildClassifyPrompt(body, scenario, utterance),
+      body.engine,
+      undefined,
+      { isolated: true }
+    );
     engine = out.engine;
     classification = lmSanitizeClassification(out.parsed, scenario, utterance);
   }
+  const classifyMs = Date.now() - classifyStart;
 
   // ②-0 学習支援 broad なら判定を緩和（素直な大枠の質問を拾い、完全な丸投げだけ vague_open）
+  const directorStart = Date.now();
   classification = lmRelaxForLearning(scenario, state, classification);
 
   // ② 許可事実の確定。正本はクライアント Director（ADR-0022）。directorHints があれば
@@ -1197,6 +1311,7 @@ async function handleLiveMeetingTurn(body, opts = {}) {
   }
   resolved.hints = hints;
   const allowedFacts = scenario.facts.filter((f) => resolved.allowedFactIds.includes(f.id));
+  const directorMs = Date.now() - directorStart;
 
   // 迷ったら主導する人格の丸投げ時は固定案内で差し替えるため、ストリーミング送信は抑止する
   const willOverrideNavigation =
@@ -1204,14 +1319,34 @@ async function handleLiveMeetingTurn(body, opts = {}) {
     classification.intents.length === 1 &&
     classification.intents[0] === 'vague_open';
 
+  // ③ 商談セッション再利用可否を判定（同一商談2ターン目以降のみ差分プロンプト）
+  const canReuse = Boolean(
+    sessionKey && claudeWorker && claudeWorker.canReuseSession(sessionKey)
+  );
+  const alreadySentFactIds = canReuse ? claudeWorker.getSentFactIds(sessionKey) : new Set();
+  const actingPrompt = canReuse
+    ? lmBuildDeltaActingPrompt(
+        body,
+        scenario,
+        utterance,
+        classification,
+        resolved,
+        allowedFacts,
+        alreadySentFactIds
+      )
+    : lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts);
+
   let rawAcc = '';
   let emittedDialogue = '';
+  const actingStart = Date.now();
+  let actingTtftMs = null;
   const onActingDelta =
     typeof opts.onDialogueDelta === 'function' && !willOverrideNavigation
       ? (textDelta) => {
           rawAcc += textDelta;
           const extracted = extractStreamingDialogue(rawAcc);
           if (extracted.length > emittedDialogue.length) {
+            if (actingTtftMs === null) actingTtftMs = Date.now() - actingStart;
             const delta = extracted.slice(emittedDialogue.length);
             emittedDialogue = extracted;
             opts.onDialogueDelta(delta, emittedDialogue);
@@ -1219,17 +1354,19 @@ async function handleLiveMeetingTurn(body, opts = {}) {
         }
       : undefined;
 
-  // ③ 演技＆メンター囁き
-  const acting = await callLocalLlm(
-    lmBuildActingPrompt(body, scenario, utterance, classification, resolved, allowedFacts),
-    body.engine,
-    onActingDelta
-  );
+  const acting = await callLocalLlm(actingPrompt, body.engine, onActingDelta, {
+    sessionKey,
+    isSessionInit: !canReuse,
+    allowedFactIds: resolved.allowedFactIds,
+  });
+  const actingTotalMs = Date.now() - actingStart;
   engine = engine ? `${engine}+${acting.engine}` : acting.engine;
 
   const reply = acting.parsed?.reply || {};
-  let dialogue = String(reply.dialogue || '').trim();
+  const rawDialogueBeforeGuard = String(reply.dialogue || '').trim();
+  let dialogue = rawDialogueBeforeGuard;
   const whisper = lmSanitizeWhisper(acting.parsed?.whisper);
+  const leakStart = Date.now();
   const leaked = lmDetectLeak(
     [
       dialogue,
@@ -1240,6 +1377,7 @@ async function handleLiveMeetingTurn(body, opts = {}) {
     scenario,
     resolved.allowedFactIds
   );
+  const leakGuardMs = Date.now() - leakStart;
   const leakGuard = { triggered: leaked.length > 0, factIds: leaked };
   if (leakGuard.triggered) {
     dialogue = LM_SAFE_REPLY;
@@ -1257,6 +1395,26 @@ async function handleLiveMeetingTurn(body, opts = {}) {
     dialogue = navigationReply;
   }
 
+  const serverTiming = {
+    classifyMs,
+    directorMs,
+    actingTtftMs,
+    actingTotalMs,
+    leakGuardMs,
+    sessionReused: canReuse,
+    promptChars: actingPrompt.length,
+  };
+  const harnessDebug = {
+    allowedFactIds: resolved.allowedFactIds,
+    eligibleFactIds: hints?.eligibleFactIds ?? [],
+    revealedFactIds: hints?.revealedFactIds ?? [],
+    rawDialogueBeforeGuard,
+    leakGuard,
+    sessionKey,
+    sessionReused: canReuse,
+    promptChars: actingPrompt.length,
+  };
+
   return {
     engine,
     result: {
@@ -1271,6 +1429,8 @@ async function handleLiveMeetingTurn(body, opts = {}) {
       },
       whisper,
       leakGuard,
+      serverTiming,
+      harnessDebug,
     },
   };
 }
@@ -1632,6 +1792,12 @@ const server = http.createServer(async (req, res) => {
         req
       );
     }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/live-meeting/session-reset') {
+    if (claudeWorker) claudeWorker.resetSession();
+    sendJson(res, 200, { ok: true, reset: true }, req);
     return;
   }
 

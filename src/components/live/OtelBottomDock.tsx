@@ -40,6 +40,7 @@ const KIND_LABEL: Record<DebugExchange['kind'], string> = {
 
 /** Span 名 → 付箋色（OK時） */
 function spanTone(name: string): string {
+  if (name.startsWith('net.')) return 'bg-sky-200';
   if (name.startsWith('layer1')) return 'bg-sticky-sky';
   if (name.startsWith('layer2')) return 'bg-sticky-mint';
   if (name === 'layer3.leak_guard') return 'bg-sticky-coral';
@@ -501,6 +502,7 @@ function attrPreview(attrs: DockRow['attributes']): string {
 }
 
 function layerBadge(name: string): string {
+  if (name.startsWith('net.')) return 'NET';
   const m = /^layer(\d)/.exec(name);
   return m ? `L${m[1]}` : 'ROOT';
 }
@@ -837,6 +839,64 @@ function HarnessTab({ trace }: { trace: TurnTrace | undefined }) {
           </>
         }
       />
+      </div>
+
+      {/* 🔬 ハーネス解剖ビュー（通信・セッション再利用・Director許可境界・LLM生出力 vs LeakGuard） */}
+      <div className="rounded-xl border-2 border-ink bg-board-manila/80 p-2.5 space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black text-ink">
+          <span>🔬 ハーネス解剖ビュー（通信・境界・漏洩検査）</span>
+          {attr(intent, 'fde.session_reused') === true && (
+            <span className="px-1.5 py-px rounded-full border border-ink bg-sticky-mint text-[10px]">
+              ⚡ 差分セッション再利用 ({str(attr(intent, 'fde.prompt_chars'))}字)
+            </span>
+          )}
+          {attr(intent, 'fde.session_reused') === false && (
+            <span className="px-1.5 py-px rounded-full border border-ink bg-sticky-sky text-[10px]">
+              🆕 初回フルプロンプト ({str(attr(intent, 'fde.prompt_chars'))}字)
+            </span>
+          )}
+          {attr(intent, 'fde.streaming') === true && (
+            <span className="px-1.5 py-px rounded-full border border-ink bg-sticky-yellow text-[10px]">
+              SSE TTFT {str(attr(intent, 'fde.ttft_ms'))}ms
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+          <div className="rounded-lg border border-ink/40 bg-white/90 p-2 space-y-0.5">
+            <div className="font-black text-ink">📡 通信＆サーバー内訳</div>
+            <Row label="HTTP接続" value={attr(intent, 'fde.http_connect_ms') !== undefined ? `${str(attr(intent, 'fde.http_connect_ms'))}ms` : '-'} />
+            <Row label="SSE TTFT" value={attr(intent, 'fde.ttft_ms') !== undefined ? `${str(attr(intent, 'fde.ttft_ms'))}ms` : '-'} />
+            <Row
+              label="ストリーム受信"
+              value={
+                attr(intent, 'fde.stream_recv_ms') !== undefined
+                  ? `${str(attr(intent, 'fde.stream_recv_ms'))}ms (${str(attr(intent, 'fde.sse_chunks'), '0')}回 / ${str(attr(intent, 'fde.sse_bytes'), '0')}B)`
+                  : '-'
+              }
+            />
+            <Row
+              label="サーバー内部"
+              value={
+                attr(intent, 'fde.server_acting_ms') !== undefined
+                  ? `分類${str(attr(intent, 'fde.server_classify_ms'), '0')}ms / 演技${str(attr(intent, 'fde.server_acting_ms'))}ms / 検査${str(attr(intent, 'fde.server_leak_guard_ms'), '0')}ms`
+                  : '-'
+              }
+            />
+          </div>
+          <div className="rounded-lg border border-ink/40 bg-white/90 p-2 space-y-0.5">
+            <div className="font-black text-ink">🔒 Director 許可境界</div>
+            <Row label="許可事実ID" value={str(attr(intent, 'fde.allowed_fact_ids'), 'なし')} />
+            <Row label="今回開示候補" value={str(attr(intent, 'fde.eligible_fact_ids'), 'なし')} />
+            <Row label="分類経路" value={str(attr(intent, 'fde.classify_mode'), '-')} />
+          </div>
+          <div className="rounded-lg border border-ink/40 bg-white/90 p-2 space-y-0.5">
+            <div className="font-black text-ink">🛡️ LLM生出力 vs LeakGuard</div>
+            <Row label="検査結果" value={leakBlocked ? '🚨 ブロック発動（安全応答へ置換）' : '✅ PASS（未開示リーク 0件）'} />
+            <p className="text-[10px] font-bold text-ink-muted leading-snug line-clamp-3">
+              生出力: {str(attr(intent, 'fde.raw_llm_dialogue'), '（ローカル決定論応答 / 未記録）')}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

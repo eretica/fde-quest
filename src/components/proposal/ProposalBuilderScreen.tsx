@@ -12,7 +12,7 @@ import {
   Layers,
   Scale,
 } from 'lucide-react';
-import { SCENARIOS_BY_ID } from '@/data';
+import { useCaseScenario } from '@/data/caseCatalog';
 import { isProposalOptionUnlocked, shuffleOptionsDeterministic } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -132,10 +132,7 @@ export function ProposalBuilderScreen() {
   const submitProposal = useGameStore((s) => s.submitProposal);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
 
-  const scenario = useMemo(() => {
-    const id = hearing?.scenarioId ?? selectedScenarioId;
-    return id ? SCENARIOS_BY_ID[id] : undefined;
-  }, [hearing?.scenarioId, selectedScenarioId]);
+  const { scenario } = useCaseScenario(hearing?.scenarioId ?? selectedScenarioId);
 
   const chapters = scenario?.proposalChapters ?? [];
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);

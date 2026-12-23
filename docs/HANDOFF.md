@@ -1,6 +1,6 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-22 20:10**（ローカルLLM4段階高速化・SSEストリーミング＆1文目先行読上・10ターン品質AB検証・AIボードをカードモード完全統一デザインへ刷新）
+**最終更新日時: 2026-12-23 12:03**（cases-data案件別動的ロード化・商談セッション分離型差分プロトコル・詳細OTel通信トレース＆ハーネス解剖ビュー・What-If 1ターンやり直し・FDEクセ診断カルテ＆30秒マイクロドリル実装完了）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
@@ -12,13 +12,15 @@
   - 3ステージ（課題把握／検証設計／役員決裁交渉）全解放。自然な話し言葉の5ステップお手本トーク台本（PCは右サイドパネル非モーダル・スマホはモーダル）＆全ステージDirector疎通回帰テスト（`liveMeetingTalkScript.test.ts`）完備。
   - 締めフェーズを **「🎯 最後のひと押し確認（うっかり確認への3択切り返し＋スキップして総評＋合意カットイン）」** へ刷新。ライブホワイトボードもカードモードと同じ **霧ロック→マスキングテープ付きカラー付箋** へ統一。
   - 終了後に **「💬 会話の総評＆流れのフィードバック」**（序盤・裏取り・制約タイミング・改善提案）を表示。
-  - **応答高速化（4段階・10ターン品質AB検証済み）**：①`haiku`＋極小JSON出力、②ハイブリッド分類で通常ターンLLM 1回化（`shouldSendOfflineClassification`）、③軽量フラグ＋`stream-json`常駐ワーカー（8ターン自動リサイクル＆単発フォールバック）、④`POST /api/live-meeting/turn-stream` SSEストリーミング＋`LIVE応答中…`逐次描画＋1文目先行読み上げ（`useSpeechSynthesis` `onEnd`連結）。10ターン同条件比較で平均TTFT **9,829ms → 3,471ms（-64.7%）**、漏洩0件・平均文字数138字完全一致。
-  - **ライブホワイトボード完全統一**：`WhiteboardPane` をカードモード `RequirementPanelCard` の `PANEL_CATEGORY_VISUALS`（ミント/イエロー/スカイ/ローズ/ラベンダー/コーラル）・`sticky-note`・`sticky-tape`・`bg-fog-pattern`・アイコン付きコードバッジへ完全統一（PC/iPhone SE `375px` 横はみ出し `0px` 目視確認済み）。
+  - **応答高速化（4段階＋差分セッションプロトコル）**：①`haiku`＋極小JSON、②ハイブリッド分類で通常ターンLLM 1回化、③軽量フラグ＋`stream-json`常駐ワーカー＋**商談 `sessionKey` 分離型の差分プロトコル**（2ターン目以降のTTFT **574〜1,226ms**、ステージ切替・クリア・やり直し・What-If巻き戻し時は `/api/live-meeting/session-reset` で確実リセット）、④SSEストリーミング＋1文目先行TTS。
+  - **学習＆観測の新機能**：AIモードに **What-If 1ターンやり直し（`↩ 別表現で試す`）**、**FDEクセ診断カルテ（5軸SVGレーダー）× 30秒弱点ドリル（実験）**（`FdeDiagnosisModal.tsx` / `fdeDiagnosis.ts`）、**詳細OTel通信Span（`net.http_connect` / `net.sse_ttft` / `net.sse_stream`）＋ 🔬 ハーネス解剖ビュー** を追加。
+  - **初回ロード軽量化（`caseCatalog.ts`）**：`cases-data`（1,882kB）を全11案件の個別チャンク（各 ~40kB gzip）へオンデマンド動的ロード化。500kB超えビルド警告ゼロ。
+  - **ライブホワイトボード完全統一**：`WhiteboardPane` をカードモード `RequirementPanelCard` の `PANEL_CATEGORY_VISUALS`・`sticky-note`・`sticky-tape`・`bg-fog-pattern` へ完全統一。
   - **5タブブラウザ内蔵AI導入ガイダンス**（Chrome/Edge/Firefox/Safari/スマホ自動判定）・**OpenTelemetry下部常時ドック**・**VOICEVOX/WebSpeech決定論音声合成** 完備。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
 ## 2. 最新の検証状態（2026-12-22）
-- `npm run verify`: **5/5 PASS**（全41テストファイル・1,062テスト PASS・コード分割ビルド PASS）
+- `npm run verify`: **5/5 PASS**（全43テストファイル・1,065テスト PASS・コード分割ビルド PASS・500kB超え警告ゼロ）
 - 実画面スクショ検証済み（Playwright）：iPhone SE (`375x667`)・iPhone標準 (`390x844`)・PC (`1280x720`) 全主要画面で横はみ出し `0px`・崩れなし。
 
 ## 3. 残課題・今後の候補

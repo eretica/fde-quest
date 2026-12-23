@@ -12,7 +12,7 @@ import {
   TrendingDown,
   Users,
 } from 'lucide-react';
-import { SCENARIOS_BY_ID } from '@/data';
+import { useCaseScenario } from '@/data/caseCatalog';
 import {
   getActiveStakeholderMeeting,
   getMeetingStance,
@@ -1031,7 +1031,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const boss = mode === 'boss';
   const variant: Variant = boss ? 'boss' : 'light';
 
-  const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+  const { scenario } = useCaseScenario(selectedScenarioId);
   const config = scenario?.nemawashi;
 
   const [activeId, setActiveId] = useState<string>(

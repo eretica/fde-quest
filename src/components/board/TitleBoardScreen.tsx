@@ -16,7 +16,8 @@ import {
   Target,
 } from 'lucide-react';
 import { APP_META } from '@/config/appMeta';
-import { LEVEL_RULES, SCENARIOS } from '@/data';
+import { LEVEL_RULES } from '@/data/levels';
+import { CASE_CATALOG as SCENARIOS } from '@/data/caseCatalog';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -446,13 +447,11 @@ export function TitleBoardScreen() {
           ) : filteredScenarios.map((scenario) => {
             const record = stageRecords[scenario.id];
             const isTutorial = scenario.stageNumber === 1;
-            const totalPanels = scenario.panels.length;
+            const totalPanels = scenario.totalPanels;
             const discoveredCount = record?.discoveredPanelIds.length ?? 0;
             const discoveryPct =
               totalPanels > 0 ? Math.round((discoveredCount / totalPanels) * 100) : 0;
-            const landmineCount = scenario.panels.filter(
-              (p) => p.severity === 'critical_landmine'
-            ).length;
+            const landmineCount = scenario.landmineCount;
 
             return (
               <motion.div

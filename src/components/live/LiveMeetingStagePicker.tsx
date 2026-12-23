@@ -1,5 +1,5 @@
 import { Mic } from 'lucide-react';
-import { LIVE_MEETING_SCENARIOS } from '@/data';
+import { LIVE_MEETING_SCENARIOS } from '@/data/liveMeetings';
 import { useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { navigate } from '@/routing/hashRoute';

@@ -20,7 +20,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { getAvailableScenarioCards, SCENARIOS_BY_ID } from '@/data';
+import { getScenarioCardsFromScenario, useCaseScenario } from '@/data/caseCatalog';
 import { checkAiServerHealth, type AiServerHealth } from '@/engine';
 import { useGameStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -93,12 +93,12 @@ export function BriefingDeckScreen() {
     };
   }, []);
 
-  const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+  const { scenario } = useCaseScenario(selectedScenarioId);
 
   // ADR-0016: レベル・枠による絞り込みはなく、案件の全カードを持ち込む。
   // 初期手札（inspireWhen なし）と💡ひらめき待機（あり）に分けて見せるだけ
   const deckCards = useMemo(
-    () => (scenario ? getAvailableScenarioCards(scenario) : []),
+    () => (scenario ? getScenarioCardsFromScenario(scenario) : []),
     [scenario]
   );
   const initialHandCards = useMemo(

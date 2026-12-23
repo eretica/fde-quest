@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { LEVEL_RULES, LIVE_MEETING_SCENARIOS, SCENARIOS_BY_ID } from '@/data';
+import { LEVEL_RULES } from '@/data/levels';
+import { LIVE_MEETING_SCENARIOS } from '@/data/liveMeetings';
+import { getLoadedCaseScenario } from '@/data/caseCatalog';
 import { getLevelInfo } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { useLevelReveal } from '@/components/common/levelReveal';
@@ -158,9 +160,7 @@ export default function App() {
     }
 
     if (phase === 'proposal') {
-      const scenario = selectedScenarioId
-        ? SCENARIOS_BY_ID[selectedScenarioId]
-        : undefined;
+      const scenario = getLoadedCaseScenario(selectedScenarioId);
       if (scenario) {
         const picked = new Set(
           Object.values(proposalPlacement).filter((v): v is string => Boolean(v))

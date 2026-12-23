@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarClock } from 'lucide-react';
-import { SCENARIOS_BY_ID } from '@/data';
+import { useCaseScenario } from '@/data/caseCatalog';
 import { useGameStore } from '@/store';
 
 /**
@@ -12,7 +12,7 @@ export function WorkloadAftermath() {
   const scenarioId = useGameStore((s) => s.selectedScenarioId);
   const effects = useGameStore((s) => s.nemawashi?.workloadEffects);
   const [open, setOpen] = useState(false);
-  const scenario = scenarioId ? SCENARIOS_BY_ID[scenarioId] : undefined;
+  const { scenario } = useCaseScenario(scenarioId);
   if (!scenario?.nemawashi || !effects) return null;
   const nameOf = (characterId: string) =>
     scenario.characters.find((c) => c.id === characterId)?.name ?? characterId;

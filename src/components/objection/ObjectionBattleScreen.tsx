@@ -17,7 +17,7 @@ import {
   Star,
   XCircle,
 } from 'lucide-react';
-import { SCENARIOS_BY_ID } from '@/data';
+import { useCaseScenario } from '@/data/caseCatalog';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import {
@@ -98,10 +98,7 @@ export function ObjectionBattleScreen() {
 
   const settings = useProgressStore((s) => s.settings);
 
-  const scenario = useMemo(() => {
-    const id = hearing?.scenarioId ?? selectedScenarioId;
-    return id ? SCENARIOS_BY_ID[id] : undefined;
-  }, [hearing?.scenarioId, selectedScenarioId]);
+  const { scenario } = useCaseScenario(hearing?.scenarioId ?? selectedScenarioId);
 
   const objections = useMemo(() => {
     return scenario?.objections ?? [];

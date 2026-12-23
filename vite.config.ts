@@ -35,7 +35,8 @@ export default defineConfig({
             if (id.includes('/node_modules/zod/')) return 'vendor-zod';
             return undefined;
           }
-          if (id.includes('/src/data/cases/')) return 'cases-data';
+          const caseMatch = /\/src\/data\/cases\/([^/]+)\//.exec(id);
+          if (caseMatch && caseMatch[1]) return `case-${caseMatch[1]}`;
           return undefined;
         },
       },

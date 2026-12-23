@@ -16,7 +16,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { getScenarioCardsById, SCENARIOS_BY_ID } from '@/data';
+import { getScenarioCardsByIdFromScenario, useCaseScenario } from '@/data/caseCatalog';
 import {
   cardHearingEngine,
   getQuestionChoices,
@@ -190,13 +190,10 @@ export function HearingScreen() {
 
   const settings = useProgressStore((s) => s.settings);
 
-  const scenario = useMemo(() => {
-    const id = hearing?.scenarioId ?? selectedScenarioId;
-    return id ? SCENARIOS_BY_ID[id] : undefined;
-  }, [hearing?.scenarioId, selectedScenarioId]);
+  const { scenario } = useCaseScenario(hearing?.scenarioId ?? selectedScenarioId);
 
   const scenarioCardsById = useMemo(
-    () => (scenario ? getScenarioCardsById(scenario) : {}),
+    () => (scenario ? getScenarioCardsByIdFromScenario(scenario) : {}),
     [scenario]
   );
 

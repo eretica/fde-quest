@@ -18,7 +18,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { SCENARIOS_BY_ID } from '@/data';
+import { useCaseScenario } from '@/data/caseCatalog';
 import {
   checkAiServerHealth,
   wrapDialogueQuote,
@@ -105,9 +105,7 @@ export function AiVoiceHearingScreen() {
   const proceedToProposal = useGameStore((s) => s.proceedToProposal);
   const abortByTrustDepleted = useGameStore((s) => s.abortByTrustDepleted);
 
-  const scenario = selectedScenarioId
-    ? SCENARIOS_BY_ID[selectedScenarioId]
-    : undefined;
+  const { scenario } = useCaseScenario(selectedScenarioId);
 
   const [draft, setDraft] = useState('');
   const [usedVoiceForDraft, setUsedVoiceForDraft] = useState(false);

@@ -103,13 +103,35 @@ async function postJson<T>(path: string, body: unknown): Promise<T | null> {
 async function postSse<T>(
   path: string,
   body: unknown,
-  onDialogue: (partialDialogue: string) => void
-): Promise<{ data: T; ttftMs: number | null } | null> {
+  onDialogue: (partialDialogue: string) => void,
+  traceOpts?: { tracer: OtelTracer; parent: SpanContext }
+): Promise<{
+  data: T;
+  ttftMs: number | null;
+  httpConnectMs: number;
+  streamRecvMs: number;
+  sseChunks: number;
+  sseBytes: number;
+} | null> {
   if (typeof fetch === 'undefined') return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const nowFn = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const startedAt = nowFn();
   let ttftMs: number | null = null;
+  let sseChunks = 0;
+  let sseBytes = 0;
+
+  const connectSpan = traceOpts
+    ? traceOpts.tracer.startSpan('net.http_connect', {
+        parent: traceOpts.parent,
+        kind: 'CLIENT',
+        attributes: { 'fde.layer': 1, 'fde.protocol': 'sse', 'http.route': path },
+      })
+    : null;
+  let ttftSpan: ReturnType<OtelTracer['startSpan']> | null = null;
+  let streamSpan: ReturnType<OtelTracer['startSpan']> | null = null;
+
   try {
     const res = await fetch(path, {
       method: 'POST',
@@ -117,13 +139,27 @@ async function postSse<T>(
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    const connectedAt = nowFn();
+    const httpConnectMs = Math.round(connectedAt - startedAt);
+    connectSpan?.setAttributes({ 'http.status_code': res.status });
+    connectSpan?.end(res.ok ? 'OK' : 'ERROR');
+
     if (!res.ok || !res.body) return null;
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('text/event-stream')) return null;
 
+    ttftSpan = traceOpts
+      ? traceOpts.tracer.startSpan('net.sse_ttft', {
+          parent: traceOpts.parent,
+          kind: 'CLIENT',
+          attributes: { 'fde.layer': 1, 'fde.protocol': 'sse' },
+        })
+      : null;
+
     const reader = res.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
+    let firstDeltaAt: number | null = null;
     let donePayload: { ok?: boolean; engine?: string; ttftMs?: number | null; result?: T } | null = null;
 
     const processEventBlock = (block: string) => {
@@ -138,9 +174,20 @@ async function postSse<T>(
       try {
         const parsed = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
         if (eventName === 'delta' && typeof parsed.dialogue === 'string') {
+          sseChunks += 1;
           if (ttftMs === null) {
-            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-            ttftMs = Math.round(now - startedAt);
+            firstDeltaAt = nowFn();
+            ttftMs = Math.round(firstDeltaAt - startedAt);
+            ttftSpan?.setAttributes({ 'fde.ttft_ms': ttftMs });
+            ttftSpan?.end('OK');
+            ttftSpan = null;
+            streamSpan = traceOpts
+              ? traceOpts.tracer.startSpan('net.sse_stream', {
+                  parent: traceOpts.parent,
+                  kind: 'CLIENT',
+                  attributes: { 'fde.layer': 3, 'fde.protocol': 'sse' },
+                })
+              : null;
           }
           onDialogue(parsed.dialogue);
         } else if (eventName === 'done') {
@@ -154,6 +201,7 @@ async function postSse<T>(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      sseBytes += value?.byteLength ?? 0;
       buffer += decoder.decode(value, { stream: true });
       let sepIdx: number;
       while ((sepIdx = buffer.indexOf('\n\n')) >= 0) {
@@ -163,17 +211,53 @@ async function postSse<T>(
       }
     }
     if (buffer.trim()) processEventBlock(buffer);
+    const finishedAt = nowFn();
+    const streamRecvMs = firstDeltaAt !== null ? Math.round(finishedAt - firstDeltaAt) : 0;
+
+    if (ttftSpan) {
+      ttftSpan.end('OK');
+      ttftSpan = null;
+    }
+    const activeStreamSpan = streamSpan as ReturnType<OtelTracer['startSpan']> | null;
+    if (activeStreamSpan) {
+      activeStreamSpan.setAttributes({ 'fde.sse_chunks': sseChunks, 'fde.sse_bytes': sseBytes });
+      activeStreamSpan.end('OK');
+      streamSpan = null;
+    }
+
     if (!donePayload) return null;
     const dp = donePayload as { ok?: boolean; engine?: string; ttftMs?: number | null; result?: T };
     if (!dp.ok || !dp.result) return null;
     return {
       data: Object.assign({}, dp.result, { __engine: dp.engine }) as T,
       ttftMs: ttftMs ?? dp.ttftMs ?? null,
+      httpConnectMs,
+      streamRecvMs,
+      sseChunks,
+      sseBytes,
     };
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    connectSpan?.end('ERROR', msg);
+    ttftSpan?.end('ERROR', msg);
+    (streamSpan as ReturnType<OtelTracer['startSpan']> | null)?.end('ERROR', msg);
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** ステージ切替・クリア・やり直し時にサーバー側の商談セッションを確実にリセット＆プリウォームする */
+export async function resetLiveMeetingSession(): Promise<void> {
+  if (typeof fetch === 'undefined') return;
+  try {
+    await fetch('/api/live-meeting/session-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    // サーバー未起動時は無視
   }
 }
 
@@ -421,6 +505,8 @@ export interface RunLiveMeetingTurnParams {
   connectionMode?: AiConnectionMode;
   /** 計装先（既定は共有の liveTracer。テストで差し替える） */
   tracer?: OtelTracer;
+  /** 商談セッション識別子（同一商談の差分コンテキスト維持・ステージ切替/リセット時の完全分離用） */
+  sessionKey?: string;
   /** SSE ストリーミング中の部分返答テキストを受け取るコールバック */
   onDialogueStream?: (partialDialogue: string) => void;
 }
@@ -517,6 +603,25 @@ async function runTurnTraced(
     allowedFactIds?: string[];
     reply?: { speakerId?: string; dialogue?: string; expression?: string };
     whisper?: MentorWhisper;
+    serverTiming?: {
+      classifyMs?: number;
+      directorMs?: number;
+      actingTtftMs?: number | null;
+      actingTotalMs?: number;
+      leakGuardMs?: number;
+      sessionReused?: boolean;
+      promptChars?: number;
+    };
+    harnessDebug?: {
+      allowedFactIds?: string[];
+      eligibleFactIds?: string[];
+      revealedFactIds?: string[];
+      rawDialogueBeforeGuard?: string;
+      leakGuard?: { triggered?: boolean; factIds?: string[] };
+      sessionKey?: string | null;
+      sessionReused?: boolean;
+      promptChars?: number;
+    };
     __engine?: string;
   }
   // ①-b 意図・論点抽出（ハイブリッド: 決定論で意図・事実を捉えた通常発話は分類済みとして送り1回化）
@@ -540,12 +645,17 @@ async function runTurnTraced(
     utterance,
     inputMode,
     citedMaterialLine: citedMaterialLine ?? null,
+    ...(params.sessionKey ? { sessionKey: params.sessionKey } : {}),
     ...(useClientClassifyFastPath ? { classification: offlineClassification } : {}),
     // ADR-0022: クライアント Director が事前計算できる制約。サーバー演技LLMはこの範囲外の事実を選ばない
     directorHints: buildDirectorHints(scenario, state),
   };
 
   let streamTtftMs: number | null = null;
+  let httpConnectMs: number | null = null;
+  let streamRecvMs: number | null = null;
+  let sseChunks = 0;
+  let sseBytes = 0;
   let usedStreaming = false;
   let server: ServerTurnResult | null = null;
   if (!forceOffline) {
@@ -553,11 +663,16 @@ async function runTurnTraced(
       const streamed = await postSse<ServerTurnResult>(
         '/api/live-meeting/turn-stream',
         requestBody,
-        params.onDialogueStream
+        params.onDialogueStream,
+        { tracer, parent: rootSpan }
       );
       if (streamed) {
         server = streamed.data;
         streamTtftMs = streamed.ttftMs;
+        httpConnectMs = streamed.httpConnectMs;
+        streamRecvMs = streamed.streamRecvMs;
+        sseChunks = streamed.sseChunks;
+        sseBytes = streamed.sseBytes;
         usedStreaming = true;
       }
     }
@@ -579,6 +694,8 @@ async function runTurnTraced(
         probedSlipId: serverClassification.probedSlipId ?? offlineClassification.probedSlipId,
       }
     : offlineClassification;
+  const st = server?.serverTiming;
+  const hd = server?.harnessDebug;
   classifySpan.setAttributes({
     'fde.engine': serverClassification ? (server?.__engine ?? 'server') : 'offline-rules',
     'fde.intent': classification.intents.join(','),
@@ -586,6 +703,16 @@ async function runTurnTraced(
     'fde.jargon_count': classification.jargonTerms.length,
     ...(usedStreaming ? { 'fde.streaming': true } : {}),
     ...(streamTtftMs !== null ? { 'fde.ttft_ms': streamTtftMs } : {}),
+    ...(httpConnectMs !== null ? { 'fde.http_connect_ms': httpConnectMs } : {}),
+    ...(streamRecvMs !== null ? { 'fde.stream_recv_ms': streamRecvMs, 'fde.sse_chunks': sseChunks, 'fde.sse_bytes': sseBytes } : {}),
+    ...(st?.sessionReused !== undefined ? { 'fde.session_reused': st.sessionReused } : {}),
+    ...(st?.promptChars !== undefined ? { 'fde.prompt_chars': st.promptChars } : {}),
+    ...(st?.classifyMs !== undefined ? { 'fde.server_classify_ms': st.classifyMs } : {}),
+    ...(st?.actingTotalMs !== undefined ? { 'fde.server_acting_ms': st.actingTotalMs } : {}),
+    ...(st?.leakGuardMs !== undefined ? { 'fde.server_leak_guard_ms': st.leakGuardMs } : {}),
+    ...(hd?.allowedFactIds ? { 'fde.allowed_fact_ids': hd.allowedFactIds.join(',') } : {}),
+    ...(hd?.eligibleFactIds ? { 'fde.eligible_fact_ids': hd.eligibleFactIds.join(',') } : {}),
+    ...(hd?.rawDialogueBeforeGuard ? { 'fde.raw_llm_dialogue': hd.rawDialogueBeforeGuard.slice(0, 220) } : {}),
     ...(forceOffline ? {} : { 'fde.server_fallback': !serverClassification }),
   });
   classifySpan.end('OK');

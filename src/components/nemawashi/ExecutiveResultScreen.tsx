@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { Check, Copy, Layers, Lightbulb, Sparkles, TrendingUp } from 'lucide-react';
 import { useGameStore, useProgressStore } from '@/store';
-import { getScenarioCardsById, LEVEL_RULES, SCENARIOS_BY_ID, SKILL_CARDS_BY_ID } from '@/data';
+import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import { LEVEL_RULES } from '@/data/levels';
+import { getScenarioCardsByIdFromScenario, useCaseScenario } from '@/data/caseCatalog';
 import {
   agreementsForResult,
   buildDebriefReport,
@@ -310,7 +312,7 @@ export function ExecutiveResultScreen() {
   /** 画面の沈み（失敗系）を出している間だけ true。全面の backdrop-filter を常駐させない */
   const [sinking, setSinking] = useState(false);
 
-  const scenario = scenarioId ? SCENARIOS_BY_ID[scenarioId] : undefined;
+  const { scenario } = useCaseScenario(scenarioId);
   const executive = scenario?.characters.find(
     (c) => c.id === scenario.nemawashi?.executiveCharacterId
   );
@@ -359,16 +361,20 @@ export function ExecutiveResultScreen() {
   }, [scenario, nemawashiState]);
 
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
+  const scenarioCardsById = useMemo(
+    () => (scenario ? getScenarioCardsByIdFromScenario(scenario) : {}),
+    [scenario]
+  );
   const debrief = useMemo(() => {
     if (!evalResult || !scenario) return null;
-    return buildDebriefReport(scenario, hearing, evalResult, getScenarioCardsById(scenario));
-  }, [evalResult, scenario, hearing]);
+    return buildDebriefReport(scenario, hearing, evalResult, scenarioCardsById);
+  }, [evalResult, scenario, hearing, scenarioCardsById]);
   const newlyUnlockedCards = useMemo(
     () =>
       (evalResult?.newlyUnlockedCardIds ?? [])
-        .map((id) => SKILL_CARDS_BY_ID[id])
+        .map((id) => scenarioCardsById[id] ?? COMMON_CARDS_BY_ID[id])
         .filter((c): c is NonNullable<typeof c> => Boolean(c)),
-    [evalResult]
+    [evalResult, scenarioCardsById]
   );
   const didLevelUp = Boolean(evalResult && evalResult.newLevel > evalResult.previousLevel);
 

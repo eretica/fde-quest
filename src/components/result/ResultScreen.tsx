@@ -17,12 +17,9 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { APP_META } from '@/config/appMeta';
-import {
-  getScenarioCardsById,
-  LEVEL_RULES,
-  SCENARIOS_BY_ID,
-  SKILL_CARDS_BY_ID,
-} from '@/data';
+import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import { LEVEL_RULES } from '@/data/levels';
+import { getScenarioCardsByIdFromScenario, useCaseScenario } from '@/data/caseCatalog';
 import { buildDebriefReport, getLevelInfo, getSRankBlockers } from '@/engine';
 import { useGameStore, useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
@@ -102,9 +99,9 @@ export function ResultScreen() {
   // レベルアップ時は着工後ドラマが終わったあとにカットインを出す（自動で消える・操作をふさがない）
   const [levelUpOpen, setLevelUpOpen] = useState(false);
 
-  const scenario = result ? SCENARIOS_BY_ID[result.scenarioId] : undefined;
+  const { scenario } = useCaseScenario(result?.scenarioId);
   const scenarioCardsById = useMemo(
-    () => (scenario ? getScenarioCardsById(scenario) : {}),
+    () => (scenario ? getScenarioCardsByIdFromScenario(scenario) : {}),
     [scenario]
   );
   const levelInfo = useMemo(() => getLevelInfo(exp, LEVEL_RULES), [exp]);
@@ -621,7 +618,7 @@ export function ResultScreen() {
             {result.triggeredBurnouts.map((burnout) => {
               const recCard =
                 scenarioCardsById[burnout.recommendedCardId] ??
-                SKILL_CARDS_BY_ID[burnout.recommendedCardId];
+                COMMON_CARDS_BY_ID[burnout.recommendedCardId];
               return (
                 <article
                   key={burnout.id}

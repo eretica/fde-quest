@@ -101,6 +101,7 @@ export {
   listPolicyProblems,
 } from './liveMeetingPolicy';
 export {
+  resetLiveMeetingSession,
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,

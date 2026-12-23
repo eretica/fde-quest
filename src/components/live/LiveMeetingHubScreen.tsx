@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Mic, ShieldCheck } from 'lucide-react';
-import { LIVE_MEETING_SCENARIOS } from '@/data';
+import { LIVE_MEETING_SCENARIOS } from '@/data/liveMeetings';
 import { useProgressStore } from '@/store';
 import { sfx } from '@/audio/sfx';
 import { navigate } from '@/routing/hashRoute';
@@ -10,6 +10,7 @@ import { GlossaryText, ResponsiveDisclosure } from '@/components/common';
 import { checkAiServerHealth, checkBrowserAiAvailability, type BrowserAiAvailability } from '@/engine';
 import { detectBrowser } from '@/engine/browserDetect';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
+import { FdeDiagnosisModal } from './FdeDiagnosisModal';
 import type { LiveMeetingScenario, ResultRank } from '@/types';
 
 const RANK_STYLE: Record<ResultRank, string> = {
@@ -234,6 +235,7 @@ function StageCard({ scenario }: { scenario: LiveMeetingScenario }) {
 /** AI本格モード専用トップ（#/ai）: ステージ一覧＋3層アーキテクチャ図解 */
 export function LiveMeetingHubScreen() {
   const [guideOpen, setGuideOpen] = useState(false);
+  const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const [serverOnline, setServerOnline] = useState<boolean | null>(null);
   const [browserAi, setBrowserAi] = useState<{ status: BrowserAiAvailability; detail: string }>({
     status: 'unavailable',
@@ -295,6 +297,17 @@ export function LiveMeetingHubScreen() {
           </span>
           <button
             type="button"
+            data-open-diagnosis="true"
+            onClick={() => {
+              sfx.playClick();
+              setDiagnosisOpen(true);
+            }}
+            className="btn-pop bg-sticky-mint border-2 border-ink rounded-xl px-3 py-1.5 max-sm:min-h-[44px] max-sm:w-full text-xs font-black text-ink"
+          >
+            🩺 FDEクセ診断＆30秒ドリル
+          </button>
+          <button
+            type="button"
             onClick={() => {
               sfx.playClick();
               setGuideOpen(true);
@@ -321,6 +334,7 @@ export function LiveMeetingHubScreen() {
       <p className="text-[11px] font-bold text-ink-muted">
         GitHub Pages 公開時は 🌐 ブラウザ内蔵AI（Chrome・無料）、ローカル実行時は ⚡ AIサーバー連携。どちらも無ければ 🧪 デモ応答で遊べます。
       </p>
+      <FdeDiagnosisModal open={diagnosisOpen} onClose={() => setDiagnosisOpen(false)} />
       <AnimatePresence>
         {guideOpen && (
           <BrowserAiGuideModal

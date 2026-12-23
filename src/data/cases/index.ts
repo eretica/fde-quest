@@ -1,4 +1,5 @@
 import { COMMON_CARDS_BY_ID } from '@/data/commonCards';
+import { registerCaseScenario } from '@/data/caseCatalog';
 import type { CaseScenario, SkillCard } from '@/types';
 import { CASE_00_TUTORIAL_SCENARIO } from './case00_tutorial';
 import { CASE_01_SCENARIO } from './case01';
@@ -59,7 +60,10 @@ export const SCENARIOS: CaseScenario[] = [
 ];
 
 export const SCENARIOS_BY_ID: Record<string, CaseScenario> = Object.fromEntries(
-  SCENARIOS.map((scenario) => [scenario.id, scenario])
+  SCENARIOS.map((scenario) => {
+    registerCaseScenario(scenario);
+    return [scenario.id, scenario];
+  })
 );
 
 function resolveScenario(scenarioOrId: CaseScenario | string): CaseScenario | undefined {

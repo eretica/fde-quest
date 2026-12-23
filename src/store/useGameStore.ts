@@ -1,12 +1,14 @@
 import { create } from 'zustand';
 import { nemawashiLandmineAvoidance } from '@/engine/landmineAxis';
+import { LEVEL_RULES } from '@/data/levels';
+import { getLiveMeetingScenario } from '@/data/liveMeetings';
 import {
-  LEVEL_RULES,
-  getLiveMeetingScenario,
-  SCENARIOS_BY_ID,
-  getScenarioCards,
-  getScenarioCardsById,
-} from '@/data';
+  CASE_CATALOG_BY_ID,
+  getLoadedCaseScenario,
+  getScenarioCardsByIdFromScenario,
+  getScenarioCardsFromScenario,
+  loadCaseScenario,
+} from '@/data/caseCatalog';
 import {
   aiHearingEngine,
   applyHearingOutcome,
@@ -193,7 +195,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   hearingAdapterMode: 'card',
 
   selectScenario: (scenarioId) => {
-    if (!SCENARIOS_BY_ID[scenarioId]) return;
+    if (!CASE_CATALOG_BY_ID[scenarioId]) return;
+    void loadCaseScenario(scenarioId);
     set({
       ...INITIAL_SESSION_STATE,
       phase: 'briefing',
@@ -221,10 +224,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   startHearing: (deckCardIds) => {
     const { selectedScenarioId } = get();
     if (!selectedScenarioId) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return;
 
-    const scenarioCardsById = getScenarioCardsById(scenario);
+    const scenarioCardsById = getScenarioCardsByIdFromScenario(scenario);
     const validDeck = deckCardIds.filter((id) =>
       Boolean(scenarioCardsById[id])
     );
@@ -261,7 +264,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   startAiVoiceHearing: () => {
     const { selectedScenarioId } = get();
     if (!selectedScenarioId) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return;
 
     const hearing = createInitialHearingState(scenario, [], {
@@ -290,10 +293,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const { selectedScenarioId, hearing, isResolvingTurn } = get();
     if (!selectedScenarioId || !hearing || isResolvingTurn) return null;
 
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return null;
 
-    const scenarioCardsById = getScenarioCardsById(scenario);
+    const scenarioCardsById = getScenarioCardsByIdFromScenario(scenario);
 
     // 手札にないカード・割り込み対応中・作業の申し出に未回答の間は使用不可
     if (hearing.pendingInterrupt) return null;
@@ -343,10 +346,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       return null;
     }
 
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return null;
 
-    const scenarioCardsById = getScenarioCardsById(scenario);
+    const scenarioCardsById = getScenarioCardsByIdFromScenario(scenario);
     set({ isResolvingTurn: true });
     try {
       const input: HearingInput =
@@ -386,7 +389,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (!selectedScenarioId || !hearing || !hearing.pendingInterrupt) {
       return null;
     }
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return null;
 
     const nextHearing = resolveInterruptChoiceInEngine(
@@ -405,7 +408,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   resolveWorkOffer: (optionId) => {
     const { selectedScenarioId, hearing } = get();
-    const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+    const scenario = selectedScenarioId ? getLoadedCaseScenario(selectedScenarioId) : undefined;
     if (!scenario || !hearing) return null;
     const resolution = resolveWorkOfferInEngine(hearing, scenario, optionId);
     if (!resolution) return null;
@@ -423,7 +426,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   debugFillWhiteboard: () => {
     const { selectedScenarioId, hearing } = get();
-    const scenario = selectedScenarioId ? SCENARIOS_BY_ID[selectedScenarioId] : undefined;
+    const scenario = selectedScenarioId ? getLoadedCaseScenario(selectedScenarioId) : undefined;
     if (!scenario || !hearing) return;
     set({
       hearing: {
@@ -438,7 +441,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (!hearing) return;
     const { selectedScenarioId } = get();
     const scenario = selectedScenarioId
-      ? SCENARIOS_BY_ID[selectedScenarioId]
+      ? getLoadedCaseScenario(selectedScenarioId)
       : undefined;
     if (scenario?.nemawashi) {
       // ADR-0011: 届いていない連絡はここで届け、作業のしわ寄せを後半へ持ち越す（workload 未定義の案件は従来どおり）
@@ -470,7 +473,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   playMeetingCard: (targetKind, targetId, hookId, cardId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const play =
       targetKind === 'stakeholder'
@@ -483,7 +486,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   playMeetingCardDirect: (targetKind, targetId, cardId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const play = playMeetingCardAuto(nemawashi, { kind: targetKind, id: targetId }, cardId, scenario);
     set({ nemawashi: play.state });
@@ -493,7 +496,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   chooseStakeholderPolicy: (stakeholderId, choiceId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const action = resolveStakeholderChoice(nemawashi, stakeholderId, choiceId, scenario);
     set({ nemawashi: action.state });
@@ -503,7 +506,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   chooseExecutivePolicy: (questionId, policyId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     if (nemawashi.executiveResults.some((r) => r.questionId === questionId)) return null;
     const output = resolveExecutiveChoice(nemawashi, questionId, policyId, scenario);
@@ -514,7 +517,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   answerRiskRecheck: (questionId, choiceId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const target = nemawashi.executiveResults.find((r) => r.questionId === questionId);
     if (!target?.isDangerous || target.riskRecheck) return null;
@@ -526,7 +529,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   openExecutiveFloor: (questionId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return;
     set({ nemawashi: openExecutiveWithoutEvidence(nemawashi, questionId, scenario) });
   },
@@ -534,7 +537,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   speakMeetingWithoutEvidence: (targetKind, targetId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const result = speakWithoutEvidence(nemawashi, { kind: targetKind, id: targetId }, scenario);
     if (result.ok) set({ nemawashi: result.state });
@@ -550,7 +553,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   recoverNemawashiPanel: (stakeholderId) => {
     const { selectedScenarioId, nemawashi } = get();
     if (!selectedScenarioId || !nemawashi) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario?.nemawashi) return null;
     const action = recoverPanelInNemawashi(nemawashi, stakeholderId, scenario);
     set({ nemawashi: action.state });
@@ -560,7 +563,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   finishMeeting: () => {
     const { selectedScenarioId, nemawashi, hearing, nemawashiSummary } = get();
     if (!selectedScenarioId || !nemawashi || !hearing || nemawashiSummary) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     const config = scenario?.nemawashi;
     if (!scenario || !config) return;
 
@@ -642,7 +645,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   submitProposal: () => {
     const { selectedScenarioId, hearing, proposalPlacement } = get();
     if (!selectedScenarioId || !hearing) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return;
 
     const proposalEvaluation = evaluateProposal(
@@ -659,7 +662,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         proposalEvaluation,
         objectionResults: [],
         progress: progressState,
-        allCards: getScenarioCards(scenario),
+        allCards: getScenarioCardsFromScenario(scenario),
         levelRules: LEVEL_RULES,
       });
       progressState.applyEvaluationResult(evalResult);
@@ -685,7 +688,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const { selectedScenarioId, hearing, objectionIndex, objectionResults, proposalPlacement } =
       get();
     if (!selectedScenarioId || !hearing) return null;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return null;
 
     const currentObjection = scenario.objections[objectionIndex];
@@ -727,7 +730,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       objectionResults,
     } = get();
     if (!selectedScenarioId || !hearing || !proposalEvaluation) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return;
 
     const nextIndex = objectionIndex + 1;
@@ -745,7 +748,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       proposalEvaluation,
       objectionResults,
       progress: progressState,
-      allCards: getScenarioCards(scenario),
+      allCards: getScenarioCardsFromScenario(scenario),
       levelRules: LEVEL_RULES,
       abortedReason: isTrustZero ? 'trust_depleted' : undefined,
     });
@@ -761,7 +764,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   abortByTrustDepleted: () => {
     const { selectedScenarioId, hearing } = get();
     if (!selectedScenarioId || !hearing) return;
-    const scenario = SCENARIOS_BY_ID[selectedScenarioId];
+    const scenario = getLoadedCaseScenario(selectedScenarioId);
     if (!scenario) return;
 
     const emptyProposalEvaluation = evaluateProposal(
@@ -780,7 +783,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       proposalEvaluation: emptyProposalEvaluation,
       objectionResults: [],
       progress: progressState,
-      allCards: getScenarioCards(scenario),
+      allCards: getScenarioCardsFromScenario(scenario),
       levelRules: LEVEL_RULES,
       abortedReason: 'trust_depleted',
     });

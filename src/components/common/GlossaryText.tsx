@@ -9,7 +9,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Lightbulb } from 'lucide-react';
-import { GLOSSARY_ENTRIES } from '@/data';
+import { GLOSSARY_ENTRIES } from '@/data/glossary';
 import { getCompiledGlossary, tokenizeText } from '@/data/glossaryMatcher';
 import { useGameStore } from '@/store/useGameStore';
 import type { GlossaryCategory, GlossaryEntry } from '@/types';
