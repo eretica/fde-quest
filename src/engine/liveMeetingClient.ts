@@ -247,6 +247,24 @@ async function postSse<T>(
   }
 }
 
+/** ステージ入室時に裏でセッションへペルソナ・事前資料を先読みし、1ターン目から差分プロトコルで爆速応答できるようにする */
+export async function warmupLiveMeetingSession(
+  scenario: LiveMeetingScenario,
+  sessionKey: string
+): Promise<boolean> {
+  if (typeof fetch === 'undefined' || !sessionKey) return false;
+  try {
+    const res = await fetch('/api/live-meeting/session-init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario, sessionKey }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** ステージ切替・クリア・やり直し時にサーバー側の商談セッションを確実にリセット＆プリウォームする */
 export async function resetLiveMeetingSession(): Promise<void> {
   if (typeof fetch === 'undefined') return;

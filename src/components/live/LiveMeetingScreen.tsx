@@ -27,10 +27,12 @@ import {
   type LiveBoardFactEvidence,
   checkAiServerHealth,
   checkBrowserAiAvailability,
+  warmupBrowserAiSession,
   buildHabitRephrases,
   createInitialLiveMeetingState,
   detectPhraseHabits,
   resetLiveMeetingSession,
+  warmupLiveMeetingSession,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
@@ -1167,6 +1169,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       void resetLiveMeetingSession();
     };
   }, [newSessionKey]);
+
+  // ステージ入室時（事前資料を読んでいるアイドル時間）に裏でセッションを先読みし、1ターン目から差分プロトコルで応答できるようにする
+  useEffect(() => {
+    if (connectionMode === 'server' && serverHealth.online) {
+      void warmupLiveMeetingSession(scenario, sessionKeyRef.current);
+    } else if (connectionMode === 'browser_ai' && browserAi.status === 'available') {
+      void warmupBrowserAiSession(scenario);
+    }
+  }, [connectionMode, serverHealth.online, browserAi.status, scenario]);
   const timelineEndRef = useRef<HTMLDivElement>(null);
   const [fellBack, setFellBack] = useState(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(readTtsSpeed);

@@ -93,6 +93,7 @@ export {
 export {
   checkBrowserAiAvailability,
   generateLiveMeetingReplyWithBrowserAi,
+  warmupBrowserAiSession,
   type BrowserAiAvailability,
 } from './browserAiClient';
 export {
@@ -102,6 +103,7 @@ export {
 } from './liveMeetingPolicy';
 export {
   resetLiveMeetingSession,
+  warmupLiveMeetingSession,
   runLiveMeetingTurn,
   runLiveMeetingSilence,
   runLiveMeetingRecap,

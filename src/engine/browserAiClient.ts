@@ -252,6 +252,24 @@ export function resetBrowserAiSessionCache(): void {
   cachedBaseSession = null;
 }
 
+/** ステージ入室時に裏でベースセッション（System Prompt）を先行作成し、1ターン目の起動待ちを短縮する */
+export async function warmupBrowserAiSession(scenario: LiveMeetingScenario): Promise<boolean> {
+  const api = getLanguageModelApi();
+  if (!api) return false;
+  if (cachedBaseSession?.scenarioId === scenario.id) return true;
+  try {
+    resetBrowserAiSessionCache();
+    const base = await api.create({
+      systemPrompt: buildSystemPrompt(scenario),
+      expectedOutputs: [{ type: 'text', languages: ['ja'] }],
+    });
+    cachedBaseSession = { scenarioId: scenario.id, session: base };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** 挨拶・自己紹介・名前確認・感謝などの自然な会話か（丸投げ固定文でぶつ切らないため） */
 const CONVERSATIONAL_SMALLTALK_RE =
   /(はじめまして|初めまして|よろしく|申します|といいます|と言います|名前|お名前|こんにちは|こんばんは|おはよう|お疲れ|ありがとう|覚えて|聞こえ)/;

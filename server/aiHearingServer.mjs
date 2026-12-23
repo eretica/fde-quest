@@ -1228,6 +1228,44 @@ function appendLiveLog(kind, body, outcome) {
 }
 
 /**
+ * ステージ入室時のバックグラウンド先読み用プロンプト。
+ * ペルソナ設定・絶対ルール・事前共有資料だけを先に常駐ワーカーへ読み込ませ、
+ * 1ターン目の発言から即座に差分プロンプト（& Prompt Cache ヒット）で応答できるようにする。
+ */
+function lmBuildSessionInitPrompt(scenario) {
+  const p = scenario.persona;
+  const behaviorLines = lmBehaviorPromptLines(scenario);
+  const materials = (scenario.materials || [])
+    .map((m) => `■${m.title}\n${m.lines.map((l) => `  - ${l.text}`).join('\n')}`)
+    .join('\n');
+
+  return `これから商談ロールプレイを開始します。まず以下のクライアント設定・情報境界ルール・事前共有資料を記憶してください。次のメッセージからFDE（プレイヤー）の発話が届きます。ここでは内容を理解したことの合図として {"ready":true} のみを返してください。
+
+# あなたが演じる人物
+- ${p.name}（${p.title} / ${p.department}）
+- 性格: ${p.personality}
+- ITリテラシー: ${p.techLiteracy}（low=専門用語が苦手 / medium=基本語は分かる / high=詳しい）
+- 協力度: ${p.helpfulness}
+- 答えられる領域: ${p.domainKnowledge.join(' / ')}
+- 【盲点】知らない・判断できない領域: ${p.blindSpots.join(' / ')}
+  → 盲点について聞かれたら、分かったふりをせず「それは私では判断できず、〇〇に確認が必要です」と正直に答える。
+- 【専門用語への反応指針】${p.jargonReactionStyle}
+${behaviorLines.length ? `\n${LM_PRESETS.prompt.header}\n${behaviorLines.map((l) => `- ${l}`).join('\n')}` : ''}
+
+# 絶対ルール（情報の境界）
+1. 返答で語ってよい案件事実は、各ターンで「開示許可」として提示された事実だけです。ここに無い内部情報（数字・制約・本音・機密など）を推測・先回りして話してはいけません。
+2. 一方で、商談相手としての自然なコミュニケーション（挨拶・自己紹介・相手が名乗った名前を覚えて呼ぶ・直前の会話の流れを受ける）は人間らしく丁寧に応答し、話題を不自然にぶつ切らない。
+3. 「事実」「パネル」「開示」「ゲーム」などメタ表現は禁止。
+4. 日本語で2〜3文の自然な話し言葉で答え、毎ターン純粋なJSONのみを返す。
+
+# 事前共有資料（双方が知っている）
+${materials}
+
+# 出力JSON
+{"ready":true}`;
+}
+
+/**
  * 同一商談セッションの2ターン目以降に送る超軽量差分プロンプト。
  * ペルソナ設定・事前資料・絶対ルールは初回ターンで既にセッション文脈に入っているため再送せず、
  * 今回の発話・増分の許可事実・話題フック/伏線だけを渡す（会話の自然な繋がり＋Prefill大幅短縮）。
@@ -1806,6 +1844,39 @@ const server = http.createServer(async (req, res) => {
           error: err instanceof Error ? err.message : String(err),
           latencyMs: Date.now() - startedAt,
         },
+        req
+      );
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/live-meeting/session-init') {
+    const startedAt = Date.now();
+    try {
+      const body = await readJsonBody(req);
+      const scenario = body?.scenario;
+      const sessionKey =
+        typeof body?.sessionKey === 'string' && body.sessionKey.trim()
+          ? body.sessionKey.trim().slice(0, 120)
+          : null;
+      if (!lmValidateScenario(scenario) || !sessionKey) {
+        sendJson(res, 400, { ok: false, error: 'scenario and sessionKey are required' }, req);
+        return;
+      }
+      if (claudeWorker && !claudeWorker.canReuseSession(sessionKey)) {
+        const initPrompt = lmBuildSessionInitPrompt(scenario);
+        await claudeWorker.ask(initPrompt, undefined, {
+          sessionKey,
+          isSessionInit: true,
+          allowedFactIds: [],
+        });
+      }
+      sendJson(res, 200, { ok: true, warmed: true, sessionKey, latencyMs: Date.now() - startedAt }, req);
+    } catch (err) {
+      sendJson(
+        res,
+        502,
+        { ok: false, error: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - startedAt },
         req
       );
     }
