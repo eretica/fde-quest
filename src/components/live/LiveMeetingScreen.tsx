@@ -55,6 +55,7 @@ import {
   type MobileSheetSpec,
 } from '@/components/common';
 import { BrowserAiGuideModal } from './BrowserAiGuideModal';
+import { FdeDiagnosisModal } from './FdeDiagnosisModal';
 import { LivePipelineMini, OtelBottomDock, OtelDockToggle, useOtelDockOpen } from './OtelBottomDock';
 import { liveTracer, type SpanContext } from '@/telemetry/otelTracer';
 import type {
@@ -869,6 +870,7 @@ function ReviewView({
   onNext: () => void;
   onTitle: () => void;
 }) {
+  const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const verdict = reviewVerdict(review, scenario);
   const sceneStyle = {
     caught_slip: { icon: '⚡', tone: 'bg-sticky-mint/50' },
@@ -988,12 +990,18 @@ function ReviewView({
                 <span>
                   {sceneStyle[scene.kind].icon} 場面{i + 1}: {scene.title}
                 </span>
-                <span className="text-[11px] font-mono text-ink-muted">Turn {scene.turn}</span>
+                {scene.turn > 0 && (
+                  <span className="text-[11px] font-mono text-ink-muted">Turn {scene.turn}</span>
+                )}
               </div>
               {scene.quote && (
                 <p className="text-xs font-bold text-ink/80 border-l-4 border-ink/40 pl-2">「{scene.quote}」</p>
               )}
-              <p className="text-xs sm:text-sm font-bold text-accent-danger leading-relaxed">
+              <p
+                className={`text-xs sm:text-sm font-bold leading-relaxed ${
+                  scene.kind === 'missed_moment' && scene.turn > 0 ? 'text-accent-danger' : 'text-ink/90'
+                }`}
+              >
                 ✍️ {scene.commentary}
               </p>
             </div>
@@ -1037,6 +1045,16 @@ function ReviewView({
           )}
           <button
             type="button"
+            onClick={() => {
+              sfx.playClick();
+              setDiagnosisOpen(true);
+            }}
+            className="btn-pop px-5 py-2.5 rounded-xl bg-sticky-sky font-black text-sm text-ink"
+          >
+            🩺 FDEクセ診断＆30秒ドリル
+          </button>
+          <button
+            type="button"
             onClick={onTitle}
             className="btn-pop px-5 py-2.5 rounded-xl bg-ink text-sticky-yellow font-black text-sm"
           >
@@ -1044,6 +1062,7 @@ function ReviewView({
           </button>
         </div>
       </div>
+      <FdeDiagnosisModal open={diagnosisOpen} onClose={() => setDiagnosisOpen(false)} />
     </div>
   );
 }

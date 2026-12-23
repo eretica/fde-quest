@@ -1,5 +1,8 @@
 # FDEクエスト 〜フワフワ現場の要件発掘〜
 
+[![CI Verify](https://github.com/eretica/fde-quest/actions/workflows/ci.yml/badge.svg)](https://github.com/eretica/fde-quest/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/eretica/fde-quest/actions/workflows/pages.yml/badge.svg)](https://github.com/eretica/fde-quest/actions/workflows/pages.yml)
+
 > **「AIで何とかしたい」を、実行できる合意に変える。**
 >
 > 顧客の曖昧な要望から要件・制約・地雷を発掘し、関係者との合意形成から決裁までを練習する **FDE（Forward Deployed Engineer）向けトレーニングゲーム** です。

@@ -128,8 +128,12 @@ export function relaxClassificationForLearning(
   }
   const hay = normalizeForMatch(classification.utterance);
 
+  const normalizedUtterance = classification.utterance.normalize('NFKC');
+  const isShortWholesale =
+    WHOLESALE_UTTERANCE_PATTERN.test(normalizedUtterance) ||
+    /^(?:課題|問題|困りごと)(?:は|って)?(?:なに|何)[？?]?$/.test(normalizedUtterance.trim());
   if (
-    WHOLESALE_UTTERANCE_PATTERN.test(classification.utterance.normalize('NFKC')) &&
+    isShortWholesale &&
     classification.matchedFactIds.length === 0 &&
     !classification.probedSlipId
   ) {
@@ -558,15 +562,21 @@ export function advanceMeetingTurn(
   delta += Math.min(base, MAX_POSITIVE_BASE_DELTA);
   const trustAfter = clamp(trustBefore + delta, 0, 100);
 
-  // 6. 新たな伏線の発生（1ターン1件。リンク先が開示済みなら出さない）
+  // 6. 新たな伏線の発生（1ターン1件。リンク先が開示済み、または丸投げ・地雷発火・信頼低下中は本音を漏らさない）
   const firedSlips: MeetingSlip[] = [];
+  const allowSlipThisTurn =
+    !intents.includes('vague_open') &&
+    firedLandmineIds.length === 0 &&
+    trustAfter >= scenario.initialTrust - 5;
   const alreadyFired = new Set(slips.map((s) => s.slipId));
-  for (const slip of scenario.slips) {
-    if (firedSlips.length > 0) break;
-    if (alreadyFired.has(slip.id) || revealed.has(slip.linksFactId)) continue;
-    if (isSlipEligible(slip, turn, revealed)) {
-      firedSlips.push(slip);
-      slips.push({ slipId: slip.id, firedAtTurn: turn, status: 'open' });
+  if (allowSlipThisTurn) {
+    for (const slip of scenario.slips) {
+      if (firedSlips.length > 0) break;
+      if (alreadyFired.has(slip.id) || revealed.has(slip.linksFactId)) continue;
+      if (isSlipEligible(slip, turn, revealed)) {
+        firedSlips.push(slip);
+        slips.push({ slipId: slip.id, firedAtTurn: turn, status: 'open' });
+      }
     }
   }
 
@@ -1325,8 +1335,11 @@ export function buildLiveMeetingReview(
     );
   }
 
+  const confirmedCount = board.filter((b) => b.status !== 'unconfirmed').length;
   const overallHeadline = !state.agreement
-    ? '合意まであと一歩！状況整理→制約確認→口頭まとめの流れを意識してみましょう。'
+    ? confirmedCount === 0 || score < 35
+      ? 'まずは状況整理から始めてみましょう！右の「お手本トーク台本」の①→②→③を1つずつ試すと流れが掴めます。'
+      : '合意まであと一歩！状況整理→制約確認→口頭まとめの流れを意識してみましょう。'
     : rank === 'S'
       ? '見事な商談フロー！信頼獲得・裏取り・制約確認・合意形成まで理想的な運びでした。'
       : rank === 'A'

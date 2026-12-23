@@ -1277,12 +1277,14 @@ function applyInterrogationFatigue(
   targetId?: string
 ): HearingTurnOutcome {
   // 新カード体系（card_volume）では、別の論点への数字確認は通常の業務把握。同じ発言に重ねたときだけ詰問とみなす
-  // （旧カード体系の案件は、従来どおり連続使用そのものを尋問疲れとして扱う）
+  // また直前に出現した「🔥今が聞きどき！」（hotTargetIds）への追撃は自然な深掘りのため尋問疲れを免除する
   const sameTarget = (targetId ?? null) === (state.lastPlayedTargetId ?? null);
+  const isHotFollowup = Boolean(targetId && state.hotTargetIds.includes(targetId));
   if (
     !VOLUME_CARD_IDS.includes(card.id) ||
     state.lastPlayedCardId !== card.id ||
     (card.id === 'card_volume' && !sameTarget) ||
+    (!sameTarget && isHotFollowup) ||
     outcome.isRepeatProbe
   ) {
     return outcome;

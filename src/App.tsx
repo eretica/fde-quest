@@ -438,8 +438,8 @@ export default function App() {
         </ErrorBoundary>
       </main>
 
-      {/* 初回プレイ用チュートリアル（CASE-01 の各ステージで1回だけ・操作の説明のみ） */}
-      <TutorialHost suspended={showSoundRoom} />
+      {/* 初回プレイ用チュートリアル（CASE-01 の各ステージで1回だけ・操作の説明のみ。AI実戦モードでは抑止） */}
+      <TutorialHost suspended={showSoundRoom || route.kind === 'ai_hub' || route.kind === 'ai_stage'} />
     </div>
   );
 }
