@@ -1693,6 +1693,71 @@ ${slipLines}
   return { engine, result: parsed };
 }
 
+/** 商談終了後の最終総評（良かった点・悪かった点・今後のアクション）を会話ログ全体から独立非同期生成 */
+async function handleLiveMeetingReviewFeedback(body) {
+  const exchanges = Array.isArray(body?.exchanges) ? body.exchanges : [];
+  if (exchanges.length === 0) throw lmBadRequest('exchanges is required');
+  const persona = body?.persona || {};
+  const boardSummary = Array.isArray(body?.boardSummary) ? body.boardSummary : [];
+
+  const boardLines =
+    boardSummary.length > 0
+      ? boardSummary.map((b) => `- ${b.label}${b.goal ? '（必須）' : ''}: ${b.status}`).join('\n')
+      : '- 情報なし';
+  const logLines = exchanges
+    .slice(-12)
+    .map(
+      (ex) =>
+        `Turn ${ex.turn}:\n  プレイヤー(FDE): ${String(ex.playerText || '').slice(0, 220)}\n  相手(${persona.name || 'クライアント'}): ${String(ex.clientText || '').slice(0, 260)}`
+    )
+    .join('\n');
+
+  const prompt = `あなたはFDE（現場に入り込んで要件定義するプロエンジニア）の専属メンターです。
+終了した商談の会話ログ全体を読み、「良かった点」「悪かった点・もったいなかった点」「次回や実務にすぐ活かせる具体的な改善アクション」を、実際のやり取り（Turn番号や具体的な発言内容）を引用しつつフィードバックしてください。
+
+# 案件・結果サマリー
+- 案件: ${body?.scenarioTitle || 'ライブ商談'}
+- 相手: ${persona.name || 'クライアント'}（${persona.department || ''} ${persona.title || ''}）
+- 評価: ランク ${body?.rank || '-'}（${body?.score ?? 0}点） / 合意: ${body?.agreed ? '成立' : '未成立'}
+
+# 確認枠の到達状況
+${boardLines}
+
+# 会話ログ全体
+${logLines}
+
+# 出力形式（純粋なJSONのみ。前後に説明やコードフェンスを絶対に付けない）
+{
+  "overallHeadline": "この商談全体の流れを一言で振り返る総評（1文・60字以内）",
+  "goodPoints": [
+    "実際のやり取り（Turn番号や聞き方）に触れた良かった点（1〜2文）",
+    "良かった点2（1〜2文）"
+  ],
+  "badPoints": [
+    "実際のやり取りで悪かった点・もったいなかった点・抜けていた観点（1〜2文）",
+    "悪かった点・課題2（1〜2文）"
+  ],
+  "nextTips": [
+    "次回や実務でそのまま使える具体的な言い回し・行動アクション（1〜2文）",
+    "改善アクション2（1〜2文）"
+  ]
+}`;
+
+  let rawOut = '';
+  let engine = 'offline';
+  if (CLAUDE_BIN) {
+    rawOut = await runCli(CLAUDE_BIN, CLAUDE_FAST_ARGS, prompt, { cwd: tmpdir() });
+    engine = `claude:${CLAUDE_MODEL}`;
+  } else if (CODEX_BIN) {
+    rawOut = await runCli(CODEX_BIN, ['exec', '--skip-git-repo-check', '-'], prompt);
+    engine = 'codex';
+  } else {
+    throw new Error('No local LLM CLI available for review feedback');
+  }
+  const parsed = extractJsonObject(rawOut);
+  return { engine, result: parsed };
+}
+
 /** 沈黙: LLM不要の決定論。未発火の伏線 → 締め催促 → 逆質問（Director の handleSilenceTrigger のミラー） */
 function handleLiveMeetingSilence(body) {
   const scenario = body?.scenario;
@@ -1959,6 +2024,25 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const out = await handleLiveMeetingMentorHint(body);
+      sendJson(
+        res,
+        200,
+        { ok: true, engine: out.engine, latencyMs: Date.now() - startedAt, result: out.result },
+        req
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const status = err && typeof err === 'object' && err.status === 400 ? 400 : 502;
+      sendJson(res, status, { ok: false, error: message, latencyMs: Date.now() - startedAt }, req);
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/live-meeting/review-feedback') {
+    const startedAt = Date.now();
+    try {
+      const body = await readJsonBody(req);
+      const out = await handleLiveMeetingReviewFeedback(body);
       sendJson(
         res,
         200,

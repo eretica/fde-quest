@@ -1,8 +1,10 @@
 import type {
   CitedMaterialLine,
+  ConversationFlowFeedback,
   MeetingFact,
   Expression,
   LiveBoardSlotId,
+  LiveMeetingReview,
   LiveMeetingScenario,
   LiveMeetingState,
   LiveMeetingTurnEvent,
@@ -27,7 +29,10 @@ import {
   handleSilenceTrigger,
 } from './liveMeetingDirector';
 import { resolvePersonaBehavior } from './liveMeetingPolicy';
-import { generateLiveMeetingReplyWithBrowserAi } from './browserAiClient';
+import {
+  generateLiveMeetingReplyWithBrowserAi,
+  generateReviewFeedbackWithBrowserAi,
+} from './browserAiClient';
 import { liveTracer, type OtelTracer, type SpanContext } from '@/telemetry/otelTracer';
 
 /**
@@ -645,6 +650,99 @@ export async function fetchAsyncMentorHint(
   });
   if (!res) return null;
   return sanitizeWhisper({ ...res, enhancedByAi: true }, params.fallbackWhisper);
+}
+
+export interface FetchAsyncReviewFeedbackParams {
+  scenario: LiveMeetingScenario;
+  review: LiveMeetingReview;
+  exchanges: Array<{ turn: number; playerText: string; clientText: string }>;
+  connectionMode: AiConnectionMode;
+}
+
+function sanitizeReviewFeedback(
+  raw: {
+    overallHeadline?: unknown;
+    goodPoints?: unknown;
+    badPoints?: unknown;
+    nextTips?: unknown;
+  } | null,
+  fallback: ConversationFlowFeedback
+): ConversationFlowFeedback | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const toList = (v: unknown, fb: string[] | undefined): string[] => {
+    if (!Array.isArray(v)) return fb ?? [];
+    const cleaned = v
+      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      .map((s) => s.trim())
+      .slice(0, 3);
+    return cleaned.length > 0 ? cleaned : (fb ?? []);
+  };
+  const headline =
+    typeof raw.overallHeadline === 'string' && raw.overallHeadline.trim()
+      ? raw.overallHeadline.trim()
+      : fallback.overallHeadline;
+  const goodPoints = toList(raw.goodPoints, fallback.goodPoints);
+  const badPoints = toList(raw.badPoints, fallback.badPoints);
+  const nextTips = toList(raw.nextTips, fallback.nextTips);
+  return {
+    overallHeadline: headline,
+    goodPoints,
+    badPoints,
+    nextTips,
+    idealFlowHint: fallback.idealFlowHint,
+    enhancedByAi: true,
+  };
+}
+
+/**
+ * 商談終了後、決定論のスコア＆総評を即表示したまま、裏で会話ログ全体から
+ * AIメンターの詳細総評（良かった点・悪かった点・次回に活かすアクション）を非同期生成する。
+ */
+export async function fetchAsyncReviewFeedback(
+  params: FetchAsyncReviewFeedbackParams
+): Promise<ConversationFlowFeedback | null> {
+  if (params.exchanges.length === 0) return null;
+  const boardSummary = params.review.board.map((b) => ({
+    label: b.label,
+    status: b.status,
+    goal: b.goal,
+  }));
+
+  if (params.connectionMode === 'server' && isLocalServerHost() && typeof fetch !== 'undefined') {
+    const res = await postJson<{
+      overallHeadline?: string;
+      goodPoints?: string[];
+      badPoints?: string[];
+      nextTips?: string[];
+    }>('/api/live-meeting/review-feedback', {
+      scenarioTitle: params.scenario.title,
+      persona: {
+        name: params.scenario.persona.name,
+        title: params.scenario.persona.title,
+        department: params.scenario.persona.department,
+      },
+      score: params.review.score,
+      rank: params.review.rank,
+      agreed: Boolean(params.review.agreement),
+      boardSummary,
+      exchanges: params.exchanges.slice(-12),
+    });
+    return sanitizeReviewFeedback(res, params.review.conversationFeedback);
+  }
+
+  if (params.connectionMode === 'browser_ai') {
+    const res = await generateReviewFeedbackWithBrowserAi({
+      scenario: params.scenario,
+      exchanges: params.exchanges,
+      score: params.review.score,
+      rank: params.review.rank,
+      agreed: Boolean(params.review.agreement),
+      boardSummary,
+    });
+    return sanitizeReviewFeedback(res, params.review.conversationFeedback);
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------

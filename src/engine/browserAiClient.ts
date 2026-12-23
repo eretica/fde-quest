@@ -339,3 +339,77 @@ export async function generateLiveMeetingReplyWithBrowserAi(params: {
     }
   }
 }
+
+export interface BrowserAiReviewFeedbackParams {
+  scenario: LiveMeetingScenario;
+  exchanges: Array<{ turn: number; playerText: string; clientText: string }>;
+  score: number;
+  rank: string;
+  agreed: boolean;
+  boardSummary: Array<{ label: string; status: string; goal: boolean }>;
+}
+
+export interface RawAiReviewFeedback {
+  overallHeadline?: string;
+  goodPoints?: string[];
+  badPoints?: string[];
+  nextTips?: string[];
+}
+
+/** ブラウザ内蔵AI（Chrome Prompt API）で会話ログ全体から最終総評（良かった点・悪かった点・改善アクション）を非同期生成する */
+export async function generateReviewFeedbackWithBrowserAi(
+  params: BrowserAiReviewFeedbackParams
+): Promise<RawAiReviewFeedback | null> {
+  const api = getLanguageModelApi();
+  if (!api) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  let session: LanguageModelSession | null = null;
+  try {
+    const logLines = params.exchanges
+      .slice(-10)
+      .map((ex) => `Turn ${ex.turn}:\n  プレイヤー: ${ex.playerText}\n  相手: ${ex.clientText}`)
+      .join('\n');
+    const boardLines = params.boardSummary
+      .map((b) => `- ${b.label}${b.goal ? '(必須)' : ''}: ${b.status}`)
+      .join('\n');
+
+    session = await api.create({
+      initialPrompts: [
+        {
+          role: 'system',
+          content:
+            'あなたはFDE（現場ヒアリングのプロ）の専属メンターです。商談ログ全体を読み、良かった点・悪かった点（もったいなかった点）・今後すぐ活かせる改善アクションを具体的かつ簡潔に日本語のJSONのみで返してください。コードフェンスは付けないこと。',
+        },
+      ],
+      expectedOutputs: [{ type: 'text', languages: ['ja'] }],
+      signal: controller.signal,
+    });
+    const prompt = `案件: ${params.scenario.title} / 相手: ${params.scenario.persona.name}（${params.scenario.persona.title}）
+結果: ランク${params.rank}（${params.score}点） / 合意: ${params.agreed ? 'あり' : 'なし'}
+確認状況:
+${boardLines}
+
+会話ログ:
+${logLines || '（やり取りなし）'}
+
+次のJSON形式のみで出力してください:
+{"overallHeadline":"1文総評","goodPoints":["良かった点1","良かった点2"],"badPoints":["悪かった点・課題1","悪かった点・課題2"],"nextTips":["次回に活かす具体アクション1","次回に活かす具体アクション2"]}`;
+
+    const raw = await session.prompt(prompt, { signal: controller.signal });
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    const parsed = JSON.parse(raw.slice(start, end + 1)) as RawAiReviewFeedback;
+    return parsed;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    try {
+      session?.destroy?.();
+    } catch {
+      /* noop */
+    }
+  }
+}

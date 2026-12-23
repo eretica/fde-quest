@@ -1250,6 +1250,7 @@ export function buildLiveMeetingReview(
 
   // --- 会話全体の総評＆タイミング別フィードバック（実際のやり取りから決定論生成） ---
   const goodPoints: string[] = [];
+  const badPoints: string[] = [];
   const nextTips: string[] = [];
 
   const talkTurns = turnEvents.filter((e) => e.kind === 'turn');
@@ -1267,8 +1268,11 @@ export function buildLiveMeetingReview(
       `序盤（Turn ${earlyWorkflowOrQuantify.turn}）に相手の現状・困りごとから素直に入れたため、警戒されずに話を引き出せました。`
     );
   } else if (earlyLandmine) {
+    badPoints.push(
+      `序盤（Turn ${earlyLandmine.turn}）で相手の警戒を招く踏み込み方をしてしまい、信頼を落としました。`
+    );
     nextTips.push(
-      `序盤（Turn ${earlyLandmine.turn}）で相手の警戒を招きました。最初は「いま普段どんな流れでお困りですか？」と状況整理から入ると会話が滑らかになります。`
+      `序盤は「いま普段どんな流れでお困りですか？」と状況整理から入ると会話が滑らかになります。`
     );
   }
 
@@ -1278,6 +1282,9 @@ export function buildLiveMeetingReview(
       `相手の体感だけでなく、記録や資料と照らし合わせて裏取り（${verifiedFactsCount}件）できた流れが実践的でした。`
     );
   } else if (verifiable.length > 0) {
+    badPoints.push(
+      `相手の体感や口頭証言だけで進めてしまい、記録・資料による裏取りができませんでした。`
+    );
     nextTips.push(
       `体感の数字や曖昧な話が出たタイミングで「管理表や資料などの記録はありますか？」と一言添えると、提案の説得力が一気に上がります。`
     );
@@ -1292,6 +1299,9 @@ export function buildLiveMeetingReview(
       `${revealTurn > 0 ? `Turn ${revealTurn} で` : ''}「${caughtLandmineFact.title}」という大事な制約・一線をまとめ前に確認できたタイミングが的確でした。`
     );
   } else if (landmineFacts.length > 0) {
+    badPoints.push(
+      `使ってはいけないデータやAIに任せてはいけない一線（制約）を確認しきれないまま終えました。`
+    );
     nextTips.push(
       `まとめに入る前に「使ってはいけないデータや、AIに任せてはいけない一線はありますか？」と確認しておくと、後戻りを防げます。`
     );
@@ -1304,6 +1314,9 @@ export function buildLiveMeetingReview(
         : `聞いた事実と未確認事項を誠実に分けて口頭でまとめられたため、${scenario.persona.name}さんの納得感につながりました。`
     );
   } else {
+    badPoints.push(
+      `合意のまとめまで到達できず、お互いの認識を揃えきれないまま商談を終えました。`
+    );
     nextTips.push(
       `最後は「①課題 → ②最初にやる範囲 → ③未確認のこと → ④次の一歩」の順で短く言い直すと、相手が安心して合意しやすくなります。`
     );
@@ -1312,21 +1325,32 @@ export function buildLiveMeetingReview(
   const firstLandmine = state.landmineHits[0];
   if (firstLandmine && !earlyLandmine) {
     const lmTurn = firstLandmine.turn;
+    badPoints.push(
+      `Turn ${lmTurn} で専門用語の多用または根拠前の踏み込みがあり、相手に警戒・戸惑いを与えました。`
+    );
     nextTips.push(
-      `Turn ${lmTurn} のように専門用語の連発や根拠前の約束は信頼を下げます。相手の業務の言葉に言い換え、未確認は「確認します」と止めましょう。`
+      `相手の業務の言葉に言い換え、未確認の事項は「確認してからお返事します」と誠実に止める癖をつけましょう。`
     );
   }
 
   const unconfirmedGoals = board.filter((b) => b.goal && b.status === 'unconfirmed');
   if (unconfirmedGoals.length > 0) {
+    badPoints.push(
+      `必須ゴール枠の「${unconfirmedGoals.map((g) => g.label).join('・')}」が未確認のまま残りました。`
+    );
     nextTips.push(
-      `ゴール枠の「${unconfirmedGoals.map((g) => g.label).join('・')}」が未確認のまま終わりました。ボードの「💡 質問ヒント」を1つ使ってみましょう。`
+      `次回は未確認のゴール枠を優先し、ボードやメンター囁きの「次に効く質問」から1つずつ拾ってみましょう。`
     );
   }
 
   if (goodPoints.length === 0) {
     goodPoints.push(
       `まずは対話を進められました。次は「お手本トーク台本」の①→②→③の順に、1つずつ短い話し言葉で聞いてみましょう。`
+    );
+  }
+  if (badPoints.length === 0) {
+    badPoints.push(
+      `大きな減点や見落としはありませんでした。さらに質を高めるなら、相手のポロリ一言（伏線）を直後のターンで拾う精度を磨きましょう。`
     );
   }
   if (nextTips.length === 0) {
@@ -1364,6 +1388,7 @@ export function buildLiveMeetingReview(
     conversationFeedback: {
       overallHeadline,
       goodPoints: goodPoints.slice(0, 3),
+      badPoints: badPoints.slice(0, 3),
       nextTips: nextTips.slice(0, 3),
       idealFlowHint,
     },

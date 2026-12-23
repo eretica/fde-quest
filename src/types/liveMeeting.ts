@@ -483,10 +483,14 @@ export interface ConversationFlowFeedback {
   overallHeadline: string;
   /** 良かった会話の流れ・タイミング（具体的なTurn番号や行動つき） */
   goodPoints: string[];
-  /** 次回ここをこうするとさらに良くなるポイント */
+  /** 悪かった点・もったいなかった点（課題・改善ポイント） */
+  badPoints?: string[];
+  /** 次回ここをこうするとさらに良くなるアクション */
   nextTips: string[];
   /** このステージで意識すると良い王道フロー */
   idealFlowHint: string;
+  /** AIメンターによる会話ログ全体の詳細分析済みかどうか */
+  enhancedByAi?: boolean;
 }
 
 export interface LiveMeetingReview {

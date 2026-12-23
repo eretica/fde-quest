@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildLiveMeetingReview,
   buildOfflineMentorWhisper,
   checkAiServerHealth,
   createInitialLiveMeetingState,
   fetchAsyncMentorHint,
+  fetchAsyncReviewFeedback,
   isLocalServerHost,
   advanceMeetingTurn,
   classifyUtteranceOffline,
@@ -56,6 +58,16 @@ describe('isLocalServerHost & 静的ホスト(GitHub Pages)での fetch 完全�
       connectionMode: 'server',
     });
     expect(hint).toBeNull();
+
+    const rv = buildLiveMeetingReview(ev.state, scenario);
+    expect(rv.conversationFeedback.badPoints?.length ?? 0).toBeGreaterThanOrEqual(1);
+    const aiReview = await fetchAsyncReviewFeedback({
+      scenario,
+      review: rv,
+      exchanges: [{ turn: 1, playerText: '困りごとを教えてください', clientText: 'よろしくお願いします。' }],
+      connectionMode: 'server',
+    });
+    expect(aiReview).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

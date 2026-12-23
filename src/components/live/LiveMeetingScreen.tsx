@@ -6,6 +6,7 @@ import {
   ClipboardList,
   BookOpen,
   Lightbulb,
+  Loader2,
   Lock,
   Mic,
   MicOff,
@@ -35,6 +36,7 @@ import {
   resetLiveMeetingSession,
   warmupLiveMeetingSession,
   fetchAsyncMentorHint,
+  fetchAsyncReviewFeedback,
   runLiveMeetingRecap,
   runLiveMeetingSilence,
   runLiveMeetingTurn,
@@ -805,17 +807,31 @@ function WhisperPane({
         <div className="flex-1 min-w-0">
           <HintToggle showHints={showHints} onToggle={onToggleHints} />
         </div>
-        {enhancing && (
-          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-sticky-sky border border-ink px-2 py-0.5 text-[10px] font-black text-ink animate-pulse">
-            🤖 AIメンター分析中…
-          </span>
-        )}
         {!enhancing && whisper.enhancedByAi && (
           <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-sticky-mint border border-ink px-2 py-0.5 text-[10px] font-black text-ink">
             ✨ AIメンター提案
           </span>
         )}
       </div>
+      {enhancing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border-2 border-ink bg-sticky-sky/35 px-3 py-2.5 space-y-1.5 shadow-pop-sm"
+        >
+          <div className="flex items-center gap-2 text-xs font-black text-ink">
+            <Loader2 className="w-4 h-4 animate-spin shrink-0 text-accent-primary" />
+            <span>🤖 AIメンターが今の会話を分析中…</span>
+          </div>
+          <p className="text-[11px] font-bold text-ink/75 leading-snug">
+            直前のやり取りに合わせた言い換えと、次に投げると効く質問を作成しています（このまま会話を続けられます）
+          </p>
+          <div className="space-y-1 pt-0.5" aria-hidden="true">
+            <div className="h-2.5 w-4/5 rounded-full bg-ink/15 animate-pulse" />
+            <div className="h-2.5 w-3/5 rounded-full bg-ink/10 animate-pulse" />
+          </div>
+        </div>
+      )}
       <HabitCheck playerUtterances={playerUtterances} />
       {whisper.nextQuestions && whisper.nextQuestions.length > 0 && showHints && (
         <div className="space-y-1.5">
@@ -920,6 +936,7 @@ function ReviewView({
   review,
   scenario,
   nextScenario,
+  feedbackLoading,
   onRetry,
   onNext,
   onTitle,
@@ -927,6 +944,7 @@ function ReviewView({
   review: LiveMeetingReview;
   scenario: LiveMeetingScenario;
   nextScenario?: LiveMeetingScenario;
+  feedbackLoading?: boolean;
   onRetry: () => void;
   onNext: () => void;
   onTitle: () => void;
@@ -964,18 +982,44 @@ function ReviewView({
           aria-label="会話の総評と改善フィードバック"
           className="rounded-2xl border-2 border-ink bg-board-surface p-3.5 sm:p-4 space-y-3 shadow-pop-sm"
         >
-          <div className="space-y-1">
-            <h3 className="text-sm sm:text-base font-black text-ink">
-              💬 会話の総評＆流れのフィードバック
-            </h3>
-            <p className="text-xs sm:text-sm font-black text-accent-primary leading-snug">
-              {review.conversationFeedback.overallHeadline}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm sm:text-base font-black text-ink">
+                  💬 会話の総評＆改善フィードバック
+                </h3>
+                {review.conversationFeedback.enhancedByAi && !feedbackLoading && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sticky-mint border border-ink px-2 py-0.5 text-[10px] font-black text-ink">
+                    ✨ AIメンター詳細分析
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm font-black text-accent-primary leading-snug">
+                {review.conversationFeedback.overallHeadline}
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {feedbackLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border-2 border-ink bg-sticky-sky/35 px-3 py-2.5 space-y-1.5"
+            >
+              <div className="flex items-center gap-2 text-xs font-black text-ink">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0 text-accent-primary" />
+                <span>🤖 AIメンターが会話ログ全体から「良かった点・悪かった点・今後のアクション」を詳細分析中…</span>
+              </div>
+              <div className="space-y-1" aria-hidden="true">
+                <div className="h-2.5 w-3/4 rounded-full bg-ink/15 animate-pulse" />
+                <div className="h-2.5 w-1/2 rounded-full bg-ink/10 animate-pulse" />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <div className="rounded-xl border-2 border-ink/80 bg-sticky-mint/35 p-3 space-y-1.5">
-              <div className="text-xs font-black text-ink">👍 良かった流れ・タイミング</div>
+              <div className="text-xs font-black text-ink">👍 良かった点</div>
               <ul className="space-y-1">
                 {review.conversationFeedback.goodPoints.map((pt, idx) => (
                   <li key={idx} className="text-xs font-bold text-ink leading-relaxed">
@@ -985,8 +1029,22 @@ function ReviewView({
               </ul>
             </div>
 
+            <div className="rounded-xl border-2 border-ink/80 bg-sticky-coral/35 p-3 space-y-1.5">
+              <div className="text-xs font-black text-ink">⚠️ 悪かった点・もったいなかった点</div>
+              <ul className="space-y-1">
+                {(review.conversationFeedback.badPoints && review.conversationFeedback.badPoints.length > 0
+                  ? review.conversationFeedback.badPoints
+                  : ['大きな見落としはありませんでした。さらに伏線回収のスピードを高めると盤石です。']
+                ).map((pt, idx) => (
+                  <li key={idx} className="text-xs font-bold text-ink leading-relaxed">
+                    ・{pt}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             <div className="rounded-xl border-2 border-ink/80 bg-sticky-yellow/35 p-3 space-y-1.5">
-              <div className="text-xs font-black text-ink">💡 次はここをこうしてみよう</div>
+              <div className="text-xs font-black text-ink">🚀 次回・今後に活かすアクション</div>
               <ul className="space-y-1">
                 {review.conversationFeedback.nextTips.map((tip, idx) => (
                   <li key={idx} className="text-xs font-bold text-ink leading-relaxed">
@@ -1199,6 +1257,10 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   const [recapUngrounded, setRecapUngrounded] = useState<string[]>([]);
   const [stamp, setStamp] = useState(false);
   const [review, setReview] = useState<LiveMeetingReview | null>(null);
+  const [reviewFeedbackLoading, setReviewFeedbackLoading] = useState(false);
+  const reviewTokenRef = useRef(0);
+  const exchangesRef = useRef(exchanges);
+  exchangesRef.current = exchanges;
   const [serverHealth, setServerHealth] = useState<AiServerHealth>({ online: false });
   const [pending, setPending] = useState<{ text: string; cited: string | null; recap: boolean } | null>(null);
   const [streamingDialogue, setStreamingDialogue] = useState('');
@@ -1406,15 +1468,40 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     []
   );
 
-  /** レビューを確定し、ステージ記録へ保存（ADR-0020）。クリア・終了時はサーバーセッションも必ずリセット */
+  /** レビューを確定し、ステージ記録へ保存（ADR-0020）。クリア・終了時はサーバーセッションも必ずリセットし、裏でAI総評を生成 */
   const finishWithReview = useCallback(
     (final: LiveMeetingState) => {
       const rv = buildLiveMeetingReview(final, scenario);
       setReview(rv);
       applyLiveMeetingResult(scenario.id, { rank: rv.rank, score: rv.score, cleared: rv.cleared });
       sessionKeyRef.current = newSessionKey();
-      if (connectionModeRef.current === 'server') {
+      const currentMode = connectionModeRef.current;
+      if (currentMode === 'server') {
         void resetLiveMeetingSession();
+      }
+
+      const token = reviewTokenRef.current + 1;
+      reviewTokenRef.current = token;
+      const logPairs = exchangesRef.current
+        .filter((ex) => ex.turn > 0 && ex.playerText)
+        .map((ex) => ({ turn: ex.turn, playerText: ex.playerText!, clientText: ex.clientText }));
+      if ((currentMode === 'server' || currentMode === 'browser_ai') && logPairs.length > 0) {
+        setReviewFeedbackLoading(true);
+        void fetchAsyncReviewFeedback({
+          scenario,
+          review: rv,
+          exchanges: logPairs,
+          connectionMode: currentMode,
+        })
+          .then((aiFeedback) => {
+            if (reviewTokenRef.current !== token || !aiFeedback) return;
+            setReview((cur) => (cur ? { ...cur, conversationFeedback: aiFeedback } : cur));
+          })
+          .finally(() => {
+            if (reviewTokenRef.current === token) setReviewFeedbackLoading(false);
+          });
+      } else {
+        setReviewFeedbackLoading(false);
       }
     },
     [scenario, applyLiveMeetingResult, newSessionKey]
@@ -1799,6 +1886,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
     setWhisperOpen(false);
     setWhisperEnhancing(false);
     whisperTurnRef.current = 0;
+    setReviewFeedbackLoading(false);
+    reviewTokenRef.current += 1;
     setWhisperCount(0);
     setSheetId(null);
     setHighlightIds([]);
@@ -2476,14 +2565,15 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           review={review}
           scenario={scenario}
           nextScenario={nextScenario}
+          feedbackLoading={reviewFeedbackLoading}
           onRetry={handleRetry}
           onNext={handleNextStage}
           onTitle={handleToTitle}
         />
       ) : (
-        <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 sm:p-4 max-w-[1680px] w-full mx-auto">
+        <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 sm:p-4 max-w-[1920px] w-full mx-auto">
           {/* 左ペイン：前提・事前共有資料 */}
-          <div className="lg:col-span-3 flex flex-col lg:min-h-0 gap-2">
+          <div className="lg:col-span-3 xl:col-span-2 flex flex-col lg:min-h-0 gap-2">
             <button
               type="button"
               aria-expanded={leftOpen}
@@ -2501,7 +2591,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
           </div>
 
           {/* 中央ペイン：会話タイムライン */}
-          <div className="lg:col-span-5 flex flex-col lg:min-h-0 gap-2.5">
+          <div className="lg:col-span-5 xl:col-span-4 flex flex-col lg:min-h-0 gap-2.5">
             {/* クライアントヘッダー */}
             <div className="shrink-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm p-3 flex items-center gap-3">
               <div className={shake ? 'animate-shake-hit' : ''}>
@@ -2638,8 +2728,8 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
             </div>
           </div>
 
-          {/* 右ペイン：ホワイトボード常時表示 ＋ メンター囁きアコーディオン */}
-          <div className="lg:col-span-4 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden">
+          {/* 右1ペイン：ホワイトボード常時表示（lg〜xl未満では下部にメンター折りたたみも配置） */}
+          <div className="lg:col-span-4 xl:col-span-3 flex flex-col min-h-[320px] lg:min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden">
             <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4" />
               ライブホワイトボード
@@ -2678,7 +2768,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                 onPickSample={handlePickSample}
               />
             </div>
-            <div className="shrink-0 border-t-2 border-ink flex flex-col min-h-0">
+            <div className="xl:hidden shrink-0 border-t-2 border-ink flex flex-col min-h-0">
               <button
                 type="button"
                 aria-expanded={whisperOpen}
@@ -2691,6 +2781,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
               >
                 <Lightbulb className="w-4 h-4" />
                 💡 メンター囁き（印象・言い換え・クセ補正・ヒント）
+                {whisperEnhancing && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-accent-primary shrink-0" />
+                )}
                 <span className="ml-auto text-xs">{whisperOpen ? '▼' : '▲'}</span>
                 {whisperUnread && !whisperOpen && (
                   <span className="absolute top-1.5 right-7 h-2.5 w-2.5 rounded-full bg-accent-danger border border-white" />
@@ -2708,6 +2801,35 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   />
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* 右2ペイン（xl以上）：💡 メンター囁き 常時表示カラム */}
+          <div className="hidden xl:flex xl:col-span-3 flex-col min-h-0 rounded-2xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden">
+            <div className="shrink-0 px-3 py-2 border-b-2 border-ink bg-board-manila font-black text-sm text-ink flex items-center gap-1.5">
+              <Lightbulb className="w-4 h-4 shrink-0" />
+              <span>💡 メンター囁き</span>
+              {whisperEnhancing && (
+                <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-sticky-sky border border-ink px-2 py-0.5 text-[10px] font-black text-ink">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  分析中…
+                </span>
+              )}
+              {!whisperEnhancing && whisper?.enhancedByAi && (
+                <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-sticky-mint border border-ink px-2 py-0.5 text-[10px] font-black text-ink">
+                  ✨ AI更新済
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+              <WhisperPane
+                whisper={whisper}
+                playerUtterances={playerUtterances}
+                showHints={showHints}
+                onToggleHints={toggleHints}
+                onPickSample={(t) => handlePickSample(t, true)}
+                enhancing={whisperEnhancing}
+              />
             </div>
           </div>
         </div>
@@ -2896,6 +3018,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       review={review}
       scenario={scenario}
       nextScenario={nextScenario}
+      feedbackLoading={reviewFeedbackLoading}
       onRetry={handleRetry}
       onNext={handleNextStage}
       onTitle={handleToTitle}
