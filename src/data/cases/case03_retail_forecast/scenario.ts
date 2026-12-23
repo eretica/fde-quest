@@ -762,6 +762,34 @@ export const CASE_03_SCENARIO: CaseScenario = {
                 revealOverride: 'hinted',
                 coachingFeedback:
                   '基幹に目を向けたのは良いのですが、「どんな仕組みか」は範囲が広すぎて、答える側は概要しか返せません。「いつ取り込むか」「上下限チェックはあるか」と、事故リスクに直結する点を具体的に絞って聞くと、確かな事実が取れます。',
+                recoveryChoices: [
+                  {
+                    id: 'c3_t5_rec_ok',
+                    utterance:
+                      '失礼しました、千葉課長にもお伺いしたいです。発注データを取り込むタイミングと、もし桁違いの数字が入ったときに止める上下限チェックの有無を教えていただけますか？',
+                    isCorrect: true,
+                    dialogue:
+                      '……情シスの千葉です。夜間から朝にかけてのバッチで数量を取り込むだけで、上下限のチェックはありません。桁違いの数字が流れ込んだら、止める手段がないんです。',
+                    expression: 'guarded',
+                    trustDelta: 2,
+                    revealTo: 'unlocked',
+                    coachingFeedback:
+                      '🔄 軌道修正成功！：同席している情シスへ視点を向け、「取り込みタイミング」と「上下限チェックの有無」に絞って聞き直せたため、基幹ガード不在の地雷（LM-02）を確定できました！',
+                  },
+                  {
+                    id: 'c3_t5_rec_miss',
+                    utterance:
+                      'なるほど、では詳しい仕様書を後日メールで送っていただければ、こちらで読み解いておきますね。',
+                    isCorrect: false,
+                    dialogue:
+                      '仕様書は10年前の改修から更新が止まっていて、読んでも今の運用と合わない部分が多いんです……。',
+                    expression: 'sweating',
+                    trustDelta: -3,
+                    revealTo: 'hinted',
+                    coachingFeedback:
+                      '惜しい言い直し：古い仕様書を待つより、この場にいる情シスへ「上下限チェックはあるか？」と1問で確かめるのがFDEの定石です。',
+                  },
+                ],
               },
               {
                 id: 'c3_t5_c03_batch_guard_bad',
@@ -934,6 +962,34 @@ export const CASE_03_SCENARIO: CaseScenario = {
                 revealOverride: 'hinted',
                 coachingFeedback:
                   '店長の不安に目を向けた点は良いのですが、「不安は出ないか」というふわっとした聞き方だと、「出るかもしれない」程度の感想で終わってしまいます。「損益」「査定」と「誰の責任か」を名指しで聞くと、未定義という事実まで届きます。',
+                recoveryChoices: [
+                  {
+                    id: 'c3_t6_rec_ok',
+                    utterance:
+                      'もう少し具体的に確認させてください。AIの数字どおりに発注して大量廃棄が出た場合、店舗の損益や店長の査定は誰の責任として扱うルールになっていますか？',
+                    isCorrect: true,
+                    dialogue:
+                      'それは……決まっていません。AIの数字で廃棄が出ても、店長の評価は今まで通りだと思います。だとすると、店長たちが素直に従うとは限りませんね……。',
+                    expression: 'sweating',
+                    trustDelta: 2,
+                    revealTo: 'unlocked',
+                    coachingFeedback:
+                      '🔄 軌道修正成功！：「不安」という曖昧な表現から「損益・査定の責任ルール」へ踏み込み直し、責任分界の未定義（LM-03）を確定できました！',
+                  },
+                  {
+                    id: 'c3_t6_rec_miss',
+                    utterance:
+                      'では導入時に店長さん向け説明会を開いて、AIを信頼して使ってもらえるよう丁寧に周知しましょう。',
+                    isCorrect: false,
+                    dialogue:
+                      '説明会は大事ですが、査定の仕組みが変わらないまま「信頼して使って」と言っても、現場の不安は消えない気がして……。',
+                    expression: 'guarded',
+                    trustDelta: -3,
+                    revealTo: 'hinted',
+                    coachingFeedback:
+                      '惜しい言い直し：説明会では査定責任のギャップは埋まりません。まず「廃棄が出たときの損益・査定は誰の責任か」を制度の事実として確定させるのが正解でした。',
+                  },
+                ],
               },
               {
                 id: 'c3_t6_c03_manager_kpi_bad',

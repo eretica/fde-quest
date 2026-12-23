@@ -2309,7 +2309,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               articleTitle: '成果の報告',
               quality: 'best',
               reply:
-                '営業企画が毎週測ってくれるなら、経営会議では『導入しました』ではなく、何時間減っていくら効いたかで報告できますね。その形なら、私が社長への説明役を担います。',
+                'なるほど、営業企画と毎週測る形にできれば、経営会議では『導入しました』ではなく、何時間減っていくら効いたかで報告できますね。その形なら、私が社長への説明役を担います。',
               coaching: '',
             },
             {
@@ -2372,6 +2372,10 @@ export const CASE_04_SCENARIO: CaseScenario = {
               fitCardIds: ['c4_p_metric', 'c4_p_roi_mine'],
               missReaction: 'いや、どれだけ効くのかを聞いているんだ。その話では判断できん。',
               missCoaching: '社長が知りたいのは、どれだけ効くのか。今のカードでは、効き目の大きさが判断できない。',
+              acknowledgementByCardId: {
+                c4_p_metric: '月250時間分の転記が削れるなら、金額に直しても投資対効果が見えるな。',
+                c4_p_roi_mine: 'ほう、今のROIには算出根拠がないと正直に認めたうえで、削減時間×人件費で測り直すつもりか。筋は通っているな。',
+              },
             },
           ],
           hitReaction: 'ほう…横文字を外すと、そういう話か。分かりやすい。',
