@@ -1164,9 +1164,13 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
   useEffect(() => {
     liveTracer.clear();
     sessionKeyRef.current = newSessionKey();
-    void resetLiveMeetingSession();
-    return () => {
+    if (connectionModeRef.current === 'server') {
       void resetLiveMeetingSession();
+    }
+    return () => {
+      if (connectionModeRef.current === 'server') {
+        void resetLiveMeetingSession();
+      }
     };
   }, [newSessionKey]);
 
@@ -1348,7 +1352,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       setReview(rv);
       applyLiveMeetingResult(scenario.id, { rank: rv.rank, score: rv.score, cleared: rv.cleared });
       sessionKeyRef.current = newSessionKey();
-      void resetLiveMeetingSession();
+      if (connectionModeRef.current === 'server') {
+        void resetLiveMeetingSession();
+      }
     },
     [scenario, applyLiveMeetingResult, newSessionKey]
   );
@@ -1369,7 +1375,9 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
       setHighlightIds([]);
       setPopSlotIds([]);
       sessionKeyRef.current = newSessionKey();
-      void resetLiveMeetingSession();
+      if (connectionModeRef.current === 'server') {
+        void resetLiveMeetingSession();
+      }
       showCutIn('↩ タイムリープ！別表現で聞き直そう', 'good');
       window.setTimeout(() => textareaRef.current?.focus(), 60);
     },

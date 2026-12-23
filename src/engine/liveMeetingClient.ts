@@ -247,12 +247,18 @@ async function postSse<T>(
   }
 }
 
+function isLocalServerHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+}
+
 /** ステージ入室時に裏でセッションへペルソナ・事前資料を先読みし、1ターン目から差分プロトコルで爆速応答できるようにする */
 export async function warmupLiveMeetingSession(
   scenario: LiveMeetingScenario,
   sessionKey: string
 ): Promise<boolean> {
-  if (typeof fetch === 'undefined' || !sessionKey) return false;
+  if (typeof fetch === 'undefined' || !sessionKey || !isLocalServerHost()) return false;
   try {
     const res = await fetch('/api/live-meeting/session-init', {
       method: 'POST',
@@ -267,7 +273,7 @@ export async function warmupLiveMeetingSession(
 
 /** ステージ切替・クリア・やり直し時にサーバー側の商談セッションを確実にリセット＆プリウォームする */
 export async function resetLiveMeetingSession(): Promise<void> {
-  if (typeof fetch === 'undefined') return;
+  if (typeof fetch === 'undefined' || !isLocalServerHost()) return;
   try {
     await fetch('/api/live-meeting/session-reset', {
       method: 'POST',
