@@ -135,36 +135,6 @@ function buildSystemPrompt(scenario: LiveMeetingScenario): string {
   ].join('\n');
 }
 
-/** 会話履歴からプレイヤー（コンサル）が名乗った名前を決定論で抽出する（Gemini Nano の人称取り違え防止用） */
-export function extractPlayerNameFromHistory(
-  recentExchanges: Array<{ playerText: string; clientText: string }> | undefined,
-  currentUtterance: string
-): string | null {
-  const texts = [
-    ...(recentExchanges ?? []).map((ex) => ex.playerText),
-    currentUtterance,
-  ];
-  const INVALID_NAME_RE = /^(私|わたし|僕|ぼく|俺|おれ|自分|名前|お名前|誰|だれ|何|なに|担当|コンサル|FDE|FD|これ|それ|あれ|ここ|今日|今回|はい|いいえ)$/i;
-  const patterns: RegExp[] = [
-    /(?:私の名前は|名前は|お名前は)\s*([ぁ-んァ-ヶー一-龠A-Za-z0-9]{1,12}?)(?:です|と申します|といいます|と言います|っていいます|[。、！!？?\s]|$)/,
-    /([ぁ-んァ-ヶー一-龠A-Za-z0-9]{1,12}?)(?:と申します|といいます|と言います|っていいます)/,
-    /(?:こんにちは|こんばんは|おはよう(?:ございます)?|はじめまして|初めまして)[、,\s]+(?:私は|わたしは|僕は|ぼくは)?\s*([ぁ-んァ-ヶー一-龠A-Za-z0-9]{1,12}?)です(?=[。、！!？?\s]|$)/,
-  ];
-  let found: string | null = null;
-  for (const raw of texts) {
-    const t = raw.trim();
-    if (!t) continue;
-    for (const re of patterns) {
-      const m = t.match(re);
-      const candidate = m?.[1]?.trim();
-      if (candidate && !INVALID_NAME_RE.test(candidate)) {
-        found = candidate;
-      }
-    }
-  }
-  return found;
-}
-
 function buildUserPrompt(params: {
   scenario: LiveMeetingScenario;
   state: LiveMeetingState;
@@ -175,38 +145,27 @@ function buildUserPrompt(params: {
 }): string {
   const { scenario, state, classification, utterance, allowedFacts, recentExchanges } = params;
   const p = scenario.persona;
-  const playerName = extractPlayerNameFromHistory(recentExchanges, utterance);
-  const playerLabel = playerName ? `${playerName}さん` : '相手（コンサル）';
   const hook = buildTopicHook(state, scenario);
   const lead = buildLeadWhenLost(state, scenario, utterance);
   const facts =
     allowedFacts.length > 0
       ? allowedFacts.map((f) => `- [${f.code}] ${f.title}: ${f.content}`).join('\n')
       : '（まだ開示してよい事実はありません。挨拶・自己紹介・雑談なら自然に応じ、案件の質問なら曖昧に受け止めて聞き返してください）';
-  const identityLines = [
-    '【登場人物の整理（取り違え厳禁）】',
-    `- あなた（クライアント）: ${p.name}（${scenario.companyName}・${p.department}・${p.title}）`,
-    playerName
-      ? `- 目の前の相手（コンサル／FDE）: ${playerName}さん（※相手が「私の名前」「私」「僕」と言ったら ${playerName}さん のこと。${p.name} ではない！）`
-      : `- 目の前の相手（コンサル／FDE）: まだ名前を名乗っていない（※相手が「私の名前」「私」「僕」と言ったら目の前の相手のこと。${p.name} ではない！）`,
-    '',
-  ];
   const historyLines =
     recentExchanges && recentExchanges.length > 0
       ? [
-          'これまでの会話履歴（相手が名乗った名前や直前の流れを必ず踏まえること）:',
+          'これまでの会話履歴:',
           ...recentExchanges.slice(-6).flatMap((ex, i) => [
-            `  [ターン${i + 1} ${playerLabel}] 「${ex.playerText.slice(0, 120)}」`,
+            `  [ターン${i + 1} コンサル] 「${ex.playerText.slice(0, 120)}」`,
             `  [ターン${i + 1} あなた（${p.name}）] 「${ex.clientText.slice(0, 140)}」`,
           ]),
           '',
         ]
       : [];
   return [
-    ...identityLines,
     ...historyLines,
     `現在の信頼度: ${state.trust}/100`,
-    `相手（${playerLabel}）の意図: ${classification.intents.join(', ') || 'なし'}`,
+    `相手（コンサル）の意図: ${classification.intents.join(', ') || 'なし'}`,
     '開示してよい事実:',
     facts,
     ...(lead
@@ -220,9 +179,9 @@ function buildUserPrompt(params: {
           ]
         : []),
     '',
-    `${playerLabel}の今回の発言: 「${utterance}」`,
+    `コンサルの発言: 「${utterance}」`,
     '',
-    `上記を踏まえ、あなた（${p.name}）として ${playerLabel} に返答してください。JSON のみ出力。`,
+    `上記を踏まえ、あなた（${p.name}）としてクライアントらしく返答してください。JSON のみ出力。`,
   ].join('\n');
 }
 

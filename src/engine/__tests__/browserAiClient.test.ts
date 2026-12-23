@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  extractPlayerNameFromHistory,
   generateLiveMeetingReplyWithBrowserAi,
   parseBrowserAiReply,
   resetBrowserAiSessionCache,
@@ -113,20 +112,7 @@ describe('browserAiClient: 応答パース耐性とセッション再利用', ()
     expect(promptMock).toHaveBeenCalledTimes(1);
     const sentPrompt = String(promptMock.mock.calls[0]?.[0] ?? '');
     expect(sentPrompt).toContain('田中と申します');
-    expect(sentPrompt).toContain('田中さん');
-    expect(sentPrompt).toContain('登場人物の整理');
     expect(sentPrompt).toContain('これまでの会話履歴');
-  });
-
-  it('extractPlayerNameFromHistory が「こんにちは、マナイです。」などの名乗りを正しく抽出する', () => {
-    expect(
-      extractPlayerNameFromHistory(
-        [{ playerText: 'こんにちは、マナイです。', clientText: 'こんにちは、マナイさん。' }],
-        '私の名前って何でしたっけ？'
-      )
-    ).toBe('マナイ');
-    expect(extractPlayerNameFromHistory([], 'はじめまして、佐藤と申します。')).toBe('佐藤');
-    expect(extractPlayerNameFromHistory([], '私の名前は山田です')).toBe('山田');
   });
 
   it('warmupBrowserAiSession は initialPrompts を渡してベースセッションを先行作成し、1ターン目から clone 再利用する', async () => {
