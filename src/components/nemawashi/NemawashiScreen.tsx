@@ -1337,7 +1337,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   // 決裁者には、最初に刺さった根拠のあとも、手札から事実カードを重ねられる（最大枚数まで）
   const canAddEvidence =
     isExecutive && softened && !stageClosed && playedIds.length < MAX_EXECUTIVE_EVIDENCE;
-  const cardsLocked = stageClosed || (softened && !canAddEvidence);
+  const baseCardsLocked = stageClosed || (softened && !canAddEvidence);
+  /** 全員と話し終えたあとでも、この相手に再挑戦するために手札を開いている */
+  const handArmed = armedKey === targetKey && !baseCardsLocked;
+  /** 対応が決着した直後（返答演出中・次の相手案内中・自動進行待ち中）は手札を入れ替えたり再配布しない */
+  const postTurnPaused =
+    Boolean(gate) ||
+    Boolean(nextPrompt && !handArmed) ||
+    Boolean(bossAuto);
+  const cardsLocked = baseCardsLocked || postTurnPaused;
 
   const approval = previewApprovalPercent(nemawashi, scenario);
   // 再確認（本当に大丈夫か？）の回答待ちは、まだ決着に数えない
@@ -2086,8 +2094,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const candidateKey = showHand
     ? `${targetKey}:${candidates.map((c) => `${c.cardId}${c.locked ? '#' : ''}`).join(',')}`
     : '';
-  /** 全員と話し終えたあとでも、この相手に再挑戦するために手札を開いている */
-  const handArmed = armedKey === targetKey && !cardsLocked;
   const visibleLockedIds = new Set(candidates.filter((c) => c.locked).map((c) => c.cardId));
   // 手札が開いた瞬間、右ホワイトボードの付箋から下段の手札へ事実カードが「配られる」。
   // 手札が入れ替わったときは、残るカードはその場から滑らかに移動し（layout）、消えるカードは退場、新顔だけが飛んでくる。
@@ -2904,7 +2910,9 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           <div className="jp-wrap min-w-0 flex-1 whitespace-normal leading-relaxed">
             {cardsLocked ? (
               <span className="text-ink-muted">
-                {stageClosed ? '手札の出番は終わりました。' : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
+                {stageClosed || postTurnPaused
+                  ? '手札の出番は終わりました。'
+                  : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`}
               </span>
             ) : previewDetail && selectedActive === previewKey ? (
               <span data-testid="hand-preview-hint" className="font-black text-ink">
@@ -3550,7 +3558,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     else handlePlay(selectedActive);
   };
   const mobileHint = cardsLocked
-    ? stageClosed
+    ? stageClosed || postTurnPaused
       ? '手札の出番は終わりました。'
       : `手札の出番は終わり！ 上の「${STEP_HEADING.plan}」で選ぼう。`
     : partialProgress

@@ -26,6 +26,7 @@ import {
   isTargetResolved,
   buildStatementTree,
   normalizeDialogueBody,
+  splitCoachingFeedback,
   wrapDialogueQuote,
 } from '@/engine';
 import { InterruptModal } from './InterruptModal';
@@ -1329,29 +1330,44 @@ export function HearingScreen() {
                     </div>
 
                     {/* FDEコーチング帯 */}
-                    {log.coachingFeedback && (
-                      <div
-                        className={`rounded-xl border-2 px-3 py-1.5 flex items-start gap-2 text-xs font-bold leading-snug ${
-                          isNeg
-                            ? 'bg-sticky-rose/40 border-accent-danger text-ink'
-                            : 'bg-sticky-mint/45 border-accent-success text-ink'
-                        }`}
-                      >
-                        {isNeg ? (
-                          <AlertTriangle className="w-4 h-4 text-accent-danger shrink-0 mt-0.5" />
-                        ) : (
-                          <Lightbulb className="w-4 h-4 text-accent-success shrink-0 mt-0.5" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <span className="font-black mr-1">
-                            {isNeg
-                              ? 'なぜダメだったか：'
-                              : 'FDEナイスポイント：'}
-                          </span>
-                          <GlossaryText text={log.coachingFeedback} oncePerBlock />
+                    {log.coachingFeedback && (() => {
+                      const feedbackParts = splitCoachingFeedback(log.coachingFeedback);
+                      return (
+                        <div
+                          className={`rounded-xl border-2 px-3 py-1.5 flex items-start gap-2 text-xs font-bold leading-snug ${
+                            isNeg
+                              ? 'bg-sticky-rose/40 border-accent-danger text-ink'
+                              : 'bg-sticky-mint/45 border-accent-success text-ink'
+                          }`}
+                        >
+                          {isNeg ? (
+                            <AlertTriangle className="w-4 h-4 text-accent-danger shrink-0 mt-0.5" />
+                          ) : (
+                            <Lightbulb className="w-4 h-4 text-accent-success shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div>
+                              <span className="font-black mr-1">
+                                {isNeg
+                                  ? 'なぜダメだったか：'
+                                  : 'FDEナイスポイント：'}
+                              </span>
+                              <GlossaryText text={feedbackParts.point} oncePerBlock />
+                            </div>
+                            {feedbackParts.nextHint && (
+                              <details className="pt-0.5">
+                                <summary className="cursor-pointer select-none inline-flex items-center gap-1 rounded-md border border-ink/40 bg-sticky-yellow/60 hover:bg-sticky-yellow px-2 py-0.5 text-[11px] font-black text-ink">
+                                  💡 次の一手ヒントを見る
+                                </summary>
+                                <div className="mt-1 rounded-lg border border-ink/30 bg-sticky-yellow/35 px-2 py-1 text-xs font-bold text-ink leading-relaxed">
+                                  <GlossaryText text={feedbackParts.nextHint} oncePerBlock />
+                                </div>
+                              </details>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </motion.div>
                 );
               })}

@@ -30,6 +30,11 @@ export { buildBalancedDeckFromCards } from './deckBuilder';
 export { shuffleOptionsDeterministic } from './proposalOrder';
 export { normalizeDialogueBody, wrapDialogueQuote } from './dialogueQuote';
 export {
+  splitCoachingFeedback,
+  splitJapaneseSentences,
+  type SplitCoachingFeedback,
+} from './coachingFeedbackSplit';
+export {
   aiHearingEngine,
   checkAiServerHealth,
   sanitizeAiTurnResponse,

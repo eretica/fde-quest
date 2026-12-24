@@ -13,7 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { sfx } from '@/audio/sfx';
-import { wrapDialogueQuote } from '@/engine';
+import { splitCoachingFeedback, wrapDialogueQuote } from '@/engine';
 import type {
   CaseScenario,
   FeedbackTag,
@@ -201,6 +201,15 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   onConfirm,
 }) => {
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
+  /** 「次の一手ヒント」を開いているか（ターンごとに自動で閉じる） */
+  const [showNextHint, setShowNextHint] = useState(false);
+  useEffect(() => {
+    setShowNextHint(false);
+  }, [open, outcome]);
+  const feedbackParts = useMemo(
+    () => splitCoachingFeedback(outcome?.coachingFeedback ?? ''),
+    [outcome?.coachingFeedback]
+  );
   // 会話ログ（質問＋応答）は内容に合わせて伸び、長いときはスクロール。応答が出たら見える位置へ寄せる
   const dialogueScrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -854,8 +863,37 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                           </span>
                         </div>
                         <p className="text-sm font-bold text-ink leading-relaxed">
-                          <GlossaryText text={outcome.coachingFeedback} />
+                          <GlossaryText text={feedbackParts.point} />
                         </p>
+                        {feedbackParts.nextHint && (
+                          <div className="mt-2 pt-2 border-t border-ink/15">
+                            <button
+                              type="button"
+                              aria-expanded={showNextHint}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                sfx.playClick();
+                                setShowNextHint((v) => !v);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-ink/70 bg-sticky-yellow/65 hover:bg-sticky-yellow px-2.5 py-1 text-xs font-black text-ink transition-colors"
+                            >
+                              <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {showNextHint
+                                  ? '次の一手ヒントを閉じる'
+                                  : '次の一手ヒントを見る（迷ったとき用）'}
+                              </span>
+                            </button>
+                            {showNextHint && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-1.5 rounded-lg border border-ink/40 bg-sticky-yellow/35 px-2.5 py-2 text-xs sm:text-sm font-bold text-ink leading-relaxed"
+                              >
+                                <GlossaryText text={feedbackParts.nextHint} />
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </motion.div>
