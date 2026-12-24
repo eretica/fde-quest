@@ -1248,11 +1248,122 @@ live: {
       { n:'fin', via:['ag_ok'], ev:{v:'pass', t:'🎯 レビュー', r:'事実・裏取りが少なければ点は伸びず、60点未満なら C（未クリア）。'} }
      ] }
   ]
+},
+v07: {
+  label:'🧪 実画面検証＆鮮度ハーネス（v0.7 設計）',
+  vb:'0 0 1400 520',
+  lanes:[
+    {x:20,y:96,t:'▶ メインライン：高速 Inner Loop（約12秒）→ フル Outer Loop（約35秒）→ ドキュメントSSOT検証'},
+    {x:20,y:500,t:'▼ 修復レーン：Backpressure（押し戻し）による自律修正ループ'}
+  ],
+  notes:[
+    {x:435,y:106,t:'Prove it works（約10秒・依存0）',c:'#34d399'},
+    {x:935,y:106,t:'SSOT不一致/リンク切れ=FAIL・鮮度=WARN',c:'#fbbf24'}
+  ],
+  nodes:{
+   anchor:{ type:'box', cx:95, cy:185, w:150, h:88, tag:'ANCHOR', lines:['入口アンカー','最小diff仮説'], short:'入口アンカー', models:['lead','claude'], mname:'AGENTS.md 原則',
+     title:'入口アンカー（Anti-Slop / Context Drift 防止）',
+     why:'長い1セッションで連続・曖昧な依頼が来ると、AIは過去の記憶に引きずられたり過剰なワークアラウンド（Slop）を積みやすい。着手前に必ず git diff --stat と実ファイルを正本として再確認し、曖昧な要件は最小 diff の仮説を1つ選んで前提を1行明示する（@poteto 思想の適用）。',
+     cmds:['git diff --stat','cat AGENTS.md','cat docs/HANDOFF.md'],
+     checks:['記憶に頼らず git diff --stat と対象ファイル実体を再確認したか','曖昧な要望に過剰ハック（Slop）を積まず最小 diff の仮説に絞ったか','変更対象パスに一致する ADR だけを docs/adr/INDEX.md から読んだか'],
+     files:['AGENTS.md','docs/HANDOFF.md','docs/adr/INDEX.md'] },
+   inner:{ type:'box', cx:280, cy:185, w:140, h:88, tag:'INNER LOOP', lines:['高速ビルド','typecheck+build'], short:'Innerビルド', models:['det'], mname:'決定論（約2秒）',
+     title:'高速 Inner Loop：型チェック＋本番ビルド（約2秒）',
+     why:'試行錯誤のたびにフル verify（約25秒）を回すとターン数と時間が膨らむ（worktree 実験で判明）。修正中はまず typecheck + build（約2秒）で dist/ を作り、即座に次の verify:browser へ渡す。',
+     cmds:['npm run typecheck && npm run build && npm run verify:browser'],
+     checks:['TypeScript 型エラー 0 件','Vite 本番ビルド成功（dist/index.html 生成・500kB超え警告ゼロ）'],
+     files:['package.json','vite.config.ts','AGENTS.md'] },
+   browser:{ type:'gate', cx:490, cy:185, hw:92, hh:58, tag:'GATE ①', lines:['verify:browser','実Chrome CDP'], short:'実ブラウザ検証', models:['det','ui'], mname:'ゼロ依存 CDP',
+     title:'判定ゲート① 実ブラウザ Smoke Verify（npm run verify:browser）',
+     why:'単体テスト（Node/Vitest）が1,070本通っても、実ブラウザの /favicon.ico 404・API 405・console.error・iPhone SE 横はみ出しはすり抜ける。外部パッケージ0個（Node標準 WebSocket + ローカル Chrome CDP）で PC (1280x860) と iPhone SE (375x667) の全主要ルート＋AI商談1往復疎通を約10秒で実測証明（Prove it works）する。',
+     cmds:['npm run verify:browser'],
+     checks:['pageerror（未捕捉例外）= 0 件','console.error = 0 件','HTTP 4xx / 5xx（404・405等）= 0 件','横はみ出し scrollWidth - innerWidth <= 1px（PC / iPhone SE）','PC #/ai/stage/1 で1発話送信 → 応答描画（turnOk=true）'],
+     gate:'合格ライン: 全6ビューポート×ルートでエラー0・横はみ出し0px・AI1往復疎通OK（失敗 → 赤ループでUI/通信修復へ）',
+     files:['scripts/verify-browser.mjs','index.html','src/engine/localHost.ts','src/components/live/LiveMeetingScreen.tsx'] },
+   fix_ui:{ type:'box', cx:385, cy:420, w:190, h:84, tag:'BACKPRESSURE', lines:['実画面バグ修復','404/はみ出し/例外'], short:'実画面修復', models:['claude'], mname:'Claude / 実装担当',
+     title:'実画面バグ修復（Backpressure 差し戻し先）',
+     why:'verify:browser が「どのルート・どの画面幅で・どの404/例外/はみ出しが起きたか」をピンポイントで返すため、エージェントが迷走せず最小 diff で即修正して Inner Loop へ戻れる（worktree 実験で v1 は迷走停止、v2 は実ブラウザPASS完走）。',
+     cmds:['npm run typecheck && npm run build && npm run verify:browser'],
+     checks:['指摘された HTTP 404/405 を isLocalServerHost() や favicon 設定等で解消','スマホ 375px 横はみ出しを Tailwind レスポンシブで 0px に修正','修正後は軽量 Inner Loop（12秒）で再確認'],
+     files:['scripts/verify-browser.mjs','src/engine/localHost.ts','src/components/live/LiveMeetingHubScreen.tsx'] },
+   outer:{ type:'gate', cx:730, cy:185, hw:86, hh:58, tag:'GATE ②', lines:['フル verify','44ファイル/1070本'], short:'フルverify', models:['det'], mname:'決定論（約25秒）',
+     title:'判定ゲート② Outer Loop：フル決定論 verify（npm run verify）',
+     why:'Inner Loop で実画面が固まったら、完了前に全11案件構造・型・全44テストファイル/1,070テスト・実エンジンEVAL・本番ビルドを一括検証し、他画面やゲームロジックへの回帰が0であることを保証する。',
+     cmds:['npm run verify','npm run qa:paths -- --all','npm run check:semantic'],
+     checks:['[1/5] 全11案件ディレクトリ構造＆登録 OK','[2/5] TypeScript 厳格型チェック PASS','[3/5] Vitest 全44ファイル・1,070テスト PASS','[4/5] 実エンジン駆動 EVAL PASS','[5/5] Vite 本番ビルド PASS'],
+     gate:'合格ライン: 5/5 ALL PASSED（失敗 → 修正して再走）',
+     files:['scripts/verify-content.sh','src/data/__tests__/eval.test.ts','src/engine/__tests__/localHostAndMentor.test.ts'] },
+   docs:{ type:'gate', cx:975, cy:185, hw:92, hh:58, tag:'GATE ③', lines:['docs:check','SSOT＋鮮度'], short:'docs:check', models:['det'], mname:'決定論（0.1秒）',
+     title:'判定ゲート③ ドキュメントSSOT＆参照パス＆鮮度検査（npm run docs:check）',
+     why:'「テストのないルールはただのお願い」。releaseNotes.ts を唯一の正本（SSOT）とし、CHANGELOG.md / README.md との差分と、AGENTS/HANDOFF/adr INDEX/README 内のリンク切れ・幽霊ファイル参照を FAIL で止める。一方、HANDOFF 60行超え・AGENTS 100行超え・feat 3件以上放置は開発を止めない Soft WARN でリマインドする。',
+     cmds:['npm run docs:check','npm run docs:sync'],
+     checks:['FAIL対象①: releaseNotes.ts ↔ CHANGELOG.md / README.md の完全一致','FAIL対象②: 相対リンク＆実ファイルパスの実在確認（幽霊参照0）','WARN対象①: docs/HANDOFF.md <= 60行 / AGENTS.md <= 100行','WARN対象②: HANDOFF最終更新以降の feat コミット数 < 3'],
+     gate:'合格ライン: FAIL 0件（不一致・リンク切れは橙ループで docs:sync / パス修正へ）',
+     files:['scripts/sync-docs.mjs','src/data/releaseNotes.ts','docs/HANDOFF.md','docs/adr/INDEX.md'] },
+   sync:{ type:'box', cx:975, cy:420, w:190, h:84, tag:'AUTO-SYNC', lines:['docs:sync 同期','幽霊パス・行数整理'], short:'docs:sync修復', models:['det','lead'], mname:'単一ソース修復',
+     title:'docs:sync 自動同期＆幽霊パス・行数整理',
+     why:'3箇所手書きを廃止し、src/data/releaseNotes.ts を編集して npm run docs:sync を1回叩くだけで CHANGELOG.md と README.md を完全同期。worktree A/B 実測では docs:check 起点の自己修復でターン数 -71%（14→4）・所要時間 3.4倍高速（38s→11s）を実証。',
+     cmds:['npm run docs:sync','npm run docs:check'],
+     checks:['npm run docs:sync で CHANGELOG.md / README.md を自動再生成','存在しないファイル参照（幽霊パス）を削除または修正','HANDOFF.md を60行以内へ圧縮'],
+     files:['scripts/sync-docs.mjs','src/data/releaseNotes.ts','docs/HANDOFF.md'] },
+   done:{ type:'box', cx:1245, cy:185, w:155, h:88, tag:'PROVEN', lines:['✅ 証明済み完了','報告＆コミット'], short:'証明済み完了', models:['lead'], mname:'Prove it works',
+     title:'✅ 実画面・全テスト・ドキュメント鮮度が揃った証明済み完了',
+     why:'「ビルドが通った」ではなく、実ブラウザ・全決定論テスト・ドキュメントSSOTのすべてを証拠付きで通してから報告・コミットする。push はユーザーの明示許可後。',
+     cmds:['git status','git diff --stat'],
+     checks:['verify 5/5 PASS（docs:check PASS 含む）','verify:browser PASS（PC/iPhone SE 0エラー・0はみ出し）','不要な実験コード（Slop）が git diff に残っていない'],
+     files:['AGENTS.md','docs/HANDOFF.md','docs/harness-visualizer.html'] }
+  },
+  edges:{
+   a_in:{ k:'main', d:'M170 185 L210 185' },
+   in_br:{ k:'main', d:'M350 185 L398 185' },
+   br_fail:{ k:'fail', back:true, dash:true, d:'M490 243 C490 325 460 355 445 378', lab:{t:['❌ 404/例外/','横はみ出し'],x:505,y:310,a:'start'}, tip:'実ブラウザエラー → 実画面バグ修復へ差し戻し' },
+   fix_in:{ k:'fail', back:true, d:'M315 378 C280 330 275 280 275 229', lab:{t:['修正後','Inner再走'],x:265,y:315,a:'end'}, tip:'12秒の高速Inner Loopへ戻る' },
+   br_out:{ k:'pass', d:'M582 185 L644 185', lab:{t:'PASS',x:613,y:174} },
+   out_fix:{ k:'fail', back:true, dash:true, d:'M730 127 C730 42 280 42 280 141', lab:{t:'❌ 型/テスト/EVAL FAIL → 修正して再走',x:505,y:58}, tip:'フルverify失敗 → 修正して再ビルド' },
+   out_doc:{ k:'pass', d:'M816 185 L883 185', lab:{t:'PASS',x:850,y:174} },
+   doc_sync:{ k:'warn', back:true, dash:true, d:'M1010 232 C1040 295 1040 340 1020 378', lab:{t:['❌ SSOT不一致/','幽霊リンク'],x:1048,y:310,a:'start'}, tip:'docs:check FAIL → docs:sync＆パス修復へ' },
+   sync_doc:{ k:'warn', back:true, d:'M930 378 C910 335 910 290 940 232', lab:{t:['再チェック'],x:900,y:310,a:'end'}, tip:'修復後に docs:check 再実行' },
+   doc_done:{ k:'pass', d:'M1067 185 L1167 185', lab:{t:'PASS',x:1117,y:174} }
+  },
+  paths:[
+   { id:'browser_loop', label:'🔁 実画面404・横はみ出し検知ループ（おすすめ）', desc:'単体テストは通るのに実ブラウザで /favicon.ico 404 や iPhone SE 横はみ出しが出るケース。verify:browser（10秒）が即座に押し戻し、Inner Loop で高速修復してから Outer Loop → docs:check を通過する。',
+     steps:[
+      { n:'anchor', ev:{v:'info', t:'入口アンカー：git diff --stat と実ファイル確認', r:'連続指示でも記憶に頼らず実コードを確認し、曖昧な要望は最小 diff の仮説を1つ決めて着手する。'} },
+      { n:'inner', via:['a_in'], ev:{v:'info', t:'Inner Loop（1周目）：typecheck + build（約2秒）', r:'型チェックと本番ビルドは通過。しかし単体テストだけでは実ブラウザの404やスマホ崩れは分からない。'} },
+      { n:'browser', via:['in_br'], ev:{v:'fail', t:'❌ FAIL: 404 /favicon.ico・iPhone SE 横はみ出し検知', r:'ゼロ依存 Chrome CDP が PC/iPhone SE の実画面で HTTP 404 と横はみ出しを約10秒で即検知し、赤い戻りループへ押し戻す。'} },
+      { n:'fix_ui', via:['br_fail'], ev:{v:'fail', t:'↩ Backpressure 修復：原因箇所を最小 diff で修正', r:'具体的なルート・ステータス・はみ出しpxが示されるため迷走せず即修正（SVG favicon 追加・レスポンシブ幅修正）。'} },
+      { n:'inner', via:['fix_in'], ev:{v:'info', t:'Inner Loop（2周目）：再ビルド（約2秒）', r:'フル verify ではなく軽量な Inner Loop で高速に再ビルドする。'} },
+      { n:'browser', via:['in_br'], ev:{v:'pass', t:'✅ PASS: 全6ルート 例外0・4xx/5xx 0・横はみ出し0px・AI1往復OK', r:'実ブラウザでの動作を証拠付きで証明（Prove it works）。'} },
+      { n:'outer', via:['br_out'], ev:{v:'pass', t:'✅ PASS: フル verify（44ファイル・1,070テスト・EVAL）', r:'完了前の Outer Loop で全案件構造・全テスト・実エンジンEVALを一括通過。'} },
+      { n:'docs', via:['out_doc'], ev:{v:'pass', t:'✅ PASS: docs:check（SSOT同期OK・参照パス健全・WARN 0）', r:'ドキュメントのズレ・リンク切れも 0 件。'} },
+      { n:'done', via:['doc_done'], ev:{v:'pass', t:'✅ 証明済み完了', r:'実画面・全テスト・ドキュメント整合のすべてが揃った状態で報告＆コミット。'} }
+     ] },
+   { id:'docs_loop', label:'📄 ドキュメントSSOT不一致・幽霊パス修復ループ', desc:'releaseNotes.ts だけ更新して CHANGELOG/README が未同期、さらに HANDOFF.md に消えたファイル参照が残ったケース。docs:check が修復コマンド付きで止め、1発で自己修復する（worktree A/B 実測でターン -71%）。',
+     steps:[
+      { n:'anchor', ev:{v:'info', t:'機能追加完了後、releaseNotes.ts を更新', r:'正本（src/data/releaseNotes.ts）に新バージョンを追記したが、CHANGELOG.md / README.md の同期を忘れた想定。'} },
+      { n:'inner', via:['a_in'], ev:{v:'info', t:'Inner Loop：typecheck + build PASS', r:'コード自体は問題なくビルド通過。'} },
+      { n:'browser', via:['in_br'], ev:{v:'pass', t:'✅ PASS: verify:browser（実画面問題なし）', r:'PC/iPhone SE 全ルート健全。'} },
+      { n:'outer', via:['br_out'], ev:{v:'pass', t:'✅ PASS: テスト・EVAL 通過', r:'コード面のゲートはすべて通過。'} },
+      { n:'docs', via:['out_doc'], ev:{v:'fail', t:'❌ FAIL: CHANGELOG/README 未同期 ＋ HANDOFF 幽霊参照', r:'docs:check が「npm run docs:sync を実行せよ」「HANDOFF.md:42 の参照ファイルが存在しない」とピンポイント指摘。'} },
+      { n:'sync', via:['doc_sync'], ev:{v:'warn', t:'↩ npm run docs:sync ＆ 幽霊パス削除', r:'コマンド1発で CHANGELOG.md と README.md を自動再生成し、存在しないファイル参照を削除・60行以内に整理。'} },
+      { n:'docs', via:['sync_doc'], ev:{v:'pass', t:'✅ PASS: docs:check（WARN 0件）', r:'SSOT同期・参照パス・行数・鮮度がすべてグリーンに回復。'} },
+      { n:'done', via:['doc_done'], ev:{v:'pass', t:'✅ 証明済み完了', r:'ドキュメントが腐らない閉ループが完成。'} }
+     ] },
+   { id:'fast_ok', label:'✅ 理想の高速 Inner→Outer 一発通過パス', desc:'曖昧な依頼を最小 diff 仮説で着手し、Inner Loop（12秒）→ Outer Loop（35秒）→ docs:check を一発通過する標準フロー。',
+     steps:[
+      { n:'anchor', ev:{v:'info', t:'入口アンカー：最小 diff 仮説を1行明示', r:'過剰実装（Slop）を避け、git diff --stat で現在地を確認してから最小変更で着手。'} },
+      { n:'inner', via:['a_in'], ev:{v:'info', t:'Inner Loop：typecheck + build（約2秒）', r:'型チェック・本番ビルド通過。'} },
+      { n:'browser', via:['in_br'], ev:{v:'pass', t:'✅ PASS: verify:browser（約10秒）', r:'実画面の例外0・404/405 0・横はみ出し0px・AI1往復疎通を即証明。'} },
+      { n:'outer', via:['br_out'], ev:{v:'pass', t:'✅ PASS: フル verify（全44ファイル・1,070テスト）', r:'全案件・全テスト・EVAL通過。'} },
+      { n:'docs', via:['out_doc'], ev:{v:'pass', t:'✅ PASS: docs:check（SSOT・参照パス・鮮度OK）', r:'ドキュメント整合も問題なし。'} },
+      { n:'done', via:['doc_done'], ev:{v:'pass', t:'✅ 証明済み完了', r:'証拠付きで完了報告＆コミット。'} }
+     ] }
+  ]
 }
 };
 
 /* ========== 状態 ========== */
-const S = { sc:'dev', pid:{ dev:'loop', ai:'local', live:'flow' }, i:0, sel:null, playing:false, timer:null, model:null, cat:'all', q:'' };
+const S = { sc:'dev', pid:{ dev:'loop', ai:'local', live:'flow', v07:'browser_loop' }, i:0, sel:null, playing:false, timer:null, model:null, cat:'all', q:'' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const curSc = () => SCENARIOS[S.sc];
