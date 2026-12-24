@@ -3,11 +3,17 @@
 コードから推測できる事項は書かない。迷ったら実コードを正とする。
 
 ## 必須コマンド
-- `npm run verify` — 決定論ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド）。案件・エンジン変更後は必ず実行
+- `npm run verify` — 最終ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド）。完了前に必ず実行
+- `npm run verify:browser` — 実ブラウザ検証（PC/iPhone SE の `console.error`/`pageerror`/4xx-5xx/横はみ出し0・AI1往復疎通）。UI・通信・ルーティング変更時は必須（Prove it works）
 - `npm run docs:sync` / `npm run docs:check` — `src/data/releaseNotes.ts` から `CHANGELOG.md`/`README.md` を単一ソース同期＆参照パス・鮮度検査
 - `npm run eval:llm -- --case <id>` — 5軸意味EVAL（Judge）
 - `npm run eval:calibrate` — Judge/EVALプロンプト/スキル変更時の校正（`--check-hash-only` はコスト0）
 - `./scripts/run-claude-task.sh` / `./scripts/run-codex-task.sh` — ローカルCLIへ実装・監査を委譲
+
+## 開発ループ＆ロングセッション原則（Anti-Slop / Context Drift 防止）
+- **Inner / Outer ループ分離**：試行錯誤中は `npm run typecheck && npm run build && npm run verify:browser`（約12秒）で高速に回し、完了前にフル `npm run verify` を通す
+- **曖昧な依頼は最小 diff で仮説提示**：仕様があやふやな時は過剰なワークアラウンド（Slop）を積まず、最小 diff の方針を1つ選んで実装し前提を1行明示する
+- **同一セッション多段依頼の陳腐化防止**：方針転換や連続指示の着手前に、記憶に頼らず `git diff --stat` と対象ファイル実体を正本として再確認する
 
 ## 絶対ルール＆罠（Gotchas）
 - AGY内のサードパーティClaude枠は使わない。ローカル契約の `/opt/homebrew/bin/claude` / `codex` を使う

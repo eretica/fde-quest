@@ -33,6 +33,7 @@
 | コマンド | 用途 |
 |---|---|
 | `npm run verify` | 決定論ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド） |
+| `npm run verify:browser` | ゼロ依存 Chrome CDP 実ブラウザ検証（PC/iPhone SE 例外0・4xx/5xx 0・横はみ出し0・AI1往復疎通） |
 | `npm run docs:sync` / `docs:check` | `releaseNotes.ts` から `CHANGELOG.md`/`README.md` を自動同期・参照パス＆鮮度検査 |
 | `npm run qa:paths [-- --all\|--case <id>]` | 代表6経路＋危険案再確認の再生 |
 | `npm run check:semantic [-- --verbose\|--case <id>]` | 決定論の意味整合検査 |
