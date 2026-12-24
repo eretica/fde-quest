@@ -282,7 +282,7 @@ export const CASE_08_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c8_t1',
-          phrase: '台帳の古さ',
+          phrase: '入力し直す手間も、台帳の古さも',
           panelId: 'c8_p_root',
           effectiveCardIds: ['c08_task_flow'],
           partialCardIds: ['card_concrete', 'card_why_now'],

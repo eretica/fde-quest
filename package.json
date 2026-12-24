@@ -26,6 +26,7 @@
     "verify": "bash scripts/verify-content.sh",
     "audit:claude": "bash scripts/claude-audit.sh",
     "eval:llm": "bash scripts/llm-eval.sh",
+    "eval:blind": "node scripts/eval-blind-match-cli.mjs",
     "eval:calibrate": "bash scripts/eval-calibrate.sh"
   },
   "dependencies": {

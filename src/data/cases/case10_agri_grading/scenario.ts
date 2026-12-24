@@ -283,7 +283,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c10_t1',
-          phrase: '検査員を半分にしたい',
+          phrase: '検査員が年々高齢化して、来年は人が集まるかも分からない',
           panelId: 'c10_p_root',
           effectiveCardIds: ['c10_line_flow'],
           partialCardIds: ['card_concrete', 'card_why_now'],

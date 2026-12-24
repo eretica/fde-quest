@@ -297,10 +297,10 @@ describe('実データ（verify ゲート）', () => {
   it('allowlist に古い登録がない', () => {
     expect(report.staleAllowKeys).toEqual([]);
   });
-  it('6検査すべての検査対象率を出し、検査F（旧レベル表現・同一話者2連打）が WARN 0', () => {
-    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  it('7検査すべての検査対象率を出し、検査F・G（追撃整合・意味フレーム整合）が WARN 0', () => {
+    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
     expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(32);
-    const fWarns = report.findings.filter((x) => x.check === 'F');
-    expect(fWarns).toEqual([]);
+    const fgWarns = report.findings.filter((x) => x.check === 'F' || x.check === 'G');
+    expect(fgWarns).toEqual([]);
   });
 });
