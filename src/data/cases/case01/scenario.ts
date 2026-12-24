@@ -314,7 +314,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '定量データ取得！',
               coachingFeedback:
-                'ナイス定量化！「すごく時間」を週8時間に具体化し、内訳の違和感（追加証言④）を引き出せました。次は追加証言④の『探すのに毎回何時間も』を「整理・合意形成」で言語化して、真のボトルネックを確定させよう（「数字・頻度を聞く」の連続使用は尋問疲れになるので1手空けて。「営業の1日トレース」が手元にあればそれも有効）！',
+                'ナイス定量化！「すごく時間」を週8時間に具体化し、内訳の違和感（追加証言④）を引き出せました。次は追加証言④の『過去の似た図面と原価表をフォルダから探す』に、ひらめいた「営業の1日トレース」で工程を辿るか、「整理・合意形成」で真のボトルネックを確定させよう！',
             },
             c01_field_trace: {
               playerQuestion:
@@ -339,7 +339,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               additionalPanelUpdates: [{ panelId: 'c1_p_metric', revealTo: 'hinted' }],
               feedbackTag: 'partial',
               coachingFeedback:
-                '事業インパクト（競合へのスピード負け）の匂いを掴めました！ただし作業の中身（真因）はまだ未確認なので、「数字・頻度を聞く」（手元にあれば「営業の1日トレース」）で業務実態も掘ろう。業務実態を握ってから「それ、本当にAI要ります？」を切ると安全です。',
+                '事業インパクト（競合へのスピード負け）の匂いを掴めました！ただし作業の中身（真因）はまだ未確認なので、「数字・頻度を聞く」で業務実態も掘ろう。業務実態を握ってから「それ、本当にAI要ります？」を切ると安全です。',
             },
             c01_ai_necessity: {
               playerQuestion:
@@ -361,7 +361,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -10,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：相手が「業務負担の重さ」を訴えている場面で急にNDA確認を切り出し、話を聞いていない印象を与えました。代わりに「数字・頻度を聞く」（手元にあれば「営業の1日トレース」）で作業実態を掘ろう！',
+                'ズレた原因：相手が「業務負担の重さ」を訴えている場面で急にNDA確認を切り出し、話を聞いていない印象を与えました。代わりに「数字・頻度を聞く」で作業実態を掘ろう！',
             },
             default_miss: {
               playerQuestion: '見積に時間がかかっている件について、別の角度から確認させてください。',
@@ -371,7 +371,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「すごく時間」という曖昧な負担感に対し、別の切り口を当ててしまいました。代わりに「数字・頻度を聞く」（手元にあれば「営業の1日トレース」）で定量・工程分解しよう！',
+                'ズレた原因：「すごく時間」という曖昧な負担感に対し、別の切り口を当ててしまいました。代わりに「数字・頻度を聞く」で定量・工程分解しよう！',
             },
           },
           chainReactions: {
@@ -606,7 +606,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '違和感キャッチ！',
               coachingFeedback:
-                '良い一歩！営業部長は中身を見ていないことが判明し、実態を知る情シス・田村さんの追加証言⑤が出現しました。次は田村さんの『スキャンしたPDFばっかり』を「整理・合意形成」で言語化して、地雷を確定しよう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
+                '良い一歩！営業部長は中身を見ていないことが判明し、実態を知る情シス・田村さんの追加証言⑤が出現しました。次は田村さんの『スキャンしたPDFばっかり』に、ひらめいた「過去見積データ品質スキャン」で実ファイルを確かめるか、「整理・合意形成」で地雷を確定しよう！',
             },
             c01_pdf_scan: {
               playerQuestion:
@@ -646,7 +646,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！データの年数と形式のばらつきは見えてきました。ただ部長の記憶だけでは地雷は確定できません。「見積フォルダ所在確認」で中身を知る担当者につなごう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
+                '筋の良い確認です！データの年数と形式のばらつきは見えてきました。ただ部長の記憶だけでは地雷は確定できません。「見積フォルダ所在確認」で中身を知る担当者につなごう！',
             },
             default_miss: {
               playerQuestion: '共有フォルダのデータについて確認させてください。',
@@ -656,7 +656,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：抽象的に聞くと「ちゃんとありますよ」で終わってしまいます。「見積フォルダ所在確認」（手元にあれば「過去見積データ品質スキャン」）でファイル形式と中身に踏み込もう！',
+                'ズレた原因：抽象的に聞くと「ちゃんとありますよ」で終わってしまいます。「見積フォルダ所在確認」でファイル形式と中身に踏み込もう！',
             },
           },
           chainReactions: {
@@ -761,7 +761,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '機密データ混入の気配をキャッチ！輪郭が出たので、同じ『学習させればすぐ』に「整理・合意形成」を当ててNDA制約を確定させよう（手元にあれば「単価表・社外秘ルール確認」も有効）。',
+                '機密データ混入の気配をキャッチ！輪郭が出たので、同じ『学習させればすぐ』にひらめいた「単価表・社外秘ルール確認」または「整理・合意形成」を当ててNDA制約を確定させよう。',
             },
             c01_pdf_scan: {
               playerQuestion:
@@ -786,7 +786,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！学習させる対象に顧客名や原価情報が含まれることは掴めました。さらに確定させるには、同じ『学習させればすぐ』へ『整理・合意形成』で契約上の条件を確かめよう（手元にあれば『単価表・社外秘ルール確認』も有効）！',
+                '筋の良い確認です！学習させる対象に顧客名や原価情報が含まれることは掴めました。さらに確定させるには、同じ『学習させればすぐ』へひらめいた『単価表・社外秘ルール確認』か『整理・合意形成』で契約上の条件を確かめよう！',
             },
             default_miss: {
               playerQuestion: 'AIへの学習方法について確認してもよろしいですか？',
@@ -796,7 +796,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「学習させればすぐ」という誤解に、中身の見えない切り口を当ててしまいました。代わりに「数字・頻度を聞く」で学習させる書類の中身（顧客名・原価の有無）を確かめるか、「見積フォルダ所在確認」で保管場所と機密項目を聞こう（手元にあれば「単価表・社外秘ルール確認」が直撃します）！',
+                'ズレた原因：「学習させればすぐ」という誤解に、中身の見えない切り口を当ててしまいました。代わりに「数字・頻度を聞く」で学習させる書類の中身（顧客名・原価の有無）を確かめるか、「見積フォルダ所在確認」で保管場所と機密項目を聞こう！',
             },
           },
           chainReactions: {
@@ -879,7 +879,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -15,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：人の感情・現場の空気を扱う話題に技術否定の「AI要否ツッコミ」をぶつけたため防衛反応が起きました。まず「数字・頻度を聞く」で合意の有無を確かめ、信頼を積んでから本音に踏み込もう（「ベテラン営業の本音聞き出し」が手元にあれば最適）！',
+                'ズレた原因：人の感情・現場の空気を扱う話題に技術否定の「AI要否ツッコミ」をぶつけたため防衛反応が起きました。まず「数字・頻度を聞く」で合意の有無を確かめ、信頼を積んでから「ベテラン営業の本音聞き出し」で本音に踏み込もう！',
             },
             default_miss: {
               playerQuestion: 'ベテラン営業の方々の業務について確認させてください。',
@@ -1027,10 +1027,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c1_t8',
-          phrase: '探すのに毎回何時間も',
+          phrase: '過去の似た図面と原価表をフォルダから探す',
           panelId: 'c1_p_root',
-          effectiveCardIds: ['c01_field_trace', 'card_summarize', 'card_concrete'],
-          partialCardIds: ['c01_data_location'],
+          effectiveCardIds: ['c01_field_trace', 'card_summarize'],
+          partialCardIds: ['c01_data_location', 'card_concrete'],
           reactions: {
             c01_data_location: {
               playerQuestion:
@@ -1041,7 +1041,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: 2,
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！探す場所（共有フォルダを年ごとに目で探している）が見えました。ただ、この発言の主題は時間の使い方です。真因の確定は「整理・合意形成」か「数字・頻度を聞く」で、データの中身は②『共有フォルダに残っています』を掘って確かめよう。',
+                '筋の良い確認です！探す場所（共有フォルダを年ごとに目で探している）が見えました。ただ、この発言の主題は探す工程の実態です。真因の確定は「営業の1日トレース」か「整理・合意形成」で、データの中身は②『共有フォルダに残っています』を掘って確かめよう。',
             },
             c01_field_trace: {
               playerQuestion:
@@ -1071,16 +1071,15 @@ export const CASE_01_SCENARIO: CaseScenario = {
             },
             card_concrete: {
               playerQuestion:
-                'その『過去案件と原価表を探す時間』は、1件あたりどれくらいかかっていて、週に直すと合計でどれくらいになりますか？',
+                'その『過去案件と原価表を探す時間』は、1件あたりどれくらいかかっていますか？',
               dialogue:
-                'はい、1件あたり平均2時間弱。週に直すと、見積まわりの8時間のほとんどが「過去案件と原価表の捜索」に消えています！',
-              expression: 'impressed',
-              trustDelta: 8,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '1件あたり平均2時間弱ですね。さっきお話しした週8時間のほとんどがこの探し物なんですが、具体的にどう探しているかは流れを追って見た方が早いかもしれません。',
+              expression: 'neutral',
+              trustDelta: 2,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず定量確定！これで「なぜ検索支援だけで劇的に効くのか」を数字で語れるようになりました！',
+                '1件あたりの目安は掴めました！ただ、週8時間という規模はすでに聞けています。次はひらめいた「営業の1日トレース」で探す工程を辿るか、「整理・合意形成」で真因を確定させよう！',
             },
             default_miss: {
               playerQuestion: '探す作業について確認させてください。',
@@ -1090,7 +1089,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'あと一歩で真因確定！既に輪郭が出ている追加証言には「整理・合意形成」か「数字・頻度を聞く」（手元にあれば「営業の1日トレース」）でトドメを刺そう！',
+                'あと一歩で真因確定！既に輪郭が出ている追加証言には、ひらめいた「営業の1日トレース」で工程を辿るか、「整理・合意形成」で真因を言語化して確定しよう！',
             },
           },
           chainReactions: {
@@ -1192,7 +1191,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: 2,
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！保管の分かれ方は見えましたが、対象範囲はまだ決まっていません。「整理・合意形成」で「何を対象外にするか」を握ろう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）。',
+                '筋の良い確認です！保管の分かれ方は見えましたが、対象範囲はまだ決まっていません。ひらめいた「過去見積データ品質スキャン」で実ファイルを確かめるか、「整理・合意形成」で「何を対象外にするか」を握ろう。',
             },
             c01_pdf_scan: {
               playerQuestion:
@@ -1243,7 +1242,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！スキャンPDFの読み取り難しさは掴めました。対象範囲の線引きを確定させるには、この発言に『整理・合意形成』で「何を対象外にするか」を握ろう（手元にあれば『過去見積データ品質スキャン』で実ファイルを確かめるのも有効）！',
+                '筋の良い確認です！スキャンPDFの読み取り難しさは掴めました。対象範囲の線引きを確定させるには、この発言にひらめいた『過去見積データ品質スキャン』で実ファイルを確かめるか、『整理・合意形成』で「何を対象外にするか」を握ろう！',
             },
             default_miss: {
               playerQuestion: 'スキャンPDFの件について確認させてください。',
@@ -1253,7 +1252,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                '情シスから決定的な手がかりが出ています！「整理・合意形成」で対象範囲を言語化して、データ地雷を確実にロックしよう（手元にあれば「過去見積データ品質スキャン」で実ファイルを確かめるのも有効）！',
+                '情シスから決定的な手がかりが出ています！ひらめいた「過去見積データ品質スキャン」で実ファイルを確かめるか、「整理・合意形成」で対象範囲を言語化して、データ地雷を確実にロックしよう！',
             },
           },
           chainReactions: {

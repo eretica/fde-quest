@@ -810,7 +810,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。枠（対象ライン・予算・工事の制限）は、同じ聞き方を重ねず、別の切り口で確かめよう（手札にあれば「予算と期限は？」でストレートに聞くのが最短）。「整理・合意形成」は方向性の確認のみで確定はしません。',
+                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。枠（対象ライン・予算・工事の制限）は、同じ聞き方を重ねず、「予算と期限は？」など別の切り口で確かめよう。「整理・合意形成」は方向性の確認のみで確定はしません。',
             },
             default_miss: {
               playerQuestion: '3ヶ月という期間について確認させてください。',
@@ -820,7 +820,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               trustDelta: -5,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：期間の話に、枠と関係の薄い切り口を当てたため、室長には質問の狙いが伝わりませんでした。代わりに「目的・成功条件を聞く」で期限の背景を聞いてから「数字・頻度を聞く」で予算・対象ライン・工事の制限を確認しよう（手札にあれば「予算と期限は？」でストレートに聞くのが最短）。',
+                'ズレた原因：期間の話に、枠と関係の薄い切り口を当てたため、室長には質問の狙いが伝わりませんでした。代わりに「予算と期限は？」でストレートに枠を聞くか、「目的・成功条件を聞く」で期限の背景を聞いてから「数字・頻度を聞く」で予算・対象ライン・工事の制限を確認しよう。',
             },
           },
           chainReactions: {
@@ -856,7 +856,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '現状を整理！',
               coachingFeedback:
-                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。「3ヶ月・1,000万円」をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「数字・頻度を聞く」で具体的に聞いて確定させよう（手札にあれば「予算と期限は？」も有効）。',
+                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。「3ヶ月・1,000万円」をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「予算と期限は？」か「数字・頻度を聞く」で具体的に聞いて確定させよう。',
             },
             card_budget_deadline: {
               playerQuestion:
@@ -1034,8 +1034,8 @@ export const CASE_06_SCENARIO: CaseScenario = {
           id: 'c6_t6',
           phrase: 'ホワイトボードとExcelで順番を作り直していまして',
           panelId: 'c6_p_root',
-          effectiveCardIds: ['c06_changeover_flow', 'c06_stop_breakdown', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c06_changeover_flow', 'card_concrete'],
+          partialCardIds: ['card_summarize', 'card_why_now', 'c06_stop_breakdown'],
           questionChoices: {
             c06_changeover_flow: [
               {
@@ -1132,7 +1132,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：現場が作業の実態を話し始めたところに、作業の中身と関係の薄い切り口を当てたため、質問の狙いが伝わりませんでした。代わりに「段取り替え計画の作り方確認」「ライン停止の中身を分解」「数字・頻度を聞く」で、組み直しの時間と細かい停止の回数を聞こう。',
+                'ズレた原因：現場が作業の実態を話し始めたところに、作業の中身と関係の薄い切り口を当てたため、質問の狙いが伝わりませんでした。代わりに「段取り替え計画の作り方確認」か「数字・頻度を聞く」で、組み直しの時間と細かい停止の回数を聞こう。',
             },
           },
           chainReactions: {

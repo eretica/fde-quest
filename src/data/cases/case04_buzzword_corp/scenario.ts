@@ -822,7 +822,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「コミットします」という掛け声に別の切り口を当てても、建前しか返りません。もう少し信頼を築いてから「ROI・成果指標の計算根拠確認」を使おう（手札にあれば「目的・成功条件を聞く」で背景を探るのも有効）。',
+                'ズレた原因：「コミットします」という掛け声に別の切り口を当てても、建前しか返りません。もう少し信頼を築いてから「ROI・成果指標の計算根拠確認」を使うか、「目的・成功条件を聞く」で背景を探ろう。',
             },
           },
           chainReactions: {
@@ -1011,7 +1011,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '負担の大きさが数字に！',
               coachingFeedback:
-                '人数と時間（30名・毎晩30分前後）を数字で掴めました。ただ「何の作業なのか」と「どこまで減れば成功か」という目標はまだ聞けていません。別の発言に一手挟んでから改めて「数字・頻度を聞く」で目標の数字まで確認し、成功指標（P-02）を確定させよう（手札にあれば「目的・成功条件を聞く」で成功の目安を聞くのも近道）。なお「数字・頻度を聞く」を直後に連続で使うと尋問疲れ（信頼-8）になりますが、一手挟めば同じ発言に戻っても減点はありません。',
+                '人数と時間（30名・毎晩30分前後）を数字で掴めました。ただ「何の作業なのか」と「どこまで減れば成功か」という目標はまだ聞けていません。「目的・成功条件を聞く」で成功の目安を聞くか、別の発言を挟んで「数字・頻度を聞く」で目標の数字まで確認し、成功指標（P-02）を確定させよう。なお「数字・頻度を聞く」を直後に連続で使うと尋問疲れ（信頼-8）になりますが、一手挟めば同じ発言に戻っても減点はありません。',
             },
             card_why_now: {
               playerQuestion:
@@ -1023,7 +1023,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '夜の事務作業という原因の輪郭が掴めました。次は、その作業をどこまで減らせば成功かを「数字・頻度を聞く」で聞き、人数と合わせて成功指標（P-02）を確定させよう（手札にあれば「目的・成功条件を聞く」で成功の目安を聞くのも有効）。',
+                '夜の事務作業という原因の輪郭が掴めました。次は、その作業をどこまで減らせば成功かを「目的・成功条件を聞く」か「数字・頻度を聞く」で聞き、人数と合わせて成功指標（P-02）を確定させよう。',
             },
             c04_ai_necessity: {
               playerQuestion:
@@ -1060,7 +1060,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -6,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：「残業が増えた」という現場の負担感に、作業の中身とは関係の薄い切り口を当てました。代わりに「数字・頻度を聞く」で人数・時間を確認しよう（手札にあれば「目的・成功条件を聞く」で負担の背景を聞くのも有効）。',
+                'ズレた原因：「残業が増えた」という現場の負担感に、作業の中身とは関係の薄い切り口を当てました。代わりに「数字・頻度を聞く」で人数・時間を確認するか、「目的・成功条件を聞く」で負担の背景を聞こう。',
             },
           },
           chainReactions: {
@@ -1133,8 +1133,8 @@ export const CASE_04_SCENARIO: CaseScenario = {
           id: 'c4_t7',
           phrase: '毎晩30分かけて',
           panelId: 'c4_p_root',
-          effectiveCardIds: ['c04_translate_buzzword', 'card_concrete', 'card_summarize'],
-          partialCardIds: ['card_why_now'],
+          effectiveCardIds: ['card_concrete', 'card_summarize'],
+          partialCardIds: ['card_why_now', 'c04_translate_buzzword'],
           questionChoices: {
             card_summarize: [
               {
@@ -1235,7 +1235,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'あと一歩で真因確定！すでに輪郭が出ている追加証言には、「横文字を日本語に翻訳」「数字・頻度を聞く」「整理・合意形成」でトドメを刺そう。',
+                'あと一歩で真因確定！すでに輪郭が出ている追加証言には、「数字・頻度を聞く」か「整理・合意形成」でトドメを刺そう。',
             },
           },
           chainReactions: {

@@ -3,7 +3,7 @@
  * 検査はビルド・検証時専用で、実行時エンジン・UI からは参照しない。
  */
 
-export type SemanticCheckId = 'A' | 'B' | 'C' | 'D' | 'E';
+export type SemanticCheckId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
 /** FAIL=明確な矛盾 / WARN=誤検知の可能性がある指摘 / ALLOWED=allowlist に理由付きで登録済みの FAIL */
 export type SemanticLevel = 'FAIL' | 'WARN' | 'ALLOWED';

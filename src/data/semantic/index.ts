@@ -6,6 +6,7 @@
 import type { CaseScenario } from '@/types';
 import { SEMANTIC_ALLOWLIST } from './allowlist';
 import { checkDialoguePresence } from './checkDialoguePresence';
+import { checkFollowupCoherence } from './checkFollowupCoherence';
 import { checkMetaWords } from './checkMetaWords';
 import { checkObjectionPremise } from './checkObjectionPremise';
 import { checkScoringInvariants } from './checkScoringInvariants';
@@ -37,6 +38,7 @@ const CHECKS: Array<[SemanticCheckId, (s: CaseScenario[]) => { findings: Semanti
   ['C', checkDialoguePresence],
   ['D', checkMetaWords],
   ['E', checkUnheardNumbers],
+  ['F', checkFollowupCoherence],
 ];
 
 export function applyAllowlist(
@@ -91,6 +93,7 @@ const CHECK_LABEL: Record<SemanticCheckId, string> = {
   C: '登場者・先ほど',
   D: 'メタ語',
   E: '未聴取数値',
+  F: '追撃整合・旧仕様',
 };
 
 /** 端末向けの要約。verbose なら WARN も全件、そうでなければ検査×コードごとの件数と代表例 */

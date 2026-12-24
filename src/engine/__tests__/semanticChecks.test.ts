@@ -297,8 +297,10 @@ describe('実データ（verify ゲート）', () => {
   it('allowlist に古い登録がない', () => {
     expect(report.staleAllowKeys).toEqual([]);
   });
-  it('5検査すべての検査対象率を出す', () => {
-    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E']);
+  it('6検査すべての検査対象率を出し、検査F（旧レベル表現・同一話者2連打）が WARN 0', () => {
+    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(32);
+    const fWarns = report.findings.filter((x) => x.check === 'F');
+    expect(fWarns).toEqual([]);
   });
 });
