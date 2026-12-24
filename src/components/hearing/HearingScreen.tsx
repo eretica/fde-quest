@@ -1718,9 +1718,14 @@ export function HearingScreen() {
                   }`}
                 >
                   {inspired && (
-                    <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
+                    <motion.span
+                      initial={{ scale: 2, rotate: -14, opacity: 0 }}
+                      animate={{ scale: [2, 0.92, 1], rotate: [-14, 3, 0], opacity: 1 }}
+                      transition={{ duration: 0.36, delay: 0.12, ease: 'easeOut' }}
+                      className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink shadow-pop-sm"
+                    >
                       💡 NEW
-                    </span>
+                    </motion.span>
                   )}
                   <SkillCardView
                     card={card}
@@ -2379,9 +2384,14 @@ export function HearingScreen() {
                   }`}
                 >
                   {recentlyInspiredCardIds.includes(card.id) && (
-                    <span className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink">
+                    <motion.span
+                      initial={{ scale: 2, rotate: -14, opacity: 0 }}
+                      animate={{ scale: [2, 0.92, 1], rotate: [-14, 3, 0], opacity: 1 }}
+                      transition={{ duration: 0.36, delay: 0.12, ease: 'easeOut' }}
+                      className="pointer-events-none absolute -top-2 right-1 z-10 rounded-full border-2 border-ink bg-sticky-yellow px-1.5 text-[10px] font-black text-ink shadow-pop-sm"
+                    >
                       💡 NEW
-                    </span>
+                    </motion.span>
                   )}
                   <SkillCardView
                     card={card}
