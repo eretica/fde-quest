@@ -393,10 +393,11 @@ const REVIEW_LINE_MARK: Record<'good' | 'bad' | 'next', string> = { good: '◎',
 
 interface Cutin {
   id: number;
-  kind: 'ally' | 'assist' | 'interject' | 'strike' | 'breakthrough';
+  kind: 'ally' | 'assist' | 'interject' | 'strike' | 'breakthrough' | 'exec_pass' | 'exec_partial';
   character?: CharacterProfile;
   title: string;
   text: string;
+  durationMs?: number;
 }
 
 /** 3択の見出し（「〜する」）をそのまま読み上げず、提案の発言にする */
@@ -759,6 +760,18 @@ const CUTIN_STYLE: Record<
     title: 'text-ink',
     face: 'guarded',
   },
+  exec_pass: {
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-mint',
+    title: 'text-ink',
+    face: 'impressed',
+  },
+  exec_partial: {
+    overlay: 'bg-board-bg/80',
+    band: 'bg-sticky-sky',
+    title: 'text-ink',
+    face: 'neutral',
+  },
 };
 
 /** 勝負どころが開いた合図の紙吹雪。発光や星粒ではなく、ink 縁の小さな付箋片を少数だけ散らす */
@@ -1034,8 +1047,15 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const { scenario } = useCaseScenario(selectedScenarioId);
   const config = scenario?.nemawashi;
 
+  const firstUnalliedStakeholderId =
+    config?.stakeholders.find((s) => nemawashi?.stakeholderStates[s.id] !== 'allied')?.id ??
+    config?.stakeholders[0]?.id ??
+    EXECUTIVE_KEY;
+  const unalliedCount =
+    config?.stakeholders.filter((s) => nemawashi?.stakeholderStates[s.id] !== 'allied').length ?? 0;
+
   const [activeId, setActiveId] = useState<string>(
-    boss ? EXECUTIVE_KEY : (config?.stakeholders[0]?.id ?? EXECUTIVE_KEY)
+    boss ? EXECUTIVE_KEY : firstUnalliedStakeholderId
   );
   const [concernId, setConcernId] = useState<string>(config?.executiveQuestions[0]?.id ?? '');
   /** 全員と話し終えたあと、予備の1手で再挑戦するために手札を開いた相手（それ以外は「次へ」の案内を優先して出す） */
@@ -1058,7 +1078,19 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
   const [feed, setFeed] = useState<Record<string, Exchange[]>>({});
   const [exprOverride, setExprOverride] = useState<Record<string, Expression>>({});
-  const [cutin, setCutin] = useState<Cutin | null>(null);
+  const [cutinQueue, setCutinQueue] = useState<Cutin[]>([]);
+  const cutin = cutinQueue[0] ?? null;
+  const dismissCutin = () => {
+    setCutinQueue((prev) => prev.slice(1));
+  };
+  useEffect(() => {
+    if (!cutin) return;
+    const ms = cutin.durationMs ?? 2200;
+    const id = window.setTimeout(() => {
+      setCutinQueue((prev) => (prev[0]?.id === cutin.id ? prev.slice(1) : prev));
+    }, ms);
+    return () => window.clearTimeout(id);
+  }, [cutin]);
   const [shakeKey, setShakeKey] = useState(0);
   const [freshCardIds, setFreshCardIds] = useState<string[]>([]);
   const [sceneBusy, setBusy] = useState(false);
@@ -1076,10 +1108,40 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const shownIdsRef = useRef<Set<string>>(new Set());
   const flyingRef = useRef<string[]>([]);
   flyingRef.current = flyingIds;
-  /** 仲間集めの冒頭: 「どちらに先に相談しますか？」で相手を選ばせる */
+  /** 仲間集めの冒頭: 残りの相談相手が2人以上のときだけ「どちらに先に相談しますか？」で選ばせる */
   const [pickerOpen, setPickerOpen] = useState<boolean>(
-    !boss && (config?.stakeholders.length ?? 0) > 0 && (nemawashi?.visitedStakeholderIds.length ?? 0) === 0
+    !boss && unalliedCount >= 2 && (nemawashi?.visitedStakeholderIds.length ?? 0) === 0
   );
+  /** 聞き込みの信頼で自動味方合流した相手がいれば、冒頭に1回だけ達成カットインを出す */
+  const autoAllyAnnouncedRef = useRef(false);
+  useEffect(() => {
+    if (boss || autoAllyAnnouncedRef.current || !config || !nemawashi) return;
+    const autoAllies = config.stakeholders.filter(
+      (s) =>
+        nemawashi.stakeholderEntries?.[s.id]?.directToChoice &&
+        nemawashi.stakeholderStates[s.id] === 'allied'
+    );
+    if (autoAllies.length === 0) return;
+    autoAllyAnnouncedRef.current = true;
+    const names = autoAllies.map((s) => s.departmentLabel).join('・');
+    const rest = config.stakeholders.length - autoAllies.length;
+    sfx.playPanelFanfare();
+    seq.current += 1;
+    const id = seq.current;
+    setCutinQueue((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'ally',
+        title: '🤝 聞き込みの信頼で味方合流！',
+        text:
+          rest > 0
+            ? `${names}は最初から味方として合流済み！ 残り${rest}人だけ相談しよう`
+            : `${names}が全員味方として合流済み！ そのまま決裁バトルへ進もう`,
+        durationMs: 2400,
+      },
+    ]);
+  }, [boss, config, nemawashi]);
   /** 選んだ相手カードが左の一覧へ格納されていく最中（一覧のはみ出しを許可して上に重ねる） */
   const [docking, setDocking] = useState(false);
   const [dockHint, setDockHint] = useState(false);
@@ -1532,11 +1594,10 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setExprOverride((prev) => ({ ...prev, [key]: expression }));
     if (shake) setShakeKey((n) => n + 1);
   };
-  const showCutin = (next: Omit<Cutin, 'id'>, ms = 2200) => {
+  const showCutin = (next: Omit<Cutin, 'id' | 'durationMs'>, ms = 2200) => {
     seq.current += 1;
     const id = seq.current;
-    setCutin({ ...next, id });
-    later(() => setCutin((cur) => (cur?.id === id ? null : cur)), ms);
+    setCutinQueue((prev) => [...prev, { ...next, id, durationMs: ms }]);
   };
 
   /** 手動で相手・懸念を切り替えたら、決着後の案内は取り消す */
@@ -2005,9 +2066,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (reflection) pushReflection(key, reflection);
       setGate({ key, entryId, typed: false, reply: result.dialogue, coaching: result.coaching });
       react(key, GRADE_EXPRESSION[result.grade]);
-      if (result.grade === 'fail') sfx.playBadHit();
-      else if (result.grade === 'perfect') sfx.playPanelFanfare();
-      else sfx.playPanelHint();
+      if (result.grade === 'fail') {
+        sfx.playBadHit();
+      } else if (result.grade === 'perfect') {
+        sfx.playPanelFanfare();
+        showCutin(
+          {
+            kind: 'exec_pass',
+            character: executive,
+            title: '🏆 懸念を突破！',
+            text: `${THEME_LABEL[question.theme]}の懸念で完全承認を勝ち取った！`,
+          },
+          2000
+        );
+      } else {
+        sfx.playPanelHint();
+        showCutin(
+          {
+            kind: 'exec_partial',
+            character: executive,
+            title: '✅ 条件付きで前進！',
+            text: `${THEME_LABEL[question.theme]}の懸念は条件付きで通過！`,
+          },
+          1700
+        );
+      }
       setBusy(false);
     }, 520);
   };
@@ -4056,7 +4139,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       {cutin && (
         <motion.div
           key={cutin.id}
-          className={`fixed inset-0 z-50 pointer-events-none flex items-center justify-center ${CUTIN_STYLE[cutin.kind].overlay}`}
+          onClick={() => {
+            sfx.playClick();
+            dismissCutin();
+          }}
+          className={`fixed inset-0 z-50 cursor-pointer flex items-center justify-center ${CUTIN_STYLE[cutin.kind].overlay}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -4068,7 +4155,16 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             transition={{ duration: 0.18 }}
           />
           <motion.div
-            initial={{ x: cutin.kind === 'assist' || cutin.kind === 'ally' || cutin.kind === 'breakthrough' ? '-80vw' : '80vw' }}
+            initial={{
+              x:
+                cutin.kind === 'assist' ||
+                cutin.kind === 'ally' ||
+                cutin.kind === 'breakthrough' ||
+                cutin.kind === 'exec_pass' ||
+                cutin.kind === 'exec_partial'
+                  ? '-80vw'
+                  : '80vw',
+            }}
             animate={{ x: 0 }}
             transition={{ type: 'spring', stiffness: 240, damping: 20 }}
             className="relative flex flex-col items-center gap-2 px-4 text-center sm:flex-row sm:gap-6 sm:px-6 sm:text-left max-w-[1100px] w-full"
@@ -4094,8 +4190,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               <div
                 className={`jp-wrap mt-1 sm:mt-2 text-base sm:text-2xl font-black leading-snug ${CUTIN_STYLE[cutin.kind].title}`}
               >
-                {cutin.kind === 'breakthrough' ? cutin.text : quoteLine(cutin.text)}
+                {cutin.kind === 'breakthrough' ||
+                cutin.kind === 'exec_pass' ||
+                cutin.kind === 'exec_partial'
+                  ? cutin.text
+                  : quoteLine(cutin.text)}
               </div>
+              {cutinQueue.length > 1 && (
+                <div className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-board-surface px-2.5 py-0.5 text-xs font-black text-ink">
+                  ▶ タップで次の演出へ（残り {cutinQueue.length - 1} 件）
+                </div>
+              )}
             </div>
           </motion.div>
         </motion.div>

@@ -156,40 +156,29 @@ describe('納得済みの相手は条件付き賛成から始まり、前の話�
     expect(state.stakeholderEntries!.c2_nm_cc!.settledHookIds).toEqual(['c2_mh_cc_headcount']);
   });
 
-  it('全懸念が解決済みなら、新しい懸念を足さず協力条件の3択から始める（営業部長・CASE-02）', () => {
+  it('全懸念が解決済みの相手は、仲間集め開始時に自動で味方合流・お墨付き付与される（営業部長・CASE-02）', () => {
     const state = createInitialNemawashiState(sc1, panels(sc1), undefined, goodCarryover(sc1));
     expect(state.stakeholderEntries!.c1_nm_sales!.directToChoice).toBe(true);
-    expect(state.softenedIds).toContain('c1_nm_sales');
-    expect(getMeetingHand(sc1, state, { kind: 'stakeholder', id: 'c1_nm_sales' })).toEqual([]);
-    const sales = sc1.nemawashi!.stakeholders.find((s) => s.id === 'c1_nm_sales')!;
-    // 却下（bad）されても、予備の1手があれば3択からやり直せる。予備がなければ打ち切る
-    const bad = sales.meeting.choices.find((c) => c.quality === 'bad')!;
-    const held = resolveStakeholderChoice(state, 'c1_nm_sales', bad.id, sc1);
-    expect(held.status).toBe('hold');
-    expect(held.state.softenedIds).toContain('c1_nm_sales');
-    const best = sales.meeting.choices.find((c) => c.quality === 'best')!;
-    const retried = resolveStakeholderChoice(held.state, 'c1_nm_sales', best.id, sc1);
-    expect(retried.status).toBe('allied');
-    expect(retried.state.spareActionsLeft).toBe(0);
-    const heldNoSpare = resolveStakeholderChoice({ ...state, spareActionsLeft: 0 }, 'c1_nm_sales', bad.id, sc1);
-    expect(heldNoSpare.state.softenedIds).not.toContain('c1_nm_sales');
+    expect(state.stakeholderStates.c1_nm_sales).toBe('allied');
+    expect(state.visitedStakeholderIds).toContain('c1_nm_sales');
+    expect(state.endorsements.some((e) => e.stakeholderId === 'c1_nm_sales' && !e.conditional)).toBe(true);
+    expect(state.agreements.some((a) => a.sourceId === 'c1_nm_sales' && a.seal === 'full')).toBe(true);
+    expect(getMeetingStance(state, 'c1_nm_sales')).toBe('ally');
+    expect(buildNemawashiFinalSummary(state, sc1, null).alliedCount).toBeGreaterThanOrEqual(1);
+    expect(previewApprovalPercent(state, sc1)).toBeGreaterThanOrEqual(0);
+    // すでに味方合流済みなので、決裁バトルでも助け舟が出る
+    const q = sc1.nemawashi!.executiveQuestions.find((x) => x.meeting.blockerStakeholderId === 'c1_nm_sales')!;
+    const fit = q.meeting.hooks[0]!.fitCardIds.find((id) => state.panelStates[id] === 'unlocked')!;
+    const play = playCardOnExecutive(state, q.id, q.meeting.hooks[0]!.id, fit, sc1);
+    expect(play.assist).toBeDefined();
   });
 
-  it('初期の条件付き賛成だけでは、味方数・お墨付き・合意・助け舟は増えない', () => {
-    const plain = createInitialNemawashiState(sc1, panels(sc1));
-    const carried = createInitialNemawashiState(sc1, panels(sc1), undefined, goodCarryover(sc1));
-    expect(carried.stakeholderStates).toEqual(plain.stakeholderStates);
-    expect(carried.visitedStakeholderIds).toEqual([]);
-    expect(carried.endorsements).toEqual([]);
-    expect(carried.agreements).toEqual([]);
-    expect(previewApprovalPercent(carried, sc1)).toBe(previewApprovalPercent(plain, sc1));
-    expect(buildNemawashiFinalSummary(carried, sc1, null).alliedCount).toBe(0);
-    // 決裁の横槍・助け舟は正式な協力で判定する（条件付き賛成の営業部長も、相談していなければ助け舟は出ない）
-    expect(getMeetingStance(carried, 'c1_nm_sales')).toBe('oppose');
-    const q = sc1.nemawashi!.executiveQuestions.find((x) => x.meeting.blockerStakeholderId === 'c1_nm_sales')!;
-    const fit = q.meeting.hooks[0]!.fitCardIds.find((id) => carried.panelStates[id] === 'unlocked')!;
-    const play = playCardOnExecutive(carried, q.id, q.meeting.hooks[0]!.id, fit, sc1);
-    expect(play.assist).toBeUndefined();
+  it('追加懸念が残っている相手（directToChoice でない相手）は初期状態ではまだ味方化されない', () => {
+    const carried = createInitialNemawashiState(sc2, panels(sc2), undefined, goodCarryover(sc2));
+    // CASE-03 のコールセンター長は引き継ぎ後の別懸念（nextConcern）が残るため自動合流しない
+    expect(carried.stakeholderEntries!.c2_nm_cc!.directToChoice).toBeFalsy();
+    expect(carried.stakeholderStates.c2_nm_cc).toBe('unvisited');
+    expect(carried.visitedStakeholderIds).not.toContain('c2_nm_cc');
   });
 });
 

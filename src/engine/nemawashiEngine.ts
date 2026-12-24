@@ -128,32 +128,63 @@ export function createInitialNemawashiState(
   /** 聞き込みで発生させた作業の時間差の影響（ADR-0011）。未指定なら従来どおり */
   workload?: { effects?: NemawashiWorkloadEffects; spareActionsDelta?: number },
   /**
-   * 聞き込み終了時の状態の引き継ぎ（ADR-0018）。未指定なら従来どおり全員が元の懸念から始まる。
-   * 冒頭の態度と懸念の差し替えだけを決め、stakeholderStates・訪問済み・お墨付き・合意は初期値のまま。
+   * 聞き込み終了時の状態の引き継ぎ（ADR-0018 拡張）。
+   * 聞き込みで全懸念が解決済みの相手（directToChoice）は仲間集めの冒頭で自動味方合流し、
+   * 残りの相手だけに集中してテンポよく決裁バトルへ進めるようにする。
    */
   carryover?: HearingCarryover
 ): NemawashiSessionState {
   const config = requireConfig(scenario);
   const entries = carryover ? deriveStakeholderEntries(scenario, panelStates, carryover) : undefined;
+  const autoAlliedIds = entries
+    ? config.stakeholders.filter((s) => entries[s.id]?.directToChoice).map((s) => s.id)
+    : [];
+  const autoAlliedSet = new Set(autoAlliedIds);
+
+  const initialEndorsements: AcquiredEndorsement[] = [];
+  const initialAgreements: NemawashiSessionState['agreements'] = [];
+  for (const s of config.stakeholders) {
+    if (!autoAlliedSet.has(s.id)) continue;
+    const bestChoice = s.meeting.choices.find((c) => c.quality === 'best') ?? s.meeting.choices[0];
+    const approach = s.approaches.find((a) => Boolean(a.endorsement)) ?? s.approaches[0];
+    if (approach?.endorsement) {
+      initialEndorsements.push({
+        endorsementId: approach.endorsement.id,
+        stakeholderId: s.id,
+        conditional: false,
+      });
+    }
+    if (bestChoice) {
+      initialAgreements.push({
+        sourceId: s.id,
+        kind: 'stakeholder',
+        partyLabel: s.departmentLabel,
+        clause: bestChoice.agreementClause ?? bestChoice.label,
+        articleTitle: bestChoice.articleTitle,
+        seal: 'full',
+      });
+    }
+  }
+
   const base: NemawashiSessionState = {
     scenarioId: scenario.id,
     stakeholderStates: Object.fromEntries(
-      config.stakeholders.map((s) => [s.id, 'unvisited' as StakeholderStatus])
+      config.stakeholders.map((s) => [
+        s.id,
+        (autoAlliedSet.has(s.id) ? 'allied' : 'unvisited') as StakeholderStatus,
+      ])
     ),
-    visitedStakeholderIds: [],
+    visitedStakeholderIds: [...autoAlliedIds],
     spareActionsLeft: INITIAL_SPARE_ACTIONS,
-    endorsements: [],
+    endorsements: initialEndorsements,
     recoveredPanelIds: [],
     panelStates: { ...panelStates },
     executiveResults: [],
-    // 全懸念が解決済みの相手は、協力条件の3択から始める（ADR-0018）
-    softenedIds: entries
-      ? config.stakeholders.filter((s) => entries[s.id]?.directToChoice).map((s) => s.id)
-      : [],
+    softenedIds: [],
     executivePlays: {},
     hitHookIds: {},
     assistedBy: {},
-    agreements: [],
+    agreements: initialAgreements,
     logs: [],
     ...(entries ? { stakeholderEntries: entries } : {}),
   };
