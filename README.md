@@ -120,6 +120,7 @@ flowchart LR
 | 検証ゲート | コマンド | 検証していること |
 |---|---|---|
 | **決定論ゲート** | `npm run verify` | 11案件構造 / ドキュメントSSOT＆参照パス(`docs:check`) / TypeScript型 / 全44ファイル・1,070テスト / 実エンジン探索EVAL / 本番ビルド |
+| **実ブラウザ検証** | `npm run verify:browser` | ゼロ依存 Chrome CDP で PC / iPhone SE の `pageerror=0`・`console.error=0`・4xx/5xx=0・横はみ出し `0px`・AI商談1往復疎通を実測証明 |
 | **意味整合検査** | `npm run check:semantic` | 反論×許容提案・採点不変条件・NPC登場者・メタ語・未聴取数値の漏れを機械検査（0 WARN） |
 | **経路リプレイ** | `npm run qa:paths -- --all` | 全11案件×代表6経路＝**66経路**＋危険案の再確認分岐を実エンジンで再生（PASS 66 / FAIL 0） |
 | **詰み探索** | `softlockFuzz.test.ts` | 固定シードで直行・手札最小・打ち切り後の進行不能を自動探索 |

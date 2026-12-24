@@ -1,6 +1,6 @@
 # AI開発ワークフロー＆マルチLLM使い分けルール
 
-> 最終更新: 2026-12-21。現行の到達点・検証状態は `docs/HANDOFF.md`、常時ロードの必須ルールは `AGENTS.md` を正とする（食い違えば実コードが正）。
+> 最終更新: 2026-12-24。現行の到達点・検証状態は `docs/HANDOFF.md`、常時ロードの必須ルールは `AGENTS.md` を正とする（食い違えば実コードが正）。
 
 本リポジトリ（全11案件・`case00_tutorial`〜`case10_agri_grading`）は、**Gemini（采配・設計）× Claude Code（実装・テスト）× Codex Astra（批判的監査）** の3者分担で開発する。品質は「コスト0の決定論ゲート」と「LLM による意味EVAL」の2層で担保し、機械で測れるものは機械に、意味・自然さ・抜け道は Judge と監査役に任せる。
 
@@ -26,7 +26,9 @@
 
 | コマンド | 内容 |
 |---|---|
-| `npm run verify` | **5段階ゲート**（`scripts/verify-content.sh`）：①案件ディレクトリ構造＆`cases/index.ts`登録 → ②`typecheck` → ③`test`（Vitest。`validate.ts` 厳格バリデータ・`semanticChecks.test.ts`・`softlockFuzz.test.ts` を含む）→ ④`eval`（実エンジン駆動：S到達・死にカード0・無限AP0・攻略不能の静的検知 `solvability.ts`）→ ⑤`build` |
+| `npm run verify` | **決定論ゲート**（`scripts/verify-content.sh`）：①案件ディレクトリ構造＆`cases/index.ts`登録 → ①.5 `docs:check`（SSOT同期・参照パス・鮮度WARN）→ ②`typecheck` → ③`test`（Vitest 44ファイル・1,070テスト。`validate.ts`・`semanticChecks.test.ts`・`softlockFuzz.test.ts` を含む）→ ④`eval`（実エンジン駆動：S到達・死にカード0・無限AP0・`solvability.ts`）→ ⑤`build` |
+| `npm run verify:browser` | **ゼロ依存 Chrome CDP 実ブラウザ検証**（`scripts/verify-browser.mjs`）：ビルド済み `dist/` を PC (`1280x860`) / iPhone SE (`375x667`) で実際に開き、`pageerror=0`・`console.error=0`・HTTP 4xx/5xx=0・横はみ出し `0px`・AI商談1往復疎通を約10秒で証明（Prove it works） |
+| `npm run docs:sync` / `docs:check` | **ドキュメント単一ソース同期＆鮮度検査**（`scripts/sync-docs.mjs`）：`src/data/releaseNotes.ts` から `docs/CHANGELOG.md` / `README.md` を自動同期し、SSOT不一致・リンク切れは **FAIL**、HANDOFF 60行超え／`feat` 3件以上放置は **WARN** で通知 |
 | `npm run check:semantic` | 意味整合の決定論検査（ADR-0013。A〜E の5検査：反論×許容提案／採点不変条件／登場者／メタ語／未聴取数値）。**FAIL＝明確な矛盾で終了コード1**、WARN は誤検知可能性、既知の例外は `allowlist.ts` に理由付きで登録。`--case <id>` `--only A,B` `--verbose` `--json <file>` |
 | `npm run qa:paths -- --all` | 全案件の代表6経路を、実エンジン（LLM・乱数なし）で自動生成・再生し、不変条件とバランステレメトリを集計。`.ai-reports/` に `<caseId>.transcripts.json` を出す。基準は **PASS 66 / WARN 0 / FAIL 0**（11案件×6経路） |
 | `src/engine/__tests__/softlockFuzz.test.ts` | 詰み（進行不能）の回帰。全案件で、仲間集め→決裁→最終決裁を固定シードのランダム操作（通常／聞き込みを飛ばした／予備の1手0／外し多め・危険案多め）で通し、「押せる操作が必ずある」「次の一手に従えば最終決裁へ届く」を検証（`verify` の③で実行） |
@@ -55,13 +57,16 @@
    ```bash
    ./scripts/run-claude-task.sh --task /path/to/task.md --mode edit
    ```
-3. **決定論ゲート（コスト0）**：
+3. **決定論ゲート（コスト0・Inner / Outer ループ分離）**：
+   - **Inner Loop（試行錯誤中・約12秒）**：`npm run typecheck && npm run build && npm run verify:browser` で実画面エラー・横はみ出しを高速に潰す。
+   - **Outer Loop（完了前・約35秒）**：
    ```bash
    npm run verify
+   npm run verify:browser
    npm run check:semantic
    npm run qa:paths -- --all
    ```
-   案件・エンジン変更後は必ず `verify`。エンジン（仲間集め／決裁）を触ったときは `qa:paths --all` と `softlockFuzz.test.ts` の通過も確認する。
+   案件・エンジン変更後は必ず `verify`、UI・通信・ルーティング変更時は必ず `verify:browser`。エンジン（仲間集め／決裁）を触ったときは `qa:paths --all` と `softlockFuzz.test.ts` の通過も確認する。
 4. **批判的監査（Codex Astra）**：
    ```bash
    ./scripts/codex-review.sh --case case00_tutorial
