@@ -1174,7 +1174,9 @@ export function HearingScreen() {
                                     🎯 ぶつける！
                                   </span>
                                 )}
-                                <span>{seg.text}</span>
+                                <span>
+                                  <GlossaryText text={seg.text} oncePerBlock />
+                                </span>
                                 {panelState === 'unlocked' && (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-accent-success shrink-0" />
                                 )}

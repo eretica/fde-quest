@@ -721,7 +721,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
         },
         {
           id: 'c1_t4',
-          phrase: '学習させればすぐ',
+          phrase: 'AIに学習させれば',
           panelId: 'c1_p_security',
           effectiveCardIds: ['c01_security_nda'],
           partialCardIds: ['c01_data_location', 'c01_pdf_scan', 'card_concrete', 'card_why_now'],

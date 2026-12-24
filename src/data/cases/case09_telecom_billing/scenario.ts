@@ -418,7 +418,7 @@ export const CASE_09_SCENARIO: CaseScenario = {
         },
         {
           id: 'c9_t2',
-          phrase: '照合を全自動',
+          phrase: 'キャリアの通信明細',
           panelId: 'c9_p_resend_mine',
           effectiveCardIds: ['c09_cdr_flow', 'c09_full_auto'],
           partialCardIds: ['card_concrete', 'card_why_now'],

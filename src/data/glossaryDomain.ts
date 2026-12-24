@@ -210,6 +210,16 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
     fdeTip:
       '図面づくりは手作業の割合が大きいことがある。誰がどれくらい時間をかけているかを聞くと負担が見えやすい。',
   },
+  {
+    id: 'dom_matching',
+    term: '突合',
+    reading: 'とつごう',
+    category: 'business',
+    shortDef:
+      '2つ以上の書類やデータを照らし合わせて、内容が食い違っていないか確かめること。',
+    fdeTip:
+      '誰が、どの書類同士を、どれくらいの量で突き合わせているかを聞くと、手作業の重さが見える。',
+  },
 
   // ============================================
   // CASE-01（case00_tutorial）社内FAQ・人事総務
@@ -665,6 +675,7 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
   {
     id: 'dom_c06_ot',
     term: 'OT',
+    aliases: ['制御系'],
     reading: 'オーティー',
     category: 'system',
     shortDef:
@@ -693,6 +704,17 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '設備が短い時間だけ止まる小さな停止。一つひとつは短くても、積み重なると生産量を大きく下げる。',
     fdeTip:
       '「止まる」の中身を、大きな故障・チョコ停・切り替えなどに分けて聞くと、どこで時間を失っているかが見える。',
+    caseIds: [C06],
+  },
+  {
+    id: 'dom_c06_sudden_stop',
+    term: '突発停止',
+    reading: 'とっぱつていし',
+    category: 'business',
+    shortDef:
+      '故障や異常などで、予定外に設備や生産ラインが急に止まってしまうこと。',
+    fdeTip:
+      '大きな故障による突発停止だけでなく、小さな停止（チョコ停）や切り替え時間と分けて実態を聞こう。',
     caseIds: [C06],
   },
   {
@@ -839,17 +861,6 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
     caseIds: [C07],
   },
   {
-    id: 'dom_c07_matching',
-    term: '突合',
-    reading: 'とつごう',
-    category: 'business',
-    shortDef:
-      '2つ以上の書類やデータを照らし合わせて、内容が食い違っていないか確かめること。',
-    fdeTip:
-      '誰が、どの書類同士を、どれくらいの量で突き合わせているかを聞くと、手作業の重さが見える。',
-    caseIds: [C07],
-  },
-  {
     id: 'dom_c07_customs_broker',
     term: '通関士',
     reading: 'つうかんし',
@@ -955,6 +966,7 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
   {
     id: 'dom_c07_local_agent',
     term: '現地代理店',
+    aliases: ['代理店'],
     reading: 'げんちだいりてん',
     category: 'business',
     shortDef:
@@ -1004,6 +1016,28 @@ export const DOMAIN_GLOSSARY_ENTRIES: GlossaryEntry[] = [
       '通信衛星を経由してデータをやりとりする回線。地上の回線が届かない海上や山間部などで使われる。',
     fdeTip:
       '通信手段が違えば、送れる量や費用、つながり方も変わる。システムの前提にする前に、実際の通信環境を聞こう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_naccs',
+    term: 'NACCS',
+    reading: 'ナックス',
+    category: 'system',
+    shortDef:
+      '日本の輸出入・港湾関連手続きをオンラインで処理する官民共通の通関システム。',
+    fdeTip:
+      '国ごとの公的システムは仕様や法的責任が厳格。自動連携を前提にする前に、誰が申告操作するルールか確認しよう。',
+    caseIds: [C07],
+  },
+  {
+    id: 'dom_c07_tradenet',
+    term: 'TradeNet',
+    reading: 'トレードネット',
+    category: 'system',
+    shortDef:
+      'シンガポールで輸出入の許可申請や通関手続きを一元処理する電子貿易プラットフォーム。',
+    fdeTip:
+      '複数国にまたがる業務は、国ごとにシステムも書式も違う。まず1航路・1拠点に絞って検証するのが定石。',
     caseIds: [C07],
   },
   ...C08_GLOSSARY,

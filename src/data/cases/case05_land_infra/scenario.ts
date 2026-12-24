@@ -1331,7 +1331,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c5_t8',
-          phrase: '確認しておきたい点がいくつかあります',
+          phrase: 'AIの判定をどこまで点検結果として扱えるのか',
           panelId: 'c5_p_hitl',
           effectiveCardIds: ['c05_legal_standard', 'c05_ai_alone'],
           partialCardIds: ['card_concrete'],

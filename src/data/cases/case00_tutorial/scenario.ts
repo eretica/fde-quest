@@ -1214,7 +1214,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c0_t6',
-          phrase: '権限分離の承認で2週間',
+          phrase: '来月の新入社員ラッシュまでに全部は厳しいかも',
           panelId: 'c0_p_scope_fit',
           effectiveCardIds: ['c00_scope_check'],
           partialCardIds: ['card_conditions', 'card_volume', 'card_details', 'c00_folder_check', 'card_goal'],

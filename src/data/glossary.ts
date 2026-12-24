@@ -517,6 +517,67 @@ const BASE_GLOSSARY_ENTRIES: GlossaryEntry[] = [
     fdeTip:
       '「AIを使いたい」だけでは作れない。ユースケースを「営業が夜に日報を書く場面」まで具体化できると、MVPが切り出せる。',
   },
+  {
+    id: 'term_exit_criteria',
+    term: '撤退基準',
+    reading: 'てったいきじゅん',
+    category: 'fde',
+    shortDef:
+      'PoCや試験導入で「この条件を満たせなければ中止・見直しにする」と事前に決めておく判断ライン。',
+    fdeTip:
+      '成功条件だけでなく撤退基準も先に握っておくと、役員決裁での不安が減り、終わらないPoCを防げる。',
+  },
+  {
+    id: 'term_phased_rollout',
+    term: '段階導入',
+    reading: 'だんかいどうにゅう',
+    category: 'fde',
+    shortDef:
+      '最初から全社・全範囲に一斉展開せず、一部の部署や対象から小さく始めて効果を見ながら広げる進め方。',
+    fdeTip:
+      '対象範囲を絞って早く実績を作ると、現場の抵抗と投資リスクを同時に抑えられる。',
+  },
+  {
+    id: 'term_non_goals',
+    term: 'Non-Goals',
+    reading: 'ノンゴールズ',
+    category: 'fde',
+    shortDef:
+      '今回のプロジェクトや検証では「あえてやらないこと（対象外）」を明文化したもの。',
+    fdeTip:
+      'やることを並べるより「今回はやらないこと」を先に合意すると、後からの仕様膨張や認識ズレを防げる。',
+  },
+  {
+    id: 'term_internal_control',
+    term: '内部統制',
+    reading: 'ないぶとうせい',
+    category: 'governance',
+    shortDef:
+      '不正やミスを防ぎ、業務がルール通り正しく行われていることを社内でチェック・統制する仕組み。',
+    fdeTip:
+      '支払い承認や契約変更などお金・法令に関わる処理は、AIの自動実行が監査NGになりやすい。必ず人間承認を残そう。',
+  },
+  {
+    id: 'term_ringi',
+    term: '稟議',
+    aliases: ['稟議書'],
+    reading: 'りんぎ',
+    category: 'business',
+    shortDef:
+      '予算の支出や契約などを決めるため、関係する上長・部署・役員へ順番に書類を回して承認を得る社内手続き。',
+    fdeTip:
+      '稟議が通るまでのリードタイムと「誰のハンコが必須か」を早めに聞いておくと、導入時期のズレを防げる。',
+  },
+  {
+    id: 'term_jotei',
+    term: '上程',
+    reading: 'じょうてい',
+    category: 'business',
+    shortDef:
+      '取締役会や経営会議などの意思決定の場に、議案を正式に提出して審議にかけること。',
+    fdeTip:
+      '会議に上程する前の「事前根回し（CFOや関係役員の同意）」が本番の合否を分けることが多い。',
+  },
 ];
 
 /** 全用語（FDE・AI・ビジネス等の基本語＋案件の業界・ドメイン用語 glossaryDomain.ts） */

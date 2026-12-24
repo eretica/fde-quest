@@ -592,7 +592,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
         },
         {
           id: 'c7_t3',
-          phrase: '港湾遅延をゼロ',
+          phrase: '最適航路やコンテナ積付',
           panelId: 'c7_p_vessel_mine',
           effectiveCardIds: ['c07_vessel_comm', 'c07_full_auto'],
           partialCardIds: ['card_concrete', 'card_why_now'],

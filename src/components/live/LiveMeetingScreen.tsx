@@ -413,7 +413,7 @@ function MaterialsPane({
                 {scenario.stage.code}「{scenario.stage.label}」で身に付けること
               </dt>
               <dd>
-                <GlossaryText text={scenario.stage.goal} />
+                <GlossaryText text={scenario.stage.goal} caseId={null} />
               </dd>
             </div>
             <div>
@@ -430,6 +430,7 @@ function MaterialsPane({
               <dt className="text-[11px] font-black text-ink-muted">本日の商談ゴール</dt>
               <dd>
                 <GlossaryText
+                  caseId={null}
                   text={
                     scenario.closing.requiredTopics.length > 0
                       ? `最後に「${scenario.closing.requiredTopics.map((t) => t.label).join('」「')}」を、今日聞いた事実に沿って口頭でまとめて合意する`
@@ -440,7 +441,9 @@ function MaterialsPane({
             </div>
             <div>
               <dt className="text-[11px] font-black text-ink-muted">初期状況</dt>
-              <dd>{scenario.summary}</dd>
+              <dd>
+                <GlossaryText text={scenario.summary} caseId={null} />
+              </dd>
             </div>
           </dl>
         </section>
@@ -450,7 +453,9 @@ function MaterialsPane({
         </div>
         {scenario.materials.map((m) => (
           <div key={m.id} className="rounded-xl border-2 border-ink/30 bg-white p-2.5 space-y-1.5">
-            <div className="text-xs font-black text-ink">{m.title}</div>
+            <div className="text-xs font-black text-ink">
+              <GlossaryText text={m.title} caseId={null} />
+            </div>
             <ul className="space-y-1">
               {m.lines.map((line) => {
                 const active = cited?.lineId === line.id;
@@ -468,7 +473,7 @@ function MaterialsPane({
                           : 'bg-board-subtle/60 border-transparent hover:border-ink hover:bg-sticky-yellow/50 text-ink/90'
                       }`}
                     >
-                      ・{line.text}
+                      ・<GlossaryText text={line.text} caseId={null} oncePerBlock />
                     </button>
                   </li>
                 );
@@ -550,7 +555,7 @@ function WhiteboardPane({
                 className={`inline-flex items-center gap-1 rounded-md border-2 border-ink px-1.5 py-0.5 text-[10px] font-black text-ink shrink-0 ${slotVisual.headerBg}`}
               >
                 {slotVisual.icon}
-                <GlossaryText text={slot.def.label} />
+                <GlossaryText text={slot.def.label} caseId={null} />
               </span>
               {slot.goal && (
                 <span className="px-1.5 py-0.5 rounded-full border border-ink bg-ink text-sticky-yellow text-[10px] font-black leading-none shrink-0">
@@ -641,12 +646,12 @@ function WhiteboardPane({
 
                     {/* 正式タイトル */}
                     <h4 className="font-display font-black text-sm text-ink leading-snug">
-                      <GlossaryText text={fact.title} />
+                      <GlossaryText text={fact.title} caseId={null} />
                     </h4>
 
                     {/* 本文 */}
                     <p className="mt-1 text-xs font-medium text-ink-muted leading-snug">
-                      <GlossaryText text={fact.content} />
+                      <GlossaryText text={fact.content} caseId={null} />
                     </p>
                   </motion.div>
                 );
@@ -672,7 +677,7 @@ function WhiteboardPane({
                     </span>
                   </div>
                   <p className="font-display font-bold text-xs sm:text-[13px] text-ink-muted leading-snug">
-                    {fact.fogHint}
+                    <GlossaryText text={fact.fogHint} caseId={null} />
                   </p>
                 </div>
               ))}
@@ -680,7 +685,7 @@ function WhiteboardPane({
 
             {showHints && opened.length === 0 && (
               <p className="text-[11px] font-bold text-ink-muted leading-snug px-1">
-                🔎 <GlossaryText text={slot.hint} />
+                🔎 <GlossaryText text={slot.hint} caseId={null} />
               </p>
             )}
             {showHints && (scenario.slotHints?.[slot.def.id]?.length ?? 0) > 0 && (
@@ -702,7 +707,7 @@ function WhiteboardPane({
                       }}
                       className="btn-pop w-full text-left max-lg:min-h-[44px] rounded-lg border-2 border-ink bg-white px-2.5 py-1.5 text-[11px] font-bold text-ink leading-snug"
                     >
-                      🗣️ {q}
+                      🗣️ <GlossaryText text={q} caseId={null} oncePerBlock />
                     </button>
                   ))}
                   <p className="text-[10px] font-bold text-ink-muted">タップで入力欄に入ります（声に出してもOK）</p>
@@ -856,7 +861,9 @@ function WhisperPane({
                   <span className="text-[10px] font-black text-accent-primary">📥 入力欄へコピー</span>
                 </div>
                 <p className="text-xs font-extrabold text-ink leading-snug">「{q.text}」</p>
-                <p className="text-[11px] font-bold text-ink/75 leading-snug">💡 {q.reason}</p>
+                <p className="text-[11px] font-bold text-ink/75 leading-snug">
+                  💡 <GlossaryText text={q.reason} oncePerBlock caseId={null} />
+                </p>
               </button>
             ))}
           </div>
@@ -865,7 +872,7 @@ function WhisperPane({
       <div className="space-y-1">
         <div className="text-[11px] font-black text-ink-muted">👀 今クライアントが受けた印象</div>
         <p className="rounded-xl bg-white border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
-          {whisper.clientImpression}
+          <GlossaryText text={whisper.clientImpression} oncePerBlock caseId={null} />
         </p>
       </div>
       <div className="space-y-1.5">
@@ -903,7 +910,7 @@ function WhisperPane({
             🧭 次の観点ヒント
           </summary>
           <p className="mt-1.5 rounded-xl bg-sticky-yellow/40 border-2 border-ink/30 px-2.5 py-1.5 text-xs font-bold text-ink">
-            {whisper.focusHint}
+            <GlossaryText text={whisper.focusHint} oncePerBlock caseId={null} />
           </p>
         </details>
       )}
@@ -2033,7 +2040,7 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
                   >
                     <div className="text-[11px] sm:text-xs font-black text-ink">{scenario.persona.name}</div>
                     <p className="text-sm sm:text-lg font-bold text-ink leading-snug sm:leading-relaxed whitespace-pre-wrap">
-                      「{e.clientText}」
+                      「<GlossaryText text={e.clientText} caseId={null} oncePerBlock />」
                     </p>
                   </div>
                 </div>
