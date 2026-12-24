@@ -1,10 +1,10 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-23 23:45**（v0.7：入室プリウォーム・PC4カラム常時メンター囁き＆非同期AI質問提案・最終結果の非同期AI詳細総評・GitHub Pages 404/405完全ガード・ドキュメントSSOT/鮮度ハーネス整備完了）
+**最終更新日時: 2026-12-24 16:50**（v0.7＋カードUX/演出磨き込み：光るワード内＆AIモード専門用語ホバー解説、次の一手ヒント折りたたみ化、全11案件の追撃特化カード主役化＆検査F拡張、決裁者限定試行14箇所の固有セリフ化、仲間集め自動味方合流、決裁バトル連続会議化＆軽やかカットインキュー連続再生）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
-- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。`case01` の `workload` は撤去済み（ADR-0011 Deprecated）。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
+- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。光る対象ワード内＆AIモードの専門用語ホバー解説、「次の一手ヒント」折りたたみ化（`coachingFeedbackSplit.ts`）、全案件の追撃特化カード主役化＆検査 F（`checkFollowupCoherence.ts`）別話者拡張、決裁バトルの1本連続会議化・軽やかカットインキュー連続再生・聞き込み納得済みの自動味方合流を実装済み。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
 - **スマートフォン完全対応（iPhone SE `375x667` / PC `>= 1024px` 非破壊）**：`GameStageShell.tsx`（`100dvh` 固定＋ボトムシート）・`ResponsiveDisclosure` を基盤化。全主要画面で横はみ出し `0px` 検証済み。
 - **AI実戦モード（`#/ai`, `#/ai/stage/1..3`）**：
   - 3ステージ全解放。5ステップお手本トーク台本（回帰テスト完備）、3択「最後のひと押し確認」、カードモード統一のマスキングテープ付箋ホワイトボード。
@@ -16,8 +16,9 @@
 - **初回ロード＆CI・ハーネス**：11案件を動的 `import()` 分割（500kB超え警告ゼロ）。GitHub Actions CI（`.github/workflows/ci.yml`）整備。`src/data/releaseNotes.ts` を単一正本とする `npm run docs:sync` / `docs:check` を `verify` に統合。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
-## 2. 最新の検証状態（2026-12-23）
-- `npm run verify`: **5/5 PASS**（全44テストファイル・1,070テスト PASS・ドキュメントSSOT＆参照パスチェック PASS・本番ビルド PASS）
+## 2. 最新の検証状態（2026-12-24）
+- `npm run verify`: **5/5 PASS**（全46テストファイル・1,078テスト PASS・docs:check WARN 0・本番ビルド PASS）
+- `npm run verify:browser`: **PASS**（PC / iPhone SE 全6ルートで例外0・HTTPエラー0・横はみ出し0px・AI1往復疎通OK）
 - プロンプトインジェクション6パターン耐性検証済み（漏洩 0/6）。
 
 ## 3. 残課題・今後の候補

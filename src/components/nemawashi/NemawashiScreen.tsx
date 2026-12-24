@@ -719,11 +719,6 @@ function FeedBubble({
   );
 }
 
-/** タイプライターの所要時間の目安（シーケンスの待ち合わせ用。長文でも上限を設ける） */
-function typeMs(text: string, cap = 1600): number {
-  return Math.min(Array.from(text).length * 20, cap);
-}
-
 /** カットインは他の演出（stepCut）と同じ明るい統一テーマ。種類の差は付箋色の帯だけで出す */
 const CUTIN_STYLE: Record<
   Cutin['kind'],
@@ -871,9 +866,9 @@ interface NextPrompt {
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
 /** 決裁バトル: 返答のタイプ送りが終わってから、決裁者が次の問いを予告するまでの間（中央の案内は出さない） */
-const BOSS_PREVIEW_DELAY_MS = 300;
-/** 決裁者の予告を読ませてから、次の話題のカットインへ入るまでの間 */
-const BOSS_AUTO_ADVANCE_MS = 1500;
+const BOSS_PREVIEW_DELAY_MS = 240;
+/** 決裁者の予告を読ませてから、次の話題へスッと移るまでの間 */
+const BOSS_AUTO_ADVANCE_MS = 1050;
 /** 決裁バトル: 次の懸念へ切り替えるときの画面内フェード（全面カットインは使わない） */
 const BOSS_SWITCH_S = 0.2;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
@@ -1638,22 +1633,12 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   const runAdvance = (nextKey: string) => {
     if (stepCut) return;
     if (boss) {
-      // 決裁バトル: 短いカットインで「次の話題」を見せ、同じ会話の中で懸念を差し替える
+      // 決裁バトル: 全面暗転のカットインは挟まず、同じ会議の延長としてスッと次の話題へ移る
       bossAutoTok.current += 1;
       setBossAuto(false);
       setGate(null);
-      seq.current += 1;
-      const bid = seq.current;
       sfx.playNewStatement();
-      setStepCut({
-        id: bid,
-        eyebrow: 'NEXT TOPIC',
-        title: `次の話題：${labelOfKey(nextKey)}`,
-        sub: `${executive?.name ?? '決裁者'}が、次の懸念を切り出す…！`,
-        character: executive,
-      });
-      later(() => switchTo(nextKey), 300);
-      later(() => setStepCut((cur) => (cur?.id === bid ? null : cur)), 1000);
+      switchTo(nextKey);
       return;
     }
     setNextPrompt(null);
@@ -1890,7 +1875,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             title: '✨ 根拠を補強した！',
             text: '説得力がさらに上がった！ この勢いで決め手を選ぼう',
           },
-          1350
+          1050
         );
         // 別論点への追加か、同じ論点の補強か（補強では別の懸念まで答えたことにしない）
         push(
@@ -1904,7 +1889,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         return;
       }
 
-      // 3拍子リズム: ① 根拠が刺さった！（達成感カットイン） → ② 真剣な次の問い（怒りマークなし） → ③ 助け舟 or 決め手へ
+      // ボン・ボン・ボン！とテンポ良く決まる3拍子リズム:
+      // ① 根拠が刺さった！ → ② 真剣な次の問い（怒りマークなし） → ③ 助け舟 or 決め手へ
       later(() => {
         sfx.playPanelFanfare();
         showCutin(
@@ -1912,13 +1898,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             kind: 'breakthrough',
             character: executive,
             title: '🎯 根拠が刺さった！',
-            text: '決裁者が耳を傾けた！ 続いて次の問いに答えよう',
+            text: '決裁者が耳を傾けた！',
           },
-          1550
+          950
         );
-      }, 200);
+      }, 60);
 
-      const strikeAt = Math.max(typeMs(play.reaction) + 500, 1950);
+      const strikeAt = 1060;
       later(() => {
         sfx.playNewStatement();
         react(key, 'guarded');
@@ -1929,11 +1915,11 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             title: '🏛️ なるほど…では次はここだ！',
             text: play.secondStrike ?? '',
           },
-          2200
+          1300
         );
         push(key, 'strike', quoteLine(play.secondStrike ?? ''));
       }, strikeAt);
-      const followAt = strikeAt + Math.max(typeMs(play.secondStrike), 1500) + 800;
+      const followAt = strikeAt + 1380;
       later(() => {
         const assistCharacter = play.assist
           ? characterOf(
@@ -2430,7 +2416,52 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           )}
         </>
       ) : boss ? (
-        statementEl
+        <div className="space-y-2">
+          {/* 1本の連続した会議として、すでにやり取りした懸念の要約を上に残す */}
+          {config.executiveQuestions
+            .filter(
+              (q) =>
+                q.id !== targetKey &&
+                (results.some((r) => r.questionId === q.id) || (feed[q.id]?.length ?? 0) > 0)
+            )
+            .map((q) => {
+              const r = results.find((x) => x.questionId === q.id);
+              const lastReply = [...(feed[q.id] ?? [])]
+                .reverse()
+                .find((e) => e.tone === 'target')?.text;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => selectTarget(q.id)}
+                  className="w-full text-left rounded-xl border border-ink/25 bg-board-subtle/70 hover:bg-board-subtle px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-ink-muted">
+                      <span>{THEME_SHORT[q.theme]}の懸念</span>
+                      {r && (
+                        <span className="rounded-full border border-ink/40 bg-sticky-mint/70 px-1.5 py-0 text-[10px] text-ink">
+                          {GRADE_MARK[r.grade]} 決着
+                        </span>
+                      )}
+                    </div>
+                    {lastReply && (
+                      <p className="truncate text-xs font-bold text-ink/75">{lastReply}</p>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[10px] font-black text-ink-muted">見返す</span>
+                </button>
+              );
+            })}
+          {question && results.length > 0 && (
+            <div className="flex items-center gap-2 text-[11px] font-black text-ink-muted">
+              <span className="h-px flex-1 bg-ink/20" />
+              <span>🏛️ 続いて：{THEME_LABEL[question.theme]}の懸念</span>
+              <span className="h-px flex-1 bg-ink/20" />
+            </div>
+          )}
+          {statementEl}
+        </div>
       ) : (
         <div className="flex items-start gap-2.5">
           <div className="shrink-0 flex flex-col items-center gap-0.5">
@@ -4136,75 +4167,100 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
 
   const cutinOverlay = (
     <AnimatePresence>
-      {cutin && (
-        <motion.div
-          key={cutin.id}
-          onClick={() => {
-            sfx.playClick();
-            dismissCutin();
-          }}
-          className={`fixed inset-0 z-50 cursor-pointer flex items-center justify-center ${CUTIN_STYLE[cutin.kind].overlay}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
+      {cutin && (() => {
+        const isPositiveCutin =
+          cutin.kind === 'assist' ||
+          cutin.kind === 'ally' ||
+          cutin.kind === 'breakthrough' ||
+          cutin.kind === 'exec_pass' ||
+          cutin.kind === 'exec_partial';
+        return (
           <motion.div
-            className={`absolute -inset-x-8 h-[300px] sm:h-[230px] -skew-y-2 border-y-4 border-ink shadow-pop-lg ${CUTIN_STYLE[cutin.kind].band}`}
-            initial={{ scaleY: 0 }}
-            animate={{ scaleY: 1 }}
-            transition={{ duration: 0.18 }}
-          />
-          <motion.div
-            initial={{
-              x:
-                cutin.kind === 'assist' ||
-                cutin.kind === 'ally' ||
-                cutin.kind === 'breakthrough' ||
-                cutin.kind === 'exec_pass' ||
-                cutin.kind === 'exec_partial'
-                  ? '-80vw'
-                  : '80vw',
+            key={cutin.id}
+            onClick={() => {
+              sfx.playClick();
+              dismissCutin();
             }}
-            animate={{ x: 0 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 20 }}
-            className="relative flex flex-col items-center gap-2 px-4 text-center sm:flex-row sm:gap-6 sm:px-6 sm:text-left max-w-[1100px] w-full"
+            className="fixed inset-0 z-50 cursor-pointer flex items-center justify-center bg-ink/15 backdrop-blur-[1px] px-3"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
           >
-            {cutin.character && (
-              <CharacterAvatar
-                character={cutin.character}
-                expression={CUTIN_STYLE[cutin.kind].face}
-                size="lg"
-                speaking
-                className="!w-24 !h-24 sm:!w-40 sm:!h-40 !rounded-[28px] !border-4 !border-white"
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <motion.div
-                initial={{ scale: 1.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.25 }}
-                className={`text-3xl sm:text-5xl font-black tracking-wide drop-shadow-[3px_3px_0_theme(colors.board.surface)] ${CUTIN_STYLE[cutin.kind].title}`}
-              >
-                {cutin.title}
-              </motion.div>
-              <div
-                className={`jp-wrap mt-1 sm:mt-2 text-base sm:text-2xl font-black leading-snug ${CUTIN_STYLE[cutin.kind].title}`}
-              >
-                {cutin.kind === 'breakthrough' ||
-                cutin.kind === 'exec_pass' ||
-                cutin.kind === 'exec_partial'
-                  ? cutin.text
-                  : quoteLine(cutin.text)}
-              </div>
-              {cutinQueue.length > 1 && (
-                <div className="mt-2 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-board-surface px-2.5 py-0.5 text-xs font-black text-ink">
-                  ▶ タップで次の演出へ（残り {cutinQueue.length - 1} 件）
-                </div>
+            <motion.div
+              initial={{
+                scale: 0.86,
+                y: -18,
+                x: isPositiveCutin ? -40 : 40,
+                opacity: 0,
+              }}
+              animate={{ scale: 1, y: 0, x: 0, opacity: 1 }}
+              exit={{ scale: 0.94, y: -12, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+              className={`relative max-w-[640px] w-full rounded-2xl border-4 border-ink shadow-pop-lg px-4 py-3 sm:px-5 sm:py-3.5 flex items-center gap-3 sm:gap-4 ${CUTIN_STYLE[cutin.kind].band}`}
+            >
+              {isPositiveCutin &&
+                SPARKS.map((sp, i) => (
+                  <motion.span
+                    key={i}
+                    aria-hidden
+                    className={`pointer-events-none absolute left-1/2 top-1/2 w-2.5 h-2.5 rounded-sm border border-ink ${sp.cls}`}
+                    initial={{ x: 0, y: 0, scale: 0.4, opacity: 1, rotate: 0 }}
+                    animate={{
+                      x: Math.cos(sp.angle) * (sp.dist + 50),
+                      y: Math.sin(sp.angle) * (sp.dist + 20),
+                      scale: [0.6, 1.2, 0.2],
+                      opacity: [1, 1, 0],
+                      rotate: i % 2 === 0 ? 110 : -110,
+                    }}
+                    transition={{ duration: 0.55, ease: 'easeOut' }}
+                  />
+                ))}
+              {cutin.character && (
+                <motion.div
+                  initial={{ scale: 0.75, rotate: -6 }}
+                  animate={{ scale: [0.75, 1.08, 1], rotate: 0 }}
+                  transition={{ duration: 0.26 }}
+                  className="shrink-0"
+                >
+                  <CharacterAvatar
+                    character={cutin.character}
+                    expression={CUTIN_STYLE[cutin.kind].face}
+                    size="md"
+                    speaking
+                    className="!w-14 !h-14 sm:!w-16 sm:!h-16 !rounded-2xl !border-3 !border-white shadow-pop-sm"
+                  />
+                </motion.div>
               )}
-            </div>
+              <div className="min-w-0 flex-1">
+                <div
+                  className={`text-lg sm:text-2xl font-black tracking-tight leading-tight ${CUTIN_STYLE[cutin.kind].title}`}
+                >
+                  {cutin.title}
+                </div>
+                <div
+                  className={`jp-wrap mt-0.5 text-xs sm:text-sm font-extrabold leading-snug ${CUTIN_STYLE[cutin.kind].title}/90`}
+                >
+                  {cutin.kind === 'breakthrough' ||
+                  cutin.kind === 'exec_pass' ||
+                  cutin.kind === 'exec_partial'
+                    ? cutin.text
+                    : quoteLine(cutin.text)}
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-[10px] font-black text-ink/70">
+                  {cutinQueue.length > 1 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-ink/50 bg-board-surface/90 px-2 py-0.5 text-ink">
+                      ▶ タップで次の演出へ（残り {cutinQueue.length - 1} 件）
+                    </span>
+                  ) : (
+                    <span>タップでスキップ</span>
+                  )}
+                </div>
+              </div>
+            </motion.div>
           </motion.div>
-        </motion.div>
-      )}
+        );
+      })()}
     </AnimatePresence>
   );
 
