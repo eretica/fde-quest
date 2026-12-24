@@ -214,7 +214,7 @@ footer{margin-top:40px;color:var(--dim);font-size:12px;text-align:center}
 /* ========== データ定義 ========== */
 const MODELS = {
   lead:  { key:'lead',  name:'リード（Claude Code 本体）', short:'リード', color:'#38bdf8', desc:'方針決定・分担・検収・報告・HANDOFF更新。品質ゲートは最後にまとめて確認。git push はユーザーの明示許可後のみ' },
-  claude:{ key:'claude',name:'Claude（サブエージェント / ローカルCLI）', short:'Claude', color:'#fb923c', desc:'実装・案件執筆（Opus サブエージェント）、eval:llm / qa:audit の Judge、AIブリッジの演技LLM（claude -p --model sonnet）' },
+  claude:{ key:'claude',name:'Claude（サブエージェント / ローカルCLI）', short:'Claude', color:'#fb923c', desc:'実装・案件執筆（Opus サブエージェント）、eval:llm / qa:audit の Judge、AIブリッジの常駐ワーカー（claude -p --model haiku, stream-json）' },
   codex: { key:'codex', name:'Codex（ローカル契約CLI）', short:'Codex', color:'#a78bfa', desc:'大きな設計判断・案件仕上げ後の批判レビュー（run-codex-task.sh --mode readonly）・論理監査。Judge にも切替可' },
   det:   { key:'det',   name:'決定論スクリプト', short:'決定論', color:'#34d399', desc:'コスト0で再現可能な機械的ゲート' },
   ui:    { key:'ui',    name:'ブラウザ / UI', short:'UI', color:'#94a3b8', desc:'画面・音声入力・ブラウザ内蔵AIなど実行時の部品' }
@@ -231,11 +231,11 @@ function addFile(path, cat, models, role, must, detail, breaks, cmds, links){
 
 /* --- ルール・記憶 --- */
 addFile('AGENTS.md','rules',['lead','claude','codex'],
- '全エージェント共通の超スリム常時ロード指示。必須コマンド・Gotchas・参照導線のみ。',
- '追記は「コードから推測できない事項」だけ。肥大化させない。',
- '毎セッション自動ロードされるため最小限に保つ。詳細は HANDOFF / ADR / SKILL へ段階的開示（Progressive Disclosure）する設計。ローカル契約CLI（/opt/homebrew/bin/claude・asdf実体の codex）を使うルール、AGY内のサードパーティClaude枠を使わない禁止事項、baseline.json を自動上書きしない禁止事項もここ。',
- '記述が肥大化すると全セッションのコンテキストを圧迫する。ルール違反はレビューでしか検知されない。',
- ['npm run verify','npm run eval:llm -- --case <id>','npm run eval:calibrate -- --check-hash-only'], ['CLAUDE.md','docs/HANDOFF.md','docs/adr/INDEX.md']);
+ '全エージェント共通の超スリム常時ロード指示。必須コマンド・Inner/Outerループ分離・Anti-Slop/Context Drift防止・Gotchasのみ。',
+ '追記は「コードから推測できない事項」だけ。100行以内に保つ（docs:check が行数WARN監視）。',
+ '毎セッション自動ロードされるため最小限に保つ。詳細は HANDOFF / ADR / SKILL へ段階的開示（Progressive Disclosure）。UI・通信変更時の実ブラウザ検証（verify:browser）、試行錯誤中の高速Inner Loop（typecheck+build+verify:browser 約12秒）と完了前フルOuter Loop（verify）分離、曖昧依頼は最小diff仮説提示（Anti-Slop）、同一セッション連続指示前の git diff --stat 再確認（Context Drift防止）を定義。',
+ '記述が肥大化すると全セッションのコンテキストを圧迫する。100行超過は npm run docs:check が WARN 検知。',
+ ['npm run verify','npm run verify:browser','npm run docs:sync','npm run docs:check','npm run eval:llm -- --case <id>'], ['CLAUDE.md','docs/HANDOFF.md','docs/adr/INDEX.md','scripts/sync-docs.mjs','scripts/verify-browser.mjs']);
 addFile('CLAUDE.md','rules',['claude'],
  'Claude Code 用エントリ。AGENTS.md を取り込み、日本語応答などの補足のみ追加。',
  'ルールの本体は AGENTS.md に書き、ここには重複させない。',
@@ -243,17 +243,29 @@ addFile('CLAUDE.md','rules',['claude'],
  'AGENTS.md と内容がズレると Claude Code と他エージェントで挙動が分かれる。',
  [], ['AGENTS.md']);
 addFile('docs/HANDOFF.md','rules',['lead'],
- '新規セッション引き継ぎ（Claude リード体制）。到達点・最新の検証状態・残課題・チェックリスト・主要コマンド（60行以内）。',
- '大きな区切りでリードが最新化し、冒頭の更新日時も更新。実コードと食い違えば実コードが正。',
- 'セッション開始時に最初に読む要約。陳腐化ガードとして「実コードを正とする」旨と更新日時を持つ。カードモードの流れ（聞き込み→仲間集め→決裁バトル→リザルト）、公開状況（git push はユーザーの明示許可後）、主要コマンド表（verify / qa:paths / check:semantic / eval:llm / qa:audit / run-*-task）を載せる。',
- '更新を怠ると新規セッションが古い前提で動く（検知は人間とチェックリストの verify / check:semantic 実行頼み）。',
- ['npm run verify','npm run check:semantic'], ['AGENTS.md','docs/adr/INDEX.md','docs/AI_DEV_WORKFLOW.md']);
+ '新規セッション引き継ぎ（v0.7 最新到達点・検証状態・残課題・チェックリスト・主要コマンド、60行以内）。',
+ '大きな区切りで最新化し、冒頭の更新日時も更新。60行超過・feat 3件以上放置は docs:check が WARN 検知。',
+ 'セッション開始時に最初に読む要約。陳腐化ガードとして「実コードを正とする」旨と更新日時を持ち、docs:check の鮮度ウォーターマーク（feat コミット3件以上でWARN）＆行数チェック（60行上限）で自動監視される。',
+ '更新を怠る・肥大化すると docs:check が WARN を出し、参照ファイルが消えていれば FAIL で止める。',
+ ['npm run verify','npm run verify:browser','npm run docs:check','npm run check:semantic'], ['AGENTS.md','docs/adr/INDEX.md','scripts/sync-docs.mjs']);
 addFile('docs/adr/INDEX.md','rules',['lead','claude'],
- 'ADR（設計判断）0001〜0021 の索引。適用対象パスのglobで該当ADRだけ選べる。',
- '新規ADRは判断が割れた重要な設計変更のみ。追記したら表も更新。',
- '0001 ローカルCLI委譲 / 0002 案件スコープカード / 0003 提案書の答えバレ撤廃 / 0004 ぬるゲー防止 / 0005 手札ドロー（0007で撤去）/ 0006 会話整合性ガード / 0007 ひらめき×聞き方3択 / 0008 根回し＆社長ボス戦 / 0009 事実追跡と決裁評価 / 0010 本当に？どうするの？（Deprecated）/ 0011 質問すると相手に仕事が発生（Proposed）/ 0012 採用案前提の反論・手札に合わせたコーチング / 0013 決定論の意味整合検査 / 0014 手札から直接カードを出す / 0015 下線2つの相手 / 0016 レベルは見た目のみ / 0017 外しを応答精度に反映 / 0018 聞き込み→仲間集めの引き継ぎ / 0019 話し合いの余裕と話題の打ち切り / 0020 AI実戦モードのステージ制・確認6枠・合格判定の是正 / 0021 AI人物の振る舞い・学習支援のデータ駆動（persona.behavior / scenario.learning）。変更対象パスに一致するものだけ読む。',
- '索引と個別ADRがズレると、過去に却下した設計を再実装する事故が起きる。',
- [], ['docs/HANDOFF.md','docs/adr/0020-live-meeting-stages-and-whiteboard.md','src/engine/nemawashiEngine.ts']);
+ 'ADR（設計判断）0001〜0022 の索引。適用対象パスのglobで該当ADRだけ選べる。',
+ '新規ADRは判断が割れた重要な設計変更のみ。過去ADRは書き換えず Deprecated / Superseded 化し表も更新。',
+ '0001 ローカルCLI委譲 / 0002 案件スコープカード / 0003 提案書の答えバレ撤廃 / 0004 ぬるゲー防止 / 0005 手札ドロー（0007で撤去）/ 0006 会話整合性ガード / 0007 ひらめき×聞き方3択 / 0008 根回し＆社長ボス戦 / 0009 事実追跡と決裁評価 / 0010 本当に？どうするの？（Deprecated）/ 0011 質問すると相手に仕事が発生（Deprecated・2026-12-23 case01から撤去）/ 0012 採用案前提の反論・手札に合わせたコーチング / 0013 決定論の意味整合検査 / 0014 手札から直接カードを出す / 0015 下線2つの相手 / 0016 レベルは見た目のみ / 0017 外しを応答精度に反映 / 0018 聞き込み→仲間集めの引き継ぎ / 0019 話し合いの余裕と話題の打ち切り / 0020 AI実戦モードのステージ制・確認6枠・合格判定の是正 / 0021 AI人物の振る舞い・学習支援のデータ駆動 / 0022 クライアント決定論 Director を唯一の正本にしサーバーは演技に専念。',
+ 'リンク切れや存在しないファイル参照は docs:check が FAIL で検知する。',
+ ['npm run docs:check'], ['docs/HANDOFF.md','docs/adr/0020-live-meeting-stages-and-whiteboard.md','docs/adr/0022-client-director-single-source-of-truth.md']);
+addFile('docs/adr/0022-client-director-single-source-of-truth.md','rules',['lead','claude','codex'],
+ 'ADR-0022 クライアント決定論 Director を唯一の正本にし、サーバーは演技に専念。',
+ 'liveMeetingClient.ts・aiHearingServer.mjs を変えるときに参照。',
+ 'リキャップはクライアントが evaluateOralRecap で確定した recapDecision をサーバーへ渡し、通常ターンは directorHints（開示済み/eligible）で演技LLMの許可事実を制限。漏洩破棄・語り漏れ補足はクライアントが最終防衛する。',
+ '回帰は liveMeetingGuards.test.ts が検知。',
+ ['npm run test'], ['src/engine/liveMeetingClient.ts','server/aiHearingServer.mjs']);
+addFile('src/data/releaseNotes.ts','data',['lead','det'],
+ 'リリースノート＆技術マイルストーンの単一正本（SSOT）。現在のバージョン v0.7。',
+ 'マイルストーン追記はここだけ編集し、npm run docs:sync で CHANGELOG.md / README.md へ自動同期する。',
+ 'アプリ内ヘッダーの v0.7 モーダル表示と、docs/CHANGELOG.md・README.md マイルストーン表の唯一の正本。二重管理による記述ズレを構造的に排除する。',
+ 'CHANGELOG.md / README.md と不一致のまま verify を回すと docs:check が FAIL し `npm run docs:sync` を促す。',
+ ['npm run docs:sync','npm run docs:check'], ['scripts/sync-docs.mjs','docs/HANDOFF.md']);
 addFile('docs/CONTENT_AUTHORING_RULES.md','rules',['claude'],
  '案件制作の全体ルール（SKILL.md から参照される）。',
  '案件制作・調整時に参照。変更したら案件への影響を eval:llm で確認。',
@@ -342,11 +354,23 @@ addFile('src/data/eval.ts','skill',['det'],
 
 /* --- スクリプト --- */
 addFile('scripts/verify-content.sh','script',['det'],
- '決定論5段階ゲート（構造/型/テスト/EVAL/ビルド）。npm run verify。',
- '案件・エンジン変更後は必ず実行。5/5 PASS が基準。',
- '[1/5] src/data/cases/* の cards/scenario/index と登録確認 → [2/5] typecheck → [3/5] vitest（semanticChecks・softlockFuzz 等を含む）→ [4/5] 実エンジンEVAL（npm run eval）→ [5/5] vite build。いずれか失敗で即終了。',
- '構造欠落、型エラー、テスト失敗、EVAL FAIL、ビルド失敗を検知。意味品質までは保証しない。',
- ['npm run verify','npm run typecheck','npm run test','npm run eval','npm run build'], ['src/data/__tests__/eval.test.ts','src/data/cases/*','src/data/eval.ts']);
+ '決定論ゲート（構造/ドキュメント整合/型/テスト/EVAL/ビルド）。npm run verify。',
+ '完了前に必ず実行。5/5 PASS（44テストファイル・1,070テスト）が基準。',
+ '[1/5] 11案件ディレクトリ構造 → [1.5/5] npm run docs:check（SSOT同期・参照パス・鮮度WARN）→ [2/5] typecheck → [3/5] vitest（44ファイル・1,070テスト）→ [4/5] 実エンジンEVAL → [5/5] vite build（動的import分割・500kB超え警告ゼロ）。いずれか失敗で即終了。',
+ '構造欠落、ドキュメントSSOT不一致・リンク切れ、型エラー、テスト失敗、EVAL FAIL、ビルド失敗を検知。実ブラウザエラーは verify:browser で補完。',
+ ['npm run verify','npm run docs:check','npm run verify:browser','npm run typecheck','npm run test'], ['scripts/sync-docs.mjs','scripts/verify-browser.mjs','src/data/__tests__/eval.test.ts']);
+addFile('scripts/sync-docs.mjs','script',['det'],
+ 'ドキュメント単一ソース同期（docs:sync）＆ 構造・鮮度検証ハーネス（docs:check）。',
+ 'releaseNotes.ts 変更後は npm run docs:sync。verify [1.5/5] で docs:check が自動実行される。',
+ 'src/data/releaseNotes.ts を正本として docs/CHANGELOG.md と README.md（MILESTONES:START/END）を自動同期。--check モードは SSOT不一致と AGENTS/HANDOFF/adr INDEX/README のリンク切れ・存在しないファイル参照を FAIL、HANDOFF 60行超え・AGENTS 100行超え・feat 3件以上放置を Soft WARN で検知。worktree A/B 実測で自己修復ターン -71%・所要時間 3.4倍高速を実証。',
+ 'SSOT不一致や幽霊ファイル参照があると終了コード1で止まり、修復コマンドを明示する。',
+ ['npm run docs:sync','npm run docs:check'], ['src/data/releaseNotes.ts','docs/HANDOFF.md','scripts/verify-content.sh']);
+addFile('scripts/verify-browser.mjs','script',['det','ui'],
+ 'ゼロ依存・実ブラウザ Smoke Verify（Chrome DevTools Protocol 直接駆動）。npm run verify:browser。',
+ 'UI・通信・ルーティング変更時は必須（Prove it works）。試行錯誤中は typecheck && build && verify:browser（約12秒）の高速 Inner Loop で回す。',
+ '外部パッケージ0個（Node標準WebSocket＋ローカルChrome/Chromium）で dist/ を vite preview 配信し、PC (1280x860) と iPhone SE (375x667) の全主要ルート（#/・#/ai・#/ai/stage/1）を実描画検証。pageerror=0、console.error=0、HTTP 4xx/5xx=0、横はみ出し<=1px、AI商談1往復疎通（turnOk=true）を約10秒で証明する。初回導入時に本物の /favicon.ico 404 を即検知して解消。',
+ '実画面での未捕捉例外・コンソールエラー・404/405・スマホ横はみ出し・AI応答描画不良を終了コード1で押し戻す。',
+ ['npm run verify:browser','npm run typecheck && npm run build && npm run verify:browser'], ['AGENTS.md','scripts/verify-content.sh','src/components/live/LiveMeetingScreen.tsx']);
 addFile('scripts/qa-paths.ts','script',['det'],
  '決定論の代表6経路＋危険案の再確認5経路を、実際の会議API（meetingReplay）で再生するQAハーネス。npm run qa:paths。',
  '変更後は qa:paths -- --all で FAIL 0 を確認。qa:audit の入力（<caseId>.transcripts.json）もここで生成。',
@@ -434,11 +458,17 @@ addFile('scripts/codex-review.sh','script',['codex'],
 
 /* --- サーバー・エンジン --- */
 addFile('server/aiHearingServer.mjs','engine',['claude','codex'],
- 'ローカルAIブリッジ（Node http）。カードモードのAI×音声聞き込みと、AI実戦モード（server 接続）の両方を担う。',
- '127.0.0.1 限定・localhost系Originのみ許可のCORS。公開しない。AI実戦の Director ミラー部分は、クライアント側を変えたら追従が必要。',
- 'GET /api/ai-hearing/health と POST /api/ai-hearing/turn（ペルソナ憑依＋PanelAiCriteria判定）。AI実戦用に POST /api/live-meeting/turn（1ターン=LLM 2回: 分類＋演技/メンター囁き。分類には事実の title/keywords だけを渡す）・/silence（LLM不要の決定論ミラー）・/recap を提供。未開示事実本文と10文字連続一致する台詞は安全な定型文へ差し替え、毎ターン .ai-reports/live-meeting-logs/ へJSONL追記。既定ポート8787、エンジンは claude（-p --model sonnet）か codex（AI_HEARING_ENGINE）、タイムアウト既定45秒。',
- '未起動・タイムアウト時は画面側がオフラインへ切替わる。サーバー側の開示推定（lmResolveAllowed）・recap 合否は根拠照合と必須論点を持たない既知のずれがあり、合否が食い違う返答はクライアントが採用しない。',
- ['npm run server:ai','npm run dev:ai'], ['src/engine/aiHearingEngine.ts','src/engine/liveMeetingClient.ts','scripts/dev-ai.sh','vite.config.ts']);
+ 'ローカルAIブリッジ（Node http）。常駐ワーカー・差分プロトコル・SSEストリーミング・独立非同期メンター/総評を提供。',
+ '127.0.0.1 限定・localhost系Originのみ許可のCORS。静的ホストからは localHost.ts ガードで一切呼ばれない。',
+ 'ClaudePersistentWorker（haiku + stream-json 常駐ワーカー＋軽量起動フラグ＋商談 sessionKey 分離差分プロトコル）により、/api/live-meeting/session-init 入室プリウォーム後のターン1 TTFT 537ms（完了 1,105ms）を実現。JSON非破壊の SSE ストリーミング（/turn-stream）、離脱/クリア/What-If時リセット（/session-reset）、さらにメイン商談セッションを一切汚さない独立非同期エンドポイント（/mentor-hint・/review-feedback）を提供。',
+ '未起動・タイムアウト時はクライアントが決定論/ブラウザAIへフォールバック。漏洩・合否はクライアント Director が最終防衛（ADR-0022）。',
+ ['npm run server:ai','npm run dev:ai'], ['src/engine/aiHearingEngine.ts','src/engine/liveMeetingClient.ts','src/engine/localHost.ts','docs/adr/0022-client-director-single-source-of-truth.md']);
+addFile('src/engine/localHost.ts','engine',['det'],
+ '静的ホスティング（GitHub Pages 等）での /api/*・ローカル VOICEVOX への fetch を完全抑止する共通ガード。',
+ 'Node/Vitest（window未定義）では true を返し、ブラウザでは localhost / 127.0.0.1 / ::1 のみ true。',
+ 'aiHearingEngine.ts / liveMeetingClient.ts / voicevoxClient.ts から共通参照し、GitHub Pages 公開時の 404/405/ERR_CONNECTION_REFUSED コンソールエラーを 0 件化する。',
+ '回帰は localHostAndMentor.test.ts と verify:browser が検知。',
+ ['npm run test','npm run verify:browser'], ['src/engine/liveMeetingClient.ts','src/engine/voicevoxClient.ts','server/aiHearingServer.mjs']);
 addFile('vite.config.ts','engine',['det'],
  'Vite設定。/api/ai-hearing と /api/live-meeting を 127.0.0.1:8787 へプロキシ。',
  'プロキシ先を変えたらサーバーのポートと揃える。',
@@ -672,11 +702,11 @@ addFile('src/engine/liveMeetingClient.ts','engine',['claude'],
  'フォールバック欠落は liveMeeting.test.ts やオフライン手動確認で露見。',
  ['npm run dev:ai'], ['src/engine/liveMeetingDirector.ts','src/engine/browserAiClient.ts','server/aiHearingServer.mjs']);
 addFile('src/engine/browserAiClient.ts','engine',['ui','claude'],
- 'Chrome ブラウザ内蔵AI（Prompt API / Gemini Nano）ラッパー。browser_ai モードの台詞の言い回しだけを担当。',
- '未開示事実は渡さない（allowedFacts のみ）。漏洩ガードはこの経路には無いので、入力制限で担保する。',
- 'checkBrowserAiAvailability で利用可否を確認し、generateLiveMeetingReplyWithBrowserAi が人物設定・意図・信頼・allowedFacts・発言から {clientDialogue, expression} を生成（タイムアウト30秒）。失敗時は null → オフライン台詞。',
- '端末依存のため自動テストは parse 部分のみ。実機での確認が必要。',
- ['npm run dev'], ['src/engine/liveMeetingClient.ts','src/components/live/LiveMeetingScreen.tsx']);
+ 'Chrome ブラウザ内蔵AI（Prompt API / Gemini Nano）ラッパー。入室プリウォーム・clone再利用・直近6往復履歴・AI詳細総評を担当。',
+ '未開示事実は渡さない（allowedFacts のみ）。warmupBrowserAiSession は initialPrompts を渡し、inflightWarmup で二重 create を防ぐ。',
+ 'checkBrowserAiAvailability で利用可否を確認。warmupBrowserAiSession で入室時にベースセッションを先行作成し、1ターン目から clone() 再利用＋直近6往復履歴注入＋伏せ字禁止で自然に応答。さらに generateReviewFeedbackWithBrowserAi で終了時の良かった点・悪かった点・次回アクションを非同期生成する。',
+ '回帰は browserAiClient.test.ts（JSON救出・clone再利用・initialPromptsプリウォーム）で検証。',
+ ['npm run test'], ['src/engine/liveMeetingClient.ts','src/components/live/LiveMeetingScreen.tsx']);
 addFile('src/engine/__tests__/liveMeeting.test.ts','engine',['det'],
  'AI実戦モードのユニットテスト（vitest）。',
  'Director・ボード・クライアント変更時に必ずパスさせる（verify [3/5]）。',
@@ -690,11 +720,11 @@ addFile('src/components/live/LiveMeetingStagePicker.tsx','ui',['ui'],
  '型・ビルドは verify。表示は目視確認。',
  ['npm run dev'], ['src/components/live/LiveMeetingScreen.tsx','src/data/liveMeetings/index.ts']);
 addFile('src/components/live/LiveMeetingScreen.tsx','ui',['ui','claude'],
- 'AI実戦モード（ライブ商談ルーム）画面。中央タイムライン・右の確認6枠ホワイトボード・💡メンター囁き。',
- '見た目は目視確認。自動の沈黙タイマーは無い（「💬 続きを促す」ボタンのみ）。',
- '入室時に /api/ai-hearing/health と ブラウザAIの可否を調べ、server → browser_ai → demo の順に初期モードを選ぶ（手動切替可）。音声/テキスト＋資料行クリック引用で発話し、talk / recap（締め）モードを切り替える。「続きを促す」で silence、合意せずに終える（F）・ターン上限あり。終了時にレビューと記録を保存し、次ステージへ進める。各ターンは OTel Span（6層）で追跡され、下部の常時ドック（OtelBottomDock）に表示される。待機中は右下の LivePipelineMini が進行層を示し、台詞は useSpeechSynthesis（VOICEVOX 優先）で読み上げる。',
- '型・ビルドは verify。音声・サーバー・ブラウザAI連携は手動確認が必要。',
- ['npm run dev:ai'], ['src/engine/liveMeetingClient.ts','src/engine/liveMeetingBoard.ts','src/components/live/LiveMeetingStagePicker.tsx']);
+ 'AI実戦モード（ライブ商談ルーム）画面。PC広幅は4カラム（資料・会話・ボード・常時メンター囁き）、スマホは100dvhボトムシート。',
+ 'UI変更後は npm run verify:browser で PC/iPhone SE の横はみ出し0px・エラー0・1往復疎通を証明する。',
+ '入室時にプリウォーム（ローカル /session-init またはブラウザAI）を発火。PC xl以上では右端に「💡 メンター囁き」を常時表示し、0ms決定論提案の後にメイン応答をブロックせず非同期AI提案（明確なローディングカード付き）を反映。終了時も0ms決定論3視点（良かった点／悪かった点／次回アクション）の後に非同期AI詳細総評を差し替える。What-If 1ターンやり直し、OTel常時ドック＋🔬ハーネス解剖ビュー、VOICEVOX/WebSpeech 1文目先行TTSを統合。',
+ '実ブラウザ回帰は verify:browser、ロジック回帰は liveMeeting.test.ts / localHostAndMentor.test.ts が検知。',
+ ['npm run dev:ai','npm run verify:browser'], ['src/engine/liveMeetingClient.ts','src/engine/liveMeetingBoard.ts','scripts/verify-browser.mjs']);
 addFile('src/telemetry/otelTracer.ts','engine',['claude','det'],
  'OpenTelemetry（OTLP/JSON 準拠）の軽量トレーサー。外部サーバー・SDK 不要でブラウザ内に完結し、実行中 Span もリアルタイムに追跡する。',
  'Span 名は LAYER_SPAN_NAMES の6つに固定。変更したら OtelBottomDock の PIPELINE 表示と telemetry/__tests__ を同時に直す。',
@@ -759,13 +789,13 @@ dev: {
      cmds:['./scripts/run-claude-task.sh --task <指示書.md> --mode edit'],
      checks:['案件データは src/data/cases/<id>/{cards,scenario,index}.ts で自己完結','変更範囲が指示の範囲に収まっている','CLI委譲時は /opt/homebrew/bin/claude を使用'],
      files:['scripts/run-claude-task.sh','docs/adr/0001-local-cli-delegation.md','src/data/cases/*','docs/CONTENT_AUTHORING_RULES.md'] },
-   verify:{ type:'gate', cx:450, cy:180, tag:'GATE ①', lines:['Verify＋','決定論QA'], short:'Verify', models:['det'], mname:'決定論',
-     title:'判定ゲート① Verify 5段階＋決定論QA（verify / qa:paths / check:semantic）',
-     why:'構造欠落・型エラー・テスト失敗・データ不整合・ビルド失敗をコスト0で機械的に止め、続けて実際の会議APIで代表経路を再生（qa:paths）し、決定論の意味整合検査（check:semantic）を通す。ただし会話の自然さまでは保証しない。',
-     cmds:['npm run verify','npm run qa:paths -- --all','npm run check:semantic'],
-     checks:['[1/5] 案件ディレクトリ構造（cards/scenario/index と cases/index.ts 登録）','[2/5] TypeScript厳格型チェック（npm run typecheck）','[3/5] 全ユニットテスト（npm run test。semanticChecks・softlockFuzz を含む）','[4/5] 実エンジン駆動EVAL（npm run eval）','[5/5] Vite本番ビルド（npm run build）','qa:paths --all: 代表6経路＋危険案の再確認5経路が FAIL 0','check:semantic: FAIL 0（WARN は内容を確認）'],
-     gate:'合格ライン: verify 5/5 PASS・qa:paths FAIL 0・check:semantic FAIL 0（いずれか失敗 → ❌FAILは「実装」へ差し戻し）',
-     files:['scripts/verify-content.sh','scripts/qa-paths.ts','scripts/check-semantic.ts','src/data/__tests__/eval.test.ts'] },
+   verify:{ type:'gate', cx:450, cy:180, tag:'GATE ①', lines:['Verify＋','実ブラウザ'], short:'Verify', models:['det'], mname:'決定論 + 実Chrome',
+     title:'判定ゲート① 決定論 Verify＋ドキュメントSSOT＋実ブラウザ検証（verify / verify:browser）',
+     why:'単体テスト通過だけでは実画面の404・console.error・スマホ横はみ出しやドキュメント陳腐化を見落とす。試行錯誤中は高速 Inner Loop（typecheck+build+verify:browser 約12秒）で回し、完了前にフル Outer Loop（verify 5/5〔docs:check込み〕+ verify:browser + qa:paths + check:semantic）で実物証明（Prove it works）する。',
+     cmds:['npm run typecheck && npm run build && npm run verify:browser','npm run verify','npm run verify:browser','npm run qa:paths -- --all','npm run check:semantic'],
+     checks:['[1/5] 11案件ディレクトリ構造 / [1.5/5] docs:check（SSOT同期・リンク切れ0・鮮度WARN確認）','[2/5] TypeScript型チェック / [3/5] 全44ファイル・1,070テスト / [4/5] 実エンジンEVAL / [5/5] 本番ビルド','verify:browser（ゼロ依存 Chrome CDP）: PC/iPhone SE 全ルートで pageerror=0・console.error=0・HTTP 4xx/5xx=0・横はみ出し0px・AI1往復疎通OK','qa:paths --all: 66経路 FAIL 0 / check:semantic: FAIL 0'],
+     gate:'合格ライン: verify 5/5 PASS・verify:browser PASS・qa:paths FAIL 0・check:semantic FAIL 0（失敗 → ❌FAILは「実装」へ差し戻し）',
+     files:['scripts/verify-content.sh','scripts/sync-docs.mjs','scripts/verify-browser.mjs','scripts/qa-paths.ts','scripts/check-semantic.ts'] },
    codex:{ type:'gate', cx:660, cy:180, tag:'GATE ②', lines:['Codex','批判レビュー'], short:'Codexレビュー', models:['codex'], mname:'Codex',
      title:'判定ゲート② Codex 批判レビュー（大きな設計判断・案件仕上げ後）',
      why:'「ゲーム／FDE教材としておかしくないか」を別モデルの目で疑う。聞く順番・状態遷移のエッジケース・ぬるゲー抜け道など、決定論テストで拾いきれない論点を readonly でレビューさせる。日常の小さな修正では省略してよい。',
@@ -813,12 +843,12 @@ dev: {
      checks:['4/4合格が前提','baseline.json は自動上書き禁止（--accept 以外で触らない）','calibrated: true と日付・engine・runs が記録される'],
      gate:'前提: 4/4合格（未達なら --accept を実行しない）',
      files:['evals/baseline.json','scripts/eval-calibrate.sh'] },
-   hand:{ type:'box', cx:1300, cy:180, w:130, h:84, tag:'HANDOFF', lines:['検収・HANDOFF','＆ コミット'], short:'HANDOFF', models:['lead'], mname:'リード',
-     title:'検収・HANDOFF更新＆ローカルコミット（push はユーザー許可後）',
-     why:'リードが品質ゲートの結果と画面（UI変更時は 1280x720 / 1440x900 の実画面）を検収し、次のセッションが古い前提で動かないよう HANDOFF を更新する。リポジトリは公開済みで main への push が自動デプロイになるため、git push はユーザーの明示許可を得てから。',
-     cmds:['git status','git add <変更ファイル> && git commit'],
-     checks:['docs/HANDOFF.md を60行以内で最新化（更新日時も更新）','重要な設計変更のみ docs/adr/ に追記しINDEXの表も更新','.ai-reports/ はコミット対象外','git push はユーザーの明示許可後のみ','baseline.json は --accept 以外で書き換えない'],
-     files:['docs/HANDOFF.md','docs/adr/INDEX.md','AGENTS.md'] }
+   hand:{ type:'box', cx:1300, cy:180, w:130, h:84, tag:'HANDOFF', lines:['検収・SSOT','＆ コミット'], short:'HANDOFF', models:['lead'], mname:'リード',
+     title:'検収・docs:sync・HANDOFF更新＆コミット（push はユーザー許可後）',
+     why:'verify + verify:browser で実画面まで動作証明したうえで、releaseNotes.ts を更新した場合は npm run docs:sync で CHANGELOG / README を単一ソース同期し、HANDOFF を60行以内で最新化する。main への push はユーザーの明示許可後。',
+     cmds:['npm run docs:sync','npm run docs:check','git status','git add <変更ファイル> && git commit'],
+     checks:['releaseNotes.ts 更新時は npm run docs:sync で CHANGELOG.md / README.md を自動同期','docs/HANDOFF.md を60行以内で最新化（docs:check WARN 0件）','重要な設計変更のみ docs/adr/ に追記・Deprecated化しINDEXの表も更新','UI変更時は npm run verify:browser PASS 済み','baseline.json は --accept 以外で書き換えない'],
+     files:['src/data/releaseNotes.ts','scripts/sync-docs.mjs','docs/HANDOFF.md','docs/adr/INDEX.md','AGENTS.md'] }
   },
   edges:{
    d_i:{ k:'main', d:'M140 180 L190 180' },
