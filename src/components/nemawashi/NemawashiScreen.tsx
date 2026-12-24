@@ -708,7 +708,7 @@ function FeedBubble({
         {strike && (
           // 追及は「次の局面」。失敗の通知ではないことをラベルで示す
           <div className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-black leading-snug">
-            <span className="rounded-md border-2 border-ink bg-sticky-lavender px-1.5">🏛️ 決裁者のターン</span>
+            <span className="rounded-md border-2 border-ink bg-sticky-lavender px-1.5">🏛️ 次の論点へ踏み込み</span>
             <span className="text-ink-muted">手は効いている。さらに突っ込んでくる</span>
           </div>
         )}
@@ -753,11 +753,11 @@ const CUTIN_STYLE: Record<
     face: 'angry',
   },
   strike: {
-    // 追及は失敗の通知ではなく「決裁者のターン」。赤系ではなく局面転換の色にする
+    // 追及は失敗の通知ではなく「根拠を受けた次の問い」。怒りマークは出さず真剣に見極める表情にする
     overlay: 'bg-board-bg/80',
     band: 'bg-sticky-lavender',
     title: 'text-ink',
-    face: 'angry',
+    face: 'guarded',
   },
 };
 
@@ -1820,7 +1820,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         return;
       }
       if (softened) {
-        // 追及のあとに根拠を重ねた2枚目。追及と助け舟は繰り返さず、決め手の選択へ戻す
+        // 追及のあとに根拠を重ねた2枚目。補強の手応えを短く演出してから、決め手の選択へ戻す
+        sfx.playCombo();
+        showCutin(
+          {
+            kind: 'breakthrough',
+            character: executive,
+            title: '✨ 根拠を補強した！',
+            text: '説得力がさらに上がった！ この勢いで決め手を選ぼう',
+          },
+          1350
+        );
         // 別論点への追加か、同じ論点の補強か（補強では別の懸念まで答えたことにしない）
         push(
           key,
@@ -1833,19 +1843,32 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         return;
       }
 
-      // 事実カードが刺さっても決裁者はすぐ折れない: 追及カットイン → 味方の助け舟 or 横槍 → 自力で決め手を選ぶ
-      const strikeAt = typeMs(play.reaction) + 450;
+      // 3拍子リズム: ① 根拠が刺さった！（達成感カットイン） → ② 真剣な次の問い（怒りマークなし） → ③ 助け舟 or 決め手へ
+      later(() => {
+        sfx.playPanelFanfare();
+        showCutin(
+          {
+            kind: 'breakthrough',
+            character: executive,
+            title: '🎯 根拠が刺さった！',
+            text: '決裁者が耳を傾けた！ 続いて次の問いに答えよう',
+          },
+          1550
+        );
+      }, 200);
+
+      const strikeAt = Math.max(typeMs(play.reaction) + 500, 1950);
       later(() => {
         sfx.playNewStatement();
-        react(key, 'angry');
+        react(key, 'guarded');
         showCutin(
           {
             kind: 'strike',
             character: executive,
-            title: '🏛️ 決裁者のターン！',
+            title: '🏛️ なるほど…では次はここだ！',
             text: play.secondStrike ?? '',
           },
-          2300
+          2200
         );
         push(key, 'strike', quoteLine(play.secondStrike ?? ''));
       }, strikeAt);
