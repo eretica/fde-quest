@@ -333,6 +333,60 @@ class SfxEngine {
     });
   }
 
+  /** 決裁バトル開幕: 重厚な低音ゴング＋緊張感のある2音和音 */
+  public playBossIntro(): void {
+    this.playTone({
+      type: 'sine',
+      frequency: 110,
+      endFrequency: 73.42,
+      duration: 0.75,
+      gain: 0.22,
+      attack: 0.008,
+    });
+    [220, 329.63, 440].forEach((freq, idx) => {
+      this.playTone({
+        type: 'triangle',
+        frequency: freq,
+        duration: 0.45,
+        delay: 0.05 + idx * 0.04,
+        gain: 0.08,
+        attack: 0.01,
+      });
+    });
+    this.playNoise({
+      duration: 0.14,
+      gain: 0.06,
+      lowpassHz: 900,
+    });
+  }
+
+  /** 最終決裁ガベル: 「コンッ、ドンッ！」と木槌を振り下ろす重みのある音 */
+  public playGavelStrike(): void {
+    this.playNoise({
+      duration: 0.06,
+      gain: 0.18,
+      highpassHz: 350,
+      lowpassHz: 2200,
+    });
+    this.playTone({
+      type: 'triangle',
+      frequency: 240,
+      endFrequency: 85,
+      duration: 0.18,
+      gain: 0.22,
+      attack: 0.003,
+    });
+    this.playTone({
+      type: 'sine',
+      frequency: 130,
+      endFrequency: 58,
+      duration: 0.34,
+      delay: 0.04,
+      gain: 0.2,
+      attack: 0.005,
+    });
+  }
+
   /** FDE主人公が質問吹き出しを出すときの爽やかな2音ポップ＆出現SE */
   public playPlayerSpeak(): void {
     this.playNoise({
@@ -934,6 +988,12 @@ export const sfx = {
   },
   playPlayerSpeak(): void {
     engine.playPlayerSpeak();
+  },
+  playBossIntro(): void {
+    engine.playBossIntro();
+  },
+  playGavelStrike(): void {
+    engine.playGavelStrike();
   },
   playCardPlay(): void {
     engine.playCardPlay();

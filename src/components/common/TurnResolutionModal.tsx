@@ -201,11 +201,46 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
   onConfirm,
 }) => {
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
+  /** Step 3 到達時に信頼度カウントアップさせる表示値 */
+  const [displayTrust, setDisplayTrust] = useState(previousTrust);
+  /** Step 2 のコンボSEと同時に一瞬だけ見せる軽量コンボフラッシュ帯 */
+  const [comboFlash, setComboFlash] = useState<string | null>(null);
   /** 「次の一手ヒント」を開いているか（ターンごとに自動で閉じる） */
   const [showNextHint, setShowNextHint] = useState(false);
   useEffect(() => {
     setShowNextHint(false);
-  }, [open, outcome]);
+    setComboFlash(null);
+    setDisplayTrust(previousTrust);
+  }, [open, outcome, previousTrust]);
+  useEffect(() => {
+    if (!open || beat !== 3 || previousTrust === nextTrust) {
+      setDisplayTrust(beat === 3 ? nextTrust : previousTrust);
+      return;
+    }
+    const start = performance.now();
+    const duration = 360;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      setDisplayTrust(Math.round(previousTrust + (nextTrust - previousTrust) * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [open, beat, previousTrust, nextTrust]);
+  useEffect(() => {
+    if (!open || beat !== 2 || !outcome) return;
+    const label = outcome.comboTriggered
+      ? `🔥 チェイン発動：${outcome.comboTriggered.label}`
+      : outcome.hotWindowBonus
+        ? `⚡ 絶好のタイミング！（信頼+${outcome.hotWindowBonus.bonusTrust}）`
+        : null;
+    if (!label) return;
+    setComboFlash(label);
+    const id = window.setTimeout(() => setComboFlash(null), 780);
+    return () => window.clearTimeout(id);
+  }, [open, beat, outcome]);
   const feedbackParts = useMemo(
     () => splitCoachingFeedback(outcome?.coachingFeedback ?? ''),
     [outcome?.coachingFeedback]
@@ -810,7 +845,7 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
                             <span className="font-mono">
                               {trustDelta === 0
                                 ? `${previousTrust}（変動なし）`
-                                : `${previousTrust} → ${nextTrust}`}
+                                : `${previousTrust} → ${displayTrust}`}
                             </span>
                           </span>
                         </span>
@@ -903,6 +938,19 @@ export const TurnResolutionModal: React.FC<TurnResolutionModalProps> = ({
             </div>
 
             {/* === 下部固定アクションフッター === */}
+            <AnimatePresence>
+              {comboFlash && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.85, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 1.05, y: -8 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                  className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-2xl border-4 border-ink bg-sticky-yellow px-5 py-2.5 shadow-pop-lg text-sm sm:text-base font-black text-ink whitespace-nowrap"
+                >
+                  {comboFlash}
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="shrink-0 min-h-14 py-2 sm:py-0 sm:h-14 flex items-center justify-between gap-2 border-t-2 border-ink bg-board-surface px-3 sm:px-5">
               <div className="hidden sm:block text-xs font-bold text-ink-muted">
                 {beat < 3

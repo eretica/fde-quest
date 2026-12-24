@@ -957,6 +957,20 @@ function ReviewView({
   onTitle: () => void;
 }) {
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
+  const [displayScore, setDisplayScore] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const duration = 1200;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      setDisplayScore(Math.round(review.score * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [review.score]);
   const verdict = reviewVerdict(review, scenario);
   const sceneStyle = {
     caught_slip: { icon: '⚡', tone: 'bg-sticky-mint/50' },
@@ -974,7 +988,7 @@ function ReviewView({
           <div className="flex w-full sm:w-auto items-center justify-around sm:justify-start gap-4">
             <div className="text-center">
               <div className="text-[11px] font-black text-ink-muted">総合スコア</div>
-              <div className="text-3xl font-black font-mono text-ink">{review.score}</div>
+              <div className="text-3xl font-black font-mono text-ink">{displayScore}</div>
             </div>
             <RankSlotReveal rank={review.rank} className={REVIEW_RANK_STYLE[review.rank]} />
           </div>
@@ -2339,21 +2353,41 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
 
   const overlays = (
     <>
-      {/* カットインフラッシュ（スマホヘッダー被りを避け画面中央寄りに表示） */}
+      {/* カットインフラッシュ（スマホヘッダー被りを避け画面中央寄りに表示＋スパーク演出） */}
       <AnimatePresence>
         {cutIn && (
           <motion.div
             key={cutIn.key}
-            initial={{ opacity: 0, scale: 0.7, y: -16 }}
+            initial={{ opacity: 0, scale: 0.78, y: -16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 1.08, y: -24 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            exit={{ opacity: 0, scale: 1.06, y: -20 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 22 }}
             className="pointer-events-none fixed inset-x-0 top-1/3 lg:top-24 z-50 flex justify-center px-4"
           >
-            <div
-              className={`max-w-full text-center px-6 py-2.5 rounded-2xl border-2 border-ink shadow-pop font-black text-lg sm:text-xl ${CUTIN_TONE_STYLE[cutIn.tone]}`}
-            >
-              {cutIn.text}
+            <div className="relative">
+              {[-1, 1, -0.6, 0.6].map((dir, i) => (
+                <motion.span
+                  key={i}
+                  aria-hidden
+                  className={`pointer-events-none absolute left-1/2 top-1/2 w-2.5 h-2.5 rounded-sm border border-ink ${
+                    i % 2 === 0 ? 'bg-sticky-yellow' : 'bg-sticky-mint'
+                  }`}
+                  initial={{ x: 0, y: 0, scale: 0.5, opacity: 1 }}
+                  animate={{
+                    x: dir * (70 + i * 18),
+                    y: (i < 2 ? -1 : 1) * (32 + i * 8),
+                    scale: [0.8, 1.2, 0.2],
+                    opacity: [1, 1, 0],
+                    rotate: dir * 110,
+                  }}
+                  transition={{ duration: 0.55, ease: 'easeOut' }}
+                />
+              ))}
+              <div
+                className={`relative max-w-full text-center px-6 py-2.5 rounded-2xl border-[3px] border-ink shadow-pop-lg font-black text-lg sm:text-xl -rotate-1 ${CUTIN_TONE_STYLE[cutIn.tone]}`}
+              >
+                {cutIn.text}
+              </div>
             </div>
           </motion.div>
         )}
@@ -2364,20 +2398,51 @@ function LiveMeetingRoom({ scenario }: { scenario: LiveMeetingScenario }) {
         <FactFlyOverlay plan={factFlight} onLand={handleFactLand} onDone={() => setFactFlight(null)} />
       )}
 
-      {/* 合意メモ確定スタンプ */}
+      {/* 合意メモ確定スタンプ（衝撃波リング＋紙ふぶき＋微振動） */}
       <AnimatePresence>
         {stamp && (
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            animate={{ opacity: 1, x: [0, -5, 5, -3, 3, 0] }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 pointer-events-none"
           >
+            <motion.div
+              aria-hidden
+              initial={{ scale: 0.4, opacity: 0.9 }}
+              animate={{ scale: 2.3, opacity: 0 }}
+              transition={{ duration: 0.55, ease: 'easeOut' }}
+              className="absolute w-44 h-44 rounded-full border-[6px] border-sticky-yellow"
+            />
+            {[
+              { x: -130, y: -85, r: -45, cls: 'bg-sticky-yellow' },
+              { x: 135, y: -78, r: 40, cls: 'bg-sticky-mint' },
+              { x: -145, y: 45, r: -80, cls: 'bg-sticky-sky' },
+              { x: 145, y: 52, r: 75, cls: 'bg-sticky-coral' },
+              { x: -55, y: -115, r: 25, cls: 'bg-sticky-lavender' },
+              { x: 65, y: 105, r: -30, cls: 'bg-sticky-yellow' },
+            ].map((p, idx) => (
+              <motion.span
+                key={idx}
+                aria-hidden
+                className={`absolute w-3.5 h-3.5 rounded-sm border-2 border-ink ${p.cls}`}
+                initial={{ x: 0, y: 0, scale: 0.4, opacity: 1, rotate: 0 }}
+                animate={{
+                  x: p.x,
+                  y: p.y,
+                  scale: [0.6, 1.25, 0.2],
+                  opacity: [1, 1, 0],
+                  rotate: p.r * 2,
+                }}
+                transition={{ duration: 0.7, delay: 0.06, ease: 'easeOut' }}
+              />
+            ))}
             <motion.div
               initial={{ scale: 2.4, rotate: -16, opacity: 0 }}
               animate={{ scale: 1, rotate: -6, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 380, damping: 18 }}
-              className="px-8 py-4 rounded-3xl border-[6px] border-accent-danger bg-white text-accent-danger text-3xl sm:text-5xl font-black shadow-pop"
+              className="relative px-8 py-4 rounded-3xl border-[6px] border-accent-danger bg-white text-accent-danger text-3xl sm:text-5xl font-black shadow-pop-lg"
             >
               🤝 合意メモ確定！
             </motion.div>

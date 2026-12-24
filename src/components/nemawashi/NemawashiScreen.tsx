@@ -1140,6 +1140,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 選んだ相手カードが左の一覧へ格納されていく最中（一覧のはみ出しを許可して上に重ねる） */
   const [docking, setDocking] = useState(false);
   const [dockHint, setDockHint] = useState(false);
+  /** 最終決裁ガベル振り下ろし演出中 */
+  const [gavelStriking, setGavelStriking] = useState(false);
   const [intro, setIntro] = useState(boss);
   const [sheetOpen, setSheetOpen] = useState(false);
   /** 3択で決着した直後: 相手の返答が送り終わるのを待っている（読めないまま切り替えない） */
@@ -1203,7 +1205,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   // 決裁バトルのオープニング（短いタイトルコール）
   useEffect(() => {
     if (!boss) return;
-    sfx.playNewStatement();
+    sfx.playBossIntro();
     const t = window.setTimeout(() => setIntro(false), 1900);
     return () => window.clearTimeout(t);
   }, [boss]);
@@ -2144,10 +2146,14 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   };
 
   const handleFinish = () => {
-    if (busy) return;
+    if (busy || gavelStriking) return;
     setNextPrompt(null);
-    sfx.playCardImpact();
-    finishMeeting();
+    setGavelStriking(true);
+    sfx.playGavelStrike();
+    later(() => {
+      setGavelStriking(false);
+      finishMeeting();
+    }, 480);
   };
 
   const handleProceed = () => {
@@ -4504,6 +4510,31 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         {cutinOverlay}
         {nextPromptOverlay}
         {confirmOverlay}
+        <AnimatePresence>
+          {gavelStriking && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[60] pointer-events-none flex items-center justify-center bg-ink/35 backdrop-blur-[1px]"
+            >
+              <motion.div
+                initial={{ scale: 0.7, rotate: -38, y: -30 }}
+                animate={{ scale: [0.7, 1.15, 1], rotate: [-38, 12, 0], y: [-30, 8, 0] }}
+                transition={{ duration: 0.34, ease: 'easeOut' }}
+                className="rounded-3xl border-4 border-ink bg-sticky-yellow px-7 py-4 shadow-pop-lg flex items-center gap-3 text-ink"
+              >
+                <Gavel className="w-10 h-10 sm:w-12 sm:h-12 shrink-0" strokeWidth={2.6} />
+                <div>
+                  <div className="text-xl sm:text-3xl font-black leading-none">最終決裁！</div>
+                  <div className="text-xs sm:text-sm font-extrabold text-ink/80 mt-1">
+                    役員会の判断が下る…
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </BossRoom>
     );
   }

@@ -98,6 +98,30 @@ export function ResultScreen() {
   );
   // レベルアップ時は着工後ドラマが終わったあとにカットインを出す（自動で消える・操作をふさがない）
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  /** ランクスロットが停止して確定したか（回転中は称号・4軸バーを伏せてネタバレを防ぐ） */
+  const [rankSettled, setRankSettled] = useState(false);
+  /** スロット回転中に 0 → totalScore へカウントアップする表示値 */
+  const [displayTotalScore, setDisplayTotalScore] = useState(0);
+
+  useEffect(() => {
+    setRankSettled(false);
+    setDisplayTotalScore(0);
+  }, [result]);
+
+  useEffect(() => {
+    if (!result || epilogueStage !== 'done') return;
+    const start = performance.now();
+    const duration = 1350;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - t) ** 3;
+      setDisplayTotalScore(Math.round(result.totalScore * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [result, epilogueStage]);
 
   const { scenario } = useCaseScenario(result?.scenarioId);
   const scenarioCardsById = useMemo(
@@ -405,19 +429,27 @@ export function ResultScreen() {
               rank={result.rank}
               active={epilogueStage === 'done'}
               className={rankMeta.bg}
+              onSettled={() => setRankSettled(true)}
             />
 
             <div className="space-y-1">
-              <div className="text-xl font-black text-ink flex items-center justify-center gap-2">
-                <Award className="w-5 h-5 text-accent-primary" />
-                <span>{rankMeta.label}</span>
-              </div>
               <div className="font-mono text-base font-black text-accent-primary">
-                総合スコア：{result.totalScore} / 100 pt
+                総合スコア：{rankSettled ? result.totalScore : displayTotalScore} / 100 pt
               </div>
-              <p className="text-sm font-bold text-ink-muted max-w-md">
-                {rankMeta.comment}
-              </p>
+              <motion.div
+                initial={false}
+                animate={rankSettled ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+                transition={{ duration: 0.28 }}
+                className="space-y-1"
+              >
+                <div className="text-xl font-black text-ink flex items-center justify-center gap-2">
+                  <Award className="w-5 h-5 text-accent-primary" />
+                  <span>{rankMeta.label}</span>
+                </div>
+                <p className="text-sm font-bold text-ink-muted max-w-md">
+                  {rankMeta.comment}
+                </p>
+              </motion.div>
               {nearSBlockers.length > 0 && (
                 <div className="mt-2 max-w-md mx-auto rounded-xl border-2 border-ink bg-sticky-yellow/60 p-3 text-left space-y-1">
                   <div className="text-sm font-black text-ink">
@@ -447,15 +479,15 @@ export function ResultScreen() {
                     <div className="flex items-center justify-between text-xs sm:text-sm font-extrabold">
                       <span className="text-ink">{axis.label}</span>
                       <span className="font-mono font-black text-ink">
-                        {score} / 100
+                        {rankSettled ? score : '—'} / 100
                       </span>
                     </div>
                     <div className="h-4 w-full rounded-full bg-board-surface border-2 border-ink overflow-hidden">
                       <motion.div
                         className={`h-full ${axis.color}`}
                         initial={{ width: 0 }}
-                        animate={{ width: `${Math.min(100, Math.max(0, score))}%` }}
-                        transition={{ duration: 0.55, delay: 0.12 * idx }}
+                        animate={{ width: rankSettled ? `${Math.min(100, Math.max(0, score))}%` : '0%' }}
+                        transition={{ duration: 0.55, delay: 0.1 * idx }}
                       />
                     </div>
                   </div>

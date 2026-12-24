@@ -534,12 +534,12 @@ export function TitleBoardScreen() {
                         </p>
                       </div>
 
-                      {/* ベストランクハンコ */}
+                      {/* ベストランクハンコ（S / A は斜め光沢シマー付き） */}
                       {record ? (
                         <div
                           className={`w-11 h-11 md:w-14 md:h-14 rounded-xl border-2 shadow-pop-sm flex flex-col items-center justify-center shrink-0 rotate-3 ${
                             RANK_STYLE[record.bestRank]
-                          }`}
+                          } ${record.bestRank === 'S' || record.bestRank === 'A' ? 'badge-shimmer' : ''}`}
                         >
                           <span className="text-[10px] md:text-xs font-black leading-none">
                             BEST
