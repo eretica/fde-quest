@@ -998,10 +998,10 @@ export const CASE_10_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c10_t7',
-          phrase: '迷う玉ってのがあって',
+          phrase: '迷う玉ってのがあって、それが結局、私ら古い者のところに回ってくる',
           panelId: 'c10_p_root',
-          effectiveCardIds: ['c10_line_flow', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c10_line_flow'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c10_line_flow: [
@@ -1057,14 +1057,13 @@ export const CASE_10_SCENARIO: CaseScenario = {
               playerQuestion:
                 '迷う玉は、全体のどのくらいの割合で出てきて、誰のところにどのくらい回ってくるのでしょうか？',
               dialogue:
-                '1割5分くらいかね。残りは誰が見ても同じ等級になる。迷う玉は若い子が判断しきれなくて、私ら古い3人に回ってくるから、盆前は3人のところに山になる。夕方には、自分でも判定がぶれてるのが分かりますよ。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '1割5分くらいかね。残りは誰が見ても同じ等級になる。ただ、どんな玉で迷ってどうベテランに回ってくるのかは、ラインの判定の流れで聞いてもらった方が分かりやすいよ。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず割合で確定！「迷う玉は約15%で、ベテラン3人に集中し、ピークの夕方にぶれる」という実態（P-01）を、事実として押さえられました。',
+                '割合の輪郭（迷う玉は約15%）は掴めました！どんな玉が誰に回って夕方にぶれるのかまで確定させるには、特化カード「選果ラインの判定の流れ確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -1125,25 +1124,6 @@ export const CASE_10_SCENARIO: CaseScenario = {
                 apRefund: 1,
                 bonusTrust: 5,
                 label: '真因確定チェイン！',
-              },
-            },
-            card_concrete: {
-              playerQuestion:
-                '迷う玉は、全体のどのくらいの割合で出てきて、誰のところにどのくらい回ってくるのでしょうか？',
-              dialogue:
-                '1割5分くらいかね。残りは誰が見ても同じ等級になる。迷う玉は若い子が判断しきれなくて、私ら古い3人に回ってくるから、盆前は3人のところに山になる。夕方には、自分でも判定がぶれてるのが分かりますよ。',
-              expression: 'impressed',
-              trustDelta: 4,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback:
-                '「現場の声→割合と人数」の流れで真因（P-01）を確定！AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
               },
             },
           },

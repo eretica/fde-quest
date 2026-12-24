@@ -893,10 +893,10 @@ export const CASE_09_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c9_t7',
-          phrase: '一件ずつ一から調べています',
+          phrase: '出方にはだいたい決まった型がある',
           panelId: 'c9_p_root',
-          effectiveCardIds: ['c09_diff_breakdown', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c09_diff_breakdown'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c09_diff_breakdown: [
@@ -953,14 +953,13 @@ export const CASE_09_SCENARIO: CaseScenario = {
               playerQuestion:
                 '差異は毎月何件くらい出ていて、そのうちどの原因のものが何割くらいを占めているのでしょうか？',
               dialogue:
-                '毎月1,000件を超えます。記録で数えると、同じ明細が二重に取り込まれたものが6割ほど、月の途中のプラン変更や番号ポータビリティの日割りが3割ほど、残りが割引の適用漏れです。ほぼこの3つの型に収まるのに、経理さんは毎回一件ずつ一から調べています。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '毎月1,000件を超えます。ただ、件数の多さよりも「どんな型の差異に分かれているのか」を整理して聞いていただいた方が、なぜ毎回一から調べているのかが見えてきますよ。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず件数と割合で確定！「差異の大半は3つの型に収まるのに、分類せずに毎回一から調べている」という実態（P-01）を、事実として押さえられました。',
+                '件数の輪郭（月1,000件超）は掴めました！3つの型の内訳と構造まで確定させるには、特化カード「請求差異の内訳確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -1022,24 +1021,6 @@ export const CASE_09_SCENARIO: CaseScenario = {
                 apRefund: 1,
                 bonusTrust: 5,
                 label: '真因確定チェイン！',
-              },
-            },
-            card_concrete: {
-              playerQuestion:
-                '差異は毎月何件くらい出ていて、そのうちどの原因のものが何割くらいを占めているのでしょうか？',
-              dialogue:
-                '毎月1,000件を超えます。記録で数えると、同じ明細が二重に取り込まれたものが6割ほど、月の途中のプラン変更や番号ポータビリティの日割りが3割ほど、残りが割引の適用漏れです。ほぼこの3つの型に収まるのに、経理さんは毎回一件ずつ一から調べています。',
-              expression: 'impressed',
-              trustDelta: 4,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback: '「運用担当の声→件数と割合」の流れで真因（P-01）を確定！AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
               },
             },
           },

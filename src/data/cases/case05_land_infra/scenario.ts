@@ -1041,8 +1041,8 @@ export const CASE_05_SCENARIO: CaseScenario = {
           id: 'c5_t6',
           phrase: '写真整理とCAD図面への損傷の書き込み',
           panelId: 'c5_p_root',
-          effectiveCardIds: ['c05_inspection_flow', 'card_concrete', 'card_summarize'],
-          partialCardIds: ['card_why_now'],
+          effectiveCardIds: ['c05_inspection_flow', 'card_summarize'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
           questionChoices: {
             card_summarize: [
               {
@@ -1101,13 +1101,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 'その内業は、1橋梁あたり何日で、写真や図面はどのくらいの量を扱っていますか？',
               dialogue:
                 '1橋梁あたり、写真が約1,500枚、内業が約4日です。写真を整理して、CAD図面に損傷を書き込んで、調書にまとめる、という手作業の積み重ねです。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず定量で確定！「1橋梁で約4日の内業」という泥臭い実態を、数字で語れるようになりました。',
+                '数字の輪郭（写真1,500枚・内業4日）は掴めました！ただ、現場から調書までの全体の工程構造を押さえて確定させるには、特化カード「点検から調書までの流れを聞く」か「整理・合意形成」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -1165,25 +1164,6 @@ export const CASE_05_SCENARIO: CaseScenario = {
                 label: '真因確定チェイン！',
               },
             },
-            card_concrete: {
-              playerQuestion:
-                '内業は1橋梁あたり何日で、写真は何枚くらいを手作業で扱っていますか？',
-              dialogue:
-                '1橋梁で写真が約1,500枚、内業が約4日です。手作業で積み上げているので、確かに無駄が大きいですね。',
-              expression: 'impressed',
-              trustDelta: 6,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback:
-                '「全自動化→内業の日数」の流れで真因を数字ごと確定！AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
-              },
-            },
             card_summarize: {
               playerQuestion:
                 '整理しますね。点検で一番重いのは、戻ってからの写真整理・図面への書き込み・調書作成で、全自動化との対応や初期テーマ採用は別途、星野さんも含めて合意する、という認識で確定してよいですか？',
@@ -1212,7 +1192,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c5_t7',
-          phrase: '思うように使えない場面がある',
+          phrase: 'ドローンやタブレットを持ち込んでも、思うように使えない',
           panelId: 'c5_p_offline',
           effectiveCardIds: ['c05_site_conditions', 'c05_ai_alone'],
           partialCardIds: ['card_concrete'],

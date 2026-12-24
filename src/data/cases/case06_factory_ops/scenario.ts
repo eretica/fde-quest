@@ -1034,8 +1034,8 @@ export const CASE_06_SCENARIO: CaseScenario = {
           id: 'c6_t6',
           phrase: 'ホワイトボードとExcelで順番を作り直していまして',
           panelId: 'c6_p_root',
-          effectiveCardIds: ['c06_changeover_flow', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now', 'c06_stop_breakdown'],
+          effectiveCardIds: ['c06_changeover_flow'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now', 'c06_stop_breakdown'],
           questionChoices: {
             c06_changeover_flow: [
               {
@@ -1103,14 +1103,13 @@ export const CASE_06_SCENARIO: CaseScenario = {
               playerQuestion:
                 'その組み直しには毎朝どのくらい時間がかかっていて、細かい停止は第3ラインで1日何回くらい出ていますか？',
               dialogue:
-                '組み直しは毎朝2時間です。班長が生産管理システムの受注一覧とホワイトボード、Excelを突き合わせて決めています。チョコ停は第3ラインで1日14回ほど。1回は短くても、積み重なるとかなりの時間です。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '組み直しは毎朝2時間です。チョコ停は第3ラインで1日14回ほど。ただ、班長が何を見ながら順番を決めているかまでは、もう少し手順を聞いていただいた方がはっきりしますね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言の輪郭を数字で確定！「毎朝2時間の組み直し」と「1日14回のチョコ停」という泥臭い実態を、数字で語れるようになりました。',
+                '時間と回数の輪郭（毎朝2時間・チョコ停1日14回）は掴めました！班長が何を見て順番を組んでいるかまで確定させるには、特化カード「段取り替え計画の作り方確認」を当てよう。',
             },
             card_why_now: {
               playerQuestion:
@@ -1172,25 +1171,6 @@ export const CASE_06_SCENARIO: CaseScenario = {
                 apRefund: 1,
                 bonusTrust: 5,
                 label: '真因確定チェイン！',
-              },
-            },
-            card_concrete: {
-              playerQuestion:
-                'その組み直しには毎朝どのくらい時間がかかっていて、細かい停止は第3ラインで1日何回くらい出ていますか？',
-              dialogue:
-                '組み直しは毎朝2時間です。班長が生産管理システムの受注一覧とホワイトボード、Excelを突き合わせて決めています。チョコ停は第3ラインで1日14回ほど。1回は短くても、積み重なるとかなりの時間です。',
-              expression: 'impressed',
-              trustDelta: 6,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback:
-                '「輪郭→数字」の流れで真因を確定！組み直しの時間とチョコ停の回数を押さえ、AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
               },
             },
             card_summarize: {
@@ -1391,8 +1371,8 @@ export const CASE_06_SCENARIO: CaseScenario = {
           id: 'c6_t8',
           phrase: '重大な故障は、実はそれほど頻繁には起きていません',
           panelId: 'c6_p_data_mine',
-          effectiveCardIds: ['c06_failure_log', 'c06_ai_fit', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c06_failure_log', 'c06_ai_fit'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c6_p_root'],
           },
@@ -1441,14 +1421,13 @@ export const CASE_06_SCENARIO: CaseScenario = {
               playerQuestion:
                 '重大な故障は、具体的に年に何件くらい起きていて、誤ってラインを止めた時の損失は1時間でどのくらいでしょうか？',
               dialogue:
-                '過去5年で12件、年に2〜3件です。工場長の試算では、誤報で止めれば1時間あたり約100万円の損失になります。この件数では故障の事例から学ばせるには足りませんし、自動で止める運用は現実的ではないと思います。',
+                '過去5年で12件、年に2〜3件です。誤報で止めた時の損失も馬鹿になりません。ただ、予知の学習に足りるのか、自動停止に耐えられるのかは、記録と運用の中身まで踏まえてお話ししたいですね。',
               expression: 'neutral',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '件数と損失が数字に！',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '輪郭だった「故障はそれほど起きていない」「止めた時の損失は重い」を、件数（5年で12件）と損失（1時間約100万円）の数字で確定！データ地雷（LM-02）をロックしました。運用の形（アラートか自動停止か）は提案で示そう。',
+                '件数の輪郭（5年で12件）は掴めました！教師データ不足と誤報停止の損失（1時間約100万円）まで確定させるには、特化カード「故障履歴と誤報コスト確認」か「その全自動化、本当に要る？」を当てよう。',
             },
             card_why_now: {
               playerQuestion:

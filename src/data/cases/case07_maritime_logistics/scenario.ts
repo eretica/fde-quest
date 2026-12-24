@@ -995,8 +995,8 @@ export const CASE_07_SCENARIO: CaseScenario = {
           id: 'c7_t7',
           phrase: '遅延が出たあとの対応の方が重い',
           panelId: 'c7_p_root',
-          effectiveCardIds: ['c07_delay_flow', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c07_delay_flow'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c07_delay_flow: [
@@ -1052,14 +1052,13 @@ export const CASE_07_SCENARIO: CaseScenario = {
               playerQuestion:
                 '遅延が出たあとの対応は、どのくらいの頻度で発生していて、デマレージに気づくまでには何日くらいかかっていますか？',
               dialogue:
-                '遅延のたびに毎回です。複数国のB/Lとインボイスを人が突き合わせて影響する荷主を洗い出し、メールと電話で連絡するので、そこに人が張りつきます。その間に滞留料の確認が後回しになって、気づくのは数日後です。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '遅延のたびに毎回で、デマレージに気づくのは数日後になることもあります。ただ、なぜ数日も遅れるのかは、現場の作業の順番を聞いていただいた方がはっきりします。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず頻度で確定！「遅延のたびに毎回、手作業の照合と連絡に追われて検知が数日遅れる」という泥臭い実態（P-01）を、事実として押さえられました。',
+                '頻度と遅れの輪郭（遅延のたび・数日遅れ）は掴めました！誰がどの順番で手作業に追われているのかまで確定させるには、特化カード「遅延発生時の作業の流れ確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -1124,25 +1123,6 @@ export const CASE_07_SCENARIO: CaseScenario = {
                 apRefund: 1,
                 bonusTrust: 5,
                 label: '真因確定チェイン！',
-              },
-            },
-            card_concrete: {
-              playerQuestion:
-                '遅延が出たあとの対応は、どのくらいの頻度で発生していて、デマレージに気づくまでには何日くらいかかっていますか？',
-              dialogue:
-                '遅延のたびに毎回です。複数国のB/Lとインボイスを人が突き合わせて影響する荷主を洗い出し、メールと電話で連絡するので、そこに人が張りつきます。その間に滞留料の確認が後回しになって、気づくのは数日後です。',
-              expression: 'impressed',
-              trustDelta: 4,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback:
-                '「現場の声→頻度と日数」の流れで真因（P-01）を確定！AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
               },
             },
           },
@@ -1279,7 +1259,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c7_t9',
-          phrase: '陸の都合だけで決められるものではない',
+          phrase: '航路や寄港の変更も、陸の都合だけで決められるものではない',
           panelId: 'c7_p_vessel_mine',
           effectiveCardIds: ['c07_vessel_comm', 'c07_full_auto'],
           partialCardIds: ['card_concrete', 'card_summarize'],

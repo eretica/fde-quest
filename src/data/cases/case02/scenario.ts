@@ -1050,8 +1050,8 @@ export const CASE_02_SCENARIO: CaseScenario = {
           id: 'c2_t8',
           phrase: '3つの古い画面を行き来',
           panelId: 'c2_p_root',
-          effectiveCardIds: ['card_concrete', 'card_summarize', 'c02_org_map'],
-          partialCardIds: ['card_why_now'],
+          effectiveCardIds: ['card_summarize', 'c02_org_map'],
+          partialCardIds: ['card_concrete', 'card_why_now'],
           reactions: {
             card_why_now: {
               playerQuestion:
@@ -1069,14 +1069,13 @@ export const CASE_02_SCENARIO: CaseScenario = {
               playerQuestion:
                 '1件15分とのことですが、具体的にはどの画面を何回ほど行き来していて、それがオペレーターの定着にどう影響しているのか教えてください。',
               dialogue:
-                'そう！ 契約画面・特約PDF・過去応対履歴の3つを、1件で何度も行ったり来たりするの。その負担で新人が3ヶ月で辞めてしまうのよ。この行き来さえ何とかなれば、新人も続くと思うんだけど。',
-              expression: 'impressed',
-              trustDelta: 12,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '現場の真因を完全掌握！',
+                '契約画面・特約PDF・過去応対履歴の3つを、1件で何度も行ったり来たりするの。その負担で新人が3ヶ月で辞めてしまうのよ。……ちゃんとこちらの大変さを受け止めて整理してくれるなら、話の続きをしてもいいわ。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '現場の本当の痛み「3画面横断→新人離職」を完全に掌握！これが「人員削減」から「新人離職防止」へ大義を塗り替える決め手になります！',
+                '3画面の内訳と新人離職の輪郭は掴めました！現場長と認識を握って真因を確定させるには、「整理・合意形成」か特化カード「情シス・現場・CFO決裁者マップ確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:

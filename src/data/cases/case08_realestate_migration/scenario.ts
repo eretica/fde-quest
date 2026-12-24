@@ -1008,10 +1008,10 @@ export const CASE_08_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c8_t7',
-          phrase: '台帳の数字をそのまま信じられない',
+          phrase: '更新料や敷金の精算のたびに、確かめるのに時間を取られています',
           panelId: 'c8_p_root',
-          effectiveCardIds: ['c08_task_flow', 'card_concrete'],
-          partialCardIds: ['card_summarize', 'card_why_now'],
+          effectiveCardIds: ['c08_task_flow'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c08_task_flow: [
@@ -1067,14 +1067,13 @@ export const CASE_08_SCENARIO: CaseScenario = {
               playerQuestion:
                 '台帳を信じられない場面は、どのくらいの頻度で起きていて、そのとき確かめるために何をしているのですか？',
               dialogue:
-                '更新や解約のたびに毎回です。台帳の賃料や特約が今の条件と合っていないことがあるので、店舗のキャビネットから紙の契約ファイルを出してきて、一枚ずつ照らし合わせています。台帳だけで精算を出して、あとで誤りが分かったこともあります。',
-              expression: 'impressed',
-              trustDelta: 5,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '真因確定！',
+                '更新や解約のたびに毎回です。台帳だけで精算を出して、あとで誤りが分かったこともあります。ただ、実際にどの順番で紙を確かめているかは、手続きの流れに沿って聞いていただいた方が分かりやすいですね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
               coachingFeedback:
-                '追加証言を逃さず頻度で確定！「手続きのたびに毎回、紙の契約ファイルと照らし合わせている」という泥臭い実態（P-01）を、事実として押さえられました。',
+                '頻度の輪郭（更新・解約のたびに毎回）は掴めました！誰がどの順番で紙の契約ファイルと照らし合わせているかまで確定させるには、特化カード「更新・解約の手続きの流れ確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -1137,25 +1136,6 @@ export const CASE_08_SCENARIO: CaseScenario = {
                 apRefund: 1,
                 bonusTrust: 5,
                 label: '真因確定チェイン！',
-              },
-            },
-            card_concrete: {
-              playerQuestion:
-                '台帳を信じられない場面は、どのくらいの頻度で起きていて、そのとき確かめるために何をしているのですか？',
-              dialogue:
-                '更新や解約のたびに毎回です。台帳の賃料や特約が今の条件と合っていないことがあるので、店舗のキャビネットから紙の契約ファイルを出してきて、一枚ずつ照らし合わせています。台帳だけで精算を出して、あとで誤りが分かったこともあります。',
-              expression: 'impressed',
-              trustDelta: 4,
-              revealTo: 'unlocked',
-              feedbackTag: 'critical',
-              cutInText: '定量チェイン！',
-              coachingFeedback:
-                '「現場の声→頻度と場面」の流れで真因（P-01）を確定！AP返却ボーナスも獲得しました。',
-              comboTrigger: {
-                group: 'discovery',
-                apRefund: 1,
-                bonusTrust: 5,
-                label: '定量チェイン！',
               },
             },
           },
@@ -1304,7 +1284,7 @@ export const CASE_08_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c8_t9',
-          phrase: '全部が同じ形ではありません',
+          phrase: '契約といっても、全部が同じ形ではありません',
           panelId: 'c8_p_exception_mine',
           effectiveCardIds: ['c08_contract_types', 'c08_ai_premise'],
           partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
