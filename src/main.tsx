@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { installVitePreloadErrorRecovery } from '@/engine/chunkLoadRecovery';
 import App from './App';
 import './index.css';
+
+installVitePreloadErrorRecovery();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
