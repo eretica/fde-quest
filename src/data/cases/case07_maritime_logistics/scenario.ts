@@ -338,7 +338,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '遅延対応の現場が見えてきた！',
               coachingFeedback:
-                '良い一手！本部長は現場の手順に詰まり、実務を知る宮田課長の追加証言④が出現しました。次は追加証言に「遅延発生時の作業の流れ確認」か「数字・頻度を聞く」を当てて真因を確定しよう！',
+                '良い一手！本部長は現場の手順に詰まり、実務を知る宮田課長の追加証言④が出現しました。次は追加証言に「遅延発生時の作業の流れ確認」を当てて真因を確定しよう！（「数字・頻度を聞く」でも頻度と検知の遅れの輪郭を掴める）',
             },
             card_concrete: {
               playerQuestion:
@@ -375,7 +375,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
               unlockStatementIds: ['c7_s4'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！事業上の狙いの方向性は見えてきました。さらに確定させるには、現場を知る宮田課長の追加証言④に「遅延発生時の作業の流れ確認」か「数字・頻度を聞く」を当てよう！',
+                '筋の良い確認です！事業上の狙いの方向性は見えてきました。さらに確定させるには、現場を知る宮田課長の追加証言④に「遅延発生時の作業の流れ確認」を当てよう！（「数字・頻度を聞く」でも頻度と検知の遅れの輪郭を掴める）',
             },
             default_miss: {
               playerQuestion: '遅延とデマレージの増加について、別の観点から確認させてください。',
@@ -592,7 +592,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
         },
         {
           id: 'c7_t3',
-          phrase: '最適航路やコンテナ積付',
+          phrase: '港湾遅延をゼロ',
           panelId: 'c7_p_vessel_mine',
           effectiveCardIds: ['c07_vessel_comm', 'c07_full_auto'],
           partialCardIds: ['card_concrete', 'card_why_now'],
@@ -1577,10 +1577,10 @@ export const CASE_07_SCENARIO: CaseScenario = {
           requiredPanelIds: ['c7_p_scope'],
           grade: 'accepted',
           tagline: '少数荷主の先行検証アプローチ',
-          merit: '枠を確実に守れ、調整の手間も最小限で始められる。',
+          merit: '枠を確実に守れ、調整の手間が最も小さく、検証を早く始められる。',
           assumption:
             '対象の荷主が少ない分、削減できる時間や滞留料の数字が小さくなっても、経営層が判断材料として受け入れること。',
-          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          tradeoff: { speed: 3, impact: 1, safety: 2 },
           score: 24,
           persuasionStars: 3,
           evidenceBadge: '根拠: C-01（予算・期間）',
@@ -1655,11 +1655,11 @@ export const CASE_07_SCENARIO: CaseScenario = {
             'AISと港湾混雑データの早期アラートと、1航路のB/L・インボイス突合チェック支援（通関士確認）を最初の約束とし、ヒアリングで握った目標値に対して、遅延対応1件あたりの所要時間と、早く気づけば防げた滞留料がどれだけ減ったかを、導入前の同じ航路・荷主の実績と比べて検証期間内に測る案。',
           requiredPanelIds: ['c7_p_breakthrough', 'c7_p_metric'],
           grade: 'best',
-          tagline: '現実的な約束と二軸の効果測定',
+          tagline: '早期アラート＋二軸効果測定アプローチ',
           merit:
-            '全員が同じ言葉で合意でき、工数と金額の両面で効果を経営会議に説明できる。',
+            '遅延対応の所要時間と防げた滞留料の両面で効果を経営会議に説明でき、評価基準を揃えやすい。',
           assumption:
-            '検証期間内にこの水準を実証でき、結果を見てから次の展開を判断することに全員が同意すること。',
+            '検証期間内にこの水準を実証でき、結果を見てから次の展開を判断することに全員が合意できること。',
           tradeoff: { speed: 2, impact: 2, safety: 3 },
           score: 35,
           persuasionStars: 5,

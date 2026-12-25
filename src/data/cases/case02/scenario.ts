@@ -665,7 +665,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
               {
                 id: 'c2_t4_c02_crm_api_ok',
                 utterance:
-                  '基幹CRMの連携まわりですが、REST APIのようなものは用意されているのでしょうか？ ほかの連携手段もあれば教えてください。',
+                  '基幹CRMの連携まわりですが、REST APIのようなものは用意されているのでしょうか？',
                 grade: 'ok',
                 dialogueOverride:
                   '……情シスの鬼塚だ。APIのようなもの、か。うちの基幹CRMは、外とやり取りできる口がかなり限られているとだけ言っておく。何がどう出せるかは、前提から説明せんと誤解されそうだな。',
@@ -794,9 +794,9 @@ export const CASE_02_SCENARIO: CaseScenario = {
                   '契約変更をAIに任せる件ですが、法務や金融のガイドライン上、何か引っかかる点はありますでしょうか？ 差し支えない範囲で結構です。',
                 grade: 'ok',
                 dialogueOverride:
-                  '引っかかるか、だと？ まあ慎重な判断が要る領域だ、としか今は言えんな。',
+                  '引っかかる点、か。慎重な判断が要る領域だが、どこまでの業務を想定しているか絞ってもらわないと答えられん。',
                 expressionOverride: 'neutral',
-                trustDeltaOverride: -3,
+                trustDeltaOverride: 1,
                 revealOverride: 'hinted',
                 coachingFeedback:
                   '法務を気にしている点は良いのですが、「引っかかる点はあるか」だとYes/Noで済んでしまいます。「どこまで任せられて、どこから人が必須か」と線引きを聞けば具体的な制約が出ます。',
@@ -1618,7 +1618,7 @@ export const CASE_02_SCENARIO: CaseScenario = {
         '「基幹CRMとの連携の現実」と「AIに任せてよい権限の範囲」の2枚の証拠が核。審査の段取りは補助材料だ！',
       counterPanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine', 'c2_p_review', 'c2_p_breakthrough'],
       requiredEvidenceCount: 2,
-      premiseChapters: { approach: ['best'], architecture: ['best', 'accepted'] },
+      premiseChapters: { approach: ['best', 'accepted'], architecture: ['best', 'accepted'] },
       mustIncludePanelIds: ['c2_p_crm_mine', 'c2_p_legal_mine'],
       successCutIn: '基幹と法務の制約を押さえて論破！',
       successDialogue:
@@ -1899,13 +1899,15 @@ export const CASE_02_SCENARIO: CaseScenario = {
               fitCardIds: ['c2_p_root', 'c2_p_politics_mine'],
               missReaction: 'その話じゃないの。人を減らすためのものじゃないって、何で言えるの？',
               acknowledgementByCardId: {
+                c2_p_root:
+                  '3つの画面の行き来で現場が疲弊していることは、ちゃんと見ているのね。そこを楽にする話なら、人減らしの疑いはいったん脇に置くわ。',
                 c2_p_politics_mine:
                   '人減らしになるんじゃないかって私たちが警戒しているのは、分かっているのね。目的を現場の負担を減らすことに置き直すなら、人減らしの心配はいったん置くわ。',
               },
               missCoaching:
                 '現場長が恐れているのは、これが人を減らす話ではないかということ。今のカードは、その疑いを解く話になっていない。',
               followUp:
-                '……人を減らすためじゃない、という話は分かったわ。でも、まだ引っかかってるの。AIがお客様に直接答えて誤案内したら、謝るのも責任を取らされるのも電話口の部下よ。そこはどうするの？',
+                '……現場の負担を減らす話だとしても、まだ引っかかってるの。AIがお客様に直接答えて誤案内したら、謝るのも責任を取らされるのも電話口の部下よ。そこはどうするの？',
               followUpCoaching:
                 '人減らしの不安には答えられた。でも現場長は、誤案内の責任をまだ気にしている。相手の言葉をよく聞いて、それに答える事実を手札から選ぼう。',
             },
@@ -2493,7 +2495,17 @@ export const CASE_02_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             isDangerous: true,
-            riskCheck: { burnoutIfId: 'c2_burn_no_api' },
+            riskCheck: {
+              burnoutIfId: 'c2_burn_no_api',
+              aftermath: {
+                monthsLater: 2,
+                title: '基幹API新設の見積爆発と情シス審査ストップ',
+                story:
+                  'リアルタイム連携のために15年物のオンプレCRMへAPIを新設する前提で着工した2ヶ月後、基幹保守ベンダーから届いた改修見積は当初予算の3倍・工期9ヶ月。しかも情シスのセキュリティ審査では外部公開APIの安全性が確認できず差し戻しとなり、プロジェクトは計画ごと凍結された…。',
+                lesson:
+                  '既存基幹へのAPI新設は、改修費用・工期・情シス審査の3重の壁がある。まず今あるデータの出し方（夜間バッチ等）を前提にMVPを設計せよ。',
+              },
+            },
             passDialogue: '',
             partialDialogue: '',
             failDialogue:

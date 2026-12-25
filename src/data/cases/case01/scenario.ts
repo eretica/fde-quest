@@ -412,7 +412,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
                   '見積に時間がかかっているとのことですが、1件あたりだいたいどれくらいかかるものなのでしょうか？ 感覚で構いませんので教えてください。',
                 grade: 'ok',
                 dialogueOverride:
-                  'うーん、1件あたりですか……案件によって全然違うんですよね。すぐ終わるのもあれば、何時間もかかるのもあって。平均って言われると難しいなあ。',
+                  'うーん、1件あたりですか……案件によって全然違うんですよね。すぐ終わるのもあれば、何時間もかかるのもあって。平均って言われると難しいですが、週の合計だと8時間くらいはかかってる感覚です。',
                 expressionOverride: 'neutral',
                 trustDeltaOverride: -1,
                 revealOverride: 'hinted',
@@ -816,7 +816,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               playerQuestion:
                 '整理させてください。顧客名や原価単価表が載っているとのことですが、外部のAIに送る場合の契約上の条件はどうなっていますか？',
               dialogue:
-                '契約の条件ですか…。そういえば大手の取引先とはNDAを結んでいて、図面や単価は外に出すなと言われています。学習に使われるAIに送ったら違反ですよね…。学習されない法人向けの環境と、顧客名を伏せる仕組みが前提になりそうです。',
+                '契約の条件ですか…。そういえば大手の取引先とはNDAを結んでいて、図面や単価を外部AIの学習に使わせるなと言われています。学習に使われるAIに送ったら違反ですよね…。学習されない法人向けの環境と、顧客名を伏せる仕組みが前提になりそうです。',
               expression: 'impressed',
               trustDelta: 8,
               revealTo: 'unlocked',
@@ -1373,7 +1373,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
           chapterId: 'approach',
           title: '検索はRAG × 計算は単価ルール式のハイブリッド設計',
           summary:
-            '週8時間溶けている類似案件探索はAI（RAG）に任せ、ミスが許されない金額計算は100%正確な単価表ルール式で守る適材適所アーキテクチャ。',
+            '週8時間かかっている類似案件探索をAI（RAG）に任せ、金額計算は単価表と係数による決定論的なルール式で処理するハイブリッド設計。',
           requiredPanelIds: ['c1_p_root', 'c1_p_ai_mine'],
           grade: 'best',
           tagline: '役割分担ハイブリッドアプローチ',
@@ -1435,14 +1435,14 @@ export const CASE_01_SCENARIO: CaseScenario = {
         {
           id: 'c1_opt_scp_best',
           chapterId: 'scope',
-          title: '古い8年分のPDFは外し、直近2年Excel集中で役員会MVP必達',
+          title: '古い8年分のPDFは対象外とし、直近2年分のExcelに絞るMVP設計',
           summary:
-            '精度が出ない古い8年分の手書きスキャンPDFを潔くスコープ外とし、直近2年分のExcel構造化に集中して5週間・300万円以内で実データMVPを完成させる案。',
+            '手書きスキャンPDFが混ざる古い8年分をスコープ外とし、直近2年分のExcel構造化に絞って5週間・300万円以内の実データMVPを目指す案。',
           requiredPanelIds: ['c1_p_data_mine', 'c1_p_budget'],
           grade: 'best',
           tagline: '範囲厳選アプローチ',
           merit:
-            '精度の出るデータだけに集中するため、短期間でも実データで動く成果を出せる。',
+            '構造化対象を直近2年のExcelに限定するため、データ整備の工数を抑えながら実データ検証を進めやすい。',
           assumption:
             'データの品質に新旧で差があり、直近の一部だけで十分な類似案件をカバーでき、古い分を外すことを役員が納得すること。',
           tradeoff: { speed: 2, impact: 2, safety: 3 },
@@ -1488,10 +1488,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
           grade: 'accepted',
           tagline: 'KPI連動の段階導入アプローチ',
           merit:
-            '回答当日化と失注回復という成果指標が明確で、一部のチームから試すため始めやすい。',
+            '回答当日化と失注回復という成果指標が明確で、一部のチームから試すため始めやすく、売上効果も早く測りやすい。',
           assumption:
             '先行チームの成果が全体に波及し、他の営業にも自然に使われるようになること。',
-          tradeoff: { speed: 2, impact: 2, safety: 2 },
+          tradeoff: { speed: 3, impact: 2, safety: 2 },
           score: 24,
           persuasionStars: 3,
           evidenceBadge: '根拠: P-02（KPI）',
@@ -1506,9 +1506,9 @@ export const CASE_01_SCENARIO: CaseScenario = {
           grade: 'best',
           tagline: '現場尊重アプローチ',
           merit:
-            '現行のExcel運用や承認権限を変えないため、ベテランの協力を得やすく、安全に定着させられる。',
+            '現行のExcel運用や承認権限を変えないため、ベテランの協力を得やすく、業務手順の混乱を抑えられる。',
           assumption:
-            'AIの役割は検索支援までに留め、値引きの最終判断を人が承認する運用を守れること。',
+            'AIの役割は検索支援までに留め、値引きの最終判断を人が承認する運用を守れること。導入時の個別フォローが必要になる。',
           tradeoff: { speed: 2, impact: 2, safety: 3 },
           score: 35,
           persuasionStars: 5,
@@ -1697,7 +1697,8 @@ export const CASE_01_SCENARIO: CaseScenario = {
     {
       id: 'c1_burn_pdf',
       triggerMissingPanelIds: ['c1_p_data_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
+      ownBackingOnly: true,
       onlyIfOptionIds: ['c1_opt_scp_risky'],
       monthsLater: 2,
       title: 'スキャンPDF地獄と手書きメモの逆襲',
@@ -1711,7 +1712,8 @@ export const CASE_01_SCENARIO: CaseScenario = {
     {
       id: 'c1_burn_pdf_scale',
       triggerMissingPanelIds: ['c1_p_data_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
+      ownBackingOnly: true,
       onlyIfOptionIds: ['c1_opt_scp_acc'],
       monthsLater: 3,
       title: 'デモは好評、本番展開で「PDF地獄」が発覚',
@@ -1725,7 +1727,8 @@ export const CASE_01_SCENARIO: CaseScenario = {
     {
       id: 'c1_burn_hallucination',
       triggerMissingPanelIds: ['c1_p_ai_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
+      ownBackingOnly: true,
       onlyIfOptionIds: ['c1_opt_app_risky'],
       monthsLater: 3,
       title: 'ハルシネーション赤字見積事件',
@@ -1739,7 +1742,8 @@ export const CASE_01_SCENARIO: CaseScenario = {
     {
       id: 'c1_burn_ghost_tool',
       triggerMissingPanelIds: ['c1_p_field_mine'],
-      checkMode: 'unlocked',
+      checkMode: 'in_proposal',
+      ownBackingOnly: true,
       onlyIfOptionIds: ['c1_opt_op_risky', 'c1_opt_op_acc'],
       monthsLater: 4,
       title: 'ログイン率0%の幽霊ツール',

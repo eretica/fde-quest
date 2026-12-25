@@ -1,6 +1,6 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-25 14:42**（全12案件化：`CASE-12`「とりあえずAIの箱を入れてナレッジを貯めたい」追加、仲間集め振り返り＋次相手選択の同時表示UI、二重括弧・答えバレ防止テスト、自律品質監査パイプライン強化：検査G-3/G-4決定論ハイライト外れ・共起ミス検知＋`eval:blind --audit-miss` Top-3分類＆逆向き不自然ミス監査＋案件特化 `default_miss` 質問文整合）
+**最終更新日時: 2026-12-26 00:22**（全12案件の5層品質検証を完遂：検査A〜H（決定論1ms 根回し・決裁対話先読み数値検知H追加）、決裁バトル同一スクロール1本会議化、全12案件 `eval:blind --audit-miss`（無関係カード誤誘発0・本命納得93/101）・5軸Judge P0全件修正・`qa:personas` 全12案件100%完走/詰まり0/抜け道0）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
@@ -17,10 +17,14 @@
 - **初回ロード＆CI・ハーネス**：11案件を動的 `import()` 分割（500kB超え警告ゼロ）。GitHub Actions CI（`.github/workflows/ci.yml`）整備。`src/data/releaseNotes.ts` を単一正本とする `npm run docs:sync` / `docs:check` を `verify` に統合。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
-## 2. 最新の検証状態（2026-12-25）
-- `npm run verify`: **5/5 PASS**（全12案件・全46テストファイル・1,111テスト PASS・検査A〜G WARN/FAIL 0・本番ビルド PASS）
+## 2. 最新の検証状態（2026-12-26）
+- `npm run verify`: **5/5 PASS**（全12案件・全46テストファイル・1,112テスト PASS・検査A〜H WARN/FAIL 0・本番ビルド PASS）
+- `npm run qa:paths -- --all`: **72経路中 PASS 71 / WARN 1 / FAIL 0**（全12案件 `optimal_s` ランクS・100点）
 - `npm run verify:browser`: **PASS**（PC / iPhone SE 全6ルートで例外0・HTTPエラー0・横はみ出し0px・AI1往復疎通OK）
-- `CASE-12`: `eval:llm`（Claude 18/25・P0=0 PASS）、`qa:personas`（beginner パネル5/6 詰まり0 / contrarian ランクF・抜け道なし）、`eval:blind --audit-miss` 実施＆修正済み。
+- **全12案件の5軸Judge・Blind監査・ペルソナ完走**:
+  - `eval:blind --audit-miss`: 無関係カード誤誘発 **0件** / 迷い **0件** / 本命納得 **93/101（92.1%）**
+  - `eval:llm`（Claude 5軸Judge）: **全12案件 P0=0 PASS**（Codex は1周目全11案件＋2周目8案件回収＆全P0修正済み、上限到達のため残りの再確認は 4:53 AM 以降に実行可能）
+  - `qa:personas`（`beginner` / `contrarian`）: **全12案件 完走率100%・詰まり0件・`contrarian` 全員 F ランク（抜け道0）**
 
 ## 3. 残課題・今後の候補
 - 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替、Chrome 内蔵AI のプリウォーム後のターン1速度体感）。

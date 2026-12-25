@@ -327,7 +327,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '停止の内訳に切り込んだ！',
               coachingFeedback:
-                '良い分解の一手！室長は内訳を即答できず、現場を知る大塚工場長の追加証言④が出現しました。次は追加証言に「ライン停止の中身を分解」か「数字・頻度を聞く」を当てて真因を確定しよう！',
+                '良い分解の一手！室長は内訳を即答できず、現場を知る大塚工場長の追加証言④が出現しました。次は追加証言に「ライン停止の中身を分解」か「段取り替え計画の作り方確認」を当てて真因を確定しよう！（「数字・頻度を聞く」でも時間と回数の輪郭を掴める）',
             },
             card_concrete: {
               playerQuestion:
@@ -364,7 +364,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               unlockStatementIds: ['c6_s4'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！納期遅延を減らす、という方向性は見えました。ただ、止まっている時間の中身はまだ不明です。現場の大塚工場長の追加証言④で、「ライン停止の中身を分解」か「数字・頻度を聞く」で中身を聞こう。',
+                '筋の良い確認です！納期遅延を減らす、という方向性は見えました。ただ、止まっている時間の中身はまだ不明です。現場の大塚工場長の追加証言④で、「ライン停止の中身を分解」か「段取り替え計画の作り方確認」を当てて真因を確定しよう。',
             },
             default_miss: {
               playerQuestion: '突発停止という点について、別の観点から確認させてください。',
@@ -518,30 +518,32 @@ export const CASE_06_SCENARIO: CaseScenario = {
             },
           },
           chainReactions: {
-            // 輪郭（hinted）が出たあとの重ね聞き: 新しい話は出さず、設備側の追加証言へ案内する（初回の返答・信頼加点を繰り返さない）
+            // 輪郭（hinted）が出たあとの別切り口／再確認: 減点せず設備側の追加証言へ案内する
             c06_stop_breakdown: {
               playerQuestion:
-                '全ラインの件、ライン別の止まり方の内訳を、もう少し詳しく伺えますか？',
+                '全ラインに導入する前提として、ライン別の止まり方の内訳は整理されていますか？',
               dialogue:
-                'ライン別の内訳は、まだ手元で整理できていないので、私からはこれ以上お答えしにくいんです…。設備のつなぎ方の話なら、梶原の方が詳しいはずです。',
-              expression: 'guarded',
-              trustDelta: -2,
+                'ライン別の内訳はまだ手元で整理できていないんです。設備のつなぎ方や条件については、設備・制御の梶原の方が詳しいので、確認してもらえますか。',
+              expression: 'sweating',
+              trustDelta: 0,
               revealTo: 'hinted',
-              feedbackTag: 'miss',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
               coachingFeedback:
-                '室長からは、これ以上ライン別の数字は出てきません。同じ聞き方を重ねても新しい事実は出ないので、設備担当の追加証言⑤に切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
+                '室長からはライン別の内訳までは出てきませんでした。設備担当の追加証言⑤へ切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
             },
             card_why_now: {
               playerQuestion:
-                '全ラインに同時に入れたい背景について、もう少し詳しく伺えますか？',
+                '全ラインに同時に入れたい背景には、どんな社内の事情があるのでしょうか？',
               dialogue:
-                '背景は来年度の投資枠の事情で、それ以上のことは私からは…。設備側で何ができるかは、梶原に聞いてもらった方が確かです。',
-              expression: 'guarded',
-              trustDelta: -2,
+                '来年度の設備投資枠で全体を整えたいという事情があるんです。ただ、設備側でどこまでつなげるかは、梶原に聞いてもらった方が確かです。',
+              expression: 'sweating',
+              trustDelta: 0,
               revealTo: 'hinted',
-              feedbackTag: 'miss',
+              unlockStatementIds: ['c6_s5'],
+              feedbackTag: 'partial',
               coachingFeedback:
-                '全ライン同時の背景（来年度の投資枠）より先の話は、室長からは出てきません。同じ切り口を重ねても新しい事実は出ないので、設備担当の追加証言⑤に切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
+                '全ライン同時の背景（来年度の投資枠）は確認できました。設備側の制約を確定させるには、設備担当の追加証言⑤に切り替え、「制御系ネットワークの接続境界確認」で外部とのつながりと書き込みの可否を具体的に聞こう。',
             },
             c06_ot_boundary: {
               playerQuestion:
@@ -763,7 +765,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '論点を整理！',
               coachingFeedback:
-                '確かめるべき前提（記録の件数と止めた時の影響）に絞った整理は正しい判断です。誤報で止めた時の損失（1時間100万円近く）をすでに聞けていれば、そこは確認済みです。ただ、学習に使える重大故障の正確な件数はまだ聞けていないので、ここでは確定しません。「故障履歴と誤報コスト確認」で、件数を具体的に聞こう。',
+                '確かめるべき前提（記録の件数と止めた時の影響）に絞った整理は正しい判断です。誤報で止めた時の損失をすでに聞けていれば、そこは確認済みです。ただ、学習に使える重大故障の正確な件数はまだ聞けていないので、ここでは確定しません。「故障履歴と誤報コスト確認」で、件数を具体的に聞こう。',
             },
           },
         },
@@ -810,7 +812,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。枠（対象ライン・予算・工事の制限）は、同じ聞き方を重ねず、「予算と期限は？」など別の切り口で確かめよう。「整理・合意形成」は方向性の確認のみで確定はしません。',
+                '筋の良い確認です！「まず1本で」という規模感と、金額の目安が社内にあることは見えてきました。次は聞く項目（予算上限・対象ライン・工事の制限）を絞ってもう一段深掘りするか、「予算と期限は？」で枠を確定させよう。「整理・合意形成」は方向性の確認のみで確定はしません。',
             },
             default_miss: {
               playerQuestion: '3ヶ月という期間について確認させてください。',
@@ -829,7 +831,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
                 '3ヶ月で形にするための枠として、使える予算の上限と、最初に試す対象のライン、ラインを止めて工事できる時期の制限を、具体的に教えてください。',
               speakerId: 'c6_hayami',
               dialogue:
-                'そこまで具体的に聞かれるなら、内々の枠をお伝えします。パイロットに使えるのは1,000万円、期間は3ヶ月です。対象は、大塚からは「まずボトルネックの第3ライン1本で」と言われています。私は全ラインの構想も捨てていませんが、パイロットの対象としてはそこが筋でしょう。それと、24時間動かしているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めずにできる作業に限られます。',
+                'パイロットの枠は1,000万円・3ヶ月です。対象と工事の条件もあわせてお伝えすると、大塚からは「まずボトルネックの第3ライン1本で」と言われています。私は全ラインの構想も捨てていませんが、パイロットの対象としてはそこが筋でしょう。それと、24時間動かしているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めずにできる作業に限られます。',
               expression: 'neutral',
               trustDelta: 6,
               revealTo: 'unlocked',
@@ -856,14 +858,14 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '現状を整理！',
               coachingFeedback:
-                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。「3ヶ月・1,000万円」をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「予算と期限は？」か「数字・頻度を聞く」で具体的に聞いて確定させよう。',
+                'ここまで聞けた範囲を前提に、「対象ラインと工事の条件が未聴取」という点を整理できました。期間や予算の上限をすでに聞けていれば、そこは確認済みです。残りの対象範囲と工事の制限は、「予算と期限は？」か「数字・頻度を聞く」で具体的に聞いて確定させよう。',
             },
             card_budget_deadline: {
               playerQuestion:
                 '3ヶ月で使える予算の上限と、最初に試す対象のライン、ラインを止めて工事できる時期の制限を、あわせて教えてください。',
               speakerId: 'c6_hayami',
               dialogue:
-                '改めて整理すると、パイロットの枠は1,000万円・3ヶ月です。対象は、大塚からは「まずボトルネックの第3ライン1本で」と言われています。私は全ラインの構想も捨てていませんが、パイロットの対象としてはそこが筋でしょう。それと、24時間動かしているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めずにできる作業に限られます。',
+                'パイロットの枠は1,000万円・3ヶ月です。対象と工事の条件もあわせてお伝えすると、大塚からは「まずボトルネックの第3ライン1本で」と言われています。私は全ラインの構想も捨てていませんが、パイロットの対象としてはそこが筋でしょう。それと、24時間動かしているので、ラインを止める改造ができるのはGWとお盆だけ。それ以外は止めずにできる作業に限られます。',
               expression: 'neutral',
               trustDelta: 6,
               revealTo: 'unlocked',
@@ -895,7 +897,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
           phrase: '稼働率がなかなか上がらなくて',
           panelId: 'c6_p_metric',
           effectiveCardIds: ['card_concrete'],
-          partialCardIds: ['card_why_now', 'c06_stop_breakdown', 'c06_ai_fit'],
+          partialCardIds: ['card_why_now', 'c06_stop_breakdown', 'c06_changeover_flow', 'c06_ai_fit'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c6_p_root'],
           },
@@ -925,7 +927,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '稼働率が数字に！',
               coachingFeedback:
-                '稼働率68%・目標75%を数字で掴めました。ただ「稼働率のほかに何を追えば改善を説明できるか」という物差しはまだ聞けていません。同じ数字の質問を重ねるより、「目的・成功条件を聞く」で目標達成をどう説明したいかを聞き、成功指標（P-02）を確定させよう。',
+                '稼働率68%・目標75%を数字で掴めました。ただ「稼働率のほかに何を追えば改善を説明できるか」という物差しはまだ聞けていません。次は補助指標に絞ってもう一段深掘りするか、「目的・成功条件を聞く」で目標達成をどう説明したいかを聞き、成功指標（P-02）を確定させよう。',
             },
             card_why_now: {
               playerQuestion:
@@ -952,6 +954,19 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               coachingFeedback:
                 '「故障より段取りの組み直しと細かい停止」という内訳の輪郭（P-01）と、成功の線引きがまだ無いこと（P-02）が見えました。内訳の数字は大塚工場長の追加証言④で深掘りし、ここでは同じ聞き方を重ねず、「目的・成功条件を聞く」など別の切り口で現状と目標を確認し、成功指標（P-02）を確定させよう。',
+            },
+            c06_changeover_flow: {
+              playerQuestion:
+                '現場がバタバタしているとのことですが、急な特注が入ったときの段取り替えの順番は、毎朝どのように組み直しているのでしょうか？',
+              dialogue:
+                '急な特注が割り込むたびに、ベテラン班長が毎朝ホワイトボードとExcelで順番を作り直しているんです。ただ、それが減ったとして稼働率をどこまで上げれば成功かは、また別に整理しないとですね。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              additionalPanelUpdates: [{ panelId: 'c6_p_root', revealTo: 'hinted' }],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '特注の割り込みで毎朝順番を組み直している輪郭（P-01）を掴めました！段取りの詳細は①の「突発停止をゼロに」から掘り下げて確かめ、ここでは「数字・頻度を聞く」か「目的・成功条件を聞く」で稼働率の物差し（P-02）を確定させよう。',
             },
             c06_ai_fit: {
               playerQuestion:
@@ -1015,7 +1030,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '悩みを言語化！',
               coachingFeedback:
-                '聞けた「稼働率が目標に届かない」という範囲を整理できました。現状68%・目標75%をすでに聞けていれば、そこは確認済みです。まだ決まっていないのは「何を追えば改善を説明できるか」という物差しです。「数字・頻度を聞く」か「目的・成功条件を聞く」で物差しまで確認し、成功指標（P-02）を確定させよう。',
+                '聞けた「稼働率が目標に届かない」という範囲を整理できました。現状値と目標値をすでに聞けていれば、そこは確認済みです。まだ決まっていないのは「何を追えば改善を説明できるか」という物差しです。「数字・頻度を聞く」か「目的・成功条件を聞く」で物差しまで確認し、成功指標（P-02）を確定させよう。',
             },
           },
         },
@@ -1103,13 +1118,14 @@ export const CASE_06_SCENARIO: CaseScenario = {
               playerQuestion:
                 'その組み直しには毎朝どのくらい時間がかかっていて、細かい停止は第3ラインで1日何回くらい出ていますか？',
               dialogue:
-                '組み直しは毎朝2時間です。チョコ停は第3ラインで1日14回ほど。ただ、班長が何を見ながら順番を決めているかまでは、もう少し手順を聞いていただいた方がはっきりしますね。',
-              expression: 'neutral',
-              trustDelta: 3,
-              revealTo: 'hinted',
-              feedbackTag: 'partial',
+                '組み直しはベテラン班長が毎朝2時間かけています。チョコ停は第3ラインで1日14回ほど出ていて、故障よりもこちらの方が日々の稼働を削っています。',
+              expression: 'impressed',
+              trustDelta: 5,
+              revealTo: 'unlocked',
+              feedbackTag: 'critical',
+              cutInText: '真因ロック！',
               coachingFeedback:
-                '時間と回数の輪郭（毎朝2時間・チョコ停1日14回）は掴めました！班長が何を見て順番を組んでいるかまで確定させるには、特化カード「段取り替え計画の作り方確認」を当てよう。',
+                '毎朝2時間の段取り組み直しと第3ラインのチョコ停（1日14回）という実数を引き出して真因（P-01）を確定しました！',
             },
             card_why_now: {
               playerQuestion:
@@ -1121,7 +1137,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '組み直しが班長の時間を奪っているという背景が見えました。ただ、どのくらいの時間なのか、細かい停止がどのくらい出ているのかはまだ数字になっていません。「数字・頻度を聞く」か「段取り替え計画の作り方確認」で数字を聞いて真因を確定しよう。',
+                '組み直しが班長の時間を奪っているという背景が見えました。ただ、どのくらいの時間なのか、誰が何を見て決めているのかはまだ確認できていません。「段取り替え計画の作り方確認」か「ライン停止の中身を分解」で真因を確定しよう。（「数字・頻度を聞く」でも時間と回数の輪郭を掴める）',
             },
             default_miss: {
               playerQuestion: 'その作業について確認させてください。',
@@ -1419,7 +1435,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
             },
             card_concrete: {
               playerQuestion:
-                '重大な故障は、具体的に年に何件くらい起きていて、誤ってラインを止めた時の損失は1時間でどのくらいでしょうか？',
+                '重大な故障は、具体的に過去何年で何件くらい起きているのでしょうか？',
               dialogue:
                 '過去5年で12件、年に2〜3件です。誤報で止めた時の損失も馬鹿になりません。ただ、予知の学習に足りるのか、自動停止に耐えられるのかは、記録と運用の中身まで踏まえてお話ししたいですね。',
               expression: 'neutral',
@@ -1427,7 +1443,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '件数の輪郭（5年で12件）は掴めました！教師データ不足と誤報停止の損失（1時間約100万円）まで確定させるには、特化カード「故障履歴と誤報コスト確認」か「その全自動化、本当に要る？」を当てよう。',
+                '件数の輪郭（5年で12件）は掴めました！教師データ不足と誤報停止の損失額・自動停止の可否まで確定させるには、特化カード「故障履歴と誤報コスト確認」か「その全自動化、本当に要る？」を当てよう。',
             },
             card_why_now: {
               playerQuestion:
@@ -1483,7 +1499,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               cutInText: '論点を整理！',
               coachingFeedback:
-                '課長の話を正しく言語化できました。誤報の損失をすでに工場長から聞けていれば、そこは確認済みです。ただ、学習に使える重大故障の件数はまだ数字になっていないので、地雷はここでは確定しません。「故障履歴と誤報コスト確認」か「数字・頻度を聞く」で件数を確かめよう。',
+                '課長の話を正しく言語化できました。重大故障の件数や誤報の損失をすでに聞けていれば、そこは確認済みです。自動停止に使えるかどうかの前提まで確定させるには、特化カード「故障履歴と誤報コスト確認」を使おう。',
             },
           },
         },
@@ -1830,9 +1846,9 @@ export const CASE_06_SCENARIO: CaseScenario = {
       counterPanelIds: ['c6_p_root', 'c6_p_metric', 'c6_p_breakthrough'],
       requiredEvidenceCount: 1,
       premiseChapters: { approach: ['best', 'accepted'], mvp: ['best', 'accepted'] },
-      successCutIn: '主因と数字で説明がついた！',
+      successCutIn: '現場の事実で説明がついた！',
       successDialogue:
-        'なるほど…どこで何を改善し、どの数字で効果を示すのかが現場の事実で説明できるなら、全ラインに広げる判断材料として役員会にも出せそうだ。あとは、それを枠の中で確かめる道筋を聞かせてくれ。',
+        'なるほど…現場の事実に即して、どこに効かせてどう判断材料を作るのか筋が通っているな。それなら全ラインに広げる前段階として役員会にも出せそうだ。あとは、それを枠の中で確かめる道筋を聞かせてくれ。',
       failDialogue:
         'それでは、どこから始めて何を示すのか、それが全ラインの判断にどう繋がるのか分からない。数字と根拠がないままでは、役員会に出せないぞ。',
       successCoaching:
@@ -1977,7 +1993,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
       id: 'c6_burn_ot_write',
       triggerMissingPanelIds: ['c6_p_ot_mine'],
       checkMode: 'in_proposal',
-      onlyIfOptionIds: ['c6_opt_ot_risky', 'c6_opt_app_risky', 'c6_opt_mvp_risky'],
+      onlyIfOptionIds: ['c6_opt_ot_risky', 'c6_opt_app_risky'],
       monthsLater: 3,
       title: '制御系への接続が制御安全の審査で却下され、工事が凍結',
       summary:
@@ -2438,6 +2454,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
             // どちらの下線に刺さった事実でも、正しく答えれば最善手に届く（ADR-0009）
             requiredPanelIds: [],
             requiredAnyPanelIds: ['c6_p_root', 'c6_p_metric'],
+            capIfMissingPanelIds: ['c6_p_root'],
             synergyEndorsementIds: ['c6_en_hayami'],
             agreementClause:
               '投資は第3ラインに絞り、稼働ロスの主因である段取りの組み直し（順番案の下書き支援）とチョコ停（見える化）に充てる。',
@@ -2448,7 +2465,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
             passDialogue:
               '城戸取締役「故障より先に、毎日削られている所に効かせるのか。筋が通っている。そこに金を出そう。」',
             partialDialogue:
-              '城戸取締役「狙いどころは分かる。だが、まだ全面とは言えん。まず第3ラインで確かめてからだ。」',
+              '城戸取締役「狙いどころの数字は分かる。だが、何が主因かの裏付けがまだ弱い。まず第3ラインで内訳を確かめてからだ。」',
             failDialogue:
               '城戸取締役「どこで稼働を失っているかも示せずに、投資しろとは言わせんぞ。」',
             coaching:
@@ -2623,11 +2640,11 @@ export const CASE_06_SCENARIO: CaseScenario = {
             scopeKind: 'full_launch',
             requiredPanelIds: [],
             requiredAnyPanelIds: ['c6_p_data_mine', 'c6_p_budget', 'c6_p_metric'],
-            // 予算・期間の枠を聞かずに「枠で打ち切る」とは約束できない（未確認なら条件付き止まり）
-            capIfMissingPanelIds: ['c6_p_data_mine', 'c6_p_budget'],
+            // 予算・期間の枠と目標稼働率を聞かずに「枠で目標に届かなければ打ち切る」とは約束できない（未確認なら条件付き止まり）
+            capIfMissingPanelIds: ['c6_p_data_mine', 'c6_p_budget', 'c6_p_metric'],
             synergyEndorsementIds: ['c6_en_otsuka'],
             agreementClause:
-              'AIは異常の兆候を知らせるだけとし、止める判断と段取り案の承認は班長に残す。パイロットの予算と期間の枠で稼働率が目標に届かなければ打ち切る。',
+              'AIは異常の兆候を知らせるだけとし、止める判断と段取り案の承認は班長に残す。3ヶ月・1,000万円の枠で第3ライン稼働率75%に届かなければ打ち切る。',
             articleTitle: '責任の置き場所と打ち切り基準',
             comboDialogue:
               '【助け舟アシスト】大塚工場長「止めるかどうかは班長が判断し、結果は週ごとに現場から報告します。」',
