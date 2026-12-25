@@ -325,8 +325,8 @@ export const CASE_02_SCENARIO: CaseScenario = {
           id: 'c2_t1',
           phrase: 'コストを50%削減',
           panelId: 'c2_p_kpi_mine',
-          effectiveCardIds: ['card_concrete', 'c02_ai_necessity'],
-          partialCardIds: ['card_why_now'],
+          effectiveCardIds: ['card_why_now', 'card_concrete', 'c02_ai_necessity'],
+          partialCardIds: [],
           highRiskSafeCondition: {
             requiredHintedPanelIds: ['c2_p_root'],
           },
@@ -360,15 +360,16 @@ export const CASE_02_SCENARIO: CaseScenario = {
             },
             card_why_now: {
               playerQuestion:
-                '『コスト50%削減』で最終的に何を達成したいのか、成功と言えるゴールとその背景を教えていただけますか？',
+                '『コスト50%削減』で最終的に何を達成したいのか、成功と言えるゴールと合格ラインのKPIを教えていただけますか？',
               dialogue:
-                'コールセンターの離職率と外注費が年々膨らんでいて、社長から「AIで半分にできないか」と号令が下りまして…。ただ細かい計算根拠はまだこれからです。',
+                'うっ……コールセンターの離職率と外注費が膨らんでいて、社長から「AIで半分にできないか」と号令が下りまして…。実は「コスト50%削減」は中計の掛け声だけで、AHT（平均処理時間）を何分縮めればCFOが合格を出すか、具体的なKPIがまだ決まってないんです…。',
               expression: 'sweating',
-              trustDelta: 5,
-              revealTo: 'hinted',
-              feedbackTag: 'partial',
+              trustDelta: 8,
+              revealTo: 'unlocked',
+              feedbackTag: 'landmine_hit',
+              cutInText: 'KPI不在を暴いた！',
               coachingFeedback:
-                '計算根拠が曖昧な匂いをキャッチ！次は「数字・頻度を聞く」でKPI不在の地雷をチェイン確定させよう！',
+                '超重要地雷を撃破！目標スローガンの裏にある「成功条件・合格ラインの未合意（LM-04）」を真っ直ぐ引き出しました。次は測定方法と合格ラインを合意する提案へつなげましょう。',
             },
             c02_ai_necessity: {
               playerQuestion:

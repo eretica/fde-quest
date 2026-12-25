@@ -279,7 +279,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c3_t1',
-          phrase: '全商品の発注を自動化',
+          phrase: '全商品の発注',
           panelId: 'c3_p_root',
           effectiveCardIds: ['card_concrete'],
           partialCardIds: ['card_why_now', 'card_budget_deadline'],
@@ -328,13 +328,14 @@ export const CASE_03_SCENARIO: CaseScenario = {
               playerQuestion:
                 '今このタイミングで、全商品を対象にした自動発注が経営会議で求められている背景を教えてください。',
               dialogue:
-                '廃棄の額が年々大きくなっていて、専務からも「手を打て」と言われていまして。全体としての数字が気になる、という感じです。',
+                '廃棄の額が年々大きくなっていて、専務からも「手を打て」と言われていまして。ただ、どの売り場で何がどれだけ残るかの肌感覚なら、今日同席している店長の岡田さんが一番詳しいですよ。',
               expression: 'neutral',
               trustDelta: 4,
               revealTo: 'hinted',
+              unlockStatementIds: ['c3_s4'],
               feedbackTag: 'partial',
               coachingFeedback:
-                '経営の焦りは掴めましたが、まだ「全体の数字」の話にとどまっています。「数字・頻度を聞く」で品目レベルの偏りまで落とし込むのが次の一手です。',
+                '経営の焦りと店長の追加証言（④）を引き出せました！まだ「全体の数字」の話にとどまっているので、「数字・頻度を聞く」で品目レベルの偏りまで落とし込むのが次の一手です。',
             },
             card_budget_deadline: {
               playerQuestion:

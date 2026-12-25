@@ -194,6 +194,15 @@ function buildBlindPrompt(scenario: CaseScenario, cards: SkillCard[], persona: E
   ].join('\n');
 }
 
+function normalizeCardId(rawId: string | null | undefined, validIds: string[]): string | null {
+  if (!rawId) return null;
+  if (validIds.includes(rawId)) return rawId;
+  // c8_task_flow -> c08_task_flow のようなLLMのゼロ埋め落ちタイポを吸収
+  const padded = rawId.replace(/^c(\d)_/, 'c0$1_');
+  if (validIds.includes(padded)) return padded;
+  return rawId;
+}
+
 async function auditCase(
   scenario: CaseScenario,
   model: string,
@@ -201,6 +210,7 @@ async function auditCase(
 ): Promise<TargetAudit[]> {
   const cards = buildCaseCards(scenario);
   const cardById = new Map(cards.map((c) => [c.id, c]));
+  const allCardIds = cards.map((c) => c.id);
   const charById = new Map(scenario.characters.map((c) => [c.id, c]));
   const prompt = buildBlindPrompt(scenario, cards, persona);
   const raw = await runClaudePrompt(prompt, model);
@@ -221,8 +231,8 @@ async function auditCase(
         tgt.effectiveCardIds
       );
       const p = predById.get(tgt.id);
-      const top1 = p?.top1 ?? '(none)';
-      const top2 = p?.top2 ?? null;
+      const top1 = normalizeCardId(p?.top1, allCardIds) ?? '(none)';
+      const top2 = normalizeCardId(p?.top2, allCardIds);
       const partial = tgt.partialCardIds ?? [];
       const bad = tgt.badCardIds ?? [];
 
