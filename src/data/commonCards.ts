@@ -21,6 +21,7 @@ export const COMMON_CARDS: SkillCard[] = [
     exampleUtterance:
       'ちなみに『すごく時間がかかる』とのことですが、1件あたり何分くらい、週に何件ほど発生していますか？',
     icon: 'Search',
+    asksSlot: 'volume',
     comboGroup: 'discovery',
   },
   {
@@ -40,6 +41,7 @@ export const COMMON_CARDS: SkillCard[] = [
     exampleUtterance:
       '今回の導入で一番解決したい課題と、何がどう改善できたら「成功」と言えるか、ゴールのイメージを教えていただけますか？',
     icon: 'Target',
+    asksSlot: 'goal',
     comboGroup: 'business',
   },
   {
@@ -59,6 +61,7 @@ export const COMMON_CARDS: SkillCard[] = [
     exampleUtterance:
       '本番移行や役員会のゴールから逆算すると、初期フェーズの予算上限と必達スケジュールはどのあたりでしょう？',
     icon: 'CalendarClock',
+    asksSlot: 'budget_deadline',
     comboGroup: 'constraint',
   },
   {
@@ -83,6 +86,7 @@ export const COMMON_CARDS: SkillCard[] = [
     },
     canUseWithoutTarget: true,
     defaultTrustDelta: 12,
+    asksSlot: 'align',
     comboGroup: 'rapport',
   },
 ];
@@ -112,6 +116,7 @@ export const COMMON_CARDS_V2: SkillCard[] = [
       '最近あった1件を、最初から順に教えていただけますか？ 多いものを挙げると、どんな内容でしょう？',
     icon: 'Search',
     situationTags: ['曖昧な内容', '業務が見えない'],
+    asksSlot: 'details',
     comboGroup: 'discovery',
   },
   {
@@ -132,6 +137,7 @@ export const COMMON_CARDS_V2: SkillCard[] = [
       '月に何件くらいで、1件あたり何分くらいかかっていますか？',
     icon: 'BarChart3',
     situationTags: ['多い・大変', '規模が不明'],
+    asksSlot: 'volume',
     comboGroup: 'discovery',
   },
   {
@@ -152,6 +158,7 @@ export const COMMON_CARDS_V2: SkillCard[] = [
       '何がどう変われば、今回は成功だったと言えますか？',
     icon: 'Target',
     situationTags: ['手段が先行', '優先度が不明'],
+    asksSlot: 'goal',
     comboGroup: 'business',
   },
   {
@@ -172,6 +179,7 @@ export const COMMON_CARDS_V2: SkillCard[] = [
       '予算の上限と必達の日付、それから最終的に承認される方を教えていただけますか？',
     icon: 'CalendarClock',
     situationTags: ['実行条件が不明', '決める人が不明'],
+    asksSlot: 'budget_deadline',
     comboGroup: 'constraint',
   },
   {
@@ -197,6 +205,7 @@ export const COMMON_CARDS_V2: SkillCard[] = [
     },
     canUseWithoutTarget: true,
     defaultTrustDelta: 12,
+    asksSlot: 'align',
     comboGroup: 'rapport',
   },
 ];

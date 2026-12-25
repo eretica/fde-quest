@@ -587,7 +587,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
           phrase: '等級判定を全部自動に',
           panelId: 'c10_p_cost_mine',
           effectiveCardIds: ['c10_grade_cost', 'c10_full_auto'],
-          partialCardIds: ['card_concrete', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_why_now', 'c10_line_flow'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c10_p_root'],
           },
@@ -642,6 +642,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_line_flow: {
+              playerQuestion:
+                '等級判定を全部自動にする前に、今の選果ラインで誰がどの順番で等級を決めているのか、流れを確認させてください。',
+              dialogue:
+                'ラインの判定の流れは、検査員リーダーの梅津に聞いてもらうのが早いです。ただ、全部自動にして万が一等級を間違えたときに市場へどう響くかは、販売課の長谷部にも確かめる必要がありますね…。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '堅実な確認です！まずラインの実態を掴む姿勢はプロの定石。「等級判定を全部自動に」のリスクを確定させるには、真因を掴んだうえでひらめく「誤判定の影響の確認」や「それ、全部AIで決めて大丈夫？」を当てよう。',
+            },
             c10_grade_cost: {
               playerQuestion:
                 '等級を間違えるとして、本当は優の桃を秀にしてしまった場合と、秀の桃を優にしてしまった場合とで、誰にどんな影響が出ますか？',
@@ -1001,7 +1013,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
           phrase: '迷う玉ってのがあって、それが結局、私ら古い者のところに回ってくる',
           panelId: 'c10_p_root',
           effectiveCardIds: ['c10_line_flow'],
-          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now', 'c10_grade_cost'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c10_line_flow: [
@@ -1040,6 +1052,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_grade_cost: {
+              playerQuestion:
+                '迷う玉の判定を間違えた場合、上の等級にしたときと下の等級にしたときで、どんな影響が出るのでしょうか？',
+              dialogue:
+                'そりゃ秀と優を取り違えたら市場の信用にも農家さんの手取りにも響くよ。ただ、その話の前に、ライン上でどんな玉に迷ってどう私らに回ってくるのか、判定の流れを先に聞いておくれよ。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '誤判定の重さへの意識は的確です！まず「選果ラインの判定の流れ確認」で、迷う玉が誰にどう回ってくるかの実態（真因 P-01）を確定させよう。',
+            },
             c10_line_flow: {
               playerQuestion:
                 '迷う玉について、ライン上では誰がどの順番でどう見ているのか、どんな玉で迷うのかも含めて教えてください。',

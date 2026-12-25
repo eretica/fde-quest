@@ -1011,7 +1011,7 @@ export const CASE_08_SCENARIO: CaseScenario = {
           phrase: '更新料や敷金の精算のたびに、確かめるのに時間を取られています',
           panelId: 'c8_p_root',
           effectiveCardIds: ['c08_task_flow'],
-          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now', 'c08_amend_history'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c08_task_flow: [
@@ -1050,6 +1050,18 @@ export const CASE_08_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c08_amend_history: {
+              playerQuestion:
+                '台帳を信じられないのは、変更契約や覚書が別の場所に保管されていて反映されていないからでしょうか？',
+              dialogue:
+                'はい、更新契約や覚書は各店舗のキャビネットに紙でしまってあります。ただ、実際に手続きが来たときに現場がどの順番で何を確かめているか、作業の流れに沿って聞いていただいた方が一番の詰まりが伝わると思います。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '覚書・紙ファイルの存在には触れられました！一番の詰まり（真因 P-01）を確定させるには、特化カード「更新・解約の手続きの流れ確認」で現場の作業手順を最後まで聞き切ろう。',
+            },
             c08_task_flow: {
               playerQuestion:
                 '台帳を信じられないとき、現場では誰がどの順番で何を確認しているのか、紙の契約ファイルを確かめに行くまでの流れも含めて教えてください。',

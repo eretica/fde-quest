@@ -1131,10 +1131,10 @@ export const CASE_04_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c4_t7',
-          phrase: '毎晩30分かけて',
+          phrase: 'Slackの報告をスプレッドシートと日報へコピペ',
           panelId: 'c4_p_root',
           effectiveCardIds: ['card_concrete', 'card_summarize'],
-          partialCardIds: ['card_why_now', 'c04_translate_buzzword'],
+          partialCardIds: ['card_why_now', 'c04_translate_buzzword', 'c04_ai_necessity'],
           questionChoices: {
             card_summarize: [
               {
@@ -1176,6 +1176,18 @@ export const CASE_04_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c04_ai_necessity: {
+              playerQuestion:
+                'Slackの報告をスプレッドシートと日報へコピペしている作業であれば、そもそもAIエージェントではなく既存の連携自動化で十分ではないでしょうか？',
+              dialogue:
+                'たしかに、ただのコピペ転記ならAIじゃなくても自動化できそうですよね……。ただ、AIを使うかどうかの判断は社長や本部長の構想にも関わるので、まずは現場の一番の痛みがこの手動転記だと整理して、全体規模も確認させてください。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '鋭い着眼点です！AI要否の切り込みは本部長・社長の構想側へぶつけるのが本命。営業企画の追加証言では「整理・合意形成」や「数字・頻度を聞く」で現場負担の真因を先に確定させよう。',
+            },
             c04_translate_buzzword: {
               playerQuestion:
                 'つまり横文字を外すと、営業の方の毎晩の手作業のコピペ転記、ということですね？',

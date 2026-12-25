@@ -310,4 +310,11 @@ describe('実データ（verify ゲート）', () => {
     const r = runSemanticChecks([broken], { only: ['G'] });
     expect(r.findings.some((f) => f.code === 'frame_mismatch_quality_vs_workflow' && f.location === 'c8_s1/c8_t1')).toBe(true);
   });
+  it('検査G（スキーマ駆動 asksSlot）は既出数値語句に volume 単体を当てる冗長設計を検知する', () => {
+    const broken = clone(SCENARIOS.find((s) => s.id === 'case00_tutorial')!);
+    const t9 = broken.statements.flatMap((s) => s.targets).find((t) => t.id === 'c0_t9')!;
+    t9.effectiveCardIds = ['card_volume'];
+    const r = runSemanticChecks([broken], { only: ['G'] });
+    expect(r.findings.some((f) => f.code === 'redundant_volume_ask' && f.location.endsWith('/c0_t9'))).toBe(true);
+  });
 });

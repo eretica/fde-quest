@@ -1051,8 +1051,20 @@ export const CASE_02_SCENARIO: CaseScenario = {
           phrase: '3つの古い画面を行き来',
           panelId: 'c2_p_root',
           effectiveCardIds: ['card_summarize', 'c02_org_map'],
-          partialCardIds: ['card_concrete', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_why_now', 'c02_crm_api'],
           reactions: {
+            c02_crm_api: {
+              playerQuestion:
+                'その3つの古い画面は、裏側の基幹CRMやデータとどう繋がっているのでしょうか？ APIなどでまとめられそうか確認させてください。',
+              dialogue:
+                'システムの裏側の作りまでは情シスじゃないと分からないわ。ただ、現場が使ってるのは契約画面・特約PDF・過去応対履歴の3つで、その行き来のせいで新人が辞めていくの。技術の話の前に、まずこの現場の痛みをちゃんと受け止めて整理してくれる？',
+              expression: 'guarded',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '3画面の中身（契約画面・特約PDF・過去応対履歴）は掴めました！技術連携の確認は情シス側の論点なので、現場長とはまず「整理・合意形成」か「情シス・現場・CFO決裁者マップ確認」で痛みと利害を握って真因を確定しよう。',
+            },
             card_why_now: {
               playerQuestion:
                 '渡辺さんとしては、この画面の行き来がどうなれば「現場が楽になった」と言えるのでしょうか？',

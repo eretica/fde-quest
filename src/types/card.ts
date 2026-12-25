@@ -6,6 +6,18 @@ export type CardCategory =
 
 export type CardScope = 'common' | 'case';
 
+/** スキーマ駆動の意味検査（検査G）で参照する「このカードが埋める情報スロット」 */
+export type CardInfoSlot =
+  | 'volume'
+  | 'details'
+  | 'workflow'
+  | 'goal'
+  | 'budget_deadline'
+  | 'quality_data'
+  | 'governance'
+  | 'scope_auto'
+  | 'align';
+
 export type CardRiskLevel = 'low' | 'mid' | 'high';
 
 export type CardPassiveBonus =
@@ -72,6 +84,8 @@ export interface SkillCard {
   defaultTrustDelta?: number;
   /** カード表面に小さく表示するシチュエーションタグ（「どんな場面で使うか」。発言側には正解タグを出さない） */
   situationTags?: string[];
+  /** このカードが埋める情報スロット（スキーマ駆動の意味整合チェック用） */
+  asksSlot?: CardInfoSlot;
   /** 連続解放チェイン判定のヒント用グループ（例: 'data', 'org', 'tech'） */
   comboGroup?: string;
   passiveBonus?: CardPassiveBonus;
