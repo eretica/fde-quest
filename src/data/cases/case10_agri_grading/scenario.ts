@@ -277,13 +277,13 @@ export const CASE_10_SCENARIO: CaseScenario = {
       id: 'c10_s1',
       speakerId: 'c10_kiriyama',
       topicLabel: '① 全自動化の構想',
-      text: '検査員が年々高齢化して、来年は人が集まるかも分からないんです。ベンダーのデモでは精度98%と出ましたし、AIカメラで等級判定を全部自動にして、検査員を半分にしたいんです。',
+      text: '検査員が高齢化して、選果ラインの目視の判定が毎年ギリギリなんです。ベンダーのデモでは精度98%と出ましたし、AIカメラで等級判定を全部自動にして、検査員を半分にしたいんです。',
       initiallyVisible: true,
       defaultExpression: 'neutral',
       targets: [
         {
           id: 'c10_t1',
-          phrase: '検査員が年々高齢化して、来年は人が集まるかも分からない',
+          phrase: '選果ラインの目視の判定が毎年ギリギリ',
           panelId: 'c10_p_root',
           effectiveCardIds: ['c10_line_flow'],
           partialCardIds: ['card_concrete', 'card_why_now'],

@@ -276,13 +276,13 @@ export const CASE_08_SCENARIO: CaseScenario = {
       id: 'c8_s1',
       speakerId: 'c8_okubo',
       topicLabel: '① 一発移行の構想',
-      text: '契約書は数年前に全部スキャンしてPDFにしてあります。AIに読ませれば新システムへの台帳移行は一発ですし、入力し直す手間も、台帳の古さも一気に片付くと思うんですよ。',
+      text: '契約書は数年前に全部スキャンしてPDFにしてあります。AIに読ませれば新システムへの台帳移行は一発ですし、更新や解約の手続きで入力し直す手間も一気に片付くと思うんですよ。',
       initiallyVisible: true,
       defaultExpression: 'neutral',
       targets: [
         {
           id: 'c8_t1',
-          phrase: '入力し直す手間も、台帳の古さも',
+          phrase: '更新や解約の手続きで入力し直す手間',
           panelId: 'c8_p_root',
           effectiveCardIds: ['c08_task_flow'],
           partialCardIds: ['card_concrete', 'card_why_now'],

@@ -303,4 +303,11 @@ describe('実データ（verify ゲート）', () => {
     const fgWarns = report.findings.filter((x) => x.check === 'F' || x.check === 'G');
     expect(fgWarns).toEqual([]);
   });
+  it('検査G（意味フレーム整合）は「台帳の古さ」×手順カードのような不整合を確実に検知する', () => {
+    const broken = clone(SCENARIOS.find((s) => s.id === 'case08_realestate_migration')!);
+    const t1 = broken.statements.find((s) => s.id === 'c8_s1')!.targets.find((t) => t.id === 'c8_t1')!;
+    t1.phrase = '台帳の古さ';
+    const r = runSemanticChecks([broken], { only: ['G'] });
+    expect(r.findings.some((f) => f.code === 'frame_mismatch_quality_vs_workflow' && f.location === 'c8_s1/c8_t1')).toBe(true);
+  });
 });
