@@ -325,6 +325,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_eval_cond: {
+              playerQuestion:
+                '等級判定を全部自動にする前提として、AIの精度は選果場の実際の光や品種で測られているのでしょうか？',
+              dialogue:
+                '試験室でのデモは良かったと聞いていますが、選果場の条件で測った数字かは確認できていません。ただ、全部自動にして万が一間違えたときの影響も、販売課の長谷部に聞いておく必要がありますね。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自動化の前提を疑う良い問いです！誤判定の非対称な影響（LM-02）を確定させるには「誤判定の影響の確認」を当てよう。',
+            },
             c10_line_flow: {
               playerQuestion:
                 '桃が荷受けされてから箱に詰められるまでの間に、誰がどこで何を見て等級を決めているのか、流れに沿って教えていただけますか？',
@@ -427,7 +439,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
           phrase: '精度98%',
           panelId: 'c10_p_eval_mine',
           effectiveCardIds: ['c10_eval_cond', 'c10_full_auto'],
-          partialCardIds: ['card_concrete', 'card_why_now'],
+          partialCardIds: ['card_concrete', 'card_why_now', 'c10_grade_cost'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c10_p_root'],
           },
@@ -482,6 +494,19 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_grade_cost: {
+              playerQuestion:
+                '精度98%とのことですが、残りの2%で等級を間違えたとき、現場や市場にはどんな影響が出るのでしょうか？',
+              dialogue:
+                'たしかに、残り2%でも秀の箱に下の等級が混じれば市場の信用に響きますね。ただ、そもそもその98%がどんな条件で測られた数字なのか、デモに立ち会った梅津にも確認してもらった方がよさそうです。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c10_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '残り2%のリスクに着目した良い視点です！98%の測り方の前提（LM-01）を確定させるには「評価条件の確認」を当てよう。',
+            },
             c10_eval_cond: {
               playerQuestion:
                 'その精度は、どの品種のどんな桃を、どんな照明で何玉撮って、誰の判定を正解として測った数字でしょうか？',
@@ -587,7 +612,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
           phrase: '等級判定を全部自動に',
           panelId: 'c10_p_cost_mine',
           effectiveCardIds: ['c10_grade_cost', 'c10_full_auto'],
-          partialCardIds: ['card_concrete', 'card_why_now', 'c10_line_flow'],
+          partialCardIds: ['card_concrete', 'card_why_now', 'c10_line_flow', 'c10_eval_cond'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c10_p_root'],
           },
@@ -642,6 +667,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_eval_cond: {
+              playerQuestion:
+                '等級判定を全部自動にする前提として、AIの精度は選果場の実際の光や品種で測られているのでしょうか？',
+              dialogue:
+                '試験室でのデモは良かったと聞いていますが、選果場の条件で測った数字かは確認できていません。ただ、全部自動にして万が一間違えたときの影響も、販売課の長谷部に聞いておく必要がありますね。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自動化の前提を疑う良い問いです！誤判定の非対称な影響（LM-02）を確定させるには「誤判定の影響の確認」を当てよう。',
+            },
             c10_line_flow: {
               playerQuestion:
                 '等級判定を全部自動にする前に、今の選果ラインで誰がどの順番で等級を決めているのか、流れを確認させてください。',
@@ -894,6 +931,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
           effectiveCardIds: ['card_concrete'],
           partialCardIds: ['card_why_now', 'c10_line_flow'],
           reactions: {
+            c10_eval_cond: {
+              playerQuestion:
+                '等級判定を全部自動にする前提として、AIの精度は選果場の実際の光や品種で測られているのでしょうか？',
+              dialogue:
+                '試験室でのデモは良かったと聞いていますが、選果場の条件で測った数字かは確認できていません。ただ、全部自動にして万が一間違えたときの影響も、販売課の長谷部に聞いておく必要がありますね。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '自動化の前提を疑う良い問いです！誤判定の非対称な影響（LM-02）を確定させるには「誤判定の影響の確認」を当てよう。',
+            },
             c10_line_flow: {
               playerQuestion:
                 'ピークの夕方に目が限界とのことですが、ラインでは検査員の皆さんが、誰がどの順番で何を見ているのか、教えていただけますか？',
@@ -1013,7 +1062,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
           phrase: '迷う玉ってのがあって、それが結局、私ら古い者のところに回ってくる',
           panelId: 'c10_p_root',
           effectiveCardIds: ['c10_line_flow'],
-          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now', 'c10_grade_cost'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'card_why_now', 'c10_grade_cost', 'c10_eval_cond'],
           badCardIds: ['card_budget_deadline'],
           questionChoices: {
             c10_line_flow: [
@@ -1052,6 +1101,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             ],
           },
           reactions: {
+            c10_eval_cond: {
+              playerQuestion:
+                '迷う玉がベテランに回ってくるとのことですが、デモのAIはそうした境界の玉まで含めて精度を測っていたのでしょうか？',
+              dialogue:
+                'デモで撮ったのはきれいな玉ばかりだったように見えたよ。ただ、その前に、普段のラインでどんな玉に迷ってどう私らに回ってくるのか、作業の流れから見てもらった方が早いね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '境界事例への鋭い着眼点です！まず「選果ラインの判定の流れ確認」で、迷う玉が誰にどう回ってくるかの真因（P-01）を確定しよう。',
+            },
             c10_grade_cost: {
               playerQuestion:
                 '迷う玉の判定を間違えた場合、上の等級にしたときと下の等級にしたときで、どんな影響が出るのでしょうか？',
@@ -1187,6 +1248,19 @@ export const CASE_10_SCENARIO: CaseScenario = {
             },
           },
           reactions: {
+            c10_grade_cost: {
+              playerQuestion:
+                '精度98%とのことですが、残りの2%で等級を間違えたとき、現場や市場にはどんな影響が出るのでしょうか？',
+              dialogue:
+                'たしかに、残り2%でも秀の箱に下の等級が混じれば市場の信用に響きますね。ただ、そもそもその98%がどんな条件で測られた数字なのか、デモに立ち会った梅津にも確認してもらった方がよさそうです。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              unlockStatementIds: ['c10_s5'],
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '残り2%のリスクに着目した良い視点です！98%の測り方の前提（LM-01）を確定させるには「評価条件の確認」を当てよう。',
+            },
             c10_eval_cond: {
               playerQuestion:
                 'デモでは、どの品種の桃を、どんな照明で何玉撮って、誰の判定を正解として測っていたのか、教えてください。',
@@ -1304,6 +1378,18 @@ export const CASE_10_SCENARIO: CaseScenario = {
             },
           },
           reactions: {
+            c10_eval_cond: {
+              playerQuestion:
+                '迷う玉がベテランに回ってくるとのことですが、デモのAIはそうした境界の玉まで含めて精度を測っていたのでしょうか？',
+              dialogue:
+                'デモで撮ったのはきれいな玉ばかりだったように見えたよ。ただ、その前に、普段のラインでどんな玉に迷ってどう私らに回ってくるのか、作業の流れから見てもらった方が早いね。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '境界事例への鋭い着眼点です！まず「選果ラインの判定の流れ確認」で、迷う玉が誰にどう回ってくるかの真因（P-01）を確定しよう。',
+            },
             c10_grade_cost: {
               playerQuestion:
                 '本当は優の桃を秀にしてしまった場合と、秀の桃を優にしてしまった場合とで、市場や生産者さんにはそれぞれどんな影響が出るのか、教えてください。',
@@ -1969,7 +2055,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
                 '迷う玉の扱いの不安には答えられた。でも相手は、選果場の条件で機械が外れたときのことをまだ気にしている。相手の言葉をよく聞いて、それに答える事実を手札から選ぼう。',
             },
           ],
-          hitReaction: '外れ方を測るのも、迷う玉を私らに回すのも分かった。で、機械に何をやらせて、何を私らが決めるんです？',
+          hitReaction: '外れ方を測るのも、迷う玉の扱いも分かった。で、機械に何をやらせて、何を私らが決めるんです？',
           allyBenefit: '正解づくりと並走記録を担う',
           voice: 'plain',
           choices: [
@@ -2073,7 +2159,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
                 '販売課が気にしているのは、秀への格上げ誤りが市場と共販の産地全体にどう響くか。今のカードは、その重さに触れていない。',
             },
           ],
-          hitReaction: '向きによって重さが違うことは、分かっていただけたようですね。では、AIが迷った玉や、外れたときの扱いはどうしますか。',
+          hitReaction: '秀の箱に下が混じる損失と、秀を落とす損失の両方が分かったようですね。では、AIが迷った玉や、外れたときの扱いはどうしますか。',
           allyBenefit: '市場への説明と止める判断を担う',
           choices: [
             {

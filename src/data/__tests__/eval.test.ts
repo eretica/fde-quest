@@ -10,7 +10,7 @@ describe('FDEクエスト 裏データ総合EVALスイート（実エンジン�
 
   beforeAll(async () => {
     report = await runContentEval();
-  });
+  }, 30_000);
 
   afterAll(() => {
     if (report && process.env.PRINT_EVAL_REPORT === '1') {
@@ -46,6 +46,7 @@ describe('FDEクエスト 裏データ総合EVALスイート（実エンジン�
       'CASE-09',
       'CASE-10',
       'CASE-11',
+      'CASE-12',
     ]);
   });
 

@@ -68,8 +68,8 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
     );
   });
 
-  it('11ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-11は4章×3択の提案デッキ構成である', () => {
-    expect(SCENARIOS).toHaveLength(11);
+  it('12ステージが定義され、CASE-01(チュートリアル)とCASE-02は3章×3択、CASE-03〜CASE-12は4章×3択の提案デッキ構成である', () => {
+    expect(SCENARIOS).toHaveLength(12);
     const case00 = SCENARIOS_BY_ID.case00_tutorial;
     const case01 = SCENARIOS_BY_ID.case01;
     const case02 = SCENARIOS_BY_ID.case02;
@@ -257,12 +257,41 @@ describe('FDEクエスト データ層 整合性＆案件特化カード検証',
       }
       for (const g of scenario.globalCardActions ?? []) check(`${scenario.id}/global/${g.cardId}`, g.reaction.playerQuestion);
       for (const c of scenario.interruptEvent?.choices ?? []) check(`${scenario.id}/interrupt/${c.id}`, c.utterance);
+      for (const o of scenario.objections) {
+        check(`${scenario.id}/objection/${o.id}.argument`, o.argument);
+        check(`${scenario.id}/objection/${o.id}.successDialogue`, o.successDialogue);
+        check(`${scenario.id}/objection/${o.id}.failDialogue`, o.failDialogue);
+      }
+      if (scenario.nemawashi) {
+        for (const s of scenario.nemawashi.stakeholders) {
+          check(`${scenario.id}/nemawashi/${s.id}.meeting.statement`, s.meeting.statement);
+          check(`${scenario.id}/nemawashi/${s.id}.nextConcern.statement`, s.continuity?.nextConcern?.statement);
+        }
+        for (const q of scenario.nemawashi.executiveQuestions) {
+          check(`${scenario.id}/nemawashi/${q.id}.meeting.statement`, q.meeting.statement);
+        }
+      }
     }
     expect(offenders).toEqual([]);
   });
 
-  it('全11案件に勝負どころの聞き方3択が4箇所ずつ（CASE-01のみ会話ツリーで5箇所）あり、best/ok/bad が揃っている', () => {
-    expect(SCENARIOS).toHaveLength(11);
+  it('答えバレ根治: 全案件の決裁バトル選択肢（label/summary）に「危険案」「NG」「ダメ案」「無謀」等の評価語が入らない', () => {
+    const SPOILER_RE = /(危険案|NG案|ダメ案|無謀|無視した|を招く|正解案|最善案)/;
+    const offenders: string[] = [];
+    for (const scenario of SCENARIOS) {
+      for (const q of scenario.nemawashi?.executiveQuestions ?? []) {
+        for (const p of q.policies) {
+          if (SPOILER_RE.test(p.label) || SPOILER_RE.test(p.summary)) {
+            offenders.push(`${scenario.id}/${q.id}/${p.id}: ${p.label} | ${p.summary}`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('全12案件に勝負どころの聞き方3択が4箇所ずつ（CASE-01のみ会話ツリーで5箇所）あり、best/ok/bad が揃っている', () => {
+    expect(SCENARIOS).toHaveLength(12);
     for (const scenario of SCENARIOS) {
       let count = 0;
       for (const st of scenario.statements) {

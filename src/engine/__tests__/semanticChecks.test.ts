@@ -297,11 +297,11 @@ describe('実データ（verify ゲート）', () => {
   it('allowlist に古い登録がない', () => {
     expect(report.staleAllowKeys).toEqual([]);
   });
-  it('7検査すべての検査対象率を出し、検査F・G（追撃整合・意味フレーム整合）が WARN 0', () => {
-    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
-    expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(32);
-    const fgWarns = report.findings.filter((x) => x.check === 'F' || x.check === 'G');
-    expect(fgWarns).toEqual([]);
+  it('8検査すべての検査対象率を出し、検査F・G・H（追撃整合・意味フレーム整合・根回し決裁対話整合）が WARN 0', () => {
+    expect(report.coverage.map((c) => c.check)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+    expect(report.coverage.find((c) => c.check === 'A')!.examined).toBe(35);
+    const fghWarns = report.findings.filter((x) => x.check === 'F' || x.check === 'G' || x.check === 'H');
+    expect(fghWarns).toEqual([]);
   });
   it('検査G（意味フレーム整合）は「台帳の古さ」×手順カードのような不整合を確実に検知する', () => {
     const broken = clone(SCENARIOS.find((s) => s.id === 'case08_realestate_migration')!);
@@ -316,5 +316,34 @@ describe('実データ（verify ゲート）', () => {
     t9.effectiveCardIds = ['card_volume'];
     const r = runSemanticChecks([broken], { only: ['G'] });
     expect(r.findings.some((f) => f.code === 'redundant_volume_ask' && f.location.endsWith('/c0_t9'))).toBe(true);
+  });
+  it('検査G-3（ハイライト外れ検知）は本文に本命手がかりがあるのに phrase から漏れている設計を検知する', () => {
+    const broken = clone(SCENARIOS.find((s) => s.id === 'case11_knowledge_foundation')!);
+    const t4 = broken.statements.find((s) => s.id === 'c11_s2')!.targets.find((t) => t.id === 'c11_t4')!;
+    t4.phrase = '全メンバーで一斉に書き溜め';
+    const r = runSemanticChecks([broken], { only: ['G'] });
+    expect(r.findings.some((f) => f.code === 'highlight_omits_effective_cue' && f.location === 'c11_s2/c11_t4')).toBe(true);
+  });
+  it('検査G-4（共起ミス落ち検知）は phrase 喚起フレームと一致する初期特化カードの default_miss 落ちを検知する', () => {
+    const broken = clone(SCENARIOS.find((s) => s.id === 'case11_knowledge_foundation')!);
+    const t4 = broken.statements.find((s) => s.id === 'c11_s2')!.targets.find((t) => t.id === 'c11_t4')!;
+    t4.phrase = '来月から全メンバーで一斉に書き溜め';
+    t4.partialCardIds = (t4.partialCardIds ?? []).filter((id) => id !== 'c11_support_flow');
+    delete t4.reactions.c11_support_flow;
+    const r = runSemanticChecks([broken], { only: ['G'] });
+    expect(
+      r.findings.some((f) => f.code === 'phrase_frame_falls_to_miss' && f.location === 'c11_s2/c11_t4/c11_support_flow')
+    ).toBe(true);
+  });
+  it('検査H（根回し・決裁対話整合）は pitch にない数値を hitReaction が先読みして納得する設計を検知する', () => {
+    const broken = clone(SCENARIOS.find((s) => s.id === 'case11_knowledge_foundation')!);
+    const sup = broken.nemawashi!.stakeholders.find((s) => s.id === 'c11_nm_support')!;
+    sup.meeting.hooks[0]!.fitCardIds = ['c11_p_metric'];
+    const r = runSemanticChecks([broken], { only: ['H'] });
+    expect(
+      r.findings.some(
+        (f) => f.code === 'nemawashi_hit_unspoken_number' && f.location === 'stakeholder:c11_nm_support/c11_mh_sup_load/c11_p_metric'
+      )
+    ).toBe(true);
   });
 });

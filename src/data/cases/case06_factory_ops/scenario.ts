@@ -2339,7 +2339,7 @@ export const CASE_06_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'なるほど、それなら役員にも数字で話せそうです。では、役員会にはどう出しましょうか？',
+            'なるほど、狙う場所と物差しが見えてきました。では、役員会にはどう出しましょうか？',
           allyBenefit: '役員会への説明役',
           choices: [
             {

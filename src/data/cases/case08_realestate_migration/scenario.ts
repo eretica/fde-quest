@@ -756,7 +756,7 @@ export const CASE_08_SCENARIO: CaseScenario = {
       targets: [
         {
           id: 'c8_t4',
-          phrase: '全店舗の契約を一括で移して',
+          phrase: '全店舗の契約を一括で移して、来月には旧台帳を止めたい',
           panelId: 'c8_p_scope',
           effectiveCardIds: ['card_budget_deadline', 'c08_scope_pilot'],
           partialCardIds: ['card_why_now', 'card_concrete'],

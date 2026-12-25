@@ -1143,7 +1143,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
           phrase: '届く書類も荷主や代理店によって形がまちまち',
           panelId: 'c7_p_customs_mine',
           effectiveCardIds: ['c07_customs_docs', 'c07_full_auto'],
-          partialCardIds: ['card_concrete', 'card_summarize'],
+          partialCardIds: ['card_concrete', 'card_summarize', 'c07_scope_route'],
           highRiskSafeCondition: {
             requiredUnlockedPanelIds: ['c7_p_root'],
           },
@@ -1187,6 +1187,18 @@ export const CASE_07_SCENARIO: CaseScenario = {
               cutInText: '線引きが見えた！',
               coachingFeedback:
                 '現場の実態（P-01）を根拠に役割分担を示す好例です。AIを否定するのではなく、支援と承認の線引きとして提示したことで、法務から通関の地雷（LM-01）の中身を引き出せました。',
+            },
+            c07_scope_route: {
+              playerQuestion:
+                '書式がまちまちな全荷主を一度に扱うのではなく、まずは主要航路や特定の荷主に絞って試す前提で、通関書類の扱いを確認させてください。',
+              dialogue:
+                '荷主を絞る考え方自体は現実的ですね。ただ、どの航路でも税関の仕組みと通関士の審査ルールは外せないので、まずは書類の形式と確認体制の実態から押さえてほしいです。',
+              expression: 'neutral',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '範囲を絞る良い視点です！通関書類の実態と自動提出の可否（LM-01）を確定させるには「通関書類・確認体制の確認」を当てよう。',
             },
             card_summarize: {
               playerQuestion:
@@ -2306,7 +2318,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
               id: 'c7_mh_agent_docs',
               topic: '現地の書類の出し方',
               text: '書類の出し方まで一斉に変えろ',
-              fitCardIds: ['c7_p_customs_mine', 'c7_p_scope'],
+              fitCardIds: ['c7_p_customs_mine'],
               missReaction: 'いえ、私が聞きたいのは、現地の書類の出し方をどこまで変えるのか、です。',
               missCoaching:
                 '代理店が気にしているのは、現地の書類の回し方を一斉に変えさせられること。今のカードは、その心配に触れていない。',
@@ -2620,7 +2632,7 @@ export const CASE_07_SCENARIO: CaseScenario = {
               id: 'c7_mh_eq3_line',
               topic: 'AIに任せる範囲',
               text: 'どこまでAIに任せていた',
-              fitCardIds: ['c7_p_customs_mine', 'c7_p_vessel_mine'],
+              fitCardIds: ['c7_p_customs_mine'],
               missReaction: 'いや、AIに任せる範囲と、人が決める範囲の話をしてくれ。',
               missCoaching: '社長が知りたいのは、AIに任せる範囲と人が決める範囲の境目。今のカードでは、その線が見えない。',
             },

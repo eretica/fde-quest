@@ -966,8 +966,10 @@ function simulateMeetingSoften(
   const target = { kind: 'stakeholder' as const, id: stakeholderId };
   let s = state;
   let plays = 0;
-  // 協力条件の3択から始める相手（ADR-0018）はカードを出さずに軟化済み
-  if (s.softenedIds.includes(stakeholderId)) return { plays, softened: true };
+  // 協力条件の3択から始める相手（ADR-0018）や自動味方合流済みの相手はカードを出さずに軟化済み
+  if (s.softenedIds.includes(stakeholderId) || s.stakeholderStates[stakeholderId] === 'allied') {
+    return { plays, softened: true };
+  }
   for (let i = 0; i < 6; i++) {
     const hand = getMeetingHand(scenario, s, target).filter((c) => !c.locked);
     const fit = hand.find((c) => resolveMeetingHookForCard(scenario, s, target, c.cardId).fit);

@@ -724,7 +724,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
           phrase: 'AIに学習させれば',
           panelId: 'c1_p_security',
           effectiveCardIds: ['c01_security_nda'],
-          partialCardIds: ['c01_data_location', 'c01_pdf_scan', 'card_concrete', 'card_why_now'],
+          partialCardIds: ['c01_data_location', 'c01_pdf_scan', 'card_concrete', 'card_why_now', 'c01_ai_necessity'],
           reactions: {
             card_why_now: {
               playerQuestion:
@@ -737,6 +737,18 @@ export const CASE_01_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               coachingFeedback:
                 '筋の良い確認です！学習させたい目的が「速く返事をして競合に勝つ」こと（P-02の輪郭）だと見えました。ただ「学習させる」中身（顧客名・原価表など）の扱いはまだ確認できていません。「数字・頻度を聞く」で学習させる書類の中身を確かめてから「整理・合意形成」で条件を握ろう。',
+            },
+            c01_ai_necessity: {
+              playerQuestion:
+                '見積書をAIに学習させる前に、そもそも学習までさせなくても探せる仕組みで足りるのか、機密情報を外部AIへ入れて問題ないか確認させてください。',
+              dialogue:
+                'えっ、学習させなくても探せるんですか？ たしかに見積書には大手取引先の社名や原価単価表がそのまま入っているので、外部AIに学習させて大丈夫かは確認が必要ですね…。',
+              expression: 'sweating',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '鋭い切り込みで機密情報の気配を引き出しました！NDA制約（LM-03）を確定させるには「単価表・社外秘ルール確認」を当てよう。',
             },
             c01_security_nda: {
               playerQuestion:

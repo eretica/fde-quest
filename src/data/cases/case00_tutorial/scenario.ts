@@ -2310,7 +2310,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               missCoaching: '本部長が知りたいのは、現場の時間がどれだけ減るか。今のカードでは、その大きさが分からない。',
             },
           ],
-          hitReaction: 'ほう…数字を押さえているのか。では、どう進める？',
+          hitReaction: 'ほう…期限と現場の事情を押さえているのか。では、どう進める？',
           blockerStakeholderId: 'c0_nm_it',
           interjection:
             '高橋リーダー「本部長、お待ちください！運用の手間については、まだ私は納得していません！」',

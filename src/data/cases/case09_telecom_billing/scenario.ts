@@ -797,8 +797,21 @@ export const CASE_09_SCENARIO: CaseScenario = {
           phrase: 'お詫びと返金、再請求の対応に追われています',
           panelId: 'c9_p_metric',
           effectiveCardIds: ['card_concrete'],
-          partialCardIds: ['card_why_now', 'c09_diff_breakdown'],
+          partialCardIds: ['card_why_now', 'c09_diff_breakdown', 'c09_cdr_flow'],
           reactions: {
+            c09_cdr_flow: {
+              playerQuestion:
+                '二重請求のお詫びや返金に追われているとのことですが、通話や通信のデータが請求まで流れてくる途中で、同じ明細が重複して取り込まれていませんか？',
+              speakerId: 'c9_hayase',
+              dialogue:
+                '詳しい取り込みの仕組みは運用チームの三好さんが知っているんですが、確かに同じ通話が二重に載っているお問い合わせが多いんです。月にどれくらいの件数と時間がかかっているか、現場の数字も見ていただけますか。',
+              expression: 'sweating',
+              trustDelta: 3,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '原因に繋がる鋭い視点です！この発言で押さえたいのは現場の負担の大きさなので、次は「数字・頻度を聞く」で件数・所要時間・確定日を確定しよう。',
+            },
             c09_diff_breakdown: {
               playerQuestion:
                 'お問い合わせになる請求の誤りは、どんな原因のものが多く、見つかってから誰がどう対応しているのか、教えていただけますか？',
@@ -2449,7 +2462,7 @@ export const CASE_09_SCENARIO: CaseScenario = {
               id: 'c9_mh_eq2_run',
               topic: '締めが回るかどうか',
               text: '締めは回るのか',
-              fitCardIds: ['c9_p_root', 'c9_p_scope'],
+              fitCardIds: ['c9_p_root', 'c9_p_resend_mine'],
               missReaction: 'それは別の話だ。これで締めが回るのかを聞かせてくれ。',
               missCoaching: 'CFOが知りたいのは、これで締めが本当に回るのか。今のカードでは、締めの回り方が見えない。',
             },
@@ -2546,7 +2559,7 @@ export const CASE_09_SCENARIO: CaseScenario = {
               id: 'c9_mh_eq3_line',
               topic: 'AIに任せる範囲',
               text: '線引きをはっきりさせてくれ',
-              fitCardIds: ['c9_p_audit_mine', 'c9_p_resend_mine'],
+              fitCardIds: ['c9_p_audit_mine'],
               missReaction: 'いや、AIに任せる範囲と、人が確定させる範囲の話をしてくれ。',
               missCoaching: 'CFOが知りたいのは、AIに任せる範囲と人が確定させる範囲の境目。今のカードでは、その線が見えない。',
             },

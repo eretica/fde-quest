@@ -91,10 +91,10 @@ export function buildAllyReview(src: AllyVerdictSource, ctx: AllyReviewContext):
     lines.push({ kind: 'good', label: '良かった点', text: '条件付きながら、協力の約束までは取り付けた。' });
     // 足りなかった根拠は、エンジンのコーチングが挙げるのと同じ条件（最善の進め方で根拠が欠けていた）でだけ出す
     if (src.quality === 'best' && missing) {
-      lines.push({ kind: 'bad', label: '惜しかった点', text: `${missing}の裏付けが足りず、全面協力には届かなかった。` });
+      lines.push({ kind: 'bad', label: '惜しかった点', text: `選んだ進め方は合っていたが、${missing}の裏付けが足りず全面協力には届かなかった。` });
       missingShown = true;
     } else {
-      lines.push({ kind: 'bad', label: '惜しかった点', text: '全面的な協力までは一歩届かなかった。' });
+      lines.push({ kind: 'bad', label: '惜しかった点', text: '選んだ進め方が一歩控えめで、全面的な協力までは届かなかった。' });
     }
   }
 

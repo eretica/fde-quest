@@ -9,6 +9,7 @@ import { checkDialoguePresence } from './checkDialoguePresence';
 import { checkFollowupCoherence } from './checkFollowupCoherence';
 import { checkFrameAlignment } from './checkFrameAlignment';
 import { checkMetaWords } from './checkMetaWords';
+import { checkNemawashiDialogueFit } from './checkNemawashiDialogueFit';
 import { checkObjectionPremise } from './checkObjectionPremise';
 import { checkScoringInvariants } from './checkScoringInvariants';
 import { checkUnheardNumbers } from './checkUnheardNumbers';
@@ -41,6 +42,7 @@ const CHECKS: Array<[SemanticCheckId, (s: CaseScenario[]) => { findings: Semanti
   ['E', checkUnheardNumbers],
   ['F', checkFollowupCoherence],
   ['G', checkFrameAlignment],
+  ['H', checkNemawashiDialogueFit],
 ];
 
 export function applyAllowlist(
@@ -97,6 +99,7 @@ const CHECK_LABEL: Record<SemanticCheckId, string> = {
   E: '未聴取数値',
   F: '追撃整合・旧仕様',
   G: '意味フレーム整合',
+  H: '根回し・決裁対話整合',
 };
 
 /** 端末向けの要約。verbose なら WARN も全件、そうでなければ検査×コードごとの件数と代表例 */

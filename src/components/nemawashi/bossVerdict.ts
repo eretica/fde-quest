@@ -249,10 +249,10 @@ export function buildBossReview(src: VerdictSource, ctx: ReviewContext): BossRev
   } else if (src.grade === 'conditional_pass') {
     good(ev ? `${ev}で切り返し、話を前に進められた。` : '範囲を絞った提案で、話を前に進められた。');
     if (missing) {
-      regret(`${missing}の裏付けが足りず、条件付きに留まった。`);
+      regret(`選んだ方針の方向性は合っていたが、${missing}の裏付けが足りず条件付きに留まった。`);
       missingShown = true;
     } else {
-      regret('決め手が一歩足りず、全面的な納得には届かなかった。');
+      regret('選んだ方針（または事前の味方づくり）に一歩踏み込みが足りず、全面的な納得には届かなかった。');
     }
   } else {
     if (ev) good(`${ev}は出せていた。`);

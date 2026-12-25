@@ -1,10 +1,11 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-24 16:50**（v0.7＋カードUX/演出磨き込み：光るワード内＆AIモード専門用語ホバー解説、次の一手ヒント折りたたみ化、全11案件の追撃特化カード主役化＆検査F拡張、決裁者限定試行14箇所の固有セリフ化、仲間集め自動味方合流、決裁バトル連続会議化＆軽やかカットインキュー連続再生）
+**最終更新日時: 2026-12-25 14:42**（全12案件化：`CASE-12`「とりあえずAIの箱を入れてナレッジを貯めたい」追加、仲間集め振り返り＋次相手選択の同時表示UI、二重括弧・答えバレ防止テスト、自律品質監査パイプライン強化：検査G-3/G-4決定論ハイライト外れ・共起ミス検知＋`eval:blind --audit-miss` Top-3分類＆逆向き不自然ミス監査＋案件特化 `default_miss` 質問文整合）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
-- **全11案件（カードモード）**：`case00_tutorial`〜`case10_agri_grading` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。光る対象ワード内＆AIモードの専門用語ホバー解説、「次の一手ヒント」折りたたみ化（`coachingFeedbackSplit.ts`）、全案件の追撃特化カード主役化＆検査 F（`checkFollowupCoherence.ts`）別話者拡張、決裁バトルの1本連続会議化・軽やかカットインキュー連続再生・聞き込み納得済みの自動味方合流を実装済み。`check:semantic` **FAIL 0 / WARN 0**、`qa:paths --all` **PASS 66 / FAIL 0**。
+- **全12案件（カードモード）**：`case00_tutorial`〜`case11_knowledge_foundation` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。光る対象ワード内＆AIモード専門用語ホバー解説、仲間集め振り返り＋次相手選択同時表示、決裁バトル連続会議化＆軽やかカットインキュー連続再生。二重括弧・答えバレ語禁止テスト完備。`check:semantic`（検査A〜G＋G-3ハイライト外れ/G-4共起ミス落ち）**FAIL 0 / WARN 0**、`qa:paths --all` **PASS**。
+- **自律ケース品質監査パイプライン**：①決定論1msの検査G（既出数値重複・品質/手順不一致・ハイライト外れ・共起ミス落ち）、②`npm run eval:blind -- --case <id> --audit-miss`（Top-3分類＋`default_miss` 逆向き不自然ミス監査＋ハイライト/カード修正案）、③`eval:llm`（5軸Judge）、④`qa:personas`（初心者/逆張りのネタバレなし通しプレイ）。実験記録は `docs/NLP_EVAL_EXPERIMENT_NOTES.md`、カリキュラム方針は `docs/CURRICULUM_DESIGN.md`。
 - **スマートフォン完全対応（iPhone SE `375x667` / PC `>= 1024px` 非破壊）**：`GameStageShell.tsx`（`100dvh` 固定＋ボトムシート）・`ResponsiveDisclosure` を基盤化。全主要画面で横はみ出し `0px` 検証済み。
 - **AI実戦モード（`#/ai`, `#/ai/stage/1..3`）**：
   - 3ステージ全解放。5ステップお手本トーク台本（回帰テスト完備）、3択「最後のひと押し確認」、カードモード統一のマスキングテープ付箋ホワイトボード。
@@ -16,10 +17,10 @@
 - **初回ロード＆CI・ハーネス**：11案件を動的 `import()` 分割（500kB超え警告ゼロ）。GitHub Actions CI（`.github/workflows/ci.yml`）整備。`src/data/releaseNotes.ts` を単一正本とする `npm run docs:sync` / `docs:check` を `verify` に統合。
 - **公開**：`github.com/eretica/fde-quest`（Public, MIT）、Pages `https://eretica.github.io/fde-quest/`（AIモード：`#/ai`）。
 
-## 2. 最新の検証状態（2026-12-24）
-- `npm run verify`: **5/5 PASS**（全46テストファイル・1,078テスト PASS・docs:check WARN 0・本番ビルド PASS）
+## 2. 最新の検証状態（2026-12-25）
+- `npm run verify`: **5/5 PASS**（全12案件・全46テストファイル・1,111テスト PASS・検査A〜G WARN/FAIL 0・本番ビルド PASS）
 - `npm run verify:browser`: **PASS**（PC / iPhone SE 全6ルートで例外0・HTTPエラー0・横はみ出し0px・AI1往復疎通OK）
-- プロンプトインジェクション6パターン耐性検証済み（漏洩 0/6）。
+- `CASE-12`: `eval:llm`（Claude 18/25・P0=0 PASS）、`qa:personas`（beginner パネル5/6 詰まり0 / contrarian ランクF・抜け道なし）、`eval:blind --audit-miss` 実施＆修正済み。
 
 ## 3. 残課題・今後の候補
 - 実機での音質・体感確認（ローカル VOICEVOX 起動時の感情スタイル切替、Chrome 内蔵AI のプリウォーム後のターン1速度体感）。
@@ -37,6 +38,7 @@
 | `npm run verify:browser` | ゼロ依存 Chrome CDP 実ブラウザ検証（PC/iPhone SE 例外0・4xx/5xx 0・横はみ出し0・AI1往復疎通） |
 | `npm run docs:sync` / `docs:check` | `releaseNotes.ts` から `CHANGELOG.md`/`README.md` を自動同期・参照パス＆鮮度検査 |
 | `npm run qa:paths [-- --all\|--case <id>]` | 代表6経路＋危険案再確認の再生 |
-| `npm run check:semantic [-- --verbose\|--case <id>]` | 決定論の意味整合検査 |
+| `npm run check:semantic [-- --verbose\|--case <id>]` | 決定論の意味整合検査（A〜G：ハイライト外れ・共起ミス落ち含む） |
+| `npm run eval:blind -- --case <id> --audit-miss` | ブラインドTop-3分類＋逆向き不自然ミス監査（ハイライト/カード修正案） |
 | `npm run eval:llm -- --case <id> --engine claude` | LLM-as-a-Judge 5軸意味EVAL |
 | `./scripts/run-claude-task.sh` / `./scripts/run-codex-task.sh --mode readonly --task <md>` | 委譲・批判レビュー（Codex=gpt-6-astra） |

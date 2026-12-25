@@ -232,6 +232,25 @@ export const CASE_CATALOG: readonly CaseCatalogItem[] = [
       "budgetHint": "全体予算は未定（理事会向けに調整中）",
       "deadlineHint": "来シーズン（7月）には使い始めたい"
     }
+  },
+  {
+    "id": "case11_knowledge_foundation",
+    "stageNumber": 12,
+    "difficulty": 3,
+    "maxAp": 10,
+    "initialTrust": 50,
+    "title": "「とりあえずAIの箱を入れて、ナレッジを貯めたい」",
+    "subtitle": "B2B SaaSのCS現場 — 出口なき収集とフォーマット不在の罠を見極めよ！",
+    "totalPanels": 6,
+    "landmineCount": 2,
+    "brief": {
+      "caseCode": "CASE-12",
+      "industry": "B2B SaaS（業務管理クラウドのCS・導入支援）",
+      "clientName": "クラウドブリッジ株式会社（従業員280名）",
+      "meetingGoal": "「とりあえず箱を入れてこれから貯める・目標はそのあと」という構想の奥で、過去に蓄積が止まった真因と、育てるための最小フォーマット・鮮度境界を見極め、3ヶ月で効果を測れる現実的MVPを提案せよ！",
+      "budgetHint": "全体予算は未定（事業本部長と相談中）",
+      "deadlineHint": "来月から基盤を入れて書き溜めを始めたい"
+    }
   }
 ] as const;
 
@@ -255,6 +274,7 @@ const CASE_LOADERS: Record<string, () => Promise<CaseScenario>> = {
   case08_realestate_migration: () => import('./cases/case08_realestate_migration').then((m) => m.CASE_08_SCENARIO),
   case09_telecom_billing: () => import('./cases/case09_telecom_billing').then((m) => m.CASE_09_SCENARIO),
   case10_agri_grading: () => import('./cases/case10_agri_grading').then((m) => m.CASE_10_SCENARIO),
+  case11_knowledge_foundation: () => import('./cases/case11_knowledge_foundation').then((m) => m.CASE_11_SCENARIO),
 };
 
 /** 同期読み込み環境（テスト・eval等）からロード済みキャッシュへ登録する */

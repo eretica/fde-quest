@@ -2631,7 +2631,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               missCoaching: '社長が知りたいのは、どうなったら止めるのか。今のカードでは、止める基準が見えない。',
             },
           ],
-          hitReaction: 'ふむ…数字で語れるようだな。',
+          hitReaction: 'ふむ…測り方と止め時の考えは押さえているようだな。',
           blockerStakeholderId: 'c4_nm_sponsor',
           interjection:
             '黒木本部長「社長、お待ちください！経営会議で何を報告するかは、経営企画としてまだ固まっていません！」',

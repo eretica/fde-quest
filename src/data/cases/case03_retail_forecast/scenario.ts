@@ -1315,7 +1315,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
           phrase: '流れ込んだら止める手段がないんです',
           panelId: 'c3_p_system_mine',
           effectiveCardIds: ['c03_batch_guard'],
-          partialCardIds: ['card_concrete'],
+          partialCardIds: ['card_concrete', 'c03_ai_auto_check'],
           reactions: {
             c03_batch_guard: {
               playerQuestion:
@@ -1341,6 +1341,18 @@ export const CASE_03_SCENARIO: CaseScenario = {
               feedbackTag: 'partial',
               coachingFeedback:
                 '仕組みの制約という手がかりを掴みました。次は「基幹ガード確認」で、事故リスクの中身まで確定させましょう。',
+            },
+            c03_ai_auto_check: {
+              playerQuestion:
+                '止める手段がない状態で自動発注を直結すると、異常値が出たときの安全装置がないことになりますよね？',
+              dialogue:
+                'その通りです。夜間の自動取り込みに上限チェックが入っていないので、そのまま直結されたら事故を防げません。過去の事故も含めて、基幹側の制約を確認してほしいです。',
+              expression: 'guarded',
+              trustDelta: 4,
+              revealTo: 'hinted',
+              feedbackTag: 'partial',
+              coachingFeedback:
+                '安全装置の不在を的確に突きました！過去の事故と必須ガード条件（LM-02）を確定させるには「基幹ガード確認」を当てよう。',
             },
             default_miss: {
               playerQuestion: '基幹システムの運用について確認させてください。',
@@ -2240,7 +2252,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            '止める場所まで考えているなら話が早い。では、どんな形でつなぐつもりですか？',
+            '止める場所が要る事情は押さえているわけですね。では、どんな形でつなぐつもりですか？',
           allyBenefit: '止める場所の設計',
           choices: [
             {

@@ -363,9 +363,9 @@ function buildFallbackTargetReaction(
 
   const defaultMiss = target.reactions.default_miss;
   if (defaultMiss) {
-    // 共通カードで外したときは、案件側の汎用質問ではなく、出したカードの観点で聞いたことにする（カード名と台詞を食い違わせない）
-    if (card.scope === 'common' && !isSummarizeCard(card)) {
-      const topic = (card.shortName ?? card.name).replace(/(は？|を聞く)$/, '');
+    // 共通・案件特化を問わず、default_miss に落ちたときは出したカードの観点で聞いた質問に揃える（カード名と台詞を食い違わせない）
+    if (!isSummarizeCard(card)) {
+      const topic = (card.shortName ?? card.name).replace(/(は？|を聞く|の確認|確認)$/, '');
       return {
         ...defaultMiss,
         playerQuestion: `『${target.phrase}』の件で、${topic}について伺ってもよろしいですか？`,
@@ -376,10 +376,10 @@ function buildFallbackTargetReaction(
 
   return {
     dialogue:
-      'えっと……今の話とそれは少し噛み合っていない気がします。別の切り口で聞いてもらえますか？',
+      'なるほど、その点も気になりますが……今お話ししている論点とは少し焦点がずれている気がします。別の切り口で確認してもらえますか？',
     speakerId: defaultSpeakerId,
-    expression: 'guarded',
-    trustDelta: -10,
+    expression: 'neutral',
+    trustDelta: -6,
     feedbackTag: 'miss',
   };
 }

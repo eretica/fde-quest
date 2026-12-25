@@ -865,10 +865,8 @@ interface NextPrompt {
 
 /** 返答のタイプ送りが終わってから、案内を出すまでの間 */
 const NEXT_PROMPT_DELAY_MS = 900;
-/** 決裁バトル: 返答のタイプ送りが終わってから、決裁者が次の問いを予告するまでの間（中央の案内は出さない） */
+/** 決裁バトル: 返答のタイプ送りが終わってから、振り返り＋次の導入ダイアログを出すまでの間 */
 const BOSS_PREVIEW_DELAY_MS = 240;
-/** 決裁者の予告を読ませてから、次の話題へスッと移るまでの間 */
-const BOSS_AUTO_ADVANCE_MS = 1050;
 /** 決裁バトル: 次の懸念へ切り替えるときの画面内フェード（全面カットインは使わない） */
 const BOSS_SWITCH_S = 0.2;
 /** 場面の演出（busy・カットイン）が明けてから盤面へ反映するまでの猶予（台詞→カットインの切れ目で早まらない） */
@@ -1151,7 +1149,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
   /** 次の話題へ切り替わる瞬間の短いカットイン */
   const [stepCut, setStepCut] = useState<StepCut | null>(null);
   /** 決裁バトルの進行帯で「別の懸念から答える」を開いている */
-  const [bossPickOpen, setBossPickOpen] = useState(false);
   /** 話し合いの余裕が残り1回のとき、送信前に取り消せる確認（ADR-0019。どのカード・進め方にも同じ確認を出す） */
   const [confirmPending, setConfirmPending] = useState<{ kind: 'card' | 'choice'; id: string; key: string } | null>(null);
   const lastSwitchAt = useRef(0);
@@ -1299,7 +1296,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       if (!state) return;
       if (boss && !state.executiveResults.some((r) => r.questionId === gate.key)) return;
       if (boss) {
-        // 決裁バトル: 中央の案内は出さず、決裁者が会話の中で次の問いを予告する（進行帯は手札の位置に出る）
+        // 決裁バトル: ダイアログや自動遷移は挟まず、同一スクロール内に振り返りと次の予告を残し、下の進行ボタンから次へ進む
         if (state.pendingRiskRecheckId === gate.key) return;
         const progress = computeBossProgress(
           config.executiveQuestions.map((q) => q.id),
@@ -1314,17 +1311,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
         seq.current += 1;
         const entry: Exchange = { id: seq.current, tone: 'target', text: quoteLine(bossPreviewLine(progress, themeOf)) };
         setFeed((prev) => ({ ...prev, [gate.key]: [...(prev[gate.key] ?? []), entry].slice(-12) }));
-        // 全件決着以外は、選ばせずに同じ会話のまま次の話題へ進める（カットインで切り替え）
-        if (progress.kind !== 'final' && progress.primaryKey) {
-          const nextKey = progress.primaryKey;
-          bossAutoTok.current += 1;
-          const tok = bossAutoTok.current;
-          setBossAuto(true);
-          later(() => {
-            if (bossAutoTok.current !== tok) return;
-            bossAutoRun.current(nextKey);
-          }, BOSS_AUTO_ADVANCE_MS);
-        }
+        sfx.playNewStatement();
         return;
       }
       seq.current += 1;
@@ -1609,7 +1596,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     setArmedKey(null);
     setCardId(null);
     setConfirmPending(null);
-    setBossPickOpen(false);
     if (boss) setConcernId(id);
     else setActiveId(id);
   };
@@ -1674,7 +1660,6 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
     lastSwitchAt.current = now;
     sfx.playNewStatement();
     cancelAuto();
-    setBossPickOpen(false);
     switchTo(nextKey);
   };
 
@@ -2398,6 +2383,54 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               )}
             </div>
           </div>
+          {/* 決裁バトル（SP）: 完了済みの前の論点（発言＋やり取り＋振り返り）も同一スクロール内に残す */}
+          {boss &&
+            config.executiveQuestions
+              .filter(
+                (q) =>
+                  q.id !== targetKey &&
+                  (results.some((r) => r.questionId === q.id) || (feed[q.id]?.length ?? 0) > 0)
+              )
+              .map((q) => {
+                const r = results.find((x) => x.questionId === q.id);
+                const pastFeed = feed[q.id] ?? [];
+                return (
+                  <div key={q.id} className="space-y-2 opacity-90">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-ink-muted">
+                      <span>🏛️ {THEME_LABEL[q.theme]}の懸念</span>
+                      {r && (
+                        <span className="rounded-full border border-ink/40 bg-sticky-mint/70 px-1.5 py-0 text-[10px] text-ink">
+                          {GRADE_MARK[r.grade]} 決着
+                        </span>
+                      )}
+                    </div>
+                    <div className="rounded-xl border-2 border-ink/40 bg-board-subtle/70 px-3 py-2 text-xs font-bold text-ink/85 leading-relaxed">
+                      <GlossaryText text={quoteLine(q.meeting.statement)} />
+                    </div>
+                    {pastFeed.map((e) => (
+                      <FeedBubble
+                        key={e.id}
+                        entry={e}
+                        instant
+                        pitch={0.8}
+                        variant={variant}
+                        speaker={activeCharacter}
+                        fdeExpression={fdeExpr}
+                        onTyped={() => undefined}
+                      />
+                    ))}
+                  </div>
+                );
+              })}
+          {boss && question && results.length > 0 && (
+            <div className="flex items-center gap-2 text-[11px] font-black text-ink">
+              <span className="h-0.5 flex-1 bg-ink/25" />
+              <span className="rounded-full border-2 border-ink bg-sticky-yellow px-2 py-0.5">
+                🏛️ 続いて：{THEME_LABEL[question.theme]}の懸念
+              </span>
+              <span className="h-0.5 flex-1 bg-ink/25" />
+            </div>
+          )}
           {statementEl}
           {!boss && recalledFacts.length > 0 && (
             <div
@@ -2422,8 +2455,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           )}
         </>
       ) : boss ? (
-        <div className="space-y-2">
-          {/* 1本の連続した会議として、すでにやり取りした懸念の要約を上に残す */}
+        <div className="space-y-3">
+          {/* 1本の連続した会議として、すでに決着した論点（発言・やり取り・振り返り総評）を同一スクロール内にそのまま残す */}
           {config.executiveQuestions
             .filter(
               (q) =>
@@ -2432,38 +2465,43 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             )
             .map((q) => {
               const r = results.find((x) => x.questionId === q.id);
-              const lastReply = [...(feed[q.id] ?? [])]
-                .reverse()
-                .find((e) => e.tone === 'target')?.text;
+              const pastFeed = feed[q.id] ?? [];
               return (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => selectTarget(q.id)}
-                  className="w-full text-left rounded-xl border border-ink/25 bg-board-subtle/70 hover:bg-board-subtle px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] font-black text-ink-muted">
-                      <span>{THEME_SHORT[q.theme]}の懸念</span>
-                      {r && (
-                        <span className="rounded-full border border-ink/40 bg-sticky-mint/70 px-1.5 py-0 text-[10px] text-ink">
-                          {GRADE_MARK[r.grade]} 決着
-                        </span>
-                      )}
-                    </div>
-                    {lastReply && (
-                      <p className="truncate text-xs font-bold text-ink/75">{lastReply}</p>
+                <div key={q.id} className="space-y-2 opacity-90">
+                  <div className="flex items-center gap-2 text-[11px] font-black text-ink-muted">
+                    <span>🏛️ {THEME_LABEL[q.theme]}の懸念</span>
+                    {r && (
+                      <span className="rounded-full border border-ink/40 bg-sticky-mint/70 px-1.5 py-0 text-[10px] text-ink">
+                        {GRADE_MARK[r.grade]} 決着
+                      </span>
                     )}
+                    <span className="h-px flex-1 bg-ink/15" />
                   </div>
-                  <span className="shrink-0 text-[10px] font-black text-ink-muted">見返す</span>
-                </button>
+                  <div className="rounded-xl border-2 border-ink/40 bg-board-subtle/70 px-3 py-2 text-xs sm:text-sm font-bold text-ink/85 leading-relaxed">
+                    <GlossaryText text={quoteLine(q.meeting.statement)} />
+                  </div>
+                  {pastFeed.map((e) => (
+                    <FeedBubble
+                      key={e.id}
+                      entry={e}
+                      instant
+                      pitch={0.8}
+                      variant={variant}
+                      speaker={activeCharacter}
+                      fdeExpression={fdeExpr}
+                      onTyped={() => undefined}
+                    />
+                  ))}
+                </div>
               );
             })}
           {question && results.length > 0 && (
-            <div className="flex items-center gap-2 text-[11px] font-black text-ink-muted">
-              <span className="h-px flex-1 bg-ink/20" />
-              <span>🏛️ 続いて：{THEME_LABEL[question.theme]}の懸念</span>
-              <span className="h-px flex-1 bg-ink/20" />
+            <div className="flex items-center gap-2 text-xs font-black text-ink">
+              <span className="h-0.5 flex-1 bg-ink/25" />
+              <span className="rounded-full border-2 border-ink bg-sticky-yellow px-2.5 py-0.5">
+                🏛️ 続いて：{THEME_LABEL[question.theme]}の懸念
+              </span>
+              <span className="h-0.5 flex-1 bg-ink/25" />
             </div>
           )}
           {statementEl}
@@ -3279,10 +3317,18 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
       ? '⚖️ すべての懸念に答えた！ 最後は決裁を仰ごう'
       : '🤝 全員と相談した！ 次はいよいよ決裁バトル'
     : boss
-      ? '次はどの懸念に答えますか？'
+      ? '次の論点へ進む'
       : '次はどなたに相談しますか？';
   const promptVisible =
     Boolean(nextPrompt && !nextPrompt.hidden) && !cutin && !stepCut && !intro;
+  const promptReview = (() => {
+    if (!nextPrompt) return undefined;
+    const list = feed[promptFrom] ?? [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (list[i]!.tone === 'review' && list[i]!.review) return list[i]!.review;
+    }
+    return undefined;
+  })();
 
   const nextPromptOverlay = (
     <AnimatePresence>
@@ -3303,8 +3349,8 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
             transition={{ type: 'spring', stiffness: 260, damping: 22 }}
             className="relative w-full max-w-[1040px] max-h-full overflow-y-auto card-pop bg-board-surface px-4 py-3 sm:px-6 sm:py-4 flex flex-col items-center gap-3"
           >
-            {/* 直前の相手の返答（読み落とし防止） */}
-            <div className="w-full flex flex-col gap-1.5">
+            {/* 直前の相手の返答＋振り返り総評（モーダルを閉じずに確認しつつ次の相手を選べる） */}
+            <div className="w-full flex flex-col gap-2">
               <div className="text-xs sm:text-sm font-black text-ink">{promptResultLine}</div>
               <div className="flex items-start gap-2.5">
                 {promptCharacter && (
@@ -3321,7 +3367,37 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   </p>
                 </div>
               </div>
-              {/* 解説（コーチング・振り返り）は会話欄に出したので、ここでは重ねない */}
+              {promptReview && (
+                <div
+                  data-testid="next-prompt-review"
+                  data-verdict={promptReview.verdict.tone}
+                  className="rounded-xl border-2 border-ink bg-board-surface shadow-pop-sm overflow-hidden text-ink"
+                >
+                  <div
+                    className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b-2 border-ink px-3 py-1 ${VERDICT_STYLE[promptReview.verdict.tone]}`}
+                  >
+                    <span className="shrink-0 rounded-md border-2 border-ink bg-white px-1.5 text-[11px] font-black leading-5">
+                      手応え
+                    </span>
+                    <span className="jp-wrap min-w-0 text-xs sm:text-sm font-black leading-snug">
+                      {promptReview.verdict.mark} {promptReview.verdict.headline}
+                    </span>
+                  </div>
+                  <div className="px-3 py-1.5 flex flex-col gap-0.5">
+                    <div className="text-[11px] font-black text-ink-muted">📝 振り返り（良かった点・惜しかった点・次に活かす）</div>
+                    {promptReview.lines.map((l) => (
+                      <div key={l.kind + l.label} className="flex items-start gap-1.5 text-xs sm:text-sm font-bold leading-snug">
+                        <span className="shrink-0 font-black">
+                          {REVIEW_LINE_MARK[l.kind]} {l.label}：
+                        </span>
+                        <span className="jp-wrap min-w-0">
+                          <GlossaryText text={l.text} />
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="w-full border-t-2 border-dashed border-ink/20" />
@@ -3397,7 +3473,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                 onClick={hideNextPrompt}
                 className="btn-pop px-4 py-2 rounded-lg bg-board-surface text-ink text-sm font-black inline-flex items-center gap-1"
               >
-                <MessagesSquare className="w-4 h-4" aria-hidden /> 会話を見返す
+                <MessagesSquare className="w-4 h-4" aria-hidden /> {boss ? '戻る（会話を見返す）' : '会話を見返す'}
               </button>
             </div>
           </motion.div>
@@ -3595,39 +3671,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
           </div>
           <div className="jp-wrap text-[11px] font-bold text-ink-muted leading-snug">
             {bossProgress.kind === 'final'
-              ? '最終決裁は自分のタイミングで仰げます。会話は上で見返せます。'
+              ? '上の振り返りを確認したら、自分のタイミングで最終決裁を仰げます。'
               : bossProgress.kind === 'risk'
                 ? '念押し（本当に大丈夫か？）に答えるまで、最終決裁は仰げません。'
-                : bossProgress.others.length > 0
-                  ? '答える順番は自由です。会話は上で見返せます。'
-                  : '残りはこの懸念だけです。会話は上で見返せます。'}
-            {bossProgress.kind === 'next' && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleFinish}
-                className="ml-2 font-black underline underline-offset-4 hover:text-ink"
-              >
-                未回答が残っています — このまま最終決裁を仰ぐ
-              </button>
-            )}
+                : '上の振り返りを確認したら、同じ会議の流れのまま次の論点へ進めます。'}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-          {bossProgress.kind === 'next' && bossProgress.others.length > 0 && (
-            <button
-              type="button"
-              disabled={busy}
-              aria-expanded={bossPickOpen}
-              onClick={() => {
-                sfx.playClick();
-                setBossPickOpen((v) => !v);
-              }}
-              className="btn-pop px-3 py-1.5 rounded-lg bg-board-surface text-ink text-sm font-black"
-            >
-              別の懸念から答える
-            </button>
-          )}
           {bossProgress.kind === 'final' ? (
             <button
               type="button"
@@ -3650,32 +3700,13 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
               >
                 {bossProgress.kind === 'risk'
                   ? '念押しに答える'
-                  : bossProgress.others.length > 0
-                    ? `${labelOfKey(bossPrimaryKey)}に答える`
-                    : '続ける'}
+                  : `次の論点（${labelOfKey(bossPrimaryKey)}）へ進む`}
                 <ArrowRight className="w-5 h-5" aria-hidden />
               </button>
             )
           )}
         </div>
       </div>
-      {bossProgress.kind === 'next' && bossPickOpen && bossProgress.others.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-t-2 border-dashed border-ink/20 pt-1.5">
-          <span className="text-[11px] font-black text-ink-muted">ほかの懸念：</span>
-          {bossProgress.others.map((key) => (
-            <button
-              key={key}
-              type="button"
-              disabled={busy}
-              onClick={() => goToConcern(key)}
-              className="btn-pop px-3 py-1 rounded-lg bg-sticky-sky text-ink text-sm font-black inline-flex items-center gap-1"
-            >
-              {labelOfKey(key)}に答える
-              <ArrowRight className="w-4 h-4" aria-hidden />
-            </button>
-          ))}
-        </div>
-      )}
     </motion.section>
   );
 
@@ -4024,25 +4055,22 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   ? '◐'
                   : '◯';
           return (
-            <button
+            <span
               key={q.id}
-              type="button"
-              onClick={() => selectTarget(q.id)}
-              aria-pressed={chosen}
               aria-current={chosen ? 'step' : undefined}
               title={`${THEME_LABEL[q.theme]}の懸念${isNext ? '（次）' : ''}`}
-              className={`btn-pop inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-black ${
+              className={`inline-flex min-h-[30px] items-center gap-1 rounded-lg border-2 px-2 text-xs font-black ${
                 chosen
-                  ? '!border-[3px] bg-sticky-yellow text-ink'
+                  ? 'border-ink bg-sticky-yellow text-ink'
                   : isNext
-                    ? '!border-[3px] bg-sticky-sky text-ink'
+                    ? 'border-ink bg-sticky-sky text-ink'
                     : settled
-                      ? 'bg-board-subtle text-ink-muted'
-                      : 'bg-board-surface text-ink'
+                      ? 'border-ink/40 bg-board-subtle text-ink-muted'
+                      : 'border-ink/30 bg-board-surface text-ink-muted'
               }`}
             >
               Q{i + 1} {THEME_SHORT[q.theme]} {mark}
-            </button>
+            </span>
           );
         })}
         <span className="inline-flex items-center gap-1" aria-label="待機中の味方">
@@ -4309,20 +4337,17 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                   const isNext = !chosen && nextTabKey === q.id;
                   const tag = chosen ? 'いま' : isNext ? '次' : settled ? '決着' : '';
                   return (
-                    <button
+                    <span
                       key={q.id}
-                      type="button"
-                      onClick={() => selectTarget(q.id)}
-                      aria-pressed={chosen}
                       aria-current={chosen ? 'step' : undefined}
-                      className={`btn-pop text-xs font-black rounded-lg px-2 py-0.5 inline-flex items-center gap-1 ${
+                      className={`text-xs font-black rounded-lg border-2 px-2 py-0.5 inline-flex items-center gap-1 ${
                         chosen
-                          ? '!border-[3px] bg-sticky-yellow text-ink'
+                          ? 'border-ink bg-sticky-yellow text-ink'
                           : isNext
-                            ? '!border-[3px] bg-sticky-sky text-ink'
+                            ? 'border-ink bg-sticky-sky text-ink'
                             : settled
-                              ? 'bg-board-subtle text-ink-muted'
-                              : 'bg-board-surface text-ink hover:bg-board-subtle'
+                              ? 'border-ink/40 bg-board-subtle text-ink-muted'
+                              : 'border-ink/30 bg-board-surface text-ink-muted'
                       }`}
                       title={`${THEME_LABEL[q.theme]}の懸念${tag ? `（${tag}）` : ''}`}
                     >
@@ -4341,7 +4366,7 @@ export function NemawashiScreen({ mode = 'allies' }: { mode?: MeetingMode }) {
                             : open
                               ? '◐'
                               : '◯'}
-                    </button>
+                    </span>
                   );
                 })}
               </div>
