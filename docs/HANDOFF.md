@@ -1,11 +1,11 @@
 # HANDOFF — FDEクエスト 新規セッション引き継ぎ
 
-**最終更新日時: 2026-12-26 00:22**（全12案件の5層品質検証を完遂：検査A〜H（決定論1ms 根回し・決裁対話先読み数値検知H追加）、決裁バトル同一スクロール1本会議化、全12案件 `eval:blind --audit-miss`（無関係カード誤誘発0・本命納得93/101）・5軸Judge P0全件修正・`qa:personas` 全12案件100%完走/詰まり0/抜け道0）
+**最終更新日時: 2026-12-26 01:42**（決定論的な会話フロー構造化 `.flow.json`/`.flow.md` ＋ メタデータ除去小説化 `.novel.md` 出力ツール `npm run export:flow` とWレビュー基盤 `scripts/review-dialogue-flows.sh` を構築し、全12案件の台本・読者WレビューとP0違和感修正を完遂）
 > ⚠ 陳腐化ガード: 要約です。**実コードと食い違う場合は必ず実コードを正としてください。**
 
 ## 1. 現在の到達点
 - **全12案件（カードモード）**：`case00_tutorial`〜`case11_knowledge_foundation` 全解放。4フェーズ統一・チェックポイントリトライ・全要件揃い切り上げバナー完備。光る対象ワード内＆AIモード専門用語ホバー解説、仲間集め振り返り＋次相手選択同時表示、決裁バトル連続会議化＆軽やかカットインキュー連続再生。二重括弧・答えバレ語禁止テスト完備。`check:semantic`（検査A〜G＋G-3ハイライト外れ/G-4共起ミス落ち）**FAIL 0 / WARN 0**、`qa:paths --all` **PASS**。
-- **自律ケース品質監査パイプライン**：①決定論1msの検査G（既出数値重複・品質/手順不一致・ハイライト外れ・共起ミス落ち）、②`npm run eval:blind -- --case <id> --audit-miss`（Top-3分類＋`default_miss` 逆向き不自然ミス監査＋ハイライト/カード修正案）、③`eval:llm`（5軸Judge）、④`qa:personas`（初心者/逆張りのネタバレなし通しプレイ）。実験記録は `docs/NLP_EVAL_EXPERIMENT_NOTES.md`、カリキュラム方針は `docs/CURRICULUM_DESIGN.md`。
+- **自律ケース品質監査パイプライン**：①決定論1msの検査A〜H、②`npm run eval:blind -- --case <id> --audit-miss`、③`eval:llm`（5軸Judge）、④`qa:personas`（初心者/逆張り通しプレイ）、⑤`npm run export:flow -- --all`（構造化台本 `.flow.json`/`.flow.md`＋読者小説 `.novel.md` の決定論出力＆`scripts/review-dialogue-flows.sh` Wレビュー）。実験記録は `docs/NLP_EVAL_EXPERIMENT_NOTES.md`、カリキュラム方針は `docs/CURRICULUM_DESIGN.md`。
 - **スマートフォン完全対応（iPhone SE `375x667` / PC `>= 1024px` 非破壊）**：`GameStageShell.tsx`（`100dvh` 固定＋ボトムシート）・`ResponsiveDisclosure` を基盤化。全主要画面で横はみ出し `0px` 検証済み。
 - **AI実戦モード（`#/ai`, `#/ai/stage/1..3`）**：
   - 3ステージ全解放。5ステップお手本トーク台本（回帰テスト完備）、3択「最後のひと押し確認」、カードモード統一のマスキングテープ付箋ホワイトボード。
@@ -44,5 +44,6 @@
 | `npm run qa:paths [-- --all\|--case <id>]` | 代表6経路＋危険案再確認の再生 |
 | `npm run check:semantic [-- --verbose\|--case <id>]` | 決定論の意味整合検査（A〜G：ハイライト外れ・共起ミス落ち含む） |
 | `npm run eval:blind -- --case <id> --audit-miss` | ブラインドTop-3分類＋逆向き不自然ミス監査（ハイライト/カード修正案） |
+| `npm run export:flow -- --all` | 全12案件の決定論的な構造化会話フロー（`.flow.json`/`.flow.md`）＋純粋な小説台本（`.novel.md`）を出力 |
 | `npm run eval:llm -- --case <id> --engine claude` | LLM-as-a-Judge 5軸意味EVAL |
 | `./scripts/run-claude-task.sh` / `./scripts/run-codex-task.sh --mode readonly --task <md>` | 委譲・批判レビュー（Codex=gpt-6-astra） |

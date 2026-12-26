@@ -27,7 +27,8 @@
     "audit:claude": "bash scripts/claude-audit.sh",
     "eval:llm": "bash scripts/llm-eval.sh",
     "eval:blind": "node scripts/eval-blind-match-cli.mjs",
-    "eval:calibrate": "bash scripts/eval-calibrate.sh"
+    "eval:calibrate": "bash scripts/eval-calibrate.sh",
+    "export:flow": "node scripts/export-dialogue-flow-cli.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.6.3",

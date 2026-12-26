@@ -534,7 +534,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           chainReactions: {
             c04_tool_scatter: {
               playerQuestion:
-                '佐伯さん、資料の置き場が分かれているとのことですが、最新版を誰が管理しているのか教えてください。',
+                '佐伯さん、AIに読ませる資料の置き場と、誰が最新版を管理しているのかを教えてください。',
               speakerId: 'c4_saeki',
               dialogue:
                 '管理者は決まっていません。Slackの過去ログ、Notionの古いページ、個人ドライブの下書きが混ざっていて、AIに読ませても古い情報を答えるだけです。',
@@ -628,7 +628,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
                 'アジャイルで進めるにしても、どうなればPoC完了で、仕様とゴールは誰がいつ決めるのか、先に合意させてもらえますか？',
               speakerId: 'c4_saeki',
               dialogue:
-                'はっきり言いますと、完了条件も仕様もゴールも決まっていません。「来月末までに何かすごいデモを出してほしい」と言われているだけで、アジャイルと言えば許されると思っている節がありまして…。',
+                '技術側から補足します。完了条件も仕様もゴールも、まだ決まっていません。いま伺っているのは「来月末までに何かすごいデモを出してほしい」までです。',
               expression: 'sweating',
               trustDelta: 6,
               revealTo: 'unlocked',
@@ -769,7 +769,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               playerQuestion:
                 'ROIを最大化とのことですが、何をどう測って、いくらの効果が出たら成功と言えるのか、計算式を一緒に整理させてください。',
               dialogue:
-                '計算式、ですか…。一緒に、と言っていただけるなら正直に申し上げます。算出式も測定基準も、実はまだありません。次の経営会議で「AIを導入した」と言える実績がまず欲しい、というのが本音でして…。現場で使われ続けるかまでは、正直、見られていませんでした。',
+                '（社長が電話で中座したのを見て、声を落として）計算式、ですか…。一緒に、と言っていただけるなら正直に申し上げます。算出式も測定基準も、実はまだありません。次の経営会議で「AIを導入した」と言える実績がまず欲しい、というのが本音でして…。現場で使われ続けるかまでは、正直、見られていませんでした。',
               expression: 'sweating',
               trustDelta: 6,
               revealTo: 'unlocked',
@@ -829,9 +829,9 @@ export const CASE_04_SCENARIO: CaseScenario = {
             c04_roi_formula: {
               playerQuestion:
                 'いま、ROIの算出式や測定基準はお手元にありますか？ なければ、経営会議で報告する成果と、現場が使い続けるかの両方を測れるよう、一緒に決めませんか？',
-              speakerId: 'c4_saeki',
+              speakerId: 'c4_kuroki',
               dialogue:
-                '技術側から正直に言うと、現時点でROIの算出式も測定基準もありません。いまは次の経営会議で「AI導入済み」と言える実績づくりが先に立っていて、このままでは「導入しました」で終わり、現場が使わなくなっても誰も気づきません。ぜひ、計算式と測定基準を先に一緒に決めましょう。',
+                '……正直に言うと、現時点でROIの算出式も測定基準もありません。次の経営会議で「AI導入済み」と言える実績を急いでいた面があり、このままでは「導入しました」で終わってしまいます。計算式と測定基準を、先に一緒に決めましょう。',
               expression: 'impressed',
               trustDelta: 8,
               revealTo: 'unlocked',
@@ -1066,7 +1066,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           chainReactions: {
             card_concrete: {
               playerQuestion:
-                '夜の日報まわりの作業について、改めて人数と1日あたりの時間、それにどこまで減れば成功と言えるかの目標まで、数字で教えてください。',
+                '営業の夜の事務作業について、改めて人数と1日あたりの時間、それにどこまで減れば成功と言えるかの目標まで、数字で教えてください。',
               dialogue:
                 '営業30名が毎晩30分ほどです。目標を置くなら、5分にできれば成功です。月20営業日で換算すると、全体で月250時間の削減になります。',
               expression: 'impressed',
@@ -1101,7 +1101,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: 'ゴールを数字に！',
               coachingFeedback:
-                '「負担の中身→成功の目安」と目的側から掘り下げ、成功指標（P-02）を確定！数字を重ねて詰めるのではなく、ゴールを聞く形にしたことで、尋問にならずに目標値を引き出せました。',
+                '「負担の中身→成功の目安」と目的側から掘り下げ、成功指標（P-02）を確定しました。数字を重ねて詰めるのではなく、ゴールを聞く形にしたことで、尋問にならずに目標値を引き出せました。',
             },
             card_summarize: {
               playerQuestion:
@@ -1454,6 +1454,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
   globalCardActions: [
     {
       cardId: 'card_summarize',
+      minUnlockedPanels: 2,
       oncePerStage: true,
       reaction: {
         playerQuestion:
@@ -1984,7 +1985,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
       summary:
         '投資額に対する金額換算（人件費単価・運用費・評価期間）の合意がなく、削減時間や導入実績だけではROIとしてペイしたのかを説明できず、次年度予算が打ち切られた。',
       story:
-        '「導入しました！」と報告した4ヶ月後の役員会。桐生社長の「で、結局いくら効果が出たんだ？」に、削減時間や導入実績は示せても、人件費単価・運用費・評価期間といった金額換算の合意がなく、投資額に対してペイしたのか（ROI）を財務・経営陣に説明できなかった。現場はすでに別のツールに戻っており、AI予算は翌期にゼロとなってしまった…。',
+        '「導入しました！」と報告した4ヶ月後の役員会。桐生社長の「で、結局いくら効果が出たんだ？」に、示せたのは導入した事実だけ。測り方を決めていなかったため、削減時間も効果額も答えられず、投資に見合ったのかを財務・経営陣に説明できなかった。現場はすでに別のツールに戻っており、AI予算は翌期にゼロとなってしまった…。',
       lesson:
         '成果は導入ではなく効果で測る。着手前にROIの計算式と測定方法を決め、現場の定着まで追えるようにせよ。',
       recommendedCardId: 'c04_roi_formula',
@@ -2025,7 +2026,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           settledHookIds: ['c4_mh_field_night'],
           nextConcern: {
             statement:
-              '夜の転記に毎晩時間を取られていることも、どこまで減らしたいかも、先日お話ししたとおりです。営業に何をお願いして、効果を何で確かめるかを決めたいです。',
+              '営業の夜の作業が大きな負担になっている点は、先日お話ししたとおりです。では、営業に何をお願いして、効果を何で確かめるかを決めたいです。',
           },
         },
         approaches: [
@@ -2255,7 +2256,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
           settledHookIds: ['c4_mh_sponsor_small'],
           nextConcern: {
             statement:
-              '効果の根拠がないまま「導入しました」と言っても弱い、という話は、先日のお話で分かりました。では、経営会議でどう報告する形にするかを決めましょう。',
+              '経営会議で成果をどう見せるか、という話は先日伺いました。報告の形を決めましょう。',
           },
         },
         approaches: [
@@ -2315,7 +2316,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
             {
               id: 'c4_mc_sponsor_best',
               label:
-                '看板は「営業の夜の転記をなくす第一歩」と言い換えます。経営会議では、削減時間×人件費の効果額と継続利用者数で報告しましょう。',
+                '看板は「営業の夜の転記をなくす第一歩」と言い換えます。削減時間は営業企画と毎週測り、経営会議では効果額と継続利用者数で報告しましょう。',
               agreementClause:
                 '経営会議への報告は、削減時間×人件費の効果額と継続利用者数で行う。看板は「営業の夜の転記をなくす第一歩」と言い換える。',
               articleTitle: '成果の報告',
@@ -2498,6 +2499,10 @@ export const CASE_04_SCENARIO: CaseScenario = {
               text: '何を作るかも決めずに走り出す',
               topic: '開発の終わりの線',
               fitCardIds: ['c4_p_agile_mine', 'c4_p_budget'],
+              acknowledgementByCardId: {
+                c4_p_agile_mine: '終わりの線を先に引く考えは見えた。',
+                c4_p_budget: '期限と予算の区切りは見えた。',
+              },
               missReaction: 'そうじゃない。どこまで作ったら終わりなのかを聞いているんだ。',
               missCoaching:
                 '社長が疑っているのは、何を作るかも決めずに走り出すのではないか。今のカードは、どこまで作ったら終わりかの話になっていない。',
@@ -2507,6 +2512,9 @@ export const CASE_04_SCENARIO: CaseScenario = {
               text: '元になる中身は本当に使えるのか',
               topic: '元の情報が使えるか',
               fitCardIds: ['c4_p_rag_mine'],
+              acknowledgementByCardId: {
+                c4_p_rag_mine: '元の情報の実態は見ているようだな。',
+              },
               missReaction: 'いや、元の情報が使えるのかどうかを聞いているんだ。',
               missCoaching: '社長が疑っているのは、元になる中身が本当に使えるのか。今のカードは、その問いに触れていない。',
             },
@@ -2618,6 +2626,10 @@ export const CASE_04_SCENARIO: CaseScenario = {
               text: '何をもって成功として',
               topic: '成功の物差し',
               fitCardIds: ['c4_p_metric', 'c4_p_roi_mine'],
+              acknowledgementByCardId: {
+                c4_p_metric: '成功の物差しは分かった。',
+                c4_p_roi_mine: '測り方を先に決める筋は分かった。',
+              },
               missReaction: 'そうじゃない。何をもって成功とするのか、その物差しを聞いているんだ。',
               missCoaching:
                 '社長が知りたいのは、何をもって成功とするかの物差し。今のカードは、その物差しになっていない。',
@@ -2627,6 +2639,9 @@ export const CASE_04_SCENARIO: CaseScenario = {
               text: 'どうなったら止める',
               topic: '止める基準',
               fitCardIds: ['c4_p_budget'],
+              acknowledgementByCardId: {
+                c4_p_budget: '区切りと止め時は分かった。',
+              },
               missReaction: 'いや、止める基準を聞いているんだ。その話では判断できん。',
               missCoaching: '社長が知りたいのは、どうなったら止めるのか。今のカードでは、止める基準が見えない。',
             },
@@ -2772,7 +2787,7 @@ export const CASE_04_SCENARIO: CaseScenario = {
         purpose: '6週間・250万円・営業10名で試し、全社は結果で判断',
         gist: '初期検証は6週間・250万円で、まず営業1チームから',
         pitch:
-          '初期検証の枠は、期間6週間・予算250万円で、対象はまず営業1チーム10名です。この枠の中で終わる範囲に絞り、全社展開はその結果を見て判断します。',
+          '初期検証の枠は、期間6週間・予算250万円で、対象はまず営業1チーム10名です。この枠の中で終わる範囲に絞り、期限内に目標に届かなければ展開を止めます。',
       },
       c4_p_breakthrough: {
         headline: '1チーム自動転記で月83時間',

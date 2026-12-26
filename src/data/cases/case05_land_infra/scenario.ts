@@ -2045,7 +2045,7 @@ export const CASE_05_SCENARIO: CaseScenario = {
             },
           ],
           hitReaction:
-            'では、AIと点検員の役割をどう分けて、誰の判定として調書に残すおつもりですか。',
+            '役割の分け方は分かりました。では、点検員は何をどこまで確かめ、その記録を調書にどう残すおつもりですか。',
           allyBenefit: '判定の線引きを承認する',
           choices: [
             {
@@ -2350,6 +2350,12 @@ export const CASE_05_SCENARIO: CaseScenario = {
               text: '何に投資する',
               topic: '投資先',
               fitCardIds: ['c5_p_root', 'c5_p_breakthrough'],
+              acknowledgementByCardId: {
+                c5_p_root:
+                  '内業が重いのは分かった。では、そこにどういう形で金を使い、どう成果を測る？',
+                c5_p_breakthrough:
+                  '判定は人に残し、内業の支援から入るのか。では、具体的にどう投資し、どう成果を測る？',
+              },
               missReaction: 'いや、聞きたいのは投資先だ。その話では、何にお金を使うのかが分からん。',
               missCoaching:
                 '常務が知りたいのは、判定に使わないなら何にお金を使うのか。今のカードでは、投資先が見えない。',

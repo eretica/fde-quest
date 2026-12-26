@@ -493,7 +493,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '計算が固定ルールだと掴めました！ただし「見積作成より検索に時間が溶けている」という業務の根拠（P-01）はまだ握れていません。先に①「すごく時間」を掘って根拠を揃えてから「それ、本当にAI要ります？」を切ると、ハルシネーション赤字リスクを安全に確定できます。',
+                '計算が固定ルールだと掴めました！ただし、何に時間を取られているのか（業務の根拠）はまだ確認できていません。先に①「すごく時間」を掘って根拠を揃えてから「それ、本当にAI要ります？」を切ると、ハルシネーション赤字リスクを安全に確定できます。',
             },
             card_why_now: {
               playerQuestion:
@@ -748,7 +748,7 @@ export const CASE_01_SCENARIO: CaseScenario = {
               revealTo: 'hinted',
               feedbackTag: 'partial',
               coachingFeedback:
-                '鋭い切り込みで機密情報の気配を引き出しました！NDA制約（LM-03）を確定させるには「単価表・社外秘ルール確認」を当てよう。',
+                '鋭い切り込みで機密情報の気配を引き出しました！NDA制約（C-02）を確定させるには「単価表・社外秘ルール確認」を当てよう。',
             },
             c01_security_nda: {
               playerQuestion:
@@ -2061,6 +2061,10 @@ export const CASE_01_SCENARIO: CaseScenario = {
               text: 'なぜそこに投資する',
               topic: '投資する理由',
               fitCardIds: ['c1_p_root', 'c1_p_metric'],
+              acknowledgementByCardId: {
+                c1_p_metric:
+                  'ほう…価格ではなく回答の遅さで月5件も失注しているのか。では、そこにどう手を打つ？',
+              },
               missReaction: 'いや、聞きたいのは投資する理由だ。その話は今は関係ないだろう。',
               missCoaching: '社長が知りたいのは、なぜそこに投資するのか。今のカードは、投資の理由になっていない。',
             },
@@ -2073,6 +2077,8 @@ export const CASE_01_SCENARIO: CaseScenario = {
               acknowledgementByCardId: {
                 c1_p_ai_mine:
                   '計算までAIに任せると、赤字の見積が出かねんのか。……丸ごと任せるのは危ないわけだな。',
+                c1_p_root:
+                  'なるほど、時間を食っているのは書く作業ではなく探す手間なのか。丸ごと自動にしても肝心のボトルネックが外れるわけだな。',
                 c1_p_data_mine:
                   'AIに読ませる過去の見積が、ほとんど手書きのスキャンだと？……それでは丸ごと任せようがないな。',
               },

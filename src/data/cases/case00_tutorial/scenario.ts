@@ -22,7 +22,7 @@ const T7_VOLUME_CHAIN: TargetCardReaction = {
   feedbackTag: 'critical',
   cutInText: '3ジャンル×数字で傾向を確定！',
   coachingFeedback:
-    'ナイス深掘り！相手の返答から生えてきた「経費精算・PC申請・VPN接続手順の3つ」に「数字」を重ねて、月120件の7割が定型3ジャンルという実態（P-01）を確定しました。',
+    'ナイス深掘り、相手の返答から生えてきた「経費精算・PC申請・VPN接続手順の3つ」に「数字」を重ねて、月120件の7割が定型3ジャンルという実態（P-01）を確定しました。',
   comboTrigger: {
     group: 'discovery',
     apRefund: 1,
@@ -45,7 +45,7 @@ const T8_DETAILS_CHAIN: TargetCardReaction = {
   feedbackTag: 'critical',
   cutInText: '数字×3ジャンルで傾向を確定！',
   coachingFeedback:
-    'ナイス深掘り！相手の返答から生えてきた「月120件のうち7割ほど」に「中身」を重ねて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました。順番を逆にしても同じ結果になります。',
+    'ナイス深掘り、相手の返答から生えてきた「月120件のうち7割ほど」に「中身」を重ねて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました（順番を逆にしても同じ結果になります）。',
   comboTrigger: {
     group: 'discovery',
     apRefund: 1,
@@ -68,7 +68,7 @@ const T9_GOAL_CHAIN: TargetCardReaction = {
   feedbackTag: 'critical',
   cutInText: '真のKPIを確定！',
   coachingFeedback:
-    '完璧です！相手の返答から生えてきた「情シス2名で月40時間」に「目的・成功条件」を重ねて、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
+    '完璧です、相手の返答から生えてきた「情シス2名で月40時間」に「目的・成功条件」を重ねて、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
   comboTrigger: {
     group: 'business',
     apRefund: 1,
@@ -91,7 +91,7 @@ const T10_VOLUME_CHAIN: TargetCardReaction = {
   feedbackTag: 'critical',
   cutInText: '目標数値をロック！',
   coachingFeedback:
-    '良い深掘り！相手の返答から生えてきた「後回しになっているセキュリティ強化」に「数字・工数」を重ねて、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
+    '良い深掘り、相手の返答から生えてきた「後回しになっているセキュリティ強化」に「数字・工数」を重ねて、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
   comboTrigger: {
     group: 'business',
     apRefund: 1,
@@ -134,6 +134,11 @@ const T7_VOLUME_CHOICES: QuestionChoice[] = [
     utterance:
       '経費精算・PC申請・VPN接続手順の3つで、直近1か月にDMとメールを合わせて何件ほどあり、全体のどれくらいを占めていますか？',
     grade: 'best',
+    dialogueOverride:
+      'その3つが、DMとメールを合わせた月120件のうち約7割、84件ほどを占めています。まさに同じ手順を案内する質問の繰り返しですね。',
+    expressionOverride: 'impressed',
+    trustDeltaOverride: 8,
+    revealOverride: 'unlocked',
     coachingFeedback:
       'プロの聞き方：出てきた3ジャンルを拾って、「件数」と「全体に占める割合」を素直に数字で尋ねています。DMとメールを同じ期間で合わせて聞いているので、相手の集計の仕方も自然に引き出せ、3ジャンルを優先する根拠が数字で決まります。',
   },
@@ -517,7 +522,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               playerQuestion:
                 '普段、社員からSlackで質問が届いてから情シスで回答するまで、どんなやり取りを繰り返されていますか？',
               dialogue:
-                '毎日Slackで「経費精算どうやるの？」「VPN繋がらない」「PC申請どこ？」の3種類にマニュアルURLを貼り返すだけで1日が終わってしまうんです…月120件の7割がこれですね。',
+                '毎日Slackで「経費精算どうやるの？」「VPN繋がらない」「PC申請どこ？」の3種類にマニュアルURLを貼り返していて、そのたびに作業が止まるんです…月120件の7割がこれですね。',
               expression: 'impressed',
               trustDelta: 10,
               revealTo: 'unlocked',
@@ -546,7 +551,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: 2,
               feedbackTag: 'partial',
               coachingFeedback:
-                '筋の良い確認です！「本来の業務に時間を戻したい」という方向は見えましたが、相手はまだ数字で目的を語れる段階ではありませんでした。先に「同じような問い合わせ」自体の中身と規模を「中身・具体例」や「数字・工数」で押さえよう。目的の話は②「本来の業務」の発言で深掘りできます。',
+                '筋の良い確認です！「本来の業務に時間を戻したい」という方向は見えましたが、相手はまだ数字で目的を語れる段階ではありませんでした。先に「同じような問い合わせ」自体の中身と規模を「中身・具体例」や「数字・工数」で押さえよう。目的の話は同じ①の発言にある「本来の業務に集中できない」で深掘りできます。',
             },
             default_miss: {
               playerQuestion: '増えている問い合わせについて、別の観点から確認してもよろしいですか？',
@@ -573,7 +578,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '中身×数字で傾向を確定！',
               coachingFeedback:
-                'ナイスチェイン！先に聞いた「中身」に「数字」を重ねて、月120件の7割が定型3ジャンルという実態（P-01）を確定しました。',
+                'ナイスチェイン、先に聞いた「中身」に「数字」を重ねて、月120件の7割が定型3ジャンルという実態（P-01）を確定しました。',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,
@@ -594,7 +599,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '数字×中身で傾向を確定！',
               coachingFeedback:
-                'ナイスチェイン！先に聞いた「数字」に「中身」を重ねて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました。順番を逆にしても同じ結果になります。',
+                'ナイスチェイン、先に聞いた「数字」に「中身」を重ねて、7割の正体（経費・PC・VPNの定型3ジャンル）を確定しました（順番を逆にしても同じ結果になります）。',
               comboTrigger: {
                 group: 'discovery',
                 apRefund: 1,
@@ -699,7 +704,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '真のKPIを確定！',
               coachingFeedback:
-                '完璧です！「数字」で現状（月40時間）を掴んだ上で「目的・成功条件」を聞き、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
+                '完璧です、「数字」で現状（月40時間）を掴んだ上で「目的・成功条件」を聞き、半減してセキュリティ本業の時間を確保するという測れるKPI（P-02）を確定しました。',
               comboTrigger: {
                 group: 'business',
                 apRefund: 1,
@@ -720,7 +725,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               feedbackTag: 'critical',
               cutInText: '目標数値をロック！',
               coachingFeedback:
-                '良いチェイン！「目的・成功条件」で守りたい成果を掴んだ上で「数字・工数」を聞き、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
+                '良いチェイン、「目的・成功条件」で守りたい成果を掴んだ上で「数字・工数」を聞き、月40時間→半減（月20時間創出）という測れるKPI（P-02）を確定しました。',
               comboTrigger: {
                 group: 'business',
                 apRefund: 1,
@@ -1445,7 +1450,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             card_volume: treeFallback(
               '経費精算・PC申請・VPN接続手順の3つについて、月に何件ほど発生していますか？',
               'その3つで、月120件のうち7割ほどを占めています。細かい内訳までは、まだ整理できていなくて…。',
-              '件数の目安（月120件の7割）は掴めました。ただ、DMとメールを合わせた割合として確定させるには、中身を聞いた後の「数字・工数を聞く」を重ねましょう。',
+              '件数の目安（月120件の7割）は掴めました。さらにDMとメールを合わせた割合まで詰めると、3ジャンルの傾向が確定します。',
               ['c0_f_root_volume']
             ),
             card_details: treeFallback(
@@ -1503,7 +1508,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             card_details: treeFallback(
               '月120件のうち7割ほどとのことですが、具体的にどんな内容が多いですか？',
               'その7割は、経費精算・PC申請・VPNの3ジャンルが中心です。細かい事例までは、まだ整理できていなくて…。',
-              '中身（経費・PC・VPNの3ジャンル）は掴めました。ただ、数字を聞いた後の「中身・具体例を聞く」を重ねて、7割の正体を確定させましょう。',
+              '中身（経費・PC・VPNの3ジャンル）は掴めました。さらに具体的な事例まで確かめると、7割の正体が確定します。',
               ['c0_f_root_content']
             ),
             card_volume: treeFallback(
@@ -1561,7 +1566,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             card_goal: treeFallback(
               '『情シス2名で月40時間』を減らして、何を実現したいですか？',
               '後回しになっている社内セキュリティ強化に時間を回したいんです。どこまで減れば成功かは、まだ整理できていなくて…。',
-              '守りたい成果（セキュリティ本業の時間）は掴めました。ただ、数字を聞いた後の「目的・成功条件を聞く」を重ねて、成功の基準（半減）まで確定させましょう。',
+              '守りたい成果（セキュリティ本業の時間）は掴めました。さらに「どこまで減れば成功か」という基準まで確かめるとKPIが確定します。',
               ['c0_f_metric_goal']
             ),
             card_volume: treeFallback(
@@ -1618,8 +1623,8 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
             ),
             card_volume: treeFallback(
               '『後回しになっているセキュリティ強化』のために、定型対応に月どれくらい取られていますか？',
-              '定型対応だけで、情シス2名の合計で月40時間ほどです。どこまで減れば成功かは、まだ整理できていなくて…。',
-              '現状の大きさ（月40時間）は掴めました。ただ、目的を聞いた後の「数字・工数を聞く」を重ねて、半減というKPIまで確定させましょう。',
+              '定型対応だけで、情シス2名の合計で月40時間ほどです。記録を見て確かめました。先ほどの『半分』は、ここが基準になりますね。',
+              '現状の大きさ（月40時間）が掴めました。先に聞いた『半分』と重ねれば、測れるKPIになります。',
               ['c0_f_metric_hours']
             ),
             card_goal: treeFallback(
@@ -2060,7 +2065,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
           settledHookIds: ['c0_mh_it_load'],
           nextConcern: {
             statement:
-              '問い合わせの7割が定型3ジャンルだという点は、先日お話ししたとおりです。運用は情シスで引き受けるつもりです。あとは、うちの手間が本当に減ったかを何の数字で確かめるか、そこを決めておきたいです。',
+              '定型対応の困りごとは、先日お話ししたとおりです。運用は情シスで引き受けるつもりです。あとは、うちの手間が本当に減ったかを何の数字で確かめるか、そこを決めておきたいです。',
             hooks: [
               {
                 id: 'c0_mh_it_measure',
@@ -2198,7 +2203,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
         ],
         meeting: {
           statement:
-            '共有フォルダには、個人別の人事評価や報酬一覧のPDFが混ざっていませんか。もし混ざったままボットで検索できるようになれば、全社員に見えてしまいます。公開してよい資料の確認と権限の分離だけで、2週間はかかりますよ。',
+            '高橋から共有フォルダの件で相談があると聞きましたが、個人別の人事評価や報酬一覧のPDFが混ざっていませんか。もし混ざったままボットで検索できるようになれば、全社員に見えてしまいます。公開してよい資料の確認と権限の分離だけで、2週間はかかりますよ。',
           hooks: [
             {
               id: 'c0_mh_hr_pdf',
@@ -2442,6 +2447,10 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               text: '誰がどこまで確かめた',
               topic: '確認の実態',
               fitCardIds: ['c0_p_data_mine'],
+              acknowledgementByCardId: {
+                c0_p_data_mine:
+                  'ふむ…高橋と一緒にフォルダを開いて機密混在まで確かめ、仕分けは人事に残っているわけだな。',
+              },
               missReaction: 'そうではない。資料の中身を実際に確かめたのかどうかを聞いているんだ。',
               missCoaching: '本部長が問うているのは、資料の中身を実際に確かめたのかどうか。今のカードは、確認の実態に触れていない。',
             },

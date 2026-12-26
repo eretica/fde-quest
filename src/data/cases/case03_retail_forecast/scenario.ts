@@ -301,9 +301,9 @@ export const CASE_03_SCENARIO: CaseScenario = {
           reactions: {
             c03_ai_auto_check: {
               playerQuestion:
-                '廃棄の偏りは見えてきましたが、全商品の発注をAIに任せる形で、本当に大丈夫なんでしょうか？',
+                '廃棄の内訳はこれから確認するところですが、全商品の発注をAIに任せる形で、本当に大丈夫なんでしょうか？',
               dialogue:
-                '偏りがあるのは分かりましたが、それと完全自動が危ないかどうかは、別の話ですよね？ 何が危ないのか、具体的に教えてもらえますか。',
+                '内訳もまだ見ていない段階で危ないと言われても……何が危ないのか、具体的に教えてもらえますか。',
               expression: 'guarded',
               trustDelta: -6,
               feedbackTag: 'miss',
@@ -501,7 +501,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
           chainReactions: {
             card_summarize: {
               playerQuestion:
-                '整理しますと、POSで取れているのは売上数量・金額・時間帯別の売れ行きで、売り切れの記録が残っているかはまだ確認できていない、という理解で合っていますか？',
+                '整理しますと、POSで取れているのは売上の実績データで、売り切れの記録が残っているかはまだ確認できていない、という理解で合っていますか？',
               dialogue:
                 'はい、その通りです。売り切れの記録や、チラシ・天気との連携があるかは、確認しないと断言できません。',
               expression: 'neutral',
@@ -770,7 +770,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
                       '失礼しました、千葉課長にもお伺いしたいです。発注データを取り込むタイミングと、もし桁違いの数字が入ったときに止める上下限チェックの有無を教えていただけますか？',
                     isCorrect: true,
                     dialogue:
-                      '……情シスの千葉です。発注は夜間から朝にかけてのバッチで取り込んでいますが、異常な数字が入ったときの備えまで含めると少し込み入った話になります。基幹側の実態を改めてお話ししますよ。',
+                      'なるほど、取り込みのタイミングと上下限チェックの有無ですね。そこは私より千葉課長から直接お話しいただいた方が正確です。千葉課長、基幹側の実態をお願いできますか？',
                     expression: 'guarded',
                     trustDelta: 2,
                     revealTo: 'hinted',
@@ -1967,7 +1967,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
           settledHookIds: ['c3_mh_saeki_retreat'],
           nextConcern: {
             statement:
-              '廃棄が一部の品目に集中していることも、合格ラインを先に決めることも、先日整理できました。経営会議に後退と言われないよう、試行の進め方と、試行中の廃棄の持ち方を決めましょう。',
+              '小さく始めても後退ではない、という進め方の筋は先日整理できました。経営会議に納得してもらえるよう、試行の進め方と、試行中の廃棄の持ち方を決めましょう。',
           },
         },
         approaches: [
@@ -2074,9 +2074,9 @@ export const CASE_03_SCENARIO: CaseScenario = {
           settledHookIds: ['c3_mh_okada_data'],
           nextConcern: {
             statement:
-              'POSに欠品の時刻も天気も残っていない話は、この前したとおりだ。それを分かったうえで推奨を出すのはいい。だが、外れて廃棄が出たら誰が持つのか。そこが決まらんと乗れん。',
+              'POSに欠品の時刻も天気も残っていないって話、もう聞いてるんだろう。それを分かったうえで推奨を出すのはいい。だが、外れて廃棄が出たら誰が持つのか。そこが決まらんと乗れん。',
             hooks: [{ id: 'c3_mh_okada_blame', text: '廃棄が出たら誰が持つのか' }],
-            hitReaction: '……廃棄の持ち手まで決まるなら、話は聞こう。で、どうするつもりだ。',
+            hitReaction: '……廃棄の持ち手をどうするかまで考える気があるなら、話は聞こう。で、どうするつもりだ。',
           },
         },
         approaches: [
@@ -2130,6 +2130,10 @@ export const CASE_03_SCENARIO: CaseScenario = {
               text: '怒られるのは結局俺たち',
               topic: '廃棄の責任の持ち手',
               fitCardIds: ['c3_p_manager_mine', 'c3_en_saeki'],
+              acknowledgementByCardId: {
+                c3_p_manager_mine:
+                  '……決まっていないのは分かってるわけだな。で、誰が持つ形にするつもりだ。',
+              },
               missReaction: '数字の話はいい。廃棄が出たら、誰が責任を持つのかを聞いてるんだ。',
               missCoaching:
                 '店長が気にしているのは、廃棄が出たときに誰が責任を持つか。今のカードは、責任の持ち手に触れていない。',
@@ -2204,6 +2208,8 @@ export const CASE_03_SCENARIO: CaseScenario = {
                 acknowledgementByCardId: {
                   c3_p_system_mine:
                     '基幹に歯止めがないことは先日のとおりです。だから流れる前に止める場所が要る、というお考えですね。',
+                  c3_p_breakthrough:
+                    '承認した数だけを流すなら、流れる前に止められますね。では、情シスは何を引き受ければいいですか？',
                 },
               },
             ],
@@ -2246,6 +2252,10 @@ export const CASE_03_SCENARIO: CaseScenario = {
               text: 'おかしな数字が出たとき、どこで止める',
               topic: '異常な数字の止め所',
               fitCardIds: ['c3_p_system_mine', 'c3_p_breakthrough', 'c3_en_okada'],
+              acknowledgementByCardId: {
+                c3_p_breakthrough:
+                  '承認した数だけを流すなら、流れる前に止められますね。では、情シスは何を引き受ければいいですか？',
+              },
               missReaction:
                 'いえ、聞きたいのはそこではなくて、おかしな数字をどこで止めるのか、なんです。',
               missCoaching:
@@ -2360,7 +2370,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             passDialogue:
               '村瀬専務「廃棄が集まる所に、了承済みの枠で投資するのか。筋が通っている。そこから始めよう。」',
             partialDialogue:
-              '村瀬専務「絞る方向は分かる。だが、全面で投資すると言い切るには、まだ詰め切れていない所が残っている。まず小さく確かめろ。」',
+              '村瀬専務「絞る方向は分かる。だが、裏付けがまだ足りん。試行の中身を詰めてから、改めて投資の話を持ってこい。」',
             failDialogue: '村瀬専務「根拠がないまま投資とは言えん。出直してこい。」',
             coaching:
               '投資の理由は、廃棄が集中する品目（真因）と、試行に使える予算・期間の枠で裏付ける。依頼主の佐伯さんが経営会議への説明役になれば、決裁は一段強くなる。',
@@ -2456,7 +2466,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             passDialogue:
               '村瀬専務「数字の穴を補正し、現場が最後に決める形か。それなら使われる。進めよう。」',
             partialDialogue:
-              '村瀬専務「回し方は分かった。だが、全店で回ると言い切るには、まだ確かめ切れていない所がある。まず小さく試して確かめろ。」',
+              '村瀬専務「回し方は分かった。だが、現場が使い続ける裏付けがまだ弱い。試行で確かめて、結果を持ってこい。」',
             failDialogue: '村瀬専務「現場の事情も分からずに、回るとは言わせんぞ。」',
             coaching:
               '実行の確からしさは、データの穴（売り切れが記録に残らない）を補正することと、店長が最終判断と責任の扱いに納得して使うことの両方で示す。',
@@ -2507,6 +2517,10 @@ export const CASE_03_SCENARIO: CaseScenario = {
               text: '誰がどこで止める',
               topic: '異常な数字の止め所',
               fitCardIds: ['c3_p_system_mine', 'c3_p_breakthrough'],
+              acknowledgementByCardId: {
+                c3_p_system_mine: 'なるほど、止め所は考えてあるのか。',
+                c3_p_breakthrough: 'なるほど、止め所は考えてあるのか。',
+              },
               missReaction: 'そこじゃない。おかしな数字を止める場所を聞いているんだ。',
               missCoaching:
                 '専務が知りたいのは、妙な数字を誰がどこで止めるか。今のカードは、止め所の話になっていない。',
@@ -2516,6 +2530,9 @@ export const CASE_03_SCENARIO: CaseScenario = {
               text: '何の数字で成否を判断する',
               topic: '成否の物差し',
               fitCardIds: ['c3_p_metric'],
+              acknowledgementByCardId: {
+                c3_p_metric: 'なるほど、物差しは決めてあるのか。',
+              },
               missReaction: 'いや、成否を測る物差しの話をしてくれ。それでは判断できん。',
               missCoaching: '専務が知りたいのは、何の数字で成否を決めるか。今のカードは、成否の物差しになっていない。',
             },
@@ -2553,7 +2570,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
             comboAllyCharacterId: 'c3_it_mgr',
             passDialogue: '村瀬専務「止め所が二重にあり、成否の物差しも決まった。承認する。」',
             partialDialogue:
-              '村瀬専務「全面で進めるには、止め所か物差しか、それを回す体制のどこかがまだ固まっていない。限定して試せ。」',
+              '村瀬専務「止め所か物差しか体制に、まだ固まっていない所がある。そこを詰めることを条件に、限られた範囲で認める。」',
             failDialogue: '村瀬専務「止め所も物差しもない案に、判子は押せん。」',
             coaching:
               '統制では、異常な数字をどこで止めるか（基幹の制約への備え）と、何の数字で成否を判断するか（廃棄だけでなく欠品も）を先に決める。情シスの協力が止める仕組みの裏付けになる。',
@@ -2619,7 +2636,7 @@ export const CASE_03_SCENARIO: CaseScenario = {
         gist: '基幹は夜間バッチで取り込むだけで、数量の上下限チェックがない',
         negative: true,
         pitch:
-          '基幹の発注は夜間から朝のバッチで取り込むだけで、数量の上下限チェックがありません。おかしな数字が流れたら、翌朝まで誰も止められません。',
+          '基幹の発注は夜間から朝のバッチで取り込むだけで、数量の上下限チェックがありません。基幹に入ってからでは止められないので、取り込みの前に人が数字を確かめて止める持ち場を作る必要があります。',
       },
       c3_p_manager_mine: {
         headline: '廃棄時の査定の扱いが未定',
