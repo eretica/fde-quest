@@ -942,7 +942,7 @@ export const CASE_10_SCENARIO: CaseScenario = {
               additionalPanelUpdates: [{ panelId: 'c10_p_eval_mine', revealTo: 'hinted' }],
               feedbackTag: 'partial',
               coachingFeedback:
-                'デモの測り方に触れましたが、精度の条件は①の「精度98%」から掘り下げて確かめよう。この発言では「数字・頻度を聞く」で、1日に見る玉の数（P-02）を確かめるのが筋です。',
+                'デモの測り方に触れましたが、この発言の主眼は負担の大きさです。精度の条件は①の「精度98%」から掘り下げて確かめよう。この発言では「数字・頻度を聞く」で、1日に見る玉の数（P-02）を確かめるのが筋です。',
             },
             c10_line_flow: {
               playerQuestion:

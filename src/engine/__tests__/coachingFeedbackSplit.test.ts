@@ -74,4 +74,39 @@ describe('splitCoachingFeedback', () => {
     expect(total).toBeGreaterThan(100);
     expect(withHint).toBeGreaterThan(50);
   });
+
+  it('全12案件で、勧誘・カード指示が point に漏れず、過去形の振り返り文が nextHint に誤爆しない', () => {
+    const leakedActionRe =
+      /(?:当てよう|当てましょう|確かめよう|確かめましょう|確認しよう|確認しましょう|聞こう|聞きましょう|聞き切ろう|掴もう|握ろう|確定させよう|確定させましょう|が定石|が正攻法|が近道)[。！]?$/;
+    const pastReflectionRe =
+      /(?:しました|できました|掴みました|掴めました|見えました|分かりました|引き出せました|引き出しました|獲得しました|獲得です|獲得！|確定！)[。！]?$/;
+
+    const leaks: string[] = [];
+    const misclassified: string[] = [];
+
+    for (const sc of SCENARIOS) {
+      for (const stmt of sc.statements) {
+        for (const tgt of stmt.targets) {
+          const entries = [
+            ...Object.entries(tgt.reactions ?? {}),
+            ...Object.entries(tgt.chainReactions ?? {}),
+            ...Object.entries(tgt.unsafeReactions ?? {}),
+          ];
+          for (const [cid, r] of entries) {
+            if (!r?.coachingFeedback) continue;
+            const { point, nextHint } = splitCoachingFeedback(r.coachingFeedback);
+            if (leakedActionRe.test(point)) {
+              leaks.push(`${sc.id}/${tgt.id}/${cid}: ${point}`);
+            }
+            if (nextHint && pastReflectionRe.test(nextHint) && !leakedActionRe.test(nextHint)) {
+              misclassified.push(`${sc.id}/${tgt.id}/${cid}: ${nextHint}`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(leaks).toEqual([]);
+    expect(misclassified).toEqual([]);
+  });
 });

@@ -954,7 +954,7 @@ export const CASE_00_TUTORIAL_SCENARIO: CaseScenario = {
               trustDelta: -4,
               feedbackTag: 'miss',
               coachingFeedback:
-                'ズレた原因：期日の話題にはストレートに「予算・期限・承認を聞く」を当てると残り週数と予算上限を1手で確定できます！',
+                'ズレた原因：期日・スケジュールの話題に別の視点を当ててしまいました。ストレートに「予算・期限・承認を聞く」を当てると残り週数と予算上限を1手で確定できます！',
             },
           },
           chainReactions: {
